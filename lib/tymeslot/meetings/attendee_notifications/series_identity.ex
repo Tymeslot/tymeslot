@@ -58,6 +58,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   alias Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState
   alias Tymeslot.Meetings.AttendeeNotifications.Recipients
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
+  alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.MapKeys
 
   @typedoc """
@@ -86,6 +87,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
           optional(:sent_sequence) => non_neg_integer() | nil,
           optional(:sequence) => non_neg_integer() | nil
         }
+
+  @day 86_400
 
   # The original start Google ends an occurrence's uid with.
   @google_stamp ~r/\A(.+)_\d{8}(?:T\d{6}Z)?\z/
@@ -148,14 +151,19 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   defp outlook_slot_uid(row) do
     with "outlook" <- to_string(Map.get(row, :provider)),
          {:other, series_uid, _first} <- first_occurrence(row) do
-      "#{series_uid}_#{slot_stamp(SeriesStart.slot_of_cached(row))}"
+      slot_uid(series_uid, row)
     else
       _filed_by_its_uid -> nil
     end
   end
 
-  defp slot_stamp(%Date{} = date), do: Calendar.strftime(date, "%Y%m%d")
-  defp slot_stamp(%DateTime{} = at), do: Calendar.strftime(at, "%Y%m%dT%H%M%SZ")
+  defp slot_uid(series_uid, row) do
+    case SeriesStart.slot_of_cached(row) do
+      %Date{} = date -> "#{series_uid}_#{Calendar.strftime(date, "%Y%m%d")}"
+      %DateTime{} = at -> "#{series_uid}_#{Calendar.strftime(at, "%Y%m%dT%H%M%SZ")}"
+      nil -> nil
+    end
+  end
 
   @doc """
   `event`'s own entry as an email sends it, under `uid` at `sequence`, for
@@ -184,13 +192,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
     with {:other, series_uid, first} <- first_occurrence(row),
          {:ok, moved_by} <- moved_by(original, now),
          {:ok, duration} <- duration(now) do
-      start = shift(first, moved_by)
+      start = move(first, moved_by)
 
       %{
         uid: row |> SeriesEntries.recorded() |> SeriesEntries.held_uid(series_uid) || series_uid,
         filed_uid: series_uid,
         start: start,
-        end: shift(start, duration),
+        end: lasting(start, duration),
         sent_sequence: first_sent_sequence(row, first)
       }
     else
@@ -241,8 +249,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
     invited = List.wrap(series_entry(row) || own_entry(row, recorded))
 
     # The cached rows first: a date moved on its own untold is not where its
-    # record says.
-    others(invited ++ emailed_occurrences(row, recorded) ++ recorded, nil)
+    # record says, and a record can hold a wrong time.
+    others(invited ++ cached_occurrences(row, recorded) ++ recorded, nil)
   end
 
   @doc """
@@ -269,21 +277,22 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
 
   @doc """
   `entry` as an edit of its occurrence leaves it: moved as far as the edit moved
-  `original` to `updated`, and given its new length where the edit changed it.
-  Left as it is when either has no timing.
+  `original` to `updated` on the wall clock of the series' zone, as the calendars
+  move a series, and given its new length where the edit changed it. Left as it
+  is when either has no timing.
   """
   @spec moved(entry(), map(), map()) :: entry()
   def moved(entry, original, updated) do
     with {:ok, moved_by} <- moved_by(original, updated),
          {:ok, duration} <- duration(updated) do
-      start = shift(entry.start, moved_by)
+      start = move(entry.start, moved_by)
 
-      ending =
+      kept =
         if duration(original) == {:ok, duration},
-          do: shift(entry.end, moved_by),
-          else: shift(start, duration)
+          do: between(entry.start, entry.end),
+          else: duration
 
-      %{entry | start: start, end: ending}
+      %{entry | start: start, end: lasting(start, kept)}
     else
       _untimed -> entry
     end
@@ -431,6 +440,26 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
     |> Enum.flat_map(&own_entry(&1, recorded))
   end
 
+  # The occurrences the guests hold an entry of their own of, as they are cached.
+  # One known from the record alone counts once the calendar has its last change.
+  defp cached_occurrences(row, []), do: emailed_occurrences(row, [])
+
+  defp cached_occurrences(row, recorded) do
+    filed = MapSet.new(recorded, & &1.filed_uid)
+    # Read once for all of them: it is the same series.
+    outlook_uid = if to_string(Map.get(row, :provider)) == "outlook", do: series_uid(row)
+
+    row
+    |> series_rows()
+    |> Enum.filter(fn occurrence ->
+      emailed?(occurrence) or
+        (occurrence.sync_state == "synced" and
+           (occurrence.uid in filed or
+              (is_binary(outlook_uid) and slot_uid(outlook_uid, occurrence) in filed)))
+    end)
+    |> Enum.flat_map(&own_entry(&1, recorded))
+  end
+
   # The SEQUENCE last sent for the invitation's entry, which the series'
   # first occurrence's row records when an email about it went out on its
   # own; nil once the series' rows are gone. The series' own row can share
@@ -548,38 +577,65 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
     end
   end
 
-  # An all-day series moves by whole days, a timed one by seconds.
-  defp moved_by(%{all_day: true, start_date: %Date{} = from}, %{start_date: %Date{} = to}),
-    do: {:ok, {:days, Date.diff(to, from)}}
+  # How far an edit moved `from`, in seconds on the wall clock of its series'
+  # zone, with that zone: the instants lie another distance apart when the move
+  # crosses a change of the clocks. An all-day series moves by whole days.
+  defp moved_by(%{all_day: true, start_date: %Date{} = from} = event, %{start_date: %Date{} = to}),
+       do: {:ok, {Date.diff(to, from) * @day, Map.get(event, :timezone)}}
 
   defp moved_by(from, to) do
+    zone = Map.get(from, :timezone)
+
     with %DateTime{} = from_at <- start_at(from),
          %DateTime{} = to_at <- start_at(to) do
-      {:ok, {:seconds, DateTime.diff(to_at, from_at)}}
+      {:ok, {NaiveDateTime.diff(wall(to_at, zone), wall(from_at, zone)), zone}}
     else
       _untimed -> :error
     end
   end
 
+  defp wall(at, zone) do
+    {local, _zone} = DateTimeUtils.shift_or_utc(at, zone)
+    DateTime.to_naive(local)
+  end
+
   defp duration(%{all_day: true, start_date: %Date{} = from, end_date: %Date{} = to}),
-    do: {:ok, {:days, Date.diff(to, from)}}
+    do: {:ok, between(from, to)}
 
   defp duration(event) do
     with %DateTime{} = from <- start_at(event),
          %DateTime{} = to <- Map.get(event, :end_at) || Map.get(event, :end_time) do
-      {:ok, {:seconds, DateTime.diff(to, from)}}
+      {:ok, between(from, to)}
     else
       _untimed -> :error
     end
   end
 
+  defp between(%Date{} = from, %Date{} = to), do: {:days, Date.diff(to, from)}
+  defp between(%DateTime{} = from, %DateTime{} = to), do: {:seconds, DateTime.diff(to, from)}
+
   defp start_at(event), do: Map.get(event, :start_at) || Map.get(event, :start_time)
 
+  # Not moved at all, a start keeps its instant, which its reading on the wall
+  # clock does not tell in the hour the clocks repeat.
+  defp move(start, {0, _zone}), do: start
+  defp move(%Date{} = date, {seconds, _zone}), do: Date.add(date, div(seconds, @day))
+
+  defp move(%DateTime{} = at, {seconds, zone}) do
+    {local, zone} = DateTimeUtils.shift_or_utc(at, zone)
+    moved = local |> DateTime.to_naive() |> NaiveDateTime.add(seconds)
+
+    moved
+    |> NaiveDateTime.to_date()
+    |> DateTimeUtils.create_datetime_safe(NaiveDateTime.to_time(moved), zone)
+    |> DateTime.shift_zone!("Etc/UTC")
+  end
+
   # The first start takes the series' type, which an edit between a timed
-  # and an all-day series no longer matches; such an entry is moved by the
-  # whole days or seconds the other type gives.
-  defp shift(%Date{} = date, {:days, days}), do: Date.add(date, days)
-  defp shift(%Date{} = date, {:seconds, seconds}), do: Date.add(date, div(seconds, 86_400))
-  defp shift(%DateTime{} = at, {:seconds, seconds}), do: DateTime.add(at, seconds)
-  defp shift(%DateTime{} = at, {:days, days}), do: DateTime.add(at, days * 86_400)
+  # and an all-day series no longer matches; such an entry lasts the whole days
+  # or seconds the other type gives.
+  defp lasting(%Date{} = date, {:days, days}), do: Date.add(date, days)
+  defp lasting(%Date{} = date, {:seconds, seconds}), do: Date.add(date, div(seconds, @day))
+  defp lasting(%DateTime{} = at, {:seconds, seconds}), do: DateTime.add(at, seconds)
+  defp lasting(%DateTime{} = at, {:days, days}), do: DateTime.add(at, days * @day)
 end

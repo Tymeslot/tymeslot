@@ -305,6 +305,86 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
     end
   end
 
+  # Tuesdays at 09:00 in London, where the clocks go forward on 28 March 2027
+  # and back on 31 October. Each case moves one date for all of them, to 09:00
+  # on another day, and names the start each entry should then have.
+  @crossings [
+    {"onto summer time",
+     %{
+       starts: [~U[2027-03-16 09:00:00.000000Z], ~U[2027-03-30 08:00:00.000000Z]],
+       edited: {~U[2027-03-23 09:00:00.000000Z], ~U[2027-03-29 08:00:00.000000Z]},
+       moved: [~U[2027-03-22 09:00:00.000000Z], ~U[2027-04-05 08:00:00.000000Z]]
+     }},
+    {"onto winter time",
+     %{
+       starts: [~U[2027-10-12 08:00:00.000000Z], ~U[2027-11-02 09:00:00.000000Z]],
+       edited: {~U[2027-10-26 08:00:00.000000Z], ~U[2027-11-01 09:00:00.000000Z]},
+       moved: [~U[2027-10-18 08:00:00.000000Z], ~U[2027-11-08 09:00:00.000000Z]]
+     }},
+    {"with only another date crossing the change",
+     %{
+       starts: [~U[2027-03-16 09:00:00.000000Z], ~U[2027-03-23 09:00:00.000000Z]],
+       edited: {~U[2027-03-30 08:00:00.000000Z], ~U[2027-04-04 08:00:00.000000Z]},
+       moved: [~U[2027-03-21 09:00:00.000000Z], ~U[2027-03-28 08:00:00.000000Z]]
+     }}
+  ]
+
+  for provider <- ["google", "outlook", "caldav"], {crossing, dates} <- @crossings do
+    test "a #{provider} series moved #{crossing} keeps its time of day", %{user: user} do
+      %{starts: [first, other], edited: {from, to}, moved: [moved_first, moved_other]} =
+        unquote(Macro.escape(dates))
+
+      integration = calendar(user, unquote(provider))
+      series = Map.merge(@series, %{start: first, zone: "Europe/London"})
+      cache_rule(integration, series)
+      integration |> occurrence(series, first) |> hold("series", 0)
+      [{other_uid, _sequence}] = integration |> occurrence(series, other) |> retitle(user)
+      edited = occurrence(integration, series, from)
+
+      answer = whole_series_answer(integration)
+      starts = told_starts(edited, user, :all, answer, &DateTime.add(&1, DateTime.diff(to, from)))
+
+      assert starts["series"] == moved_first
+      assert starts[other_uid] == moved_other
+
+      assert starts |> Map.values() |> Enum.sort(DateTime) ==
+               Enum.sort([moved_first, moved_other, to], DateTime)
+    end
+
+    test "a #{provider} series moved #{crossing} is recorded as it was told", %{user: user} do
+      %{starts: [first, other], edited: {from, to}, moved: [_first, moved_other]} =
+        unquote(Macro.escape(dates))
+
+      integration = calendar(user, unquote(provider))
+      series = Map.merge(@series, %{start: first, zone: "Europe/London"})
+      cache_rule(integration, series)
+      other = occurrence(integration, series, other)
+      [{other_uid, _sequence}] = retitle(other, user)
+      edited = occurrence(integration, series, from)
+
+      answer = whole_series_answer(integration)
+      write(edited, user, :all, answer, &DateTime.add(&1, DateTime.diff(to, from)))
+
+      assert [recorded] = other |> SeriesEntries.recorded() |> Enum.filter(&(&1.uid == other_uid))
+      assert {recorded.start, recorded.end} == {moved_other, later(moved_other)}
+    end
+  end
+
+  for provider <- ["google", "outlook", "caldav"] do
+    test "a #{provider} date recorded an hour off is moved from where the calendar has it", %{
+      user: user
+    } do
+      integration = calendar(user, unquote(provider))
+      cache_rule(integration, @series)
+      second = occurrence(integration, @series, @second)
+      third = occurrence(integration, @series, @third)
+      hold(%{third | start_at: later(@third), end_at: later(later(@third))}, "third", 3)
+
+      starts = told_starts(second, user, :all, whole_series_answer(integration))
+      assert starts["third"] == later(@third)
+    end
+  end
+
   # Up to v1.66.0 a write to the whole series recorded each entry at its new
   # start, under the uid it had before, and said neither who holds it nor
   # which uid the occurrence has once synced.
@@ -418,7 +498,7 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
         recurrence_rule: @rule,
         start_at: start,
         end_at: later(start),
-        timezone: "Etc/UTC",
+        timezone: zone(series),
         # An address of the test's own: how often one is emailed is limited.
         attendees: [%{"email" => "guest-#{integration.id}@example.com"}],
         sync_state: "synced"
@@ -427,6 +507,9 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
   end
 
   defp stamp(start), do: Calendar.strftime(start, "%Y%m%dT%H%M%S")
+
+  defp zone(series), do: Map.get(series, :zone, "Etc/UTC")
+  defp wall(series, start), do: start |> DateTime.shift_zone!(zone(series)) |> stamp()
 
   defp filed("google", series, stamp, _start) do
     [
@@ -448,9 +531,9 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
     ]
   end
 
-  defp filed("caldav", series, stamp, _start) do
+  defp filed("caldav", series, _stamp, start) do
     [
-      uid: "#{series.uid}_#{stamp}",
+      uid: "#{series.uid}_#{wall(series, start)}",
       provider_event_id: series.id,
       provider_metadata: %{"uid" => series.uid},
       raw_ical: """
@@ -459,7 +542,7 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
       BEGIN:VEVENT
       UID:#{series.uid}
       DTSTAMP:20261101T090000Z
-      DTSTART:#{Calendar.strftime(series.start, "%Y%m%dT%H%M%SZ")}
+      DTSTART;TZID=#{zone(series)}:#{wall(series, series.start)}
       DURATION:PT1H
       RRULE:#{@rule}
       SUMMARY:Review
@@ -505,8 +588,8 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
 
   # Moves the occurrence as `edit/5` does, and answers the start the email gives
   # each entry.
-  defp told_starts(event, user, scope, answer) do
-    write_and_tell(event, user, scope, answer, &later/1)
+  defp told_starts(event, user, scope, answer, move \\ &later/1) do
+    write_and_tell(event, user, scope, answer, move)
     [email] = deliver_all("send_event_update_notification")
     entry_starts(email)
   end
