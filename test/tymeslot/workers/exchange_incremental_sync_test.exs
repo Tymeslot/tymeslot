@@ -371,6 +371,44 @@ defmodule Tymeslot.Workers.ExchangeIncrementalSyncTest do
     assert %{exchange_sync_states: %{"calendar" => ^first_token}} = Repo.reload!(integration)
   end
 
+  test "changes the database refuses are read again by the next run", %{
+    integration: integration
+  } do
+    stub_full_sync()
+    assert :ok = run(integration)
+    assert %{exchange_sync_states: %{"calendar" => first_token}} = Repo.reload!(integration)
+
+    changes =
+      ExchangeFixtures.sync_folder_items_response([{:create, "item-2"}, {:delete, "item-1"}],
+        sync_state: "sync-state-2"
+      )
+
+    # Longer than an index entry may be, so Postgres refuses the row.
+    unstorable_uid = Base.encode16(:crypto.strong_rand_bytes(8_000))
+
+    stub_full_sync(
+      sync_folder_items: changes,
+      get_item: ExchangeFixtures.get_item_response(id: "item-2", uid: unstorable_uid)
+    )
+
+    assert {:error, reason} = run(integration)
+    assert reason =~ "index row"
+    assert Enum.map(grid_rows(integration), & &1.provider_event_id) == ["item-1"]
+
+    # The feed reports each change once per token, so an advanced one would
+    # leave the new item out, and the deleted one in, until the daily full read.
+    assert %{exchange_sync_states: %{"calendar" => ^first_token}} = Repo.reload!(integration)
+
+    stub_full_sync(
+      sync_folder_items: changes,
+      get_item: ExchangeFixtures.get_item_response(id: "item-2", uid: "uid-2")
+    )
+
+    assert :ok = run(integration)
+    assert Enum.map(grid_rows(integration), & &1.provider_event_id) == ["item-2"]
+    assert %{exchange_sync_states: %{"calendar" => "sync-state-2"}} = Repo.reload!(integration)
+  end
+
   test "a token the server refuses is dropped and the folder re-bootstraps", %{
     integration: integration
   } do
