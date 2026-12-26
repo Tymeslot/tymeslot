@@ -306,8 +306,8 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
   end
 
   @doc """
-  Tells the attendee, or one group participant, that the meeting's end moved
-  in the host's calendar, with an updated calendar entry.
+  Tells the attendee, or one group participant, that the host moved the
+  meeting's end, with an updated calendar entry.
   """
   @spec send_end_change_to_attendee(
           String.t(),
@@ -320,8 +320,9 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
   end
 
   @doc """
-  Tells a guest that the meeting's end moved in the host's calendar, with an
-  updated calendar entry.
+  Tells a guest that the host moved the meeting's end, with an updated
+  calendar entry. `:guests_answer_again` in `appointment_details` has it ask
+  again whether they can attend.
   """
   @spec send_guest_end_change(String.t(), Tymeslot.Emails.EmailService.appointment_details()) ::
           {:ok, any()} | {:error, any()}

@@ -35,7 +35,10 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatSchedulerTest do
          ~U[2030-01-01 09:00:00Z]
        )},
       {"send_seat_session_moved",
-       &SeatScheduler.schedule_seat_session_moved(&1, &2, "2030-01-01T09:00:00Z")},
+       &SeatScheduler.schedule_seat_session_moved(&1, &2, %{
+         start_time: ~U[2030-01-01 09:00:00Z],
+         end_time: ~U[2030-01-01 10:00:00Z]
+       })},
       {"send_seat_reschedule_request",
        &SeatScheduler.schedule_seat_reschedule_request(&1, &2, "2030-01-01T08:00:00Z")}
     ]

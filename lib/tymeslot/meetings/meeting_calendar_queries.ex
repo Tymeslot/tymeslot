@@ -385,6 +385,19 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   end
 
   @doc """
+  Forgets the end the host's calendar last showed for the meeting, until the
+  next write of its event, or the next sync, records one.
+  """
+  @spec forget_seen_calendar_end(String.t()) :: :ok
+  def forget_seen_calendar_end(meeting_id) do
+    Meeting
+    |> where([m], m.id == ^meeting_id)
+    |> Repo.update_all(set: [seen_calendar_end_time: nil])
+
+    :ok
+  end
+
+  @doc """
   Records that Tymeslot has written the meeting's event to end at `end_time`,
   with the meeting's own start: what the calendar shows from then on. Left alone
   when anything else has recorded an end since `meeting` was read, such as a sync

@@ -108,7 +108,8 @@ defmodule Tymeslot.Meetings.CalendarWriteTiming do
   defp judge(meeting, event) do
     cond do
       times(event) == {meeting.start_time, meeting.end_time} -> :booked
-      # A meeting from before the end was kept: a move cannot be told.
+      # A meeting from before the end was kept, or a session its host gave
+      # another length (`SessionMove`): a move cannot be told.
       is_nil(meeting.seen_calendar_end_time) -> :booked
       where_last_known?(meeting, times(event)) -> :booked
       rescheduled?(meeting) -> :overruled
@@ -117,8 +118,9 @@ defmodule Tymeslot.Meetings.CalendarWriteTiming do
   end
 
   # Only the end is known where the calendar had the meeting's own time. A
-  # reschedule keeps the meeting's length, so an event that ends then and is as
-  # long as the meeting has not been touched.
+  # reschedule keeps the meeting's length, and a change of length forgets that
+  # end, so an event that ends then and is as long as the meeting has not been
+  # touched.
   defp where_last_known?(
          %{accepted_calendar_start_time: %DateTime{} = accepted},
          {%Date{} = day, _last}

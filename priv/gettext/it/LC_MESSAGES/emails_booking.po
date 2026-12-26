@@ -437,6 +437,7 @@ msgid "View receipt: %{url}"
 msgstr "Visualizza ricevuta: %{url}"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
+#: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "WILL YOU BE THERE AT THE NEW TIME?"
 msgstr "PARTECIPERAI AL NUOVO ORARIO?"
@@ -447,6 +448,7 @@ msgid "WILL YOU BE THERE?"
 msgstr "PARTECIPERAI?"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
+#: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Will you be there at the new time?"
 msgstr "Parteciperai al nuovo orario?"
@@ -507,6 +509,7 @@ msgid "You've been added as a guest"
 msgstr "Sei tra gli ospiti"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
+#: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Your earlier response applied to the previous time, so please let us know again."
 msgstr "La tua risposta precedente valeva per l'orario precedente, facci sapere di nuovo."
@@ -784,3 +787,8 @@ msgstr "È cambiato solo il link. Apri il file di calendario allegato per sostit
 #, elixir-autogen, elixir-format
 msgid "Your video link has changed."
 msgstr "Il tuo link video è cambiato."
+
+#: lib/tymeslot/emails/templates/meeting_end_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{guest} - the meeting with %{organizer} now ends at %{to} instead of %{from}. It still starts at the same time."
+msgstr "Ciao %{guest}, la riunione con %{organizer} ora termina alle %{to} invece che alle %{from}. Inizia sempre alla stessa ora."
