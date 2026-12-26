@@ -23,6 +23,7 @@ defmodule Tymeslot.Bookings.GoogleUnlistedEventTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Google.SyncCycle
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Test.FakeGoogleCalendar
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
@@ -111,6 +112,27 @@ defmodule Tymeslot.Bookings.GoogleUnlistedEventTest do
     meeting = Repo.reload!(ctx.meeting)
     assert {meeting.status, meeting.calendar_path} == {ctx.meeting.status, ctx.other_calendar}
     refute_enqueued(worker: EmailWorker)
+  end
+
+  # The search for it was refused, so its host was asked to decide.
+  test "a booking its host was told of stands, whatever a later check finds", ctx do
+    delete_unreported(ctx, ctx.meeting)
+    FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 400)
+    assert :ok = sync(ctx.integration, list_booking_calendar: true)
+    assert :ok = check()
+    assert CalendarEventMapping.missing_told?(Repo.reload!(ctx.meeting))
+
+    FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, nil)
+    Repo.delete_all(where(Oban.Job, worker: ^inspect(CheckGoogleBookingWorker)))
+    assert :ok = sync(ctx.integration, list_booking_calendar: true)
+    assert :ok = check()
+
+    assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
+
+    refute_enqueued(
+      worker: EmailWorker,
+      args: %{"action" => "send_cancellation_emails", "meeting_id" => ctx.meeting.id}
+    )
   end
 
   # Google lists its dates, under ids of their own, and not the event booked.

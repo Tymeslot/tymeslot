@@ -32,7 +32,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
   refuses outright, or still has not answered by then, leaves the booking
   standing for good: a missed cancellation leaves the host a booking to cancel by
   hand, a wrong one has already told the guest. The host is told when the event
-  is gone from the calendar it was in and only the search for it failed.
+  is gone from the calendar it was in and only the search for it failed, and asked
+  to cancel the booking if the meeting is off. From then on that is theirs to
+  decide: a later check still follows an event that turns up in another calendar,
+  but no longer cancels (`CalendarEventMapping.missing_told?/1`).
   """
 
   require Logger
@@ -164,7 +167,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
          {:error, :not_found} <-
            BookedEvent.elsewhere(integration, listed, event_id(meeting), asked),
          true <- reported? or WritableCalendars.any_named?(listed, own_calendar) do
-      if known?, do: :gone, else: never_seen(integration, meeting)
+      cond do
+        CalendarEventMapping.missing_told?(meeting) -> :stands
+        known? -> :gone
+        true -> never_seen(integration, meeting)
+      end
     else
       {:ok, {event, calendar_id}} ->
         follow(integration, meeting, {event, calendar_id, read_at}, known?)
