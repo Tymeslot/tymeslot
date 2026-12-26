@@ -214,8 +214,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
         LogCapture.attach(scope: :test)
         complete(unquote(by), ctx.series)
 
-        assert %{meta: %{reason: :already_refunded}} =
-                 LogCapture.await_log("series refused, payment refunded already")
+        assert %{meta: %{reason: :already_refunded, refund: :already_refunded}} =
+                 LogCapture.await_log("series refused")
 
         assert %{status: :refunded, paid_at: %DateTime{}} = Repo.reload!(ctx.payment)
         assert statuses() == [:expired, :expired, :expired]

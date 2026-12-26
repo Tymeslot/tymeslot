@@ -272,8 +272,8 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
       LogCapture.attach(scope: :test)
       assert :ok = CheckoutSessionCompleted.handle(event)
 
-      assert %{meta: %{reason: :already_refunded}} =
-               LogCapture.await_log("booking refused, payment refunded already")
+      assert %{meta: %{reason: :already_refunded, refund: :already_refunded}} =
+               LogCapture.await_log("booking refused")
 
       assert :ok = CheckoutSessionCompleted.handle(%{event | "id" => "reconcile:cs_REFUND_FIRST"})
 

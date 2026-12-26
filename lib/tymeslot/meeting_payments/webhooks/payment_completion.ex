@@ -154,9 +154,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
   what it has left, or nothing where it was refunded in full before this
   completion.
   """
-  @spec refund_outcome(BookingPaymentSchema.t()) :: String.t()
-  def refund_outcome(%{status: :refunded}), do: "payment refunded already"
-  def refund_outcome(_paid), do: "refund scheduled"
+  @spec refund_outcome(BookingPaymentSchema.t()) :: :already_refunded | :scheduled
+  def refund_outcome(%{status: :refunded}), do: :already_refunded
+  def refund_outcome(_paid), do: :scheduled
 
   @spec emit_payment_succeeded(BookingPaymentSchema.t(), MeetingSchema.t()) :: :ok
   def emit_payment_succeeded(paid, meeting),

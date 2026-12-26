@@ -183,7 +183,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedTest do
 
       LogCapture.attach(scope: :test)
       assert :ok = CheckoutSessionCompleted.handle(completed_event("evt_whole", payment))
-      LogCapture.await_log("seat not booked, payment refunded already")
+      assert %{meta: %{refund: :already_refunded}} = LogCapture.await_log("seat not booked")
 
       paid = Repo.reload!(payment)
       assert %{status: :refunded, participant_id: nil} = paid
