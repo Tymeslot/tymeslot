@@ -449,7 +449,7 @@ defmodule Tymeslot.Precommit.Affected do
       plan
       | scope: :selection,
         files: Enum.sort(Enum.uniq(plan.files ++ owed.failed)),
-        include_migrations?: owed.migrations?,
+        include_migrations?: plan.include_migrations? or owed.migrations?,
         reasons: plan.reasons ++ ["#{count} #{pluralise(count, "file")} that failed last time"]
     }
   end

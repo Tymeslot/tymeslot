@@ -249,11 +249,14 @@ defmodule Tymeslot.TestAffected.Selection do
     }
   end
 
+  # A migration test is left out of a default run, so a changed one is run only
+  # with its tag included.
   defp apply_classification({:test, path}, plan, index) do
     if MapSet.member?(index.test_files, path) do
       %{
         plan
         | files: MapSet.put(plan.files, path),
+          include_migrations?: plan.include_migrations? or migration_test?(path, index),
           reasons: ["#{path}: changed test file" | plan.reasons]
       }
     else
@@ -593,6 +596,11 @@ defmodule Tymeslot.TestAffected.Selection do
     domain_tags
     |> Enum.filter(&MapSet.member?(found, Atom.to_string(&1)))
     |> MapSet.new()
+  end
+
+  defp migration_test?(path, index) do
+    tags = index.sources |> Map.get(path, "") |> tags_in_source(MapSet.new([:migrations]))
+    MapSet.member?(tags, :migrations)
   end
 
   @doc "Formats a count as a percentage of the suite, for reporting."

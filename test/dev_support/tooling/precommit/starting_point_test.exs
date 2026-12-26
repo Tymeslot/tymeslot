@@ -44,8 +44,15 @@ defmodule Tymeslot.Precommit.StartingPointTest do
 
   defp index(repo) do
     files = Path.wildcard(Path.join(repo, "test/**/*_test.exs"))
-    test_files = MapSet.new(files, &Path.relative_to(&1, repo))
-    %{test_files: test_files, tags: %{}, domain_tags: MapSet.new(), sources: %{}, config: %{}}
+    sources = Map.new(files, &{Path.relative_to(&1, repo), File.read!(&1)})
+
+    %{
+      test_files: sources |> Map.keys() |> MapSet.new(),
+      tags: %{},
+      domain_tags: MapSet.new(),
+      sources: sources,
+      config: %{}
+    }
   end
 
   # What `mix precommit --affected` does, on the test's own repository.
@@ -226,6 +233,18 @@ defmodule Tymeslot.Precommit.StartingPointTest do
     gate(ctx.opts, %{"test" => [test_of("polls")]})
     {_record, narrowed} = narrow(ctx.opts)
     assert args(narrowed, @suite) == ["--include", "migrations", test_of("polls")]
+  end
+
+  test "a changed migration test is run as one, beside files that failed without it", ctx do
+    gate(ctx.opts, %{"test" => [test_of("billing")]})
+    GitRepo.write!(ctx.repo, %{test_of("polls") => "  @moduletag :migrations\n"})
+
+    assert args(gate(ctx.opts), @suite) ==
+             ["--include", "migrations", test_of("billing"), test_of("polls")]
+
+    # That run counts for it.
+    {_record, narrowed} = narrow(ctx.opts)
+    refute args(narrowed, @suite)
   end
 
   test "a run further away than the base is not measured from", ctx do
