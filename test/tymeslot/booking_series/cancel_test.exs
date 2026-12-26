@@ -60,6 +60,22 @@ defmodule Tymeslot.BookingSeries.CancelTest do
   # The meetings still holding a reminder job.
   defp reminded_ids, do: Enum.uniq(job_meeting_ids(email_jobs("send_reminder_emails")))
 
+  # Moved to a new time by its booker, so waiting for the host to approve it
+  # while the rest of the series is confirmed.
+  defp held_after_reschedule!(meeting) do
+    now = DateTime.utc_now(:second)
+
+    meeting
+    |> Changeset.change(
+      status: :awaiting_approval,
+      first_announced_at: now,
+      approval_requested_at: now,
+      approval_resolved_at: nil,
+      approval_deadline_at: DateTime.add(now, 12, :hour)
+    )
+    |> Repo.update!()
+  end
+
   defp statuses_of(seats),
     do: Enum.map(seats, &Repo.get!(MeetingSchema, &1.meeting_id).status)
 
@@ -219,6 +235,37 @@ defmodule Tymeslot.BookingSeries.CancelTest do
       refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
       assert statuses() == [:confirmed, :confirmed, :confirmed, :confirmed]
       assert reload_series(series).cancelled_at == nil
+    end
+
+    test "counts a session held for approval on its own as a withdrawn request too", %{
+      host: host,
+      series: series
+    } do
+      held_after_reschedule!(hd(meetings()))
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :request_withdrawn]])
+
+      assert {:ok, %{cancelled: [_s1, _s2, _s3, _s4]}} =
+               BookingSeries.cancel_remaining(series, caller: :organizer, acting_user: host.user)
+
+      assert_received {[:tymeslot, :booking, :request_withdrawn], ^ref, %{count: 1},
+                       %{by: :organizer}}
+
+      refute_received {[:tymeslot, :booking, :request_withdrawn], ^ref, _measurements, _metadata}
+    end
+
+    test "counts no request withdrawn when the cancellation rolls back", %{
+      host: host,
+      series: series
+    } do
+      held_after_reschedule!(hd(meetings()))
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :request_withdrawn]])
+      JobRefusal.refuse_inserts(JobRefusal.worker(SeriesAutomationWorker), :queue_not_available)
+
+      assert {:error, :queue_not_available} =
+               BookingSeries.cancel_remaining(series, caller: :organizer, acting_user: host.user)
+
+      refute_received {[:tymeslot, :booking, :request_withdrawn], ^ref, _measurements, _metadata}
+      assert statuses() == [:awaiting_approval, :confirmed, :confirmed, :confirmed]
     end
 
     # The calendar and video jobs are queued by each session's own

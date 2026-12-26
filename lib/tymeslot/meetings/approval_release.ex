@@ -26,6 +26,7 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   alias Tymeslot.Meetings.ApprovalJobs
   alias Tymeslot.Meetings.ApprovalRefunds
   alias Tymeslot.Meetings.CommittedStep
+  alias Tymeslot.Meetings.MeetingDeliveryQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.MeetingTransitionQueries
@@ -130,6 +131,11 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   without a `settle` and for a series request, which is withdrawn and
   refunded whole. Raising or `Repo.rollback/1` undoes the withdrawal, the
   latter's reason being returned.
+
+  Inside a caller's transaction (`Tymeslot.BookingSeries.Cancel`) nothing has
+  committed yet: offering the slot again (`Availability.changed/1`) and
+  counting the withdrawal (`Telemetry.request_withdrawn/1`) are then the
+  caller's, once it has.
   """
   @spec withdraw_settling(Meeting.t(), settle() | nil, keyword()) ::
           {:ok, Meeting.t(), term()} | {:error, Approval.error() | term()}
@@ -150,7 +156,9 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
     settle = settle || fn _released, _refund -> nil end
 
     with {:ok, _released, _settled} = result <- release_settling(meeting, changes, settle) do
-      Telemetry.request_withdrawn(withdrawn_by)
+      if not MeetingDeliveryQueries.in_transaction?(),
+        do: Telemetry.request_withdrawn(withdrawn_by)
+
       result
     end
   end
@@ -191,7 +199,8 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
           status: released.status
         )
 
-        Availability.changed(released.organizer_user_id)
+        if not MeetingDeliveryQueries.in_transaction?(),
+          do: Availability.changed(released.organizer_user_id)
 
         CommittedStep.run(released, "report release refund", fn ->
           ApprovalRefunds.report(refund)
