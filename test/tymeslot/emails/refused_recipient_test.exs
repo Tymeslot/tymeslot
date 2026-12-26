@@ -26,6 +26,7 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Security.RateLimit
   alias Tymeslot.Test.FakeSmtpRelay
   alias Tymeslot.Workers.EmailWorker
 
@@ -261,11 +262,30 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
     end
 
     test "open the breaker when other jobs meet the outage too", context do
-      jobs = for _job <- 1..3, do: guest_job("send_guest_invitations", @refused_guests)
+      jobs =
+        for n <- 1..3,
+            do:
+              guest_job("send_guest_invitations", ["refused.#{n}.a@x.org", "refused.#{n}.b@x.org"])
 
       for job <- jobs, do: assert({:snooze, _seconds} = run(job, 1))
 
       assert CircuitBreaker.status(context.breaker).status == :open
+    end
+
+    # The booker's failing copy has the job retry within the breaker's window,
+    # guests included.
+    test "never open the breaker beside a booker refused like an outage", context do
+      job = guest_job("send_confirmation_emails", @refused_guests)
+
+      MeetingSchema
+      |> Repo.get!(job.args["meeting_id"])
+      |> Changeset.change(attendee_email: "refused.booker@example.com")
+      |> Repo.update!()
+
+      for attempt <- 1..4, do: run(Repo.reload!(job), attempt)
+
+      assert %{status: :closed, failure_count: 2} = CircuitBreaker.status(context.breaker)
+      assert :ok = run(context.other_job, 1)
     end
 
     test "open the breaker by themselves when the provider cannot be reached", context do
@@ -308,8 +328,8 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
   end
 
   # Runs the job as Oban would, each run after the wait the last one asked
-  # for. The wait must outlast the breaker's window, which the reset stands
-  # for, and a run may count one failure in it.
+  # for. The wait must outlast the breaker's window, and a run may count one
+  # failure in it.
   defp run_until_done(job, breaker) do
     window_seconds = div(CircuitBreaker.status(breaker).config.time_window, 1_000)
 
@@ -317,13 +337,20 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
       {:snooze, seconds} ->
         assert %{status: :closed, failure_count: 1} = CircuitBreaker.status(breaker)
         assert seconds > window_seconds
-        CircuitBreaker.reset(breaker)
+        let_window_pass(breaker)
         run_until_done(job, breaker)
 
       outcome ->
         assert %{status: :closed, failure_count: 1} = CircuitBreaker.status(breaker)
         outcome
     end
+  end
+
+  # Neither the breaker nor the per-address count remembers a failure for longer
+  # than the breaker's window. One the failures opened stays open.
+  defp let_window_pass(breaker) do
+    if CircuitBreaker.status(breaker).status == :closed, do: CircuitBreaker.reset(breaker)
+    RateLimit.clear_all()
   end
 
   defp single_guest_job("send_calendar_invitation" = action) do

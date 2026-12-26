@@ -92,7 +92,8 @@ defmodule Tymeslot.Emails.Delivery do
 
   `recipient: :guest` says that somebody else gave the address, which may well
   be dead, and one job can write to many of them. Of the guests' copies one run
-  of a job sends, only the first such answer counts.
+  of a job sends, only the first such answer can count, and it too counts once
+  per address within the window.
   """
   @spec deliver(Swoosh.Email.t(), keyword()) :: {:ok, any()} | {:error, any()}
   def deliver(email, opts \\ []) do
@@ -265,7 +266,7 @@ defmodule Tymeslot.Emails.Delivery do
   # What the breaker hears of a delivery, judged in the process that sends.
   defp classifier(email, breaker, opts) do
     case Keyword.get(opts, :recipient) do
-      :guest -> &classify_guest_outcome/1
+      :guest -> &classify_guest_outcome(&1, email, breaker)
       nil -> &classify_addressed_outcome(&1, email, breaker)
     end
   end
@@ -295,13 +296,16 @@ defmodule Tymeslot.Emails.Delivery do
     "email_recipient_in_doubt:#{inspect({breaker, addresses})}"
   end
 
-  defp classify_guest_outcome({:error, reason} = result) do
-    if DeliveryFailure.recipient_in_doubt?(reason) and Process.put(@doubt_counted, true),
-      do: :ignore,
-      else: classify_outcome(result)
+  # The run is marked even when the address was counted before: a job retried
+  # within the window would otherwise count its next dead guest each time.
+  defp classify_guest_outcome({:error, reason} = result, email, breaker) do
+    if DeliveryFailure.recipient_in_doubt?(reason) and
+         (Process.put(@doubt_counted, true) || counted_already?(email, breaker)),
+       do: :ignore,
+       else: classify_outcome(result)
   end
 
-  defp classify_guest_outcome(result), do: classify_outcome(result)
+  defp classify_guest_outcome(result, _email, _breaker), do: classify_outcome(result)
 
   # `BreakerOutcome`'s default classifier only recognises a narrow set of
   # transport/HTTP error shapes; Tymeslot supports several mail adapters

@@ -99,9 +99,8 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   wait, kept as it is, or `{:guest_emails_failed, count}`, which the worker
   retries slowly and few times. Some providers refuse a dead address with the
   answer an outage gets (`Tymeslot.Emails.DeliveryFailure.recipient_in_doubt?/1`),
-  and the first such answer of every run counts towards the circuit breaker
-  every other email shares: tried again within its window, one dead guest would
-  open it.
+  and such an answer can count towards the circuit breaker every other email
+  shares: tried again and again, dead guests would hold it close to opening.
   """
   @spec from_guest_results(String.t(), keyword(), [term()]) ::
           :ok | {:error, DeliveryWait.t() | {:guest_emails_failed, pos_integer()}}
@@ -119,8 +118,8 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   `outcome`, a job's to people somebody else gave the address of, with its
   retries slowed as those of `{:guest_emails_failed, count}` when any of the
   copies' `results` may mean a dead address
-  (`Tymeslot.Emails.DeliveryFailure.recipient_in_doubt?/1`): tried again
-  within seconds, such an address would open the circuit breaker by itself.
+  (`Tymeslot.Emails.DeliveryFailure.recipient_in_doubt?/1`): such an address
+  is not worth a job's many quick retries.
   Any other failure, and a wait, retries as `outcome` says.
   """
   @spec slow_retries_in_doubt(outcome, [term()]) :: outcome | {:error, term()}
