@@ -21,6 +21,7 @@ defmodule Tymeslot.Workers.VideoSync.Discards do
     room_gone: "Calendar event video room not found",
     integration_gone: "Video integration not found",
     no_room: "No provider video room to sync",
+    meeting_over: "Meeting over before its video room could be updated",
     unreachable: "No video integration can reach the provider room",
     scope_insufficient: "Video provider scope insufficient — reconnect required",
     credentials_refused: "Video provider refused the stored credentials: reconnect required"
@@ -32,6 +33,7 @@ defmodule Tymeslot.Workers.VideoSync.Discards do
           :room_gone
           | :integration_gone
           | :no_room
+          | :meeting_over
           | :unreachable
           | :scope_insufficient
           | :credentials_refused

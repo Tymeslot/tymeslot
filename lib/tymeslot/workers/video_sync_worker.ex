@@ -55,8 +55,9 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   (`Tymeslot.Workers.VideoSync.Persistence`).
 
   A room deleted by its provider id is in the same position, and so are the
-  update and delete of a grid event's room, which nothing queues again. They
-  wait in the same way.
+  update and delete of a grid event's room, which nothing queues again, and the
+  update of a booking's room during an outage. They wait in the same way, the
+  last more often as its meeting comes near.
   """
 
   use Oban.Worker,
@@ -223,7 +224,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
 
     case IntegrationResolver.resolve_for_meeting(released_resolvable(args)) do
       {:ok, integration_id} -> perform_action("release", target, integration_id, job)
-      {:error, reason} -> Persistence.wait_a_day(target, "release", reason, job)
+      {:error, reason} -> Persistence.wait(target, "release", reason, job)
     end
   end
 
@@ -441,7 +442,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   # would do its work afterwards, and is discarded when something does.
   defp handle_result({:error, reason}, action, target, job)
        when reason in [:insufficient_scope, :unauthorized] do
-    if Persistence.redone_elsewhere?(target, job) do
+    if Persistence.redone_elsewhere?(target, job, :refused) do
       Logger.error(
         "Video provider refused the integration, discarding job",
         target.log ++ [action: action, reason: reason]
@@ -449,7 +450,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
 
       Discards.discard(@refusal_discards[reason])
     else
-      Persistence.wait_a_day(target, action, reason, job)
+      Persistence.wait(target, action, reason, job)
     end
   end
 
