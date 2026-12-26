@@ -160,6 +160,22 @@ defmodule Tymeslot.Emails.CustomSenderDeliveryTest do
     assert CircuitBreaker.status(Breakers.name(context.sender)).failure_count == 1
   end
 
+  # The recipient is the same each time, as when one booking is retried.
+  test "a server that cannot be reached counts against the account every time", context do
+    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
+    {:ok, port} = :inet.port(socket)
+    :ok = :gen_tcp.close(socket)
+    with_config(:tymeslot, user_delivery_test_port: port)
+
+    for _attempt <- 1..3 do
+      assert {:error, :provider_unavailable} =
+               Delivery.deliver(email(context.sender), sender: context.sender)
+    end
+
+    assert CircuitBreaker.status(Breakers.name(context.sender)).status == :open
+    assert {:ok, %{last_error: "provider_unavailable"}} = EmailSending.get_settings(context.owner)
+  end
+
   test "custom transport exceptions cannot escape through results or task logs", context do
     with_config(:tymeslot, custom_sender_destination_module: RaisingDestination)
 

@@ -36,6 +36,7 @@ defmodule Tymeslot.Mailer.SMTPResult do
           | :tls_required
           | :session_timeout
           | :ambiguous_timeout
+          | :provider_unavailable
           | :delivery_failed
 
   @doc """
@@ -83,6 +84,11 @@ defmodule Tymeslot.Mailer.SMTPResult do
   relay refused over its mailbox without that being final
   (`recipient_refused?/1`) is `:recipient_refused`: tried again, and no sign of
   trouble with the relay or the account.
+
+  `:provider_unavailable` is a relay that could not be reached, opened no
+  session or was lost in the middle of one. It answered nothing about any
+  recipient, unlike the refusals left over for `:delivery_failed`, which may be
+  about one (`Tymeslot.Emails.DeliveryFailure.recipient_in_doubt?/1`).
   """
   @spec classify(term()) :: failure()
   def classify({:retries_exceeded, {:missing_requirement, _host, :auth}}),
@@ -101,6 +107,12 @@ defmodule Tymeslot.Mailer.SMTPResult do
     do: :ambiguous_timeout
 
   def classify(:timeout), do: :ambiguous_timeout
+
+  def classify({failure, _details}) when failure in [:retries_exceeded, :no_more_hosts],
+    do: :provider_unavailable
+
+  def classify({:send, {:network_failure, _host, _details}}), do: :provider_unavailable
+  def classify(:invalid_smtp_response), do: :provider_unavailable
 
   def classify(reason) do
     cond do

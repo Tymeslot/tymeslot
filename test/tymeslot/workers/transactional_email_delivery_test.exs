@@ -324,6 +324,41 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
     end
   end
 
+  # Oban's default backoff has these workers' five attempts spent in ninety
+  # seconds, and one address alone never opens the breaker.
+  describe "an answer that may mean a dead address or an outage" do
+    setup do
+      setup_config(:tymeslot, :test_delivery_error, {500, %{"message" => "failed to queue"}})
+    end
+
+    test "is tried again a few times over about an hour, then given up" do
+      waits =
+        0..99
+        |> Stream.map(&deliver_in_doubt(%{"doubt_waits" => &1, "snoozed" => &1}))
+        |> Enum.take_while(&match?({:snooze, _seconds}, &1))
+
+      assert length(waits) in 4..8
+      assert Enum.sum_by(waits, &elem(&1, 1)) in 3_000..4_500
+
+      assert {:discard, reason} = deliver_in_doubt(%{"doubt_waits" => length(waits)})
+      assert TransactionalEmailDelivery.given_up?(reason)
+    end
+
+    test "uses up none of the patience meant for the provider" do
+      waited = job(%{"doubt_waits" => 5, "snoozed" => 5})
+
+      assert {:snooze, 60} =
+               TransactionalEmailDelivery.handle_failure(:rate_limited, "", waited)
+    end
+
+    test "costs an attempt when the wait cannot be recorded, as it could not be bounded" do
+      deleted = %{job() | id: 9_000_000_000}
+
+      assert {:error, "failed: {500, " <> _body} =
+               TransactionalEmailDelivery.deliver(valid_email(), deleted, "failed")
+    end
+  end
+
   describe "handle_failure/4 for guests left over" do
     test "comes back a few times, well apart, then gives them up" do
       window = div(CircuitBreakerSupervisor.email_breaker_config().time_window, 1_000)
@@ -353,6 +388,9 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
                TransactionalEmailDelivery.handle_failure({:guest_emails_failed, 1}, "", deleted)
     end
   end
+
+  defp deliver_in_doubt(meta),
+    do: TransactionalEmailDelivery.deliver(valid_email(), stored_job(meta), "failed")
 
   defp wait_for_guests(meta) do
     TransactionalEmailDelivery.handle_failure({:guest_emails_failed, 1}, "", stored_job(meta))

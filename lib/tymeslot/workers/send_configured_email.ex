@@ -95,6 +95,12 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
           if final_attempt?(job), do: alert_exhausted(job, template_key, template_fun, reason)
           error
 
+        {:discard, reason} = discard ->
+          if TransactionalEmailDelivery.given_up?(reason),
+            do: alert_exhausted(job, template_key, template_fun, reason)
+
+          discard
+
         result ->
           result
       end

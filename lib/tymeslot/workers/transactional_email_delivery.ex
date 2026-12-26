@@ -30,12 +30,18 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   that they use up none of the patience meant for a provider that is down or
   refusing, nor the other way round.
 
+  Some providers refuse a dead address no differently than they answer in an
+  outage (`Tymeslot.Emails.DeliveryFailure.recipient_in_doubt?/1`), and one
+  address alone never opens the mail breaker with such an answer. A job that
+  met one therefore waits it out itself, for about as long as it would an open
+  breaker, in few tries because the address may well be dead, and then gives the
+  email up. Those waits are counted apart too.
+
   Guests are the one kind of recipient a job may have left over once everybody
-  else is written to, and some providers refuse a dead address no differently
-  than in an outage. A job with only guests to reach comes back a few times, after
-  waits well over the mail breaker's one-minute window, so that such addresses,
-  which count towards the breaker once a run, cannot open it and hold up
-  everybody's email, and then gives them up. Those waits are counted apart too.
+  else is written to, and somebody else gave their addresses. A job with only
+  guests to reach comes back a few times, after waits well over the mail
+  breaker's one-minute window, so that dead addresses among them cannot open it
+  and hold up everybody's email, and then gives them up. Those waits are counted apart too.
 
   A permanently rejected recipient is discarded for the matching reason: no
   number of retries can reach a dead address, and exhausting the attempts
@@ -50,6 +56,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   require Logger
 
   alias Tymeslot.Emails.Delivery
+  alias Tymeslot.Emails.DeliveryFailure
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -92,6 +99,13 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   @guest_retries_key "guest_retries"
   @guests_given_up_reason "Some guests could not be emailed"
 
+  # Seconds before each further try at an email whose failure may be about its
+  # address or about the provider: an hour in all. The first is short, for a
+  # momentary error in an email somebody is waiting for.
+  @doubt_wait_seconds [10, 120, 480, 900, 2_100]
+  @doubt_waits_key "doubt_waits"
+  @doubt_given_up_reason "Email still refused after the maximum wait"
+
   @recipient_rejected_reason "Recipient permanently undeliverable"
   @ambiguous_retry "ambiguous_timeout"
 
@@ -111,6 +125,13 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   """
   @spec recipient_rejected?(term()) :: boolean()
   def recipient_rejected?(reason), do: reason == @recipient_rejected_reason
+
+  @doc """
+  Returns true for the discard `wait_out_doubt/3` ends in. It raises no alert of
+  its own, so it is an outcome to record.
+  """
+  @spec given_up?(term()) :: boolean()
+  def given_up?(reason), do: reason == @doubt_given_up_reason
 
   @doc """
   Delivers `email` for `job`, logging `failure_message` with `metadata` when
@@ -173,13 +194,14 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   for it: snooze past a provider-side "come back later" signal, until the
   operator has fixed a refused OAuth app or until the owner has a free sending
   slot, or before trying the guests who are left again, discard a permanently
-  rejected recipient, or fall back to an ordinary retry. `failure_message` is
-  only used for that last, generic case, where it also heads the masked reason
+  rejected recipient, wait out a failure that may be the recipient's or the
+  provider's (`wait_out_doubt/3`), or fall back to an ordinary retry.
+  `failure_message` is only used for those last two cases, where it also heads the masked reason
   stored with the job (`LogFormat.job_error/2`); `metadata` is logged.
 
   `job` bounds the snooze loops by how often it has run
-  (`SnoozePolicy.executions/1`), waits for the operator, for a slot and for
-  guests excepted: those have bounds of their own, and are recorded on the job.
+  (`provider_executions/1`), waits for the operator, for a slot, for guests and
+  in doubt excepted: those have bounds of their own, and are recorded on the job.
   """
   @spec handle_failure(term(), String.t(), Oban.Job.t(), keyword()) :: failure()
   def handle_failure(reason, failure_message, job, metadata \\ [])
@@ -324,9 +346,38 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
     {:discard, @recipient_rejected_reason}
   end
 
-  def handle_failure(reason, failure_message, _job, metadata) do
+  def handle_failure(reason, failure_message, job, metadata) do
     Logger.error(failure_message, Keyword.put(metadata, :reason, LogFormat.reason(reason)))
-    {:error, LogFormat.job_error(failure_message, reason)}
+    error = LogFormat.job_error(failure_message, reason)
+
+    if DeliveryFailure.recipient_in_doubt?(reason),
+      do: wait_out_doubt(error, job, metadata),
+      else: {:error, error}
+  end
+
+  @doc """
+  The outcome for a job whose email failed with `error` in a way that may be
+  about its recipient or about the provider: another try later, five times over
+  about an hour, then a discard. A wait that cannot be recorded is an ordinary
+  retry with `error`.
+  """
+  @spec wait_out_doubt(atom() | String.t(), Oban.Job.t(), keyword()) :: failure()
+  def wait_out_doubt(error, %Oban.Job{} = job, metadata \\ []) do
+    waited = waits(job, @doubt_waits_key)
+
+    case Enum.at(@doubt_wait_seconds, waited) do
+      nil ->
+        Logger.error("Email still refused after the last wait, giving it up", metadata)
+        {:discard, @doubt_given_up_reason}
+
+      seconds ->
+        Logger.warning(
+          "Email refused by its recipient or a failing provider, trying again later",
+          Keyword.put(metadata, :snooze_seconds, seconds)
+        )
+
+        recorded_wait(job, @doubt_waits_key, waited + 1, seconds, error)
+    end
   end
 
   # A wait that cannot be recorded would not count towards its bound, so the
@@ -355,10 +406,18 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
     end
   end
 
-  # A wait recorded by a run that then died never became a snooze, so it is not
-  # among the executions; the floor keeps this run counted.
-  defp provider_executions(job) do
-    max(1, SnoozePolicy.executions(job) - slot_waits(job) - waits(job, @guest_retries_key))
+  @doc """
+  How often `job` has run (`SnoozePolicy.executions/1`), leaving out the waits
+  bounded here on their own: the count to bound a wait for the provider by.
+  """
+  @spec provider_executions(Oban.Job.t()) :: pos_integer()
+  def provider_executions(%Oban.Job{} = job) do
+    waited =
+      Enum.sum_by([@slot_waits_key, @guest_retries_key, @doubt_waits_key], &waits(job, &1))
+
+    # A wait recorded by a run that then died never became a snooze, so it is
+    # not among the executions; the floor keeps this run counted.
+    max(1, SnoozePolicy.executions(job) - waited)
   end
 
   # `Delivery` attaches the masked recipients to the provider's reason, which

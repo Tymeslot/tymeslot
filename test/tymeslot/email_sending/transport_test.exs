@@ -85,7 +85,7 @@ defmodule Tymeslot.EmailSending.TransportTest do
     relay = FakeSmtpRelay.start(implicit_tls: certificates)
     use_relay(relay, certificates)
 
-    assert {:error, :delivery_failed} = Transport.deliver(email(), candidate())
+    assert {:error, :provider_unavailable} = Transport.deliver(email(), candidate())
     refute_received {:smtp_relay, {:auth, _mechanism}}
     refute_received {:smtp_relay, {:message, _body}}
   end

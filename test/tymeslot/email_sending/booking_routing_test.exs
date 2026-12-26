@@ -119,7 +119,7 @@ defmodule Tymeslot.EmailSending.BookingRoutingTest do
       rcpt_replies: %{meeting.attendee_email => "451 4.3.0 Temporary mailbox failure"}
     )
 
-    assert {:error, _reason} = run(job)
+    assert {:snooze, _seconds} = run(job)
     first = message()
     assert first =~ meeting.organizer_email
     assert_from(first, "bookings@owner.example.com")

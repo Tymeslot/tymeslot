@@ -52,6 +52,7 @@ defmodule Tymeslot.Emails.Delivery do
   @email_job {__MODULE__, :email_job}
   @ambiguous_seen {__MODULE__, :ambiguous_timeout_seen}
   @doubt_counted {__MODULE__, :recipient_in_doubt_counted}
+  @doubt_met {__MODULE__, :recipient_in_doubt_met}
 
   @doc """
   Delivers an email using the configured mailer, wrapped in a circuit breaker.
@@ -103,9 +104,19 @@ defmodule Tymeslot.Emails.Delivery do
          :ok <- check_email_job() do
       Logger.debug("Delivering email via Mailer", recipient_domains: recipient_domains(email))
 
-      deliver_selected(email, Keyword.get(opts, :sender), opts)
+      email
+      |> deliver_selected(Keyword.get(opts, :sender), opts)
+      |> note_doubt(opts[:recipient])
     end
   end
+
+  # A guest's copy is left out: a job retries those on a schedule of their own.
+  defp note_doubt({:error, reason} = result, nil) do
+    if DeliveryFailure.recipient_in_doubt?(reason), do: Process.put(@doubt_met, true)
+    result
+  end
+
+  defp note_doubt(result, _recipient), do: result
 
   defp deliver_selected(email, %Sender{kind: :custom_sender} = sender, opts) do
     with :ok <- check_sender_identity(email, sender) do
@@ -199,6 +210,18 @@ defmodule Tymeslot.Emails.Delivery do
   def within_job(%Oban.Job{id: job_id}, fun), do: marked({:job, job_id}, fun)
 
   @doc """
+  Whether a send of the current job run failed in a way that may be about its
+  recipient or about the provider (`DeliveryFailure.recipient_in_doubt?/1`),
+  guests' copies aside.
+
+  Asked inside `within_job/2`, by the worker deciding when to retry
+  (`Tymeslot.Workers.TransactionalEmailDelivery.wait_out_doubt/3`): the handlers
+  in between replace the provider's reason with a message of their own.
+  """
+  @spec recipient_in_doubt?() :: boolean()
+  def recipient_in_doubt?, do: Process.get(@doubt_met, false)
+
+  @doc """
   Runs `fun` with sends allowed outside an email job. For dev tooling that
   sends a sample email on request, and for tests that exercise a send
   directly; application code schedules its email instead.
@@ -208,14 +231,19 @@ defmodule Tymeslot.Emails.Delivery do
 
   defp marked(mark, fun) do
     previous = Process.put(@email_job, mark)
-    Process.delete(@doubt_counted)
+    forget_doubts()
 
     try do
       fun.()
     after
-      Process.delete(@doubt_counted)
+      forget_doubts()
       if previous, do: Process.put(@email_job, previous), else: Process.delete(@email_job)
     end
+  end
+
+  defp forget_doubts do
+    Process.delete(@doubt_counted)
+    Process.delete(@doubt_met)
   end
 
   defp check_email_job do

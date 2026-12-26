@@ -208,15 +208,18 @@ defmodule Tymeslot.Workers.EmailWorker do
     case Bounded.run(
            fn ->
              Delivery.within_job(job, fn ->
-               TransactionalEmailDelivery.retrying_ambiguous_timeout_once(job, fn ->
-                 EmailHandlers.execute_email_action(action, args, job)
-               end)
+               result =
+                 TransactionalEmailDelivery.retrying_ambiguous_timeout_once(job, fn ->
+                   EmailHandlers.execute_email_action(action, args, job)
+                 end)
+
+               {result, Delivery.recipient_in_doubt?()}
              end)
            end,
            timeout_ms
          ) do
-      {:ok, result} ->
-        handle_result(result, job)
+      {:ok, {result, in_doubt?}} ->
+        result |> handle_result(job) |> wait_out_doubt(in_doubt?, job)
 
       {:exit, reason} ->
         Logger.error("Email job crashed",
@@ -231,6 +234,18 @@ defmodule Tymeslot.Workers.EmailWorker do
         handle_timeout(action, timeout_ms, job)
     end
   end
+
+  # An ordinary retry is over within minutes, sooner than many an outage. Admin
+  # alerts keep their own schedule, which outlasts this wait.
+  defp wait_out_doubt({:error, reason}, true, %{args: %{"action" => action} = args} = job)
+       when action not in @admin_alert_actions do
+    TransactionalEmailDelivery.wait_out_doubt(reason, job,
+      action: action,
+      meeting_id: args["meeting_id"]
+    )
+  end
+
+  defp wait_out_doubt(outcome, _in_doubt?, _job), do: outcome
 
   # An admin alert, or the daily digest of them, is the one email where a
   # duplicate costs nothing and a loss costs the operator the incident. An

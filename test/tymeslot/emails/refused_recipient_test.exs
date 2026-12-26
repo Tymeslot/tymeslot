@@ -29,6 +29,7 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
   alias Tymeslot.Security.RateLimit
   alias Tymeslot.Test.FakeSmtpRelay
   alias Tymeslot.Workers.EmailWorker
+  alias Tymeslot.Workers.EmailWorker.AdminAlertScheduler
 
   @refused "refused@example.com"
   @refused_addresses [@refused | for(n <- 1..3, do: "refused.#{n}@example.com")]
@@ -119,7 +120,7 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
         }
       })
 
-      for job <- refused_jobs(), do: assert({:error, _reason} = run(job, 1))
+      for job <- refused_jobs(), do: assert({:snooze, _seconds} = run(job, 1))
 
       assert {:snooze, _seconds} = run(context.other_job, 1)
       refute_received {:accepted, _address}
@@ -160,7 +161,7 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
     test "a relay answering #{reply} still opens the breaker", context do
       use_relay(unquote(reply))
 
-      for job <- refused_jobs(), do: assert({:error, _reason} = run(job, 1))
+      for job <- refused_jobs(), do: assert({:snooze, _seconds} = run(job, 1))
 
       assert CircuitBreaker.status(context.breaker).status == :open
       assert {:snooze, _seconds} = run(context.other_job, 1)
@@ -178,7 +179,7 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
       user = Repo.get!(UserSchema, context.job.args["user_id"])
       jobs = [context.job, job_to(user), job_to(user), job_to(user)]
 
-      for job <- jobs, do: assert({:error, _reason} = run(job, 1))
+      for job <- jobs, do: assert({:snooze, _seconds} = run(job, 1))
 
       assert %{status: :closed, failure_count: 1} = CircuitBreaker.status(context.breaker)
       assert :ok = run(context.other_job, 1)
@@ -186,10 +187,17 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
     end
 
     test "opens the breaker with two others, as an outage would", context do
-      for job <- refused_jobs(), do: assert({:error, _reason} = run(job, 1))
+      for job <- refused_jobs(), do: assert({:snooze, _seconds} = run(job, 1))
 
       assert CircuitBreaker.status(context.breaker).status == :open
       assert {:snooze, _seconds} = run(context.other_job, 1)
+    end
+
+    # Their own schedule lasts most of a day, and the wait would cut it short.
+    test "leaves an admin alert to its own retry schedule", _context do
+      args = AdminAlertScheduler.build_args(@refused, "payments", :error, "It broke", %{})
+
+      assert {:error, _reason} = run(insert_job(args), 1)
     end
 
     test "opens the breaker by itself when the provider cannot be reached", context do
@@ -198,6 +206,46 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
       for attempt <- 1..3, do: assert({:error, _reason} = run(context.job, attempt))
 
       assert CircuitBreaker.status(context.breaker).status == :open
+    end
+  end
+
+  # One booking's emails go to two addresses, too few to open the breaker, so
+  # their own job has to outlast the outage.
+  describe "one booking's confirmation while the provider answers every email with an error" do
+    setup do
+      setup_config(:tymeslot, Tymeslot.Mailer, @adapters[:ahasend])
+      setup_config(:tymeslot, :refused_recipient_reply, @outage)
+
+      meeting =
+        insert(:meeting,
+          status: :confirmed,
+          start_time: DateTime.add(DateTime.utc_now(:second), 1, :day),
+          end_time: DateTime.add(DateTime.utc_now(:second), 25, :hour),
+          organizer_email: "refused.host@example.com",
+          attendee_email: "refused.booker@example.com",
+          organizer_email_sent: false,
+          attendee_email_sent: false
+        )
+
+      job = insert_job(%{"action" => "send_confirmation_emails", "meeting_id" => meeting.id})
+      %{meeting: meeting, confirmation: job}
+    end
+
+    test "goes out once an outage of ten minutes is over", context do
+      assert {:ok, elapsed} = run_through_outage(context.confirmation, 600)
+      assert elapsed in 600..1_800
+
+      assert %{organizer_email_sent: true, attendee_email_sent: true} =
+               Repo.reload!(context.meeting)
+
+      assert CircuitBreaker.status(context.breaker).status == :closed
+    end
+
+    test "is given up after about an hour, having asked the provider only a few times",
+         context do
+      assert {{:discard, _reason}, elapsed} = run_through_outage(context.confirmation, :infinity)
+      assert elapsed in 3_000..4_500
+      assert Repo.reload!(context.confirmation).meta["doubt_waits"] in 4..8
     end
   end
 
@@ -324,6 +372,31 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
 
         assert {:error, _reason} = run(single_guest_job(unquote(action)), 1)
       end
+    end
+  end
+
+  # Runs the job as Oban would from the start of an outage of `outage` seconds:
+  # again after the wait it asked for, or its own backoff, until it is done.
+  # Answers its result and how long that took.
+  defp run_through_outage(job, outage, attempt \\ 1, elapsed \\ 0) do
+    if elapsed >= outage and outage != :infinity,
+      do: setup_config(:tymeslot, :refused_recipient_reply, {200, %{"id" => "message"}})
+
+    case run(Repo.reload!(job), attempt) do
+      {:snooze, seconds} ->
+        breaker = CircuitBreakerSupervisor.email_breaker_name()
+
+        if seconds * 1_000 > CircuitBreaker.status(breaker).config.time_window,
+          do: let_window_pass(breaker)
+
+        run_through_outage(job, outage, attempt, elapsed + seconds)
+
+      {:error, _reason} when attempt < job.max_attempts ->
+        wait = EmailWorker.backoff(%{job | attempt: attempt})
+        run_through_outage(job, outage, attempt + 1, elapsed + wait)
+
+      outcome ->
+        {outcome, elapsed}
     end
   end
 
