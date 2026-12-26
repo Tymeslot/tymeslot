@@ -331,40 +331,53 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
 
     test "an edit of every occurrence invites the guests still held", context do
       %{user: user} = context
-      with_scoped_config(:tymeslot, :calendar_module, Operations)
+      [first, _second] = caldav_series(user, ["ada@example.com", "ben@example.com"])
+      hold_guests(user, first, "series", ["ada@example.com"])
 
-      caldav =
-        insert(:calendar_integration,
-          user: user,
-          provider: "caldav",
-          base_url: "https://caldav.example.com",
-          calendar_paths: ["/cal/"]
-        )
+      assert {:ok, _updated} = rename_series(user, first)
 
-      event =
-        synced_event(caldav, ["ada@example.com", "ben@example.com"], %{
-          provider: "caldav",
-          provider_calendar_id: "/cal/",
-          uid: "series_20261102T090000",
-          provider_event_id: "/cal/series.ics",
-          timezone: "Europe/Berlin",
-          recurrence_rule: "FREQ=WEEKLY;COUNT=3",
-          provider_metadata: %{"uid" => "series"},
-          etag: "\"etag-1\"",
-          raw_ical: @caldav_series
-        })
-
-      hold_guests(user, event, "series", ["ada@example.com"])
-
-      expect(Tymeslot.HTTPClientMock, :put, fn _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 201, body: "", headers: %{}}}
-      end)
-
-      assert {:ok, _updated} = rename_series(user, event)
-
-      assert [email] = assert_told_as_it_went(event)
+      assert [email] = assert_told_as_it_went(first)
       assert email.to == [{"", "ben@example.com"}]
       assert calendar_attachment(email).data =~ "STATUS:CONFIRMED"
+    end
+
+    for {date, index} <- [first: 0, later: 1] do
+      test "an edit made from its #{date} date invites them to the series as edited", context do
+        %{user: user} = context
+        series = caldav_series(user, ["ada@example.com", "ben@example.com"])
+        hold_guests(user, hd(series), "series", ["ada@example.com"])
+        event = Enum.at(series, unquote(index))
+
+        changes = %{
+          summary: "Moved for all",
+          start_at: DateTime.add(event.start_at, 4, :hour),
+          end_at: DateTime.add(event.end_at, 5, :hour)
+        }
+
+        assert {:ok, _updated} = edit_series(user, event, changes)
+
+        assert [email] = assert_told_as_it_went(event)
+        assert email.to == [{"", "ben@example.com"}]
+
+        invitation = calendar_attachment(email).data
+        assert invitation =~ ":Moved for all"
+        assert invitation =~ "DTSTART:20261102T120000Z"
+        assert invitation =~ "DTEND:20261102T140000Z"
+      end
+
+      # The caller tells whom the edit itself added or removed.
+      test "an edit of the guests from its #{date} date invites only those held", context do
+        %{user: user} = context
+        series = caldav_series(user, ["ada@example.com", "ben@example.com", "cleo@example.com"])
+        hold_guests(user, hd(series), "series", ["ada@example.com"])
+        guests = Enum.map(~w(ada@example.com cleo@example.com dan@example.com), &%{"email" => &1})
+
+        event = Enum.at(series, unquote(index))
+        assert {:ok, _updated} = edit_series(user, event, %{attendees: guests})
+
+        assert [email] = assert_told_as_it_went(event)
+        assert email.to == [{"", "cleo@example.com"}]
+      end
     end
 
     test "a move of the series sends the update held for one", context do
@@ -386,6 +399,42 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
     end
   end
 
+  # The first two dates of `@caldav_series`, on a server that takes one write.
+  defp caldav_series(user, guests) do
+    with_scoped_config(:tymeslot, :calendar_module, Operations)
+
+    caldav =
+      insert(:calendar_integration,
+        user: user,
+        provider: "caldav",
+        base_url: "https://caldav.example.com",
+        calendar_paths: ["/cal/"]
+      )
+
+    expect(Tymeslot.HTTPClientMock, :put, fn _url, _body, _headers, _opts ->
+      {:ok, %Req.Response{status: 201, body: "", headers: %{}}}
+    end)
+
+    for {stamp, start_at} <- [
+          {"20261102T090000", ~U[2026-11-02 08:00:00.000000Z]},
+          {"20261109T090000", ~U[2026-11-09 08:00:00.000000Z]}
+        ] do
+      synced_event(caldav, guests, %{
+        provider: "caldav",
+        provider_calendar_id: "/cal/",
+        uid: "series_#{stamp}",
+        provider_event_id: "/cal/series.ics",
+        start_at: start_at,
+        end_at: DateTime.add(start_at, 1, :hour),
+        timezone: "Europe/Berlin",
+        recurrence_rule: "FREQ=WEEKLY;COUNT=3",
+        provider_metadata: %{"uid" => "series"},
+        etag: "\"etag-1\"",
+        raw_ical: @caldav_series
+      })
+    end
+  end
+
   defp stub_series do
     with_scoped_config(:tymeslot, :calendar_module, Operations)
     with_scoped_config(:tymeslot, :google_calendar_api_module, GoogleAPI)
@@ -403,9 +452,10 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
     end)
   end
 
-  defp rename_series(user, event) do
-    Changes.update_event(user.id, event, %{summary: "Renamed for all"}, recurrence_scope: :all)
-  end
+  defp rename_series(user, event), do: edit_series(user, event, %{summary: "Renamed for all"})
+
+  defp edit_series(user, event, changes),
+    do: Changes.update_event(user.id, event, changes, recurrence_scope: :all)
 
   defp move_series(user, event, integration) do
     written = %{uid: "moved@google.com", id: "series2", calendar_id: "work", source: :removed}

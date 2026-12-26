@@ -281,7 +281,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   move a series, and given its new length where the edit changed it. Left as it
   is when either has no timing.
   """
-  @spec moved(entry(), map(), map()) :: entry()
+  @spec moved(entry, map(), map()) :: entry
+        when entry: %{
+               required(:start) => Date.t() | DateTime.t(),
+               required(:end) => Date.t() | DateTime.t(),
+               optional(atom()) => term()
+             }
   def moved(entry, original, updated) do
     with {:ok, moved_by} <- moved_by(original, updated),
          {:ok, duration} <- duration(updated) do
@@ -297,6 +302,29 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
       _untimed -> entry
     end
   end
+
+  @doc """
+  `row`, a cached occurrence of the series `original` belongs to, as an edit of
+  every occurrence leaves it: `changes` is what it gave `original`, whose timing
+  moves `row` as far as it moved `original` (`moved/3`).
+  """
+  @spec edited(map(), map(), map()) :: map()
+  def edited(%{id: id} = row, %{id: id}, changes), do: Map.merge(row, changes)
+
+  def edited(row, original, changes) do
+    row
+    |> Map.merge(Map.drop(changes, [:start_at, :end_at, :start_date, :end_date]))
+    |> Map.merge(moved_timing(timing(row), original, Map.merge(original, changes)))
+  end
+
+  defp moved_timing(%{start: _start} = timing, original, updated) do
+    case moved(timing, original, updated) do
+      %{start: %Date{} = from, end: to} -> %{start_date: from, end_date: to}
+      %{start: from, end: to} -> %{start_at: from, end_at: to}
+    end
+  end
+
+  defp moved_timing(_untimed, _original, _updated), do: %{}
 
   @doc """
   `event`'s timing as an entry gives it: its dates (end exclusive) when all

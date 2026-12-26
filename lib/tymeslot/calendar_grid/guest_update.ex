@@ -18,7 +18,7 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
   `cancel/3` drops it, so the guests are told nothing after all.
   `send_held/1` and `send_held_in_series/1` send it early, for a write about
   to delete the cached rows it would be written from, and
-  `send_held_membership/2` does the same for the emails to the guests a change
+  `send_held_membership/3` does the same for the emails to the guests a change
   added or removed.
   """
 
@@ -158,17 +158,20 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
   Sends at once the invitations and cancellations held for `event`, or for the
   series it belongs to, until a change saved to sync later reached the calendar.
   A move to another calendar and a write to the whole series call it before they
-  delete the cached rows, without which nobody would be told. It never fails
-  either: a failure is logged.
+  delete the cached rows, without which nobody would be told. An edit of every
+  occurrence passes its `changes`, so that an invitation states the series as the
+  calendar now holds it. It never fails either: a failure is logged.
   """
-  @spec send_held_membership(map(), pos_integer()) :: :ok
-  def send_held_membership(%{calendar_integration_id: integration_id} = event, user_id) do
-    with {:error, reason} <- AttendeeNotifications.send_held_membership(event, user_id),
+  @spec send_held_membership(map(), pos_integer(), map()) :: :ok
+  def send_held_membership(event, user_id, changes \\ %{}) do
+    %{calendar_integration_id: integration_id} = event
+
+    with {:error, reason} <- AttendeeNotifications.send_held_membership(event, user_id, changes),
          do: log_not_sent(integration_id, LogFormat.reason(reason))
 
     :ok
   rescue
-    error -> log_not_sent(integration_id, inspect(error.__struct__))
+    error -> log_not_sent(event.calendar_integration_id, inspect(error.__struct__))
   end
 
   @doc """

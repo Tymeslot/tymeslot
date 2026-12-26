@@ -22,7 +22,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
   An event gone by then, deleted or dropped by the replay as elapsed, owes
   nobody anything here: the delete tells its own guests, and a move to another
   calendar sends what is held before the row goes
-  (`AttendeeNotifications.send_held_membership/2`).
+  (`AttendeeNotifications.send_held_membership/3`).
 
   Nothing is charged to the organiser's sending budget here, where a
   refusal could only be retried into a discarded job and the emails lost:

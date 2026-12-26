@@ -246,12 +246,16 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
   @doc """
   Sends the emails `membership_changed/4` holds for `event`, or for the series it
-  belongs to, at once, in the name of the user `owner_user_id`. For a move to
-  another calendar, which leaves their job no event to read: call it before the
-  cached row goes. `:ok` when nothing is held.
+  belongs to, at once, in the name of the user `owner_user_id`. For a write that
+  leaves their job no event to read, a move to another calendar or an edit of a
+  whole series: call it before the cached rows go. `changes` is what such an edit
+  gave every occurrence, `event` being the one it was made from, as it was before;
+  the emails tell of the series with them. `:ok` when nothing is held.
   """
-  @spec send_held_membership(event, pos_integer()) :: :ok | {:error, term()}
-  defdelegate send_held_membership(event, owner_user_id), to: Membership, as: :send_all_held
+  @spec send_held_membership(event, pos_integer(), map()) :: :ok | {:error, term()}
+  defdelegate send_held_membership(event, owner_user_id, changes \\ %{}),
+    to: Membership,
+    as: :send_all_held
 
   @doc """
   Whether deleting `event` should ask the user `user_id` about telling its

@@ -15,8 +15,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
   to the calendar. A change accepted at once while emails held for the event
   still wait for their job, which only checks for the replay now and then,
   sends them along with its own, so that nobody hears of a change twice. A move
-  to another calendar, which leaves the job nothing to read, sends them first
-  (`send_all_held/2`).
+  to another calendar or an edit of a whole series, which leaves the job nothing
+  to read, sends them first (`send_all_held/3`).
 
   A guest removed by a write to a whole series, or to one occurrence and every
   following one, is off every date it reached, so their cancellation takes every
@@ -83,11 +83,20 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
     end
   end
 
+  # The row the emails are written from need not be the one that was edited, so
+  # the edit is applied to it. Whoever the edit itself added or removed is left
+  # to `membership_changed/4`, which its caller goes on to call.
   @doc false
-  @spec send_all_held(event, pos_integer()) :: :ok | {:error, term}
-  def send_all_held(%{calendar_integration_id: integration_id, uid: uid} = event, owner_user_id) do
+  @spec send_all_held(event, pos_integer(), map()) :: :ok | {:error, term}
+  def send_all_held(event, owner_user_id, changes \\ %{}) do
+    %{calendar_integration_id: integration_id, uid: uid} = event
+    before = attendee_list(event)
+    now = event |> Map.merge(changes) |> attendee_list()
+
     with {:ok, row} <- held_event(integration_id, SeriesIdentity.series_uid(event) || uid),
-         {:error, reason} <- send_held(row, [], [], owner_user_id) do
+         row = SeriesIdentity.edited(row, event, changes),
+         {:error, reason} <-
+           send_held(row, missing_from(now, before), missing_from(before, now), owner_user_id) do
       {:error, reason}
     else
       _sent_or_not_cached -> :ok

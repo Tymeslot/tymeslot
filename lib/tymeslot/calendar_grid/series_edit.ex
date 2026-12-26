@@ -507,7 +507,7 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   # series it is in now, to be found again by (`RewrittenOccurrence`).
   defp resync_series(user_id, %{calendar_integration_id: integration_id} = stored, write) do
     # Sent first: what they tell the guests is part of what is carried.
-    :ok = GuestUpdate.send_held_membership(stored, user_id)
+    :ok = GuestUpdate.send_held_membership(stored, user_id, first_occurrence_changes(write))
     :ok = GuestUpdate.send_held_in_series(stored)
     carried = SeriesCarry.plan(user_id, stored, write)
 
@@ -523,6 +523,11 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
       written_series: written_series(stored, write)
     }
   end
+
+  # Held invitations are written from the series' first occurrence, which a split
+  # at a later one leaves as it was.
+  defp first_occurrence_changes({:edited, changes}), do: changes
+  defp first_occurrence_changes({:split, _changes, _tail}), do: %{}
 
   defp written_series(stored, write) do
     case {Occurrence.series_address(stored), write} do
