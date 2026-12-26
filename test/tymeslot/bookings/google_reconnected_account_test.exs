@@ -23,6 +23,7 @@ defmodule Tymeslot.Bookings.GoogleReconnectedAccountTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CallbackPersistence
   alias Tymeslot.Integrations.Calendar.Google.SyncCycle
+  alias Tymeslot.Integrations.Calendar.Google.UnlistedBookings
   alias Tymeslot.Repo
   alias Tymeslot.Test.FakeGoogleCalendar
   alias Tymeslot.TestMocks
@@ -94,6 +95,40 @@ defmodule Tymeslot.Bookings.GoogleReconnectedAccountTest do
     assert Repo.reload!(ctx.integration).google_sync_token == nil
   end
 
+  test "a booking stands when the listing of the old account ends after the reconnect", ctx do
+    {:ok, before} = CalendarIntegrationQueries.get(ctx.integration.id)
+    started_at = DateTime.utc_now(:microsecond)
+    assert :ok = sync(ctx.integration)
+
+    FakeGoogleCalendar.switch_account(ctx.google)
+    reconnect(ctx.integration, "another-account")
+    assert :ok = UnlistedBookings.check(before, started_at)
+
+    assert_not_missed(ctx)
+  end
+
+  test "a booking elsewhere stands when the old account answers for it after the reconnect",
+       ctx do
+    {_booking_calendar, other_calendar} = FakeGoogleCalendar.calendars()
+    [{"primary", event}] = FakeGoogleCalendar.live_events(ctx.google)
+    FakeGoogleCalendar.restore(ctx.google, other_calendar, event)
+    FakeGoogleCalendar.delete(ctx.google, "primary", ctx.meeting.provider_event_id)
+
+    ctx.meeting
+    |> Changeset.change(calendar_path: other_calendar, seen_calendar_event_id: nil)
+    |> Repo.update!()
+
+    FakeGoogleCalendar.after_lookup(ctx.google, other_calendar, fn ->
+      reconnect(ctx.integration, "another-account")
+    end)
+
+    sync(ctx.integration)
+    assert Repo.reload!(ctx.integration).provider_account_id == "another-account"
+
+    FakeGoogleCalendar.switch_account(ctx.google)
+    assert_not_missed(ctx)
+  end
+
   test "a sign-in that names no account is refused and changes nothing", ctx do
     integration = Repo.reload!(ctx.integration)
     meeting = Repo.reload!(ctx.meeting)
@@ -114,6 +149,21 @@ defmodule Tymeslot.Bookings.GoogleReconnectedAccountTest do
     assert Repo.reload!(ctx.integration).google_sync_token == "valid-token"
     meeting = Repo.reload!(ctx.meeting)
     assert meeting.seen_calendar_event_id == meeting.provider_event_id
+  end
+
+  # The account now connected lacks the event, and has never been seen to hold it.
+  defp assert_not_missed(ctx) do
+    assert Repo.reload!(ctx.meeting).seen_calendar_event_id == nil
+    assert :ok = sync(ctx.integration)
+    assert :ok = sync(ctx.integration)
+
+    # Each sync asks for an event in a calendar it does not list, and has a job
+    # look for one that is not there. The host may be asked to look as well, but
+    # the booking is not cancelled.
+    for job <- all_enqueued(worker: CheckGoogleBookingWorker),
+        do: assert(:ok = perform_job(CheckGoogleBookingWorker, job.args))
+
+    assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
   end
 
   defp booked(integration, user) do

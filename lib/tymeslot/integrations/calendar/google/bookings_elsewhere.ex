@@ -81,7 +81,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
 
     MissingBookings.reconcile_times(integration, Enum.map(seen, &elem(&1, 1)))
     MissingBookings.accept_times(integration, Enum.map(first_met, &elem(&1, 1)))
-    Enum.each(found, fn {meeting, _read} -> CalendarEventMapping.record_found(meeting) end)
+
+    Enum.each(found, fn {meeting, _read} ->
+      CalendarEventMapping.record_found(integration, meeting)
+    end)
   end
 
   defp bookings(integration) do
@@ -100,7 +103,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
     {standing, others} = UnlistedBookings.split_listed(meetings, integration, run_started_at)
 
     # The listing has reconciled their times.
-    Enum.each(standing, &CalendarEventMapping.record_found/1)
+    Enum.each(standing, &CalendarEventMapping.record_found(integration, &1))
     others
   end
 

@@ -51,7 +51,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.UnlistedBookings do
     {listed, unlisted} =
       integration |> bookings() |> split_listed(integration, run_started_at)
 
-    ExternalCalendar.record_events_found(integration.id, Enum.map(listed, & &1.provider_event_id))
+    ExternalCalendar.record_events_found(integration, Enum.map(listed, & &1.provider_event_id))
 
     unlisted
     |> Enum.filter(&CalendarEventMapping.seen?/1)
