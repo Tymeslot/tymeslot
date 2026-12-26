@@ -213,7 +213,6 @@ defmodule Tymeslot.Integrations.Calendar.FailureLogLevelTest do
 
     for {answer, level} <- [
           {{:error, :network_error, "Connection refused"}, :warning},
-          {{:error, :refused, "Bad Request"}, :error},
           {{:error, :timeout}, :warning}
         ] do
       test "whose second calendar answers #{inspect(answer)} is logged at #{level}",
@@ -229,6 +228,23 @@ defmodule Tymeslot.Integrations.Calendar.FailureLogLevelTest do
         assert {:error, _reason} = SyncCycle.run(integration)
         assert failure_lines() == [{unquote(level), "Google Calendar secondary sync failed"}]
       end
+    end
+
+    # The host is told of it, and the other calendars are read all the same.
+    test "whose second calendar is refused is logged as a warning", %{integration: integration} do
+      expect(GoogleCalendarAPIMock, :list_events_incremental, fn _integration ->
+        {:ok, %{events: [], next_sync_token: "next"}}
+      end)
+
+      expect(GoogleCalendarAPIMock, :list_events, fn _integration, "work", _start, _end ->
+        {:error, :refused, "Bad Request"}
+      end)
+
+      assert :ok = SyncCycle.run(integration)
+
+      assert failure_lines() == [
+               {:warning, "Google Calendar secondary sync refused; skipping calendar"}
+             ]
     end
 
     test "leaves logging a failed read to the cycle", %{integration: integration} do
