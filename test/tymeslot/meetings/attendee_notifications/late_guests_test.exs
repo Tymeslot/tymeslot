@@ -95,12 +95,34 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LateGuestsTest do
     assert Repo.reload!(event).last_notified_state == event.last_notified_state
   end
 
-  test "leaves an event nobody was told a change of without a baseline", ctx do
+  test "is not told of it either on an event nobody was told a change of", ctx do
     %{user: user, event: event, ann: ann, ben: ben} = ctx
-    event = edited(event, last_notified_state: %{})
-    change_guests(event, [ann, ben], user)
 
-    assert Repo.reload!(event).last_notified_state == %{}
+    event =
+      event
+      |> edited(last_notified_state: %{}, location: "Room 4")
+      |> change_guests([ann, ben], user)
+
+    # Ann was never told anything, and is told the event as it is.
+    assert LastNotifiedState.empty?(Repo.reload!(event).last_notified_state)
+    assert tell(event) == [ann]
+
+    assert tell(edited(event, location: "Room 5")) == [ann, ben]
+  end
+
+  # A sync leaves the notes of an Exchange event out, so the cached row lacks
+  # those the invitation stated.
+  test "is not told of the notes of an Exchange event again", ctx do
+    %{user: user, event: event, ann: ann, ben: ben} = ctx
+    with_notes = Map.put(event.last_notified_state, "description", "Agenda")
+
+    event =
+      event
+      |> edited(provider: "exchange", last_notified_state: with_notes, location: "Room 4")
+      |> change_guests([ann, ben], user)
+
+    assert tell(event) == [ann]
+    assert tell(edited(event, description: "New agenda")) == [ann, ben]
   end
 
   defp guests(addresses), do: Enum.map(addresses, &%{"email" => &1})

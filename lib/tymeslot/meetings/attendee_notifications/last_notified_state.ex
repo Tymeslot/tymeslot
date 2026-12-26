@@ -33,10 +33,11 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState do
 
   @doc """
   Whether nothing has ever been recorded for the event, so that whatever it
-  was before is unknown rather than empty. See `to_event/2`.
+  was before is unknown rather than empty. See `to_event/2`. What single
+  guests were invited with (`guests_told/3`) is no such record.
   """
   @spec empty?(map) :: boolean
-  def empty?(state) when is_map(state), do: map_size(state) == 0
+  def empty?(state) when is_map(state), do: Map.delete(state, "invited") == %{}
 
   @spec to_event(map) :: map
   def to_event(state) when is_map(state) do
@@ -72,45 +73,57 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState do
   dispatch as a first notification (see `empty?/1`).
   """
   @spec to_event(map, map) :: map
-  def to_event(state, current) when is_map(state) and map_size(state) == 0 and is_map(current) do
-    %{to_event(state) | attendees: Map.get(current, :attendees, [])}
+  def to_event(state, current) when is_map(state) and is_map(current) do
+    if empty?(state),
+      do: %{to_event(state) | attendees: Map.get(current, :attendees, [])},
+      else: to_event(state)
   end
-
-  def to_event(state, _current) when is_map(state), do: to_event(state)
 
   @doc """
   `state` once an email about `event` alone reached the guests at `addresses`:
   `{:sent, addresses}` for an invitation, after which they are told of changes
   like the guests before them, or `{:cancelled, addresses}`, after which they
-  are not. An empty state stays empty, since it retains whoever is on the event
-  (`to_event/2`).
+  are not. An empty state (`empty?/1`) stays one, since it retains whoever is on
+  the event (`to_event/2`), and gains only what the invitation said.
 
   What an invitation said is kept beside the baseline, which is older, for
   `invited/1`.
   """
   @spec guests_told(map, map, {:sent | :cancelled, [String.t()]}) :: map
-  def guests_told(state, _event, _told) when map_size(state) == 0, do: state
-
   def guests_told(state, event, {told, addresses}) do
     addresses = normalise_emails(Enum.map(addresses, &%{email: &1}))
+
+    state
+    |> put_attendees(told, addresses)
+    |> put_invited(told, addresses, event)
+  end
+
+  defp put_attendees(state, told, addresses) do
     others = state |> Map.get("attendees") |> restore_attendees() |> normalise_emails()
 
-    invited =
+    cond do
+      empty?(state) -> state
+      told == :sent -> Map.put(state, "attendees", Enum.uniq(others ++ addresses))
+      told == :cancelled -> Map.put(state, "attendees", others -- addresses)
+    end
+  end
+
+  defp put_invited(state, told, addresses, event) do
+    others =
       for %{"to" => to} = invitation <- Map.get(state, "invited", []),
           [_one | _more] = to <- [to -- addresses],
           do: %{invitation | "to" => to}
 
-    case told do
-      :sent ->
+    case {told, others} do
+      {:sent, others} ->
         said = event |> serialise([]) |> Map.delete("attendees")
+        Map.put(state, "invited", [%{"to" => addresses, "said" => said} | others])
 
-        Map.merge(state, %{
-          "attendees" => Enum.uniq(others ++ addresses),
-          "invited" => [%{"to" => addresses, "said" => said} | invited]
-        })
+      {:cancelled, []} ->
+        Map.delete(state, "invited")
 
-      :cancelled ->
-        Map.merge(state, %{"attendees" => others -- addresses, "invited" => invited})
+      {:cancelled, others} ->
+        Map.put(state, "invited", others)
     end
   end
 

@@ -89,22 +89,31 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   @doc """
   Records in the baseline of `event` that an invitation or a cancellation
   reached guests on its own (`LastNotifiedState.guests_told/3`). Call it once
-  that email is queued. Nothing is recorded for an event that is not cached, or
-  has no baseline yet.
+  that email is queued. Nothing is recorded for an event that is not cached.
+
+  An invitation to an Exchange event states notes its cached row lacks
+  (`ExchangeNotes`). They are recorded as those the guests were last told: where
+  they have changed since, the next notice reaches the new guest as well.
   """
   @spec guests_told(map(), {:sent | :cancelled, [String.t()]}) :: :ok
   def guests_told(%{calendar_integration_id: integration_id, uid: uid}, told)
       when is_integer(integration_id) and is_binary(uid) do
-    with {:ok, row} <- ProviderCalendarEventQueries.get_by_uid(integration_id, uid),
-         false <- LastNotifiedState.empty?(row.last_notified_state) do
-      state = LastNotifiedState.guests_told(row.last_notified_state, current_event_map(row), told)
-      ProviderCalendarEventQueries.put_last_notified_state(row.id, state)
-    else
-      _no_baseline -> :ok
+    case ProviderCalendarEventQueries.get_by_uid(integration_id, uid) do
+      {:ok, row} -> record_told(row, told)
+      {:error, :not_found} -> :ok
     end
   end
 
   def guests_told(_not_cached, _told), do: :ok
+
+  defp record_told(%{last_notified_state: state} = row, told) do
+    said = row |> ExchangeNotes.put(state["description"]) |> current_event_map()
+
+    ProviderCalendarEventQueries.put_last_notified_state(
+      row.id,
+      LastNotifiedState.guests_told(state, said, told)
+    )
+  end
 
   # Normalises both single-attendee meetings and multi-attendee provider events
   # into the shape ChangeDetector expects: `:title`, `:starts_at`, `:ends_at`,
