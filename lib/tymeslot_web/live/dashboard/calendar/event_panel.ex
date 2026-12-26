@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.EventPanel do
   alias Tymeslot.CalendarGrid.ColourTokens
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventPayload
+  alias Tymeslot.CalendarGrid.GuestUpdate
   alias TymeslotWeb.Dashboard.Calendar.LinkedText
   alias TymeslotWeb.Dashboard.Calendar.PanelActions
   alias TymeslotWeb.Dashboard.Calendar.PanelCalendarField
@@ -35,6 +36,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.EventPanel do
   alias TymeslotWeb.Dashboard.Calendar.PanelNewForm
   alias TymeslotWeb.Dashboard.Calendar.PanelNewRepeat
   alias TymeslotWeb.Dashboard.Calendar.PanelRepeat
+  alias TymeslotWeb.Dashboard.Calendar.PanelState
   alias TymeslotWeb.Dashboard.Calendar.PanelStatus
   alias TymeslotWeb.Dashboard.Calendar.PanelTiming
   alias TymeslotWeb.Dashboard.Calendar.PanelVideoField
@@ -94,13 +96,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.EventPanel do
   # Asked on every update the panel's event or its starting point changes;
   # the diff is pure, no query. Never drawn for an event whose guests the
   # organiser may not email (`emails_guests`).
-  defp assign_untold(socket),
-    do:
-      assign(socket,
-        untold:
-          socket.assigns.emails_guests and
-            PanelGuests.untold?(socket.assigns.panel[:opened_with], socket.assigns[:event])
-      )
+  defp assign_untold(%{assigns: %{panel: panel}} = socket) do
+    event = PanelState.with_guest_entry(socket.assigns[:event], panel)
+
+    assign(socket,
+      untold: socket.assigns.emails_guests and GuestUpdate.untold?(panel[:opened_with], event)
+    )
+  end
 
   # Whether the event is the calendar copy of a booking costs a query, so it
   # is asked once per event the panel shows, not on every update.

@@ -60,20 +60,16 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeSummary
   alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
-  alias Tymeslot.Meetings.AttendeeNotifications.EventSnapshot
   alias Tymeslot.Meetings.AttendeeNotifications.IcalMethod
   alias Tymeslot.Meetings.AttendeeNotifications.Membership
   alias Tymeslot.Meetings.AttendeeNotifications.Recipients
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesUpdate
 
   @type event :: map
   @type attendee ::
           Attendee.t() | %{optional(:email) => String.t(), optional(:name) => String.t() | nil}
-
-  # An event no write to its series answered (`:guest_entry`).
-  defguardp unanswered(event)
-            when not is_map_key(event, :guest_entry) or is_nil(event.guest_entry)
 
   @doc """
   Whether the user `user_id` organises `event`, so that its attendees may be
@@ -167,7 +163,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   Sends the update of an edit of this and every following occurrence of a
   recurring series, or of all of them (`scope` `:following` or `:all`), at
   once: one email job for every attendee, carrying the event as it was and
-  as the edit left it.
+  as the edit left it. The guests of the other dates it changed who are not on
+  this one are told too, of the dates they hold (`SeriesUpdate`).
 
   Not debounced like `event_updated_confirm/3`, whose job reads the event's
   cached row when it runs: a write to a whole series drops the series' rows
@@ -177,92 +174,15 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   Call it only once the calendar has accepted the write. `original_event` is
   the occurrence the organiser edited, as it was; `updated_event` is that
   occurrence as the write answered it, which says which entry its guests hold
-  (`:guest_entry`), and whose attendees are the recipients, less
+  (`:guest_entry`), and whose attendees are its recipients, less
   anyone who declined and the user `owner_user_id`. `{:ok, :noop}` when
   nobody is left to tell.
   """
   @spec series_updated_confirm(event, event, pos_integer(), :following | :all) ::
           {:ok, :sent | :noop} | {:error, term}
   def series_updated_confirm(original_event, updated_event, owner_user_id, scope)
-      when scope in [:following, :all] do
-    excluded = Recipients.excluded(updated_event, owner_user_id)
-
-    recipients =
-      (Map.get(updated_event, :attendees) || [])
-      |> Enum.map(&Recipients.email/1)
-      |> Enum.reject(&(is_nil(&1) or &1 in excluded))
-      |> Enum.uniq()
-
-    with :ok <- Charges.before_send(recipients, updated_event, owner_user_id),
-         do:
-           notify_series_updated(original_event, updated_event, recipients, owner_user_id, scope)
-  end
-
-  defp notify_series_updated(_original, _updated, [], _owner_user_id, _scope), do: {:ok, :noop}
-
-  defp notify_series_updated(original, updated, recipients, owner_user_id, scope) do
-    ical_uid = SeriesIdentity.entry_uid(updated)
-
-    {method, sequence} =
-      IcalMethod.for(:event_updated, current_sequence: sent_sequence(original, ical_uid))
-
-    others = other_entries(scope, original, updated, sequence)
-
-    params = %{
-      user_id: owner_user_id,
-      event_uid: Map.get(updated, :uid),
-      ical_uid: ical_uid,
-      other_entries: SeriesIdentity.to_arg(others),
-      integration_id: Map.get(updated, :calendar_integration_id),
-      attendee_emails: recipients,
-      before_title: title_for(original),
-      before_location: Map.get(original, :location),
-      before_description: Map.get(original, :description),
-      before_video_link: video_link_for(original),
-      before_start_at: start_at_for(original),
-      before_end_at: end_at_for(original),
-      before_start_date: iso_date(Map.get(original, :start_date)),
-      before_end_date: iso_date(Map.get(original, :end_date)),
-      method: method,
-      sequence: sequence,
-      event: EventSnapshot.to_arg(updated),
-      series: scope
-    }
-
-    case EmailScheduler.schedule_event_update_notification(params) do
-      :ok ->
-        record_series_update(scope, updated, {ical_uid, sequence, recipients}, others)
-        {:ok, :sent}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
-  end
-
-  # An email about every occurrence changes every entry of the series the
-  # guest holds besides the edited occurrence's own: the one the series'
-  # invitation made, and each recorded for an occurrence emailed about on
-  # its own (`SeriesIdentity.moved_entries/2`), for the guests who hold it.
-  # One about this occurrence and the following ones changes those of the
-  # series they are once split, which only the write's answer names.
-  defp other_entries(:following, _original, updated, _sequence) when unanswered(updated), do: []
-
-  defp other_entries(_scope, original, updated, sequence) do
-    original
-    |> SeriesIdentity.moved_entries(updated)
-    |> IcalMethod.sequenced(:event_updated, sequence)
-  end
-
-  # What the email sent is recorded, so a later one, or a cancellation, finds
-  # it once the series' rows are gone. A split leaves the edited occurrence in
-  # a series of its own, which only the write's answer names.
-  defp record_series_update(:following, updated, _sent, _none) when unanswered(updated), do: :ok
-
-  defp record_series_update(_scope, updated, {ical_uid, sequence, recipients}, others) do
-    own = SeriesIdentity.sent_entry(updated, ical_uid, sequence)
-    SeriesEntries.record(updated, [own], {:sent, recipients})
-    SeriesEntries.record(updated, others, :holders)
-  end
+      when scope in [:following, :all],
+      do: SeriesUpdate.send(original_event, updated_event, owner_user_id, scope)
 
   # A cancellation of every occurrence removes every entry of the series the
   # guest holds; one of a single occurrence, that occurrence's own.
@@ -588,9 +508,6 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   defp user_id_for(%{organizer_user_id: id}) when is_integer(id), do: id
   defp user_id_for(%{calendar_integration: %{user_id: id}}) when is_integer(id), do: id
   defp user_id_for(_event), do: nil
-
-  defp iso_date(%Date{} = date), do: Date.to_iso8601(date)
-  defp iso_date(_none), do: nil
 
   defp iso(nil), do: nil
   defp iso(%DateTime{} = dt), do: DateTime.to_iso8601(dt)

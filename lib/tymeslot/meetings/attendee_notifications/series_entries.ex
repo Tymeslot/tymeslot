@@ -60,10 +60,17 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   @typedoc """
   Where the entry of an event is once a write to its series refiled it: the
   `:address` it is recorded at (`address_key/1`), the `:uid` its guests hold it
-  under and the `:filed_uid` of the event there. An event carries it as
-  `:guest_entry` from the write until a sync caches the event anew.
+  under and the `:filed_uid` of the event there, with the addresses of the
+  guests who hold entries of the series but are not on the event
+  (`:other_guests`, `SeriesGuests`). An event carries it as `:guest_entry` from
+  the write until a sync caches the event anew.
   """
-  @type guest_entry :: %{address: String.t(), uid: String.t(), filed_uid: String.t()}
+  @type guest_entry :: %{
+          required(:address) => String.t(),
+          required(:uid) => String.t(),
+          required(:filed_uid) => String.t(),
+          optional(:other_guests) => [String.t()]
+        }
 
   @doc """
   Records `entries`, each sent at its `:sequence`, as entries of the series

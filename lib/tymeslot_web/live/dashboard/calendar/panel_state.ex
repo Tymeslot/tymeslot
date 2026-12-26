@@ -32,6 +32,16 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelState do
   # when it closes.
   @panel_prompts [:panel, :panel_repeat]
 
+  @doc """
+  `event` with the entry its guests hold after `panel`'s own write to its
+  series, which the event's row, once synced again, does not carry.
+  """
+  @spec with_guest_entry(map() | nil, map() | nil) :: map() | nil
+  def with_guest_entry(%{} = event, %{guest_entry: %{} = entry}),
+    do: Map.put(event, :guest_entry, entry)
+
+  def with_guest_entry(event, _panel), do: event
+
   @doc "Whether `prompt` is a series question the panel asked."
   @spec panel_prompt?(map() | nil) :: boolean()
   def panel_prompt?(%{kind: kind}), do: kind in @panel_prompts

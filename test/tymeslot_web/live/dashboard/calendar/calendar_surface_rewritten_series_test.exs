@@ -157,6 +157,37 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceRewrittenSeriesTest do
     )
   end
 
+  test "a guest taken off the date is told of the ones they are still on", ctx do
+    %{lv: lv, thursday: thursday, friday: friday} = ctx
+
+    :ok =
+      SeriesEntries.record(
+        friday,
+        [SeriesIdentity.sent_entry(friday, friday.uid, 1)],
+        {:sent, ["ada@example.com"]}
+      )
+
+    lv
+    |> element(~s|#calendar-panel-guests button[phx-value-email="ada@example.com"]|)
+    |> render_click()
+
+    lv |> element("#calendar-remove-guest-confirm") |> render_click()
+    assert_receive {:written, _uid, %{attendees: []}}, 5_000
+
+    move_to_friday(lv, "all")
+    lv |> element("#calendar-panel-tell-guests") |> render_click()
+
+    assert [%{args: args}] =
+             Enum.filter(
+               all_enqueued(worker: EmailWorker),
+               &(&1.args["action"] == "send_event_update_notification")
+             )
+
+    assert %{"ical_uid" => uid, "attendee_emails" => ["ada@example.com"]} = args
+    assert uid == friday.uid
+    refute thursday.uid in Enum.map(args["other_entries"], & &1["uid"])
+  end
+
   test "the entry the guests hold survives an invitation to the one date", %{
     lv: lv,
     integration: integration,
