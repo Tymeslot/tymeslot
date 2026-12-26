@@ -53,9 +53,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
        ones at their new calendar, and tells the host of those it could not
        decide about.
 
-  A moved event read in its new calendar first is never missing: its cached
-  row is the new calendar's by the time the old one is read. Its booking is
-  followed from the arrival instead (`follow_arrivals/2`).
+  A moved event may be read in its new calendar first. Its booking is then
+  followed from the arrival (`follow_arrivals/2`), and its cached row is the new
+  calendar's by the time the old one is read, which finds nothing missing.
 
   ## Whose calendar
 
@@ -280,13 +280,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   move, so the calendar the booking names is asked first. Unless it answers
   that the event is gone, within `@lookup_budget_ms` for them all, the booking
   stays as it is until the event is next read, at the daily full fetch at the
-  latest.
+  latest. Answers the bookings pointed elsewhere.
 
   A booking made into a series is followed by any of its occurrences.
 
   Calls the server, so never to be called inside a transaction.
   """
-  @spec follow_arrivals(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) :: :ok
+  @spec follow_arrivals(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) :: [
+          MeetingSchema.t()
+        ]
   def follow_arrivals(integration, arrived) do
     bookings = linked_bookings(integration, Enum.map(arrived, &arrival/1))
 
@@ -297,7 +299,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
 
     case bookings |> misplaced() |> Enum.take_random(@max_lookups) do
       [] ->
-        :ok
+        []
 
       moves ->
         client = BookedEvent.search_client(integration)
@@ -307,9 +309,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
             named = {:ok, [meeting.calendar_path]},
             BookedEvent.find(integration, client, named, meeting.calendar_uid, deadline) ==
               :gone,
-            do: follow_move(integration, meeting, path)
-
-        :ok
+            follow_move(integration, meeting, path),
+            do: meeting
     end
   end
 

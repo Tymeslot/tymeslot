@@ -43,7 +43,6 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
   its rows to a requested one (`Google.CopyHandover`).
   """
 
-  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Defaults
@@ -126,7 +125,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
     integration.calendar_list
     |> Selection.selected_calendars()
     |> Enum.reject(&(&1.id == booking_id))
-    |> Enum.sort_by(&{not &1.blocks_availability, not CalendarEntry.own?(&1)})
+    |> Selection.by_precedence()
     |> Enum.map(& &1.id)
   end
 

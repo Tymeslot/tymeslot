@@ -209,21 +209,24 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
     end
 
     test "leaves a booking where it is while its own calendar does not answer" do
-      integration = integration(3)
+      integration = integration(1)
       meeting = booking(integration, path2())
       moved = moved_to(path1(), meeting)
-      serve(%{resources: %{path1() => [moved]}, failing: %{path2() => 503}})
+      arrival = %{resources: %{path1() => [moved]}, deltas: %{path1() => %{changed: [moved]}}}
+      serve(Map.put(arrival, :failing, %{path2() => 503}))
 
       assert :ok = sync(integration)
       assert_kept(meeting, path2())
+      assert cached_href(integration, @booking) == "#{path2()}#{@booking}.ics"
 
-      serve(%{resources: %{path1() => [moved]}})
+      serve(arrival)
       assert :ok = sync(integration)
       assert_kept(meeting, path1())
+      assert cached_href(integration, @booking) == "#{path1()}moved.ics"
     end
 
     test "stops asking a slow server which of the arrived events were moved" do
-      integration = integration(3)
+      integration = integration(1)
       uids = for n <- 1..5, do: "booking-#{n}@test"
 
       meetings =
@@ -231,7 +234,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
             do: booking(integration, path2(), uid, days_ahead)
 
       moved = for m <- meetings, do: {"#{path1()}#{m.calendar_uid}.ics", ical_of(m)}
-      serve(%{resources: %{path1() => moved}, on_report: fn -> later(70) end})
+
+      serve(%{
+        resources: %{path1() => moved},
+        deltas: %{path1() => %{changed: moved}},
+        on_report: fn -> later(70) end
+      })
 
       freeze_clock(Clock.utc_now())
       assert :ok = sync(integration)
@@ -675,7 +683,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       assert_kept(meeting, path1())
       assert @booking in cached_uids(integration)
       assert "new@test" in cached_uids(integration)
-      refute "unlinked@test" in cached_uids(integration)
+      # The calendar that failed may hold a copy of the other event too.
+      assert "unlinked@test" in cached_uids(integration)
       assert tokens(integration) == %{path1() => "old", path2() => "new"}
 
       later(wait)
@@ -683,10 +692,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       assert :ok = sync(integration)
 
       assert_cancelled(meeting)
+      refute "unlinked@test" in cached_uids(integration)
       assert tokens(integration) == %{path1() => "new", path2() => "new"}
     end
 
-    test "looks nothing up for an unlinked event or a booking that is over" do
+    # The other calendar shown is still asked for a copy of its own to show.
+    test "searches the account for no unlinked event, nor for a booking that is over" do
       integration = integration(1)
       over = booking(integration, path1())
       yesterday = DateTime.add(DateTime.utc_now(:second), -1, :day)
@@ -710,7 +721,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
 
       assert_kept(over, path1())
       assert cached_uids(integration) == ["stays-#{path2()}", "stays-#{path1()}"]
-      refute_received {:dav_report, _path, _uid}
+      refute_received {:dav_report, @unselected, _uid}
     end
   end
 end

@@ -458,6 +458,18 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
     do: calendar_list |> Enum.map(&CalendarEntry.normalize/1) |> Enum.filter(&blocking?/1)
 
   @doc """
+  The calendars `entries` in the order they take the one cached row of a
+  meeting several of them hold, when none is the booking calendar, which comes
+  before them all: those that block availability first, since the cached reads
+  of busy time take in only rows filed under a blocking calendar, and within
+  each the account's own before those other people share with it. Equals keep
+  their order.
+  """
+  @spec by_precedence([CalendarEntry.t()]) :: [CalendarEntry.t()]
+  def by_precedence(entries),
+    do: Enum.sort_by(entries, &{not &1.blocks_availability, not CalendarEntry.own?(&1)})
+
+  @doc """
   Returns the selected entries from a `calendar_list` that are also
   writable — the calendars available as booking/sync targets. Read-only
   calendars can still be selected for conflict-checking visibility (see
