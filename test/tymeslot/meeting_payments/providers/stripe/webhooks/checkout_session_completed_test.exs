@@ -13,14 +13,19 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
   import Tymeslot.Factory
 
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
+  alias Tymeslot.MeetingPayments.HeldMeetings
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefunded
   alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.RefundSchema
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Repo
+  alias Tymeslot.StripeFixtures
+  alias Tymeslot.StripeStub
   alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
+  alias Tymeslot.Workers.SendBookingPaymentRefunded
 
   describe "handle/1" do
     test "marks the booking_payment paid and the meeting confirmed" do
@@ -240,36 +245,47 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
 
     # A refund made at Stripe can be reported while the payment is still
     # pending, so the completion finds it refunded already.
-    for {status, refunded} <- [partially_refunded: 2000, refunded: 5000] do
-      test "keeps a payment #{status} before its completion so, and records it" do
-        meeting = insert(:meeting, status: :awaiting_payment)
+    test "confirms a booking refunded in part before its completion" do
+      meeting = insert(:meeting, status: :awaiting_payment)
+      bp = insert_payment_refunded_first(meeting, 2000)
 
-        bp =
-          insert_payment(
-            meeting: meeting,
-            status: unquote(status),
-            refunded_amount_cents: unquote(refunded),
-            provider_checkout_id: "cs_REFUND_FIRST"
-          )
+      assert :ok = CheckoutSessionCompleted.handle(refunded_first_event(meeting))
 
-        event =
-          completed_event("evt_REFUND_FIRST", %{
-            "id" => "cs_REFUND_FIRST",
-            "client_reference_id" => meeting.id,
-            "payment_intent" => "pi_REFUND_FIRST"
-          })
+      assert %{
+               status: :partially_refunded,
+               refunded_amount_cents: 2000,
+               provider_payment_id: "pi_REFUND_FIRST",
+               paid_at: %DateTime{}
+             } = Repo.reload!(bp)
 
-        assert :ok = CheckoutSessionCompleted.handle(event)
+      assert {:ok, %{status: :confirmed}} = MeetingQueries.get_meeting(meeting.id)
+      assert_enqueued(worker: EmailWorker)
+    end
 
-        assert %{
-                 status: unquote(status),
-                 refunded_amount_cents: unquote(refunded),
-                 provider_payment_id: "pi_REFUND_FIRST",
-                 paid_at: %DateTime{}
-               } = Repo.reload!(bp)
+    test "releases a booking refunded in full before its completion, refunding nothing more" do
+      meeting = insert(:meeting, status: :awaiting_payment)
+      bp = insert_payment_refunded_first(meeting, 5000)
+      Phoenix.PubSub.subscribe(Tymeslot.PubSub, HeldMeetings.topic(meeting.id))
 
-        assert {:ok, %{status: :confirmed}} = MeetingQueries.get_meeting(meeting.id)
-      end
+      event = refunded_first_event(meeting)
+      assert :ok = CheckoutSessionCompleted.handle(event)
+      assert :ok = CheckoutSessionCompleted.handle(%{event | "id" => "reconcile:cs_REFUND_FIRST"})
+
+      assert %{
+               status: :refunded,
+               refunded_amount_cents: 5000,
+               provider_payment_id: "pi_REFUND_FIRST",
+               paid_at: %DateTime{}
+             } = Repo.reload!(bp)
+
+      assert {:ok, %{status: :expired}} = MeetingQueries.get_meeting(meeting.id)
+      assert_receive :expired
+
+      # Only the refund made at Stripe is on record.
+      assert [%{source: :external, amount_cents: 5000}] = Repo.all(RefundSchema)
+      refute_enqueued(worker: SendBookingPaymentRefunded)
+      refute_enqueued(worker: EmailWorker)
+      refute_enqueued(worker: CalendarEventWorker)
     end
 
     test "returns what is left of a partly refunded payment whose meeting is gone" do
@@ -606,6 +622,55 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
       assert is_nil(reloaded.approval_requested_at)
       assert is_nil(reloaded.approval_deadline_at)
     end
+  end
+
+  # A pending payment, then the report of `refunded` cents given back in the
+  # Stripe dashboard.
+  defp insert_payment_refunded_first(meeting, refunded) do
+    bp =
+      insert_payment(
+        meeting: meeting,
+        status: :pending,
+        provider_checkout_id: "cs_REFUND_FIRST",
+        provider_charge_id: "ch_REFUND_FIRST"
+      )
+
+    refund =
+      "refund_with_charge"
+      |> StripeFixtures.object(%{
+        "id" => "re_REFUND_FIRST",
+        "amount" => refunded,
+        "charge" => %{"amount_refunded" => refunded}
+      })
+      |> Map.put("metadata", %{})
+
+    StripeStub.expect(:list_refunds, StripeFixtures.list([refund]))
+
+    assert :ok =
+             ChargeRefunded.handle(%{
+               "id" => "evt_CHARGE_REFUNDED_FIRST",
+               "account" => @account,
+               "type" => "charge.refunded",
+               "created" => System.os_time(:second),
+               "data" => %{
+                 "object" => %{
+                   "id" => "ch_REFUND_FIRST",
+                   "object" => "charge",
+                   "amount_refunded" => refunded
+                 }
+               }
+             })
+
+    assert %{refunded_amount_cents: ^refunded, paid_at: nil} = Repo.reload!(bp)
+    bp
+  end
+
+  defp refunded_first_event(meeting) do
+    completed_event("evt_REFUND_FIRST", %{
+      "id" => "cs_REFUND_FIRST",
+      "client_reference_id" => meeting.id,
+      "payment_intent" => "pi_REFUND_FIRST"
+    })
   end
 
   defp insert_payment(attrs),

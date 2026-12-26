@@ -5,6 +5,11 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments do
   for every stale row that still has a `provider_checkout_id`, the
   worker settles it through `Tymeslot.MeetingPayments.CheckoutReconciliation`.
 
+  A payment refunded or disputed before its completion was recorded is no
+  longer `pending`, though its one-to-one booking or series still waits for
+  that completion. It is settled the same way
+  (`Tymeslot.MeetingPayments.EarlyReversalQueries`).
+
   It then releases the one-to-one bookings and series that have waited as long
   for a payment nobody can make, because their checkout never opened
   (`Tymeslot.MeetingPayments.UnopenedCheckouts`).
@@ -25,11 +30,15 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments do
   alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.CheckoutReconciliation
+  alias Tymeslot.MeetingPayments.EarlyReversalQueries
   alias Tymeslot.MeetingPayments.UnopenedCheckouts
 
   # Longer than a checkout can be paid (30 minutes), so that nothing is
   # judged while its attendee may still be paying.
   @stale_after_seconds 60 * 60
+
+  # How many payments reversed early one run settles; the rest wait for the next.
+  @reversed_limit 200
 
   @type sweep_result :: %{
           reconciled: non_neg_integer(),
@@ -45,10 +54,11 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments do
       |> DateTime.add(-@stale_after_seconds, :second)
       |> DateTime.truncate(:second)
 
-    reconciled =
-      cutoff
-      |> BookingPaymentQueries.list_stale_pending()
-      |> Enum.map(&CheckoutReconciliation.reconcile/1)
+    unsettled =
+      BookingPaymentQueries.list_stale_pending(cutoff) ++
+        EarlyReversalQueries.list_held_before(cutoff, @reversed_limit)
+
+    reconciled = Enum.map(unsettled, &CheckoutReconciliation.reconcile/1)
 
     outcomes = Enum.frequencies(reconciled ++ UnopenedCheckouts.release_held_before(cutoff))
 

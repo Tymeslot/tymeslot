@@ -27,6 +27,10 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   is refunded in full when it arrives. That is decided first: its booking is
   never reinstated, whatever its slot or start time.
 
+  A payment refunded in full before its completion books nothing either: its
+  meeting is expired and the payment recorded, with nothing left to refund.
+  One disputed, or refunded in part, still confirms its meeting.
+
   The payment of a paid series is handed to `Webhooks.SeriesCheckoutCompleted`,
   and that of a held group seat to `Webhooks.SeatCheckoutCompleted`, once
   the amount and the paid status have been checked here.
@@ -256,9 +260,10 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   end
 
   # `reason` is `:host_pending_deletion`, `:already_started`,
-  # `:account_left` for a payment to be refunded on arrival, or `:released`
-  # for a booking released before its payment was recorded. The waiting
-  # attendee is told the booking will not go ahead.
+  # `:account_left` for a payment to be refunded on arrival,
+  # `:already_refunded` for one refunded in full before its completion, or
+  # `:released` for a booking released before its payment was recorded. The
+  # waiting attendee is told the booking will not go ahead.
   defp after_refusal(reason, paid, meeting, event_id, checkout) do
     Logger.warning(
       "checkout.session.completed: booking refused and refund scheduled",
@@ -350,9 +355,10 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
 
   # The booking is not confirmed: the meeting is put `expired`, or left as it
   # is when released already (cancelled, or expired), and the payment, which
-  # truly was taken, is recorded paid with a refund of all of it, made by its
-  # job, which emails the attendee once the provider has accepted it. No
-  # provider call is made here; see `refund_late_payment/3`.
+  # truly was taken, is recorded paid with a refund of all it has left (none
+  # for one refunded in full already), made by its job, which emails the
+  # attendee once the provider has accepted it. No provider call is made here;
+  # see `refund_late_payment/3`.
   defp refuse(payment, meeting, event_id, checkout, reason) do
     with {:ok, paid} <- PaymentCompletion.mark_paid(payment, event_id, checkout),
          {:ok, released} <- release(meeting),
@@ -438,6 +444,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   #                payment was failed (the expired webhook, or a disconnect,
   #                ran first); re-confirmed only if the slot is still free,
   #                refunded otherwise (see `complete/3`)
+  #   :refuse    — a meeting awaiting payment whose payment was refunded in full
+  #                before this completion: the attendee has their money back, so
+  #                the meeting is expired rather than confirmed
   #   :refuse    — any other released meeting (one cancelled while its checkout
   #                was open) whose payment is not recorded yet (`paid_at` nil,
   #                whether still pending, failed or already disputed); the
@@ -450,6 +459,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
       do: {:refuse, :account_left, meeting},
       else: transition(meeting, payment)
   end
+
+  defp transition(%{status: :awaiting_payment} = meeting, %{status: :refunded}),
+    do: {:refuse, :already_refunded, meeting}
 
   defp transition(%{status: :awaiting_payment}, _payment), do: {:proceed, :advanced}
   defp transition(%{status: :expired}, %{status: :failed}), do: {:proceed, :recovered}
