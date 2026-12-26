@@ -306,7 +306,8 @@ defmodule TymeslotWeb.VideoOAuthControllerTest do
            access_token: "new_at",
            refresh_token: "new_rt",
            expires_at: new_expires_at,
-           scope: @meet_grant
+           scope: @meet_grant,
+           provider_account_id: "google-account"
          }}
       end)
 
@@ -398,7 +399,8 @@ defmodule TymeslotWeb.VideoOAuthControllerTest do
            expires_at: DateTime.utc_now(),
            scope: "new_scope",
            tenant_id: "new-tenant-id",
-           teams_user_id: "new-teams-user-id"
+           teams_user_id: "new-teams-user-id",
+           provider_account_id: "new-teams-user-id"
          }}
       end)
 

@@ -94,6 +94,19 @@ defmodule Tymeslot.Bookings.GoogleReconnectedAccountTest do
     assert Repo.reload!(ctx.integration).google_sync_token == nil
   end
 
+  test "a sign-in that names no account is refused and changes nothing", ctx do
+    integration = Repo.reload!(ctx.integration)
+    meeting = Repo.reload!(ctx.meeting)
+    FakeGoogleCalendar.switch_account(ctx.google)
+
+    assert {:error, "Could not verify your account identity." <> _rest} =
+             sign_in(ctx.integration, nil)
+
+    # The tokens and the sync position included.
+    assert Repo.reload!(ctx.integration) == integration
+    assert Repo.reload!(ctx.meeting) == meeting
+  end
+
   test "a reconnect of an integration that has recorded its account forgets nothing", ctx do
     ctx.integration |> Changeset.change(provider_account_id: "same-account") |> Repo.update!()
     reconnect(ctx.integration, "same-account")
@@ -119,15 +132,18 @@ defmodule Tymeslot.Bookings.GoogleReconnectedAccountTest do
   end
 
   defp reconnect(integration, account_id) do
-    assert {:ok, %{provider_account_id: ^account_id}} =
-             CallbackPersistence.upsert("google", integration.user_id, integration.id, %{
-               access_token: "new-access",
-               refresh_token: "new-refresh",
-               expires_at: DateTime.add(DateTime.utc_now(:second), 3600, :second),
-               scope: integration.oauth_scope,
-               provider_account_id: account_id,
-               provider_account_email: "#{account_id}@example.com"
-             })
+    assert {:ok, %{provider_account_id: ^account_id}} = sign_in(integration, account_id)
+  end
+
+  defp sign_in(integration, account_id) do
+    CallbackPersistence.upsert("google", integration.user_id, integration.id, %{
+      access_token: "new-access",
+      refresh_token: "new-refresh",
+      expires_at: DateTime.add(DateTime.utc_now(:second), 3600, :second),
+      scope: integration.oauth_scope,
+      provider_account_id: account_id,
+      provider_account_email: account_id && "#{account_id}@example.com"
+    })
   end
 
   # Reads the booking calendar in full, as a sync the host asks for does.
