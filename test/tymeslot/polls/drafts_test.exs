@@ -16,7 +16,15 @@ defmodule Tymeslot.Polls.DraftsTest do
   alias Tymeslot.Polls
   alias Tymeslot.Polls.{PollParticipantSchema, PollSchema}
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.EmailWorker
+
+  # Each job publishing owes, as a failure can strike it.
+  @publish_jobs [
+    {"invitation", "send_poll_invitation"},
+    {"reminders", "send_poll_deadline_reminders"},
+    {"deadline nudge", "send_poll_host_nudge"}
+  ]
 
   setup do
     user = insert(:user)
@@ -149,6 +157,52 @@ defmodule Tymeslot.Polls.DraftsTest do
       assert {:ok, %{id: id}} = Polls.get_poll_for_voting(draft.token)
       assert id == poll.id
       assert Polls.count_open_polls(user.id) == 1
+    end
+
+    for {job, action} <- @publish_jobs do
+      test "leaves the draft as it was when its #{job} cannot be queued, and publishes once on retry",
+           %{user: user, future: future} do
+        {:ok, draft} = Polls.create_draft(user.id, attrs(future))
+        published = attrs(future, %{title: "Final title"})
+
+        JobRefusal.with_refused_inserts(
+          JobRefusal.action(unquote(action)),
+          :queue_not_available,
+          fn ->
+            assert {:error, :not_scheduled} =
+                     Polls.publish_draft(draft.id, user.id, published)
+          end
+        )
+
+        assert {:ok, %{status: :draft, title: "Team sync"} = kept} =
+                 Polls.get_poll_for_host(draft.id, user.id)
+
+        assert PollSchema.draft_invitees(kept) == [
+                 %{email: "ada@example.com", name: "Ada Lovelace"}
+               ]
+
+        assert participants(draft) == []
+        assert all_enqueued() == []
+
+        assert {:ok, %{status: :open} = poll} =
+                 Polls.publish_draft(draft.id, user.id, published)
+
+        assert [ada] = participants(poll)
+
+        assert [%{args: %{"participant_id" => invited_id}}] =
+                 all_enqueued(worker: EmailWorker, args: %{"action" => "send_poll_invitation"})
+
+        assert invited_id == ada.id
+
+        assert [_reminder] =
+                 all_enqueued(
+                   worker: EmailWorker,
+                   args: %{"action" => "send_poll_deadline_reminders"}
+                 )
+
+        assert [_nudge] =
+                 all_enqueued(worker: EmailWorker, args: %{"action" => "send_poll_host_nudge"})
+      end
     end
 
     test "publishes what the form holds at publication", %{user: user, future: future} do

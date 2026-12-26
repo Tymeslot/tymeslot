@@ -7,9 +7,21 @@ defmodule Tymeslot.Polls.InvitationsTest do
 
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.Polls
-  alias Tymeslot.Polls.{Invitations, PollParticipantQueries, PollSchema, Voting}
+  alias Tymeslot.Polls.{Invitations, PollParticipantQueries, PollParticipantSchema}
+  alias Tymeslot.Polls.{PollSchema, Voting}
+  alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.EmailWorker
+
+  # Each job a new poll with invitees and a deadline owes, as a failure can
+  # strike it.
+  @new_poll_jobs [
+    {"invitations", "send_poll_invitation"},
+    {"reminders", "send_poll_deadline_reminders"},
+    {"deadline nudge", "send_poll_host_nudge"}
+  ]
 
   describe "parse/1" do
     test "reads addresses separated by newlines, commas and semicolons" do
@@ -204,6 +216,44 @@ defmodule Tymeslot.Polls.InvitationsTest do
       assert PollParticipantQueries.get_by_poll_and_email(poll.id, "ada@example.com") == nil
     end
 
+    test "adds nobody when an invitation cannot be queued, and inviting again adds them once", %{
+      poll: poll
+    } do
+      deadline = DateTime.add(DateTime.utc_now(:second), 5, :day)
+      poll = Repo.update!(Changeset.change(poll, deadline_at: deadline))
+      {:ok, entries} = Invitations.parse("grace@example.com\nada@example.com")
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.action("send_poll_invitation"),
+        :queue_not_available,
+        fn ->
+          assert {:error, :not_scheduled} =
+                   Polls.invite_participants(poll.id, poll.user_id, entries)
+        end
+      )
+
+      assert Repo.all(PollParticipantSchema) == []
+      # The reminders, queued ahead of the invitations, went with them.
+      assert all_enqueued() == []
+
+      assert {:ok, %{invited: invited, skipped: []}} =
+               Polls.invite_participants(poll.id, poll.user_id, entries)
+
+      assert length(invited) == 2
+
+      assert [_reminder] =
+               all_enqueued(
+                 worker: EmailWorker,
+                 args: %{"action" => "send_poll_deadline_reminders"}
+               )
+
+      invitations =
+        all_enqueued(worker: EmailWorker, args: %{"action" => "send_poll_invitation"})
+
+      assert Enum.sort(Enum.map(invitations, & &1.args["participant_id"])) ==
+               Enum.sort(Enum.map(invited, & &1.id))
+    end
+
     test "refuses a poll that is no longer open" do
       poll = insert(:poll, status: :cancelled, user: host_with_username())
 
@@ -257,6 +307,51 @@ defmodule Tymeslot.Polls.InvitationsTest do
                )
 
       assert all_enqueued(worker: EmailWorker) == []
+    end
+
+    for {job, action} <- @new_poll_jobs do
+      test "makes no poll when its #{job} cannot be queued, and a retry makes it once", %{
+        user: user,
+        attrs: attrs
+      } do
+        {:ok, invitees} = Invitations.parse("ada@example.com\ngrace@example.com")
+        now = DateTime.utc_now(:second)
+
+        attrs =
+          Map.merge(attrs, %{
+            slots: [%{start_time: DateTime.add(now, 7, :day)}],
+            deadline_at: DateTime.add(now, 5, :day),
+            invitees: invitees
+          })
+
+        JobRefusal.with_refused_inserts(
+          JobRefusal.action(unquote(action)),
+          :queue_not_available,
+          fn -> assert {:error, :not_scheduled} = Polls.create_poll(user.id, attrs) end
+        )
+
+        assert Repo.all(PollSchema) == []
+        assert Repo.all(PollParticipantSchema) == []
+        assert all_enqueued() == []
+
+        assert {:ok, poll} = Polls.create_poll(user.id, attrs)
+        assert [_ada, _grace] = poll.participants
+
+        invitations =
+          all_enqueued(worker: EmailWorker, args: %{"action" => "send_poll_invitation"})
+
+        assert Enum.sort(Enum.map(invitations, & &1.args["participant_id"])) ==
+                 Enum.sort(Enum.map(poll.participants, & &1.id))
+
+        assert [_reminder] =
+                 all_enqueued(
+                   worker: EmailWorker,
+                   args: %{"action" => "send_poll_deadline_reminders"}
+                 )
+
+        assert [_nudge] =
+                 all_enqueued(worker: EmailWorker, args: %{"action" => "send_poll_host_nudge"})
+      end
     end
   end
 

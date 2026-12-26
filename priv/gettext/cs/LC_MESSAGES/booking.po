@@ -600,6 +600,7 @@ msgid "Something went wrong"
 msgstr "Něco se pokazilo"
 
 #: lib/tymeslot_web/themes/core/error_boundary.ex
+#: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Something went wrong on this page. Please try again."
 msgstr "Na této stránce se něco pokazilo. Zkuste to prosím znovu."

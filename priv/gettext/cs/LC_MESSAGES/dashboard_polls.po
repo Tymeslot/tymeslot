@@ -366,6 +366,8 @@ msgid "Hide who voted"
 msgstr "Skrýt hlasování"
 
 #: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't save this poll. Please try again."
 msgstr "Tuto anketu se nepodařilo uložit. Zkuste to prosím znovu."

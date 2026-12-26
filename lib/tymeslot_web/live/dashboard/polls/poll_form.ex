@@ -432,24 +432,34 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
         send_update(PollsComponent, id: socket.assigns.parent_id, poll_created: true)
         {:noreply, socket}
 
-      # The calendar went while the form was open: nothing in the form can fix
-      # that, so it is said once rather than under a field.
-      {:error, :no_calendar} ->
-        Flash.error(PollInvite.error_message(:no_calendar))
-        {:noreply, socket}
-
-      # Refusals about the host's account rather than this poll.
-      {:error, {:total_reached, _kind} = refusal} ->
-        Flash.error(AccountTotals.message(refusal))
-        {:noreply, socket}
-
-      {:error, {:throttled, message}} ->
-        Flash.error(message)
-        {:noreply, socket}
-
       {:error, reason} ->
-        {:noreply, assign(socket, :errors, errors_for(reason))}
+        {:noreply, refuse(socket, reason)}
     end
+  end
+
+  # The calendar went while the form was open: nothing in the form can fix
+  # that, so it is said once rather than under a field.
+  defp refuse(socket, :no_calendar),
+    do: flash_error(socket, PollInvite.error_message(:no_calendar))
+
+  # Refusals about the host's account rather than this poll.
+  defp refuse(socket, {:total_reached, _kind} = refusal),
+    do: flash_error(socket, AccountTotals.message(refusal))
+
+  defp refuse(socket, {:throttled, message}), do: flash_error(socket, message)
+
+  defp refuse(socket, :not_scheduled),
+    do:
+      flash_error(
+        socket,
+        dgettext("dashboard_polls", "Couldn't save this poll. Please try again.")
+      )
+
+  defp refuse(socket, reason), do: assign(socket, :errors, errors_for(reason))
+
+  defp flash_error(socket, message) do
+    Flash.error(message)
+    socket
   end
 
   defp save(:draft, nil, user_id, attrs), do: Polls.create_draft(user_id, attrs)

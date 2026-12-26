@@ -451,9 +451,11 @@ defmodule Tymeslot.Polls.Voting do
 
   defp normalise_response(_other), do: :error
 
-  # Upsert and voted_at stamp must land together: Task 11's all-voted
-  # notification keys off voted_at, so a vote persisted without the stamp would
-  # be invisible to it. Broadcast only after the transaction commits.
+  # Upsert and voted_at stamp land together: the all-voted nudge keys off
+  # voted_at, so a vote persisted without the stamp would be invisible to it.
+  # The receipt and the host's update are queued with them. The all-voted
+  # check runs once they have committed: of two last voters saving at once,
+  # neither transaction sees the other's vote.
   defp persist(poll, participant, vote_maps, name) do
     transaction =
       Repo.transaction(fn ->
@@ -465,22 +467,31 @@ defmodule Tymeslot.Polls.Voting do
              {:ok, named} <- ensure_named(locked, name) do
           PollVoteQueries.upsert_votes(vote_maps)
           {:ok, stamped} = stamp_voted(named)
-          {locked, stamped}
+          :ok = queue_vote_emails(poll, locked, stamped)
+          stamped
         else
           {:error, reason} -> Repo.rollback(reason)
         end
       end)
 
     case transaction do
-      {:ok, {locked, stamped}} ->
+      {:ok, stamped} ->
         Polls.broadcast_update(poll.id)
-        maybe_send_receipt(locked, stamped)
-        maybe_update_host(poll)
-        notify_host_if_all_voted(poll)
+        _nudged = notify_host_if_all_voted(poll)
         {:ok, stamped}
 
       {:error, reason} ->
         {:error, reason}
+    end
+  end
+
+  # Undoes the save when either cannot be queued.
+  defp queue_vote_emails(poll, participant, stamped) do
+    with :ok <- maybe_send_receipt(participant, stamped),
+         :ok <- maybe_update_host(poll) do
+      :ok
+    else
+      {:error, reason} -> Repo.rollback(reason)
     end
   end
 
@@ -572,16 +583,16 @@ defmodule Tymeslot.Polls.Voting do
   nudge is keyed to go out once per round of invitations, so people the host
   invites later, once they have all voted, are reported as well.
   """
-  @spec notify_host_if_all_voted(PollSchema.t()) :: :ok
+  @spec notify_host_if_all_voted(PollSchema.t()) :: :ok | {:error, term()}
   def notify_host_if_all_voted(poll) do
     if all_participants_voted?(poll) do
       EmailScheduler.schedule_poll_all_voted_nudge(
         poll,
         PollParticipantQueries.invitation_round(poll.id)
       )
+    else
+      :ok
     end
-
-    :ok
   end
 
   defp all_participants_voted?(poll) do

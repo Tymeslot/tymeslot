@@ -1,5 +1,6 @@
 defmodule Tymeslot.PollsTest do
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :unit
   @moduletag :polls
@@ -7,6 +8,7 @@ defmodule Tymeslot.PollsTest do
   alias Tymeslot.Polls
   alias Tymeslot.Polls.{PollParticipantSchema, PollSchema}
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
 
   import Tymeslot.Factory
 
@@ -284,6 +286,36 @@ defmodule Tymeslot.PollsTest do
     test "cancels an open poll", %{user: user, future: future} do
       {:ok, poll} = create_basic_poll(user, future)
       assert {:ok, %{status: :cancelled}} = Polls.cancel_poll(poll.id, user.id)
+    end
+
+    test "leaves the poll open when its email cannot be queued, and cancelling again emails once",
+         %{
+           user: user,
+           future: future
+         } do
+      {:ok, poll} =
+        Polls.create_poll(user.id, %{
+          title: "Team sync",
+          duration_minutes: 30,
+          timezone: "Etc/UTC",
+          deadline_at: DateTime.add(future, -1, :hour),
+          slots: [slot(future)]
+        })
+
+      insert(:poll_participant, poll: poll)
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.action("send_poll_cancelled"),
+        :queue_not_available,
+        fn -> assert {:error, :not_scheduled} = Polls.cancel_poll(poll.id, user.id) end
+      )
+
+      assert {:ok, %{status: :open}} = Polls.get_poll_for_host(poll.id, user.id)
+      # The pending nudge, deleted ahead of the email, is still waiting.
+      assert [%{args: %{"action" => "send_poll_host_nudge"}}] = all_enqueued()
+
+      assert {:ok, %{status: :cancelled}} = Polls.cancel_poll(poll.id, user.id)
+      assert [%{args: %{"action" => "send_poll_cancelled"}}] = all_enqueued()
     end
 
     test "refuses to cancel a poll that is not open", %{user: user} do

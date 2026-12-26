@@ -9,8 +9,8 @@ defmodule Tymeslot.Polls.Creation do
   unfinished ones (`Tymeslot.AccountLimits.AccountTotals`), and new ones are rate
   limited per host (`:poll_create`).
 
-  The poll, its slots and its invitations are written in one transaction.
-  The deadline nudge and the invitation emails are sent once it commits.
+  The poll, its slots and its invitations are written in one transaction,
+  which also queues the deadline nudge and the invitation emails.
 
   A draft takes the same attributes and is held to the rules that cannot
   change while it waits: its meeting type and location, at most
@@ -95,10 +95,8 @@ defmodule Tymeslot.Polls.Creation do
           {:ok, PollSchema.t()} | {:error, term()}
   def publish_draft(id, user_id, attrs) do
     with {:ok, attrs, slots} <- prepare(user_id, attrs, :publish),
-         {:ok, {poll, invitations}} <-
+         {:ok, poll} <-
            OpenPollLock.with_locked_draft(id, user_id, &publish(&1, attrs, slots)) do
-      :ok = EmailScheduler.schedule_poll_deadline_nudge(poll)
-      :ok = Invitations.send_invitations(invitations.invited)
       Telemetry.activity(:created)
       {:ok, PollQueries.get_for_user(poll.id, user_id)}
     end
@@ -169,8 +167,10 @@ defmodule Tymeslot.Polls.Creation do
     {invitees, _attrs} = Map.pop(attrs, :invitees, [])
 
     with {:ok, saved} <- rewrite_draft(draft, attrs, slots),
-         {:ok, published} <- PollQueries.update(PollSchema.publish_changeset(saved)) do
-      {:ok, {published, Invitations.insert(published, invitees)}}
+         {:ok, published} <- PollQueries.update(PollSchema.publish_changeset(saved)),
+         :ok <- EmailScheduler.schedule_poll_deadline_nudge(published) do
+      _invitations = Invitations.insert(published, invitees)
+      {:ok, published}
     end
   end
 
@@ -249,17 +249,17 @@ defmodule Tymeslot.Polls.Creation do
       Repo.transaction(fn ->
         with {:ok, poll} <-
                PollQueries.insert(PollSchema.creation_changeset(%PollSchema{}, poll_attrs)),
-             {:ok, _slots} <- Slots.insert(poll, slots) do
-          {poll, Invitations.insert(poll, invitees)}
+             {:ok, _slots} <- Slots.insert(poll, slots),
+             :ok <- EmailScheduler.schedule_poll_deadline_nudge(poll) do
+          _invitations = Invitations.insert(poll, invitees)
+          poll
         else
-          {:error, changeset} -> Repo.rollback(changeset)
+          {:error, reason} -> Repo.rollback(reason)
         end
       end)
 
     case transaction do
-      {:ok, {poll, invitations}} ->
-        :ok = EmailScheduler.schedule_poll_deadline_nudge(poll)
-        :ok = Invitations.send_invitations(invitations.invited)
+      {:ok, poll} ->
         Telemetry.activity(:created)
         {:ok, PollQueries.get_for_user(poll.id, user_id)}
 

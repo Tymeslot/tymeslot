@@ -35,6 +35,7 @@ defmodule Tymeslot.Polls.PollFlowIntegrationTest do
   alias Tymeslot.Polls.PollVoteSchema
   alias Tymeslot.Polls.Voting
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
@@ -237,6 +238,40 @@ defmodule Tymeslot.Polls.PollFlowIntegrationTest do
           "variant" => "deadline_passed"
         }
       )
+    end
+  end
+
+  describe "a vote whose emails cannot be queued" do
+    test "is reported on the page, and saving again saves it and queues one receipt", %{
+      conn: conn
+    } do
+      %{user: user, profile: profile} = seed_booking_account("1", "refused-vote-host", "Etc/UTC")
+      poll = insert(:poll, user: user)
+      slot = insert(:poll_time_slot, poll: poll)
+      voter = insert(:poll_participant, poll: poll)
+
+      {:ok, view, _html} =
+        live(conn, "#{poll_path(profile.username, poll.token)}?p=#{voter.token}")
+
+      vote =
+        form(view, "form[data-testid='poll-vote-form']", %{"votes" => %{slot.id => "yes"}})
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.action("send_poll_vote_receipt"),
+        :queue_not_available,
+        fn -> render_submit(vote) end
+      )
+
+      assert render(view) =~ "Something went wrong on this page. Please try again."
+      assert has_element?(view, "form[data-testid='poll-vote-form']")
+      assert vote_count(poll.id) == 0
+
+      render_submit(vote)
+
+      assert vote_count(poll.id) == 1
+
+      assert [_receipt] =
+               all_enqueued(worker: EmailWorker, args: %{"action" => "send_poll_vote_receipt"})
     end
   end
 

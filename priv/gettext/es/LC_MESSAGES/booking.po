@@ -599,6 +599,7 @@ msgid "Something went wrong"
 msgstr "Algo salió mal"
 
 #: lib/tymeslot_web/themes/core/error_boundary.ex
+#: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Something went wrong on this page. Please try again."
 msgstr "Algo salió mal en esta página. Inténtalo de nuevo."
