@@ -75,6 +75,58 @@ defmodule Tymeslot.Integrations.Calendar.VTimezoneTest do
       assert %{"Amsterdam, Berlin" => zone} = VTimezone.parse(content)
       assert zone.readable?
     end
+
+    test "reads lines that end in CRLF as it does those that end in LF" do
+      [{_name, berlin} | _known] = @known
+      content = definition("Test", berlin)
+
+      assert %{"Test" => %{readable?: true}} = zones = VTimezone.parse(content)
+      assert content |> String.replace("\n", "\r\n") |> VTimezone.parse() == zones
+    end
+
+    test "starts a definition at a line of its own only" do
+      [{_name, berlin} | _known] = @known
+      content = "X-NOTE:BEGIN:VTIMEZONE\nTZID:Note\n" <> definition("Test", berlin)
+
+      assert content |> VTimezone.parse() |> Map.keys() == ["Test"]
+    end
+
+    test "passes over definitions never closed, and reads the others" do
+      [{_name, berlin} | _known] = @known
+
+      content = fn unclosed ->
+        definition("Before", berlin) <>
+          String.duplicate("BEGIN:VTIMEZONE\nTZID:Unclosed\n", unclosed) <>
+          definition("After", berlin)
+      end
+
+      zones = VTimezone.parse(content.(5_000))
+      assert Map.keys(zones) == ["After", "Before"]
+      assert Enum.all?(zones, fn {_name, zone} -> zone == zone(berlin) end)
+
+      assert_cost_grows_with_size(content)
+    end
+
+    test "passes over parts never closed, and reads the others" do
+      [{_name, berlin} | _known] = @known
+
+      content = fn unclosed ->
+        parts = String.duplicate("BEGIN:STANDARD\nTZOFFSETTO:+0900\n", unclosed)
+        "Test" |> definition(berlin) |> String.replace("TZID:Test\n", "TZID:Test\n" <> parts)
+      end
+
+      assert VTimezone.parse(content.(5_000)) == %{"Test" => zone(berlin)}
+      assert_cost_grows_with_size(content)
+    end
+
+    # Ten times as many cost about ten times as much, where searching the rest of
+    # the text for the end of each would cost a hundred times as much.
+    defp assert_cost_grows_with_size(content) do
+      [few, many] = Enum.map([500, 5_000], content)
+
+      assert reductions(fn -> VTimezone.parse(many) end) <
+               30 * reductions(fn -> VTimezone.parse(few) end)
+    end
   end
 
   test "a zone without a DAYLIGHT part has one offset all year" do
@@ -283,13 +335,17 @@ defmodule Tymeslot.Integrations.Calendar.VTimezoneTest do
 
   defp day(n), do: ~D[2026-01-01] |> Date.add(rem(n, 300)) |> Calendar.strftime("%m%d")
 
-  # In reductions, which do not depend on how busy the machine is.
   defp cost_of_converting(zone) do
+    reductions(fn ->
+      for n <- 1..1_000,
+          do: VTimezone.to_utc(zone, NaiveDateTime.add(~N[2026-01-01 10:00:00], n, :day))
+    end)
+  end
+
+  # What `fun` costs, which does not depend on how busy the machine is.
+  defp reductions(fun) do
     {:reductions, before} = Process.info(self(), :reductions)
-
-    for n <- 1..1_000,
-        do: VTimezone.to_utc(zone, NaiveDateTime.add(~N[2026-01-01 10:00:00], n, :day))
-
+    fun.()
     {:reductions, now} = Process.info(self(), :reductions)
     now - before
   end

@@ -107,9 +107,9 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
   """
   @spec parse(binary()) :: %{optional(String.t()) => t()}
   def parse(content) when is_binary(content) do
-    ~r/BEGIN:VTIMEZONE\r?\n(.*?)\r?\nEND:VTIMEZONE/s
-    |> Regex.scan(content)
-    |> Enum.flat_map(fn [_match, body] -> body |> String.replace(@folds, "") |> parse_zone() end)
+    content
+    |> components("VTIMEZONE")
+    |> Enum.flat_map(fn {_name, body} -> body |> String.replace(@folds, "") |> parse_zone() end)
     |> Map.new()
     |> Enum.with_index(fn {tzid, {[standard | _daylight] = offsets, parts}}, index ->
       {tzid, %{zone(standard, parts, index < @max_zones) | offsets: offsets}}
@@ -296,13 +296,24 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
 
   # --- Reading a definition ---
 
+  # The components of `text` that `names` matches, in order, each as its name and
+  # what is between its first line and its last. One that is not closed before
+  # the next begins is left out. The text is cut where they begin and each piece
+  # searched for its own end: looking for the end from each beginning on would
+  # read the rest of the text again for every component never closed.
+  defp components(text, names) do
+    [_before | begun] = Regex.split(~r/^BEGIN:(?=(?:#{names})\r?\n)/m, text)
+
+    for component <- begun,
+        [name, rest] = String.split(component, ["\r\n", "\n"], parts: 2),
+        [body, _after] <- [String.split(rest, ["\r\nEND:" <> name, "\nEND:" <> name], parts: 2)],
+        do: {name, body}
+  end
+
   defp parse_zone(body) do
     parts =
-      ~r/BEGIN:(STANDARD|DAYLIGHT)\r?\n(.*?)\r?\nEND:\1/s
-      |> Regex.scan(body)
-      |> Enum.map(fn [_match, kind, lines] ->
-        {kind, lines |> String.split(["\r\n", "\n"], trim: true) |> parse_part()}
-      end)
+      for {kind, lines} <- components(body, "STANDARD|DAYLIGHT"),
+          do: {kind, lines |> String.split(["\r\n", "\n"], trim: true) |> parse_part()}
 
     with tzid when is_binary(tzid) <- tzid(body),
          false <- database_knows?(tzid),
