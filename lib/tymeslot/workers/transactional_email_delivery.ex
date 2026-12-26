@@ -413,7 +413,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   @spec provider_executions(Oban.Job.t()) :: pos_integer()
   def provider_executions(%Oban.Job{} = job) do
     waited =
-      Enum.sum_by([@slot_waits_key, @guest_retries_key, @doubt_waits_key], &waits(job, &1))
+      waits(job, @slot_waits_key) + waits(job, @guest_retries_key) + waits(job, @doubt_waits_key)
 
     # A wait recorded by a run that then died never became a snooze, so it is
     # not among the executions; the floor keeps this run counted.
