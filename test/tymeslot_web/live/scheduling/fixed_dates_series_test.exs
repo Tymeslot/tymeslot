@@ -57,6 +57,48 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesSeriesTest do
     assert PlannedSessions.participant_count(second) == 0
   end
 
+  # A connected page hears of the change and lists the new end, so its submission
+  # would state that one: the visitor is told before they can make it.
+  @tag :capture_log
+  test "a later date the host gives another length has the visitor choose again", %{conn: conn} do
+    {view, [_first, second]} = open_form_for_both(conn)
+
+    {:ok, _longer} =
+      PlannedSessions.move(second, second.organizer_user_id, second.start_time, nil,
+        duration_minutes: 90
+      )
+
+    assert_sent_back_to_the_dates(view)
+  end
+
+  @tag :capture_log
+  test "so does one whose end changed in the host's own calendar", %{conn: conn} do
+    {view, [_first, second]} = open_form_for_both(conn)
+
+    second
+    |> Changeset.change(end_time: DateTime.add(second.end_time, 30, :minute))
+    |> Repo.update!()
+
+    send(view.pid, :refresh_availability)
+    assert_sent_back_to_the_dates(view)
+  end
+
+  @tag :capture_log
+  test "a refresh that finds the dates as they were leaves the form open", %{conn: conn} do
+    {view, [first, second]} = open_form_for_both(conn)
+
+    send(view.pid, :refresh_availability)
+    BookingDriver.submit(view, @attendee)
+
+    assert PlannedSessions.participant_count(first) == 1
+    assert PlannedSessions.participant_count(second) == 1
+  end
+
+  defp assert_sent_back_to_the_dates(view) do
+    wait_until(fn -> render(view) =~ "The host has changed how long this meeting lasts." end)
+    refute has_element?(view, "form[data-fact='attendee']")
+  end
+
   # The details form of a series of two planned dates, the later one picked
   # in the series picker.
   defp open_form_for_both(conn) do

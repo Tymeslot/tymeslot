@@ -142,8 +142,10 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   the chosen time is dropped only when it is no longer among them, with the
   notice of a lost slot where the details open beside the picker and close with
   the time; a failed read changes neither. Once the visitor has moved past that
-  moment, the booking they are completing keeps its time. A package's dates are
-  read again as a whole instead (`BookingFlow.refresh_package/1`).
+  moment, the booking they are completing keeps its time, unless the host gave a
+  date they picked another length (`ChosenLength.changed?/2`): then they choose
+  again, as after a seat update. A package's dates are read again as a whole
+  instead (`BookingFlow.refresh_package/1`).
   """
   @spec handle_refresh_availability(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
@@ -161,12 +163,18 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
   # The day comes last: the month and the week are read in tasks of their own,
   # which run while it holds the page.
-  defp refresh_availability(socket) do
+  defp refresh_availability(%{assigns: before} = socket) do
     socket = AvailabilityHelpers.fetch_month_availability_async(socket)
 
-    if Progress.at_or_before?(socket.assigns, :slot),
-      do: socket |> WeekSlots.refetch() |> refresh_chosen_day(),
-      else: socket
+    refreshed =
+      if Progress.at_or_before?(socket.assigns, :slot),
+        do: socket |> WeekSlots.refetch() |> refresh_chosen_day(),
+        else: socket
+
+    if refreshed.assigns[:selected_time] && slot_moment_reached?(refreshed.assigns) &&
+         ChosenLength.changed?(before, refreshed.assigns),
+       do: choose_again(refreshed, :session_length_changed),
+       else: refreshed
   end
 
   defp refresh_chosen_day(%{assigns: %{selected_date: date}} = socket)
@@ -466,7 +474,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
         updated_socket
         |> WeekSlots.refetch()
         |> AvailabilityHelpers.assign_planned_sessions()
-        |> apply_refreshed_seats(ChosenLength.shown_end(socket.assigns))
+        |> apply_refreshed_seats(socket.assigns)
 
       # The booker's selection stands until a successful refresh (or the
       # submit-time check) says otherwise.
@@ -475,9 +483,9 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
     end
   end
 
-  # `shown_end` is when the date picked ended before the refresh, nil for any
-  # other slot: a booker shown one length must not be left to book another.
-  defp apply_refreshed_seats(socket, shown_end) do
+  # `before` is the page before the refresh: a booker shown one length must not
+  # be left to book another.
+  defp apply_refreshed_seats(socket, before) do
     selected_time = socket.assigns[:selected_time]
 
     cond do
@@ -487,7 +495,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
       not slot_still_available?(socket.assigns[:available_slots], selected_time) ->
         choose_again(socket, :slot_taken)
 
-      shown_end not in [nil, ChosenLength.shown_end(socket.assigns)] ->
+      ChosenLength.changed?(before, socket.assigns) ->
         choose_again(socket, :session_length_changed)
 
       true ->
