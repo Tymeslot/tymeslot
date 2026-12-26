@@ -178,10 +178,22 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LateGuestsTest do
       event
       |> edited(provider: "exchange", last_notified_state: %{})
       |> change_guests([ann, ben], user)
+
+    assert Enum.flat_map(emails(event, "Agenda"), & &1["attendee_emails"]) == [ann]
+    assert tell(edited(event, description: "New agenda")) == [ann, ben]
+  end
+
+  test "is told of notes written for such an event after their invitation", ctx do
+    %{user: user, event: event, ann: ann, ben: ben} = ctx
+
+    event =
+      event
+      |> edited(provider: "exchange", last_notified_state: %{})
+      |> change_guests([ann, ben], user)
       |> edited(description: "Agenda")
 
-    assert tell(event) == [ann]
-    assert tell(edited(event, description: "New agenda")) == [ann, ben]
+    assert tell(event) == [ann, ben]
+    assert tell(event) == []
   end
 
   test "is told of another change to such an event, and of no change to its notes", ctx do
@@ -191,10 +203,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LateGuestsTest do
       event
       |> edited(provider: "exchange", last_notified_state: %{})
       |> change_guests([ann, ben], user)
-      |> edited(description: "Agenda", location: "Room 4")
+      |> edited(location: "Room 4")
 
     assert %{[ann] => nil, [ben] => "Agenda"} ==
-             Map.new(emails(event), &{&1["attendee_emails"], &1["before_description"]})
+             Map.new(emails(event, "Agenda"), &{&1["attendee_emails"], &1["before_description"]})
   end
 
   test "is told by an update that read the event before the invitation went out", ctx do
@@ -239,6 +251,18 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LateGuestsTest do
     invited_guests!(event)
     Repo.delete_all(Oban.Job)
     assert :ok = perform_job(Worker, update_args(event))
+
+    for job <- all_enqueued(worker: EmailWorker), do: job.args
+  end
+
+  # As `emails/1`, for an Exchange event with these notes on its server.
+  defp emails(event, server_notes) do
+    invited_guests!(event)
+    Repo.delete_all(Oban.Job)
+    row = event |> Repo.reload!() |> Repo.preload(:calendar_integration)
+
+    assert {:ok, :ok} =
+             Repo.transaction(fn -> ChangeNotice.send(row, server_notes, :cached_row) end)
 
     for job <- all_enqueued(worker: EmailWorker), do: job.args
   end

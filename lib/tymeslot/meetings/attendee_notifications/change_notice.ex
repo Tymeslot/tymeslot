@@ -70,11 +70,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   def send(event, notes, source) do
     :ok = lock(event)
     stored = ProviderCalendarEventQueries.notification_baseline(event.id) || %{}
-    event = event |> Map.merge(stored) |> ExchangeNotes.put(notes)
+    event = Map.merge(event, stored)
+    presumed_told = presumed_told(event, notes)
+    event = ExchangeNotes.put(event, notes)
     current = current_event_map(event)
     baseline = LastNotifiedState.to_event(event.last_notified_state, current)
     summary = ChangeDetector.diff(baseline, current, current_sequence: event.ical_sequence)
-    owed = owed(event, summary, current)
+    owed = owed(event, summary, current, presumed_told)
 
     if owed != [] or ChangeSummary.any_changes?(summary) do
       # The baseline advances only once the notification is enqueued: a
@@ -99,7 +101,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   (`ExchangeNotes`). They are recorded as those the guests were last told: where
   they have changed since, the next notice reaches the new guest as well. On an
   event nobody was told a change of, they are unknown and left out, and the new
-  guest is taken to have been told those the next notice reads.
+  guest is taken to have been told those the next notice reads from the server.
+  Notes written from the dashboard since are news to them.
   """
   @spec guests_told(map(), {:sent | :cancelled, [String.t()]}) :: :ok
   def guests_told(%{calendar_integration_id: integration_id, uid: uid} = event, told)
@@ -177,16 +180,22 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   defp normalise_attendee(%{"email" => email}) when is_binary(email), do: %{email: email}
   defp normalise_attendee(other) when is_map(other), do: other
 
+  # Notes read from the server are presumed to be those an invitation stated.
+  # Those on the row itself were written from the dashboard since the last sync,
+  # after an invitation that left them unknown (`guests_told/2`).
+  defp presumed_told(event, notes),
+    do: if(ExchangeNotes.unread?(event), do: %{"description" => notes}, else: %{})
+
   # The addresses of the guests owed an email, each with what they were last
   # told: their invitation, where they had one since the baseline was written,
-  # or else the baseline, which `summary` is the diff against. Notes that were
-  # unknown when the invitation was recorded (`guests_told/2`) count as told.
-  defp owed(event, summary, current) do
+  # or else the baseline, which `summary` is the diff against. `presumed_told`
+  # fills in what was unknown when the invitation was recorded.
+  defp owed(event, summary, current, presumed_told) do
     state = event.last_notified_state
 
     invited =
       Map.new(LastNotifiedState.invited(state), fn {email, said} ->
-        {email, Map.put_new(said, "description", current.description)}
+        {email, Map.merge(presumed_told, said)}
       end)
 
     shared = LastNotifiedState.shared(state)
