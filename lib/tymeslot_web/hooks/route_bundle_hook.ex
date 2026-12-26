@@ -58,6 +58,9 @@ defmodule TymeslotWeb.Hooks.RouteBundleHook do
         TymeslotWeb.AccountLive ->
           "dashboard"
 
+        TymeslotWeb.Dashboard.AnalyticsLive ->
+          "dashboard"
+
         # Onboarding uses a separate live_session without route bundle
         TymeslotWeb.OnboardingLive ->
           nil
