@@ -85,13 +85,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
              FeedHoldings.write(integration, feed, calendar_events, replace: true) do
         record_found(integration, events, calendar_events)
 
-        # Before the link is stored, so that a crash here leaves the next
-        # sweep to bootstrap again.
-        reconcile(integration, feed, written)
-
-        # The window the new link tracks starts now, which is what
-        # `DeltaSync.rebootstrap_due?/2` measures its age from.
-        store_bootstrap(integration, feed, delta_link)
+        # Before the link is stored, so that a crash or a failure here leaves
+        # the next sweep to bootstrap again. The window the new link tracks
+        # starts now, which is what `DeltaSync.rebootstrap_due?/2` measures
+        # its age from.
+        with :ok <- reconcile(integration, feed, written),
+             do: store_bootstrap(integration, feed, delta_link)
       end
     end)
   end

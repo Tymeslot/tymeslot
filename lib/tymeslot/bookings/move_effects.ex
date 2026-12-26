@@ -1,11 +1,12 @@
 defmodule Tymeslot.Bookings.MoveEffects do
   @moduledoc """
-  What a one-to-one booking owes when it moves to a new time, queued in the
-  transaction that writes the time, so that the move commits with all of it or
-  not at all.
+  What a booking owes when its time changes, queued in the transaction that
+  writes the time, so that the change commits with all of it or not at all.
 
   Shared by a reschedule in Tymeslot (`Tymeslot.Bookings.Reschedule`) and a
   move followed from the host's calendar (`Tymeslot.Bookings.FollowCalendar`).
+  An end changed there moves the video room alone
+  (`Tymeslot.Meetings.ExternalCalendarChanges.apply_end_change/2`).
   An `{:error, reason}` from either function is the caller's cue to roll back.
   """
 

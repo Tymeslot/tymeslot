@@ -215,7 +215,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
   @type read :: {map(), String.t(), DateTime.t()}
 
   @doc "Reconciles the bookings with the times of their events."
-  @spec reconcile_times(CalendarIntegrationSchema.t(), [read()]) :: :ok
+  @spec reconcile_times(CalendarIntegrationSchema.t(), [read()]) ::
+          :ok | {:error, :end_change_not_followed}
   def reconcile_times(integration, reads),
     do: Sync.post_commit_reconciliation(integration, normalise(integration, reads))
 

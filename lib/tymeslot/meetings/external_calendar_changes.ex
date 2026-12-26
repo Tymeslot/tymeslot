@@ -19,8 +19,10 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   require Logger
 
   alias Tymeslot.Availability
+  alias Tymeslot.Bookings.MoveEffects
   alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.Emails.EmailScheduler
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Jobs
   alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.CalendarEventStandingQueries
@@ -33,7 +35,6 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   alias Tymeslot.Utils.UriUtils
   alias Tymeslot.Validation.Constraints
   alias Tymeslot.Workers.CalendarEventWorker
-  alias Tymeslot.Workers.VideoSyncWorker
 
   @type signal :: :deleted | :modified
 
@@ -182,6 +183,10 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   (`Tymeslot.Validation.Constraints.duration_minutes_range/0`) is more likely
   a slip of the host's mouse than a booking to announce; either event is
   treated as an external modification for the host to look at.
+
+  The new end commits together with the jobs that move the video room and send
+  the notices. When one cannot be queued, the meeting keeps its old end and the
+  reason is returned: the event has to be read again for the end to be followed.
   """
   @spec apply_end_change(Meeting.t(), DateTime.t()) :: :ok | {:error, term()}
   def apply_end_change(%Meeting{} = meeting, %DateTime{} = end_time) do
@@ -204,7 +209,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   end
 
   defp write_end(meeting, end_time) do
-    case MeetingCalendarQueries.update_end_time(meeting, end_time) do
+    case Repo.transaction(fn -> follow_end(meeting, end_time) end) do
       {:ok, updated} ->
         Logger.info("Meeting end follows the external calendar",
           meeting_id: meeting.id,
@@ -212,10 +217,8 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
           end_time: updated.end_time
         )
 
-        resolve_modification(updated)
+        # After the commit, or the cache could be rebuilt from the old end.
         Availability.changed(updated.organizer_user_id)
-        sync_video_room(updated)
-        announce_end(updated)
 
       # Rescheduled, cancelled, voided or deleted since the event was read:
       # the end was compared against a meeting that no longer stands, so
@@ -226,43 +229,28 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
         )
 
         :ok
+
+      {:error, reason} ->
+        Logger.warning("Failed to follow an external end change",
+          meeting_id: meeting.id,
+          reason: LogFormat.reason(reason)
+        )
+
+        {:error, reason}
     end
   end
 
-  # Only from a write that landed, so a change that lost its race announces
-  # nothing. The notices wait a little and coalesce (see
+  # The notices wait a little and coalesce (see
   # `EmailScheduler.schedule_end_change_emails/1`); chat channels and webhooks
   # are not told, since the booking did not move.
-  defp announce_end(meeting) do
-    case EmailScheduler.schedule_end_change_emails(meeting) do
-      :ok ->
-        :ok
-
-      {:error, reason} ->
-        Logger.warning("Failed to schedule the notices of an external end change",
-          meeting_id: meeting.id,
-          reason: reason
-        )
-
-        :ok
-    end
-  end
-
-  defp sync_video_room(%{video_room_id: nil}), do: :ok
-  defp sync_video_room(%{organizer_user_id: nil}), do: :ok
-
-  defp sync_video_room(meeting) do
-    case VideoSyncWorker.enqueue(meeting.id, "update") do
-      {:ok, _job} ->
-        :ok
-
-      {:error, reason} ->
-        Logger.warning("Failed to enqueue video room update after an external end change",
-          meeting_id: meeting.id,
-          reason: reason
-        )
-
-        :ok
+  defp follow_end(meeting, end_time) do
+    with {:ok, updated} <- MeetingCalendarQueries.update_end_time(meeting, end_time),
+         :ok <- MoveEffects.sync_provider_room(updated),
+         :ok <- EmailScheduler.schedule_end_change_emails(updated) do
+      resolve_modification(updated)
+      updated
+    else
+      {:error, reason} -> Repo.rollback(reason)
     end
   end
 

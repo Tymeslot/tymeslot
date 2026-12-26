@@ -51,11 +51,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   ## Results
 
-  Both functions return `:ok`, or `{:error, reason}` with nothing written,
-  except for `{:error, :booking_checks_outstanding}`: the batch is applied,
-  but some booking's check is still to be made again, or some calendar to be
-  asked again for its copy of an event, so the caller must not advance the
-  sync token.
+  Both functions return `:ok`, or `{:error, reason}` with nothing written.
+  Two errors come with the batch applied, and tell the caller not to advance
+  the sync token:
+
+    * `:booking_checks_outstanding`: some booking's check is still to be made
+      again, or some calendar to be asked again for its copy of an event.
+    * `:end_change_not_followed`: some booking could not be given the end its
+      event shows, and is when the event is read again.
   """
 
   require Logger
@@ -482,10 +485,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
       end)
 
     with {:ok, {written, outstanding, settled, gone, rows_taken?}} <- txn_result do
-      announce(integration, written, rows_taken?)
+      followed = announce(integration, written, rows_taken?)
       MissingBookings.settle(integration, settled, answers, gone)
-      follow_arrivals(copies, calendar_events, written)
-      report_outstanding(integration, outstanding)
+      arrivals_followed = follow_arrivals(copies, calendar_events, written)
+
+      with :ok <- report_outstanding(integration, outstanding),
+           :ok <- followed,
+           do: arrivals_followed
     end
   end
 
@@ -519,11 +525,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   defp announce(integration, {standing, reread}, rows_taken?) do
     # Taken as they stand first, so the reconciliation finds no change in them.
     Sync.accept_calendar_timing(integration, reread)
-    Sync.post_commit_reconciliation(integration, standing)
+    followed = Sync.post_commit_reconciliation(integration, standing)
 
     # post_commit_reconciliation is a no-op when no event was written. Ensure
     # the cache is invalidated even when the sync only took rows away.
     if standing == [] and rows_taken?, do: Sync.invalidate_cache_for_user(integration)
+    followed
   end
 
   # A booking's event is its own calendar's to show, so one that arrives from
@@ -543,6 +550,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
         end)
 
       with {:ok, taken} <- txn_result, do: announce(integration, taken, false)
+    else
+      :ok
     end
   end
 

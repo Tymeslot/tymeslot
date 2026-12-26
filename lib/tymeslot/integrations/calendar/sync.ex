@@ -157,10 +157,8 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
 
   def persist_normalised_events(%CalendarIntegrationSchema{} = integration, calendar_events)
       when is_list(calendar_events) do
-    with {:ok, _count} <- upsert_cache(integration, calendar_events) do
-      post_commit_reconciliation(integration, calendar_events)
-      :ok
-    end
+    with {:ok, _count} <- upsert_cache(integration, calendar_events),
+         do: post_commit_reconciliation(integration, calendar_events)
   end
 
   # Marks the events that mirror one of this integration's own bookings.
@@ -522,7 +520,8 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   end
 
   @doc "See `Tymeslot.Integrations.Calendar.SyncReconciliation.post_commit_reconciliation/2`."
-  @spec post_commit_reconciliation(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) :: :ok
+  @spec post_commit_reconciliation(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) ::
+          :ok | {:error, :end_change_not_followed}
   defdelegate post_commit_reconciliation(integration, calendar_events), to: SyncReconciliation
 
   @doc "See `Tymeslot.Integrations.Calendar.SyncReconciliation.accept_calendar_timing/2`."

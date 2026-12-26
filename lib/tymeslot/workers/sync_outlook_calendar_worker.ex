@@ -242,9 +242,8 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
         # stamped as done over an event the cache never received.
         case FeedHoldings.write(integration, :notification, calendar_events) do
           {:ok, written} ->
-            Sync.post_commit_reconciliation(integration, written)
-            stamp_external_sync(integration)
-            :ok
+            with :ok <- Sync.post_commit_reconciliation(integration, written),
+                 do: stamp_external_sync(integration)
 
           {:error, reason} ->
             Logger.error("Outlook event could not be written to the cache",

@@ -299,18 +299,19 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   # a booking moved in Outlook unnoticed whenever this sweep sees the change
   # first, which for an integration without a Graph subscription is every time.
   #
-  # It runs before the delta link is persisted: a crash in it leaves the link
-  # where it was, so the next sweep receives the same changes again and
-  # re-applies them (the cache upsert and the reconciliation are idempotent)
-  # rather than skipping the reconciliation for good.
+  # It runs before the delta link is persisted: a crash in it, or a new end it
+  # could not give a booking, leaves the link where it was, so the next sweep
+  # receives the same changes again and re-applies them (the cache upsert and
+  # the reconciliation are idempotent) rather than skipping the reconciliation
+  # for good.
   #
   # The written rows are already filed under the feed's calendar
   # (`FeedHoldings.write/4`), so the grids the broadcast refreshes read them
   # where they belong.
   defp reconcile_and_announce(integration, calendar_events, removed_uids) do
-    Sync.post_commit_reconciliation(integration, calendar_events)
+    followed = Sync.post_commit_reconciliation(integration, calendar_events)
     announce_removed(integration, removed_uids)
-    :ok
+    followed
   end
 
   # A removal frees time whether or not a row stood for it: the booking page

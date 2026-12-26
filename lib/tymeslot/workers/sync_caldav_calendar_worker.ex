@@ -447,11 +447,11 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # reason with the flag (a rejection or a refused booking calendar once it is
   # believed), a refused calendar nothing books into is a completed cycle's
   # notice, and the deletion breaker's refusal resolves itself without the
-  # owner, as do an outstanding booking check, an open host breaker, which sent
-  # nothing to learn from, and a node busy with other calendars. Every other failure is
-  # stored as the owner-facing sentence, which the integration card shows while
-  # the sync is unhealthy. A successful cycle clears it in
-  # `SyncHealth.record_outcome/2`.
+  # owner, as do an outstanding booking check, an end change Tymeslot could not
+  # follow, an open host breaker, which sent nothing to learn from, and a node
+  # busy with other calendars. Every other failure is stored as the owner-facing
+  # sentence, which the integration card shows while the sync is unhealthy. A
+  # successful cycle clears it in `SyncHealth.record_outcome/2`.
   @recorded_elsewhere [
     :unauthorized,
     :forbidden,
@@ -460,6 +460,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
     :no_calendar_paths,
     :suspicious_bulk_deletion,
     :booking_checks_outstanding,
+    :end_change_not_followed,
     :circuit_open,
     :busy
   ]

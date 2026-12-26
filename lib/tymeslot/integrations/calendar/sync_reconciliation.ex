@@ -48,8 +48,15 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
   Safe to call outside any transaction. Idempotent — availability cache
   invalidation, a PubSub re-broadcast, and time-change reconciliation are
   all safe to repeat.
+
+  Every event is seen to, then `{:error, :end_change_not_followed}` is returned
+  if a meeting could not be given the end its event shows, which the meetings
+  context has logged. A provider reports a change once, so a sync that keeps a
+  cursor must not advance it then: the end is followed when the event is read
+  again.
   """
-  @spec post_commit_reconciliation(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) :: :ok
+  @spec post_commit_reconciliation(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) ::
+          :ok | {:error, :end_change_not_followed}
   def post_commit_reconciliation(_integration, []), do: :ok
 
   def post_commit_reconciliation(%CalendarIntegrationSchema{} = integration, calendar_events)
@@ -105,13 +112,14 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
       if Enum.any?(calendar_events, & &1.all_day),
         do: Profiles.get_user_timezone(integration.user_id)
 
-    for cal_event <- calendar_events,
-        meeting <- List.wrap(booking_meeting(cal_event, meetings_by_identifier)) do
-      ExternalCalendar.withdraw_missing_notice(meeting, cal_event.provider_calendar_id)
-      fun.(meeting, cal_event, host_zone)
-    end
+    results =
+      for cal_event <- calendar_events,
+          meeting <- List.wrap(booking_meeting(cal_event, meetings_by_identifier)) do
+        ExternalCalendar.withdraw_missing_notice(meeting, cal_event.provider_calendar_id)
+        fun.(meeting, cal_event, host_zone)
+      end
 
-    :ok
+    Enum.find(results, :ok, &(&1 != :ok))
   end
 
   # A booking the host turned into a recurring series comes back as the
@@ -136,8 +144,11 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
           snapshot_at: cal_event.synced_at
         )
 
+        :ok
+
       {:end_moved, end_time} ->
-        ExternalCalendar.apply_external_end_change(meeting, end_time)
+        with {:error, _logged} <- ExternalCalendar.apply_external_end_change(meeting, end_time),
+             do: {:error, :end_change_not_followed}
 
       # The timing the calendar showed at its first read, accepted then.
       :accepted ->

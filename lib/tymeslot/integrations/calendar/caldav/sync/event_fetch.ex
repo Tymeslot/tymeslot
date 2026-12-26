@@ -73,7 +73,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
     :suspicious_bulk_deletion,
     :unreadable_calendar_data,
     :response_too_large,
-    :booking_checks_outstanding
+    :booking_checks_outstanding,
+    :end_change_not_followed
   ]
 
   @doc """
@@ -106,6 +107,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   be one of those left to read. Its events are in, so it is the result only
   when no calendar failed or was refused; the reads say so in any case
   (`checks_outstanding?`).
+
+  A calendar with a booking that could not be given its event's new end
+  (`:end_change_not_followed`) is read in full too, and its own token alone
+  waits.
   """
   @spec each_path(struct(), map(), (String.t() -> result() | :not_found)) ::
           {result(), Reads.t()}
