@@ -361,7 +361,7 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
         )
     end)
 
-    :ok = GuestUpdate.send_held_membership(stored, user_id)
+    GuestUpdate.send_held_membership(stored, user_id)
     :ok = GuestUpdate.send_held_in_series(stored)
 
     # Read from the series' rows as well, so before they are deleted.

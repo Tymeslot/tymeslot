@@ -126,9 +126,11 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
 
   @doc """
   Records that a read of a calendar found the provider events `event_ids`, so
-  that the meetings that carry them are known to have had one there.
+  that the meetings that carry them are known to have had one there. Pass the
+  integration as it was read before the calendar was: a find in an account it has
+  since been reconnected from is not recorded.
   """
-  defdelegate record_events_found(calendar_integration_id, event_ids),
+  defdelegate record_events_found(integration, event_ids),
     to: CalendarEventStandingQueries,
     as: :put_found
 

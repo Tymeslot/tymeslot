@@ -179,7 +179,6 @@ defmodule TymeslotWeb.DashboardLive do
 
         Phoenix.PubSub.subscribe(Tymeslot.PubSub, "calendar_events:#{user_id}")
         Meetings.subscribe_to_guest_rsvp_updates(user_id)
-        Availability.subscribe(user_id)
 
         assign(socket, :calendar_pubsub_subscribed, true)
       else
@@ -187,6 +186,7 @@ defmodule TymeslotWeb.DashboardLive do
       end
 
     socket = if action == :calendar, do: assign_calendar_focus(socket), else: socket
+    socket = subscribe_to_availability(socket, action)
     socket = subscribe_to_booking_pages(socket, action)
 
     socket =
@@ -206,6 +206,19 @@ defmodule TymeslotWeb.DashboardLive do
     |> AgendaRefresh.reschedule()
     |> PollEventHandlers.keep_deadline_timer(action)
   end
+
+  # The calendar shows the host's bookable times, and a poll's results the
+  # bookings on its candidate times.
+  defp subscribe_to_availability(socket, action) when action in [:calendar, :polls] do
+    if connected?(socket) and !socket.assigns[:availability_subscribed] do
+      Availability.subscribe(socket.assigns.current_user.id)
+      assign(socket, :availability_subscribed, true)
+    else
+      socket
+    end
+  end
+
+  defp subscribe_to_availability(socket, _action), do: socket
 
   # The Theme screen follows the owner's page changes made in other tabs, so
   # it leaves a page deleted there at once rather than on its next edit, and the
@@ -546,6 +559,9 @@ defmodule TymeslotWeb.DashboardLive do
 
   def handle_info({:poll_deadline_next, deadline}, socket),
     do: PollEventHandlers.handle_poll_deadline_next(deadline, socket)
+
+  def handle_info({:availability_changed, _user_id}, %{assigns: %{live_action: :polls}} = socket),
+    do: PollEventHandlers.handle_availability_changed(socket)
 
   def handle_info(:agenda_tick, socket) do
     {:noreply, socket |> AgendaRefresh.reschedule() |> AgendaRefresh.refresh()}

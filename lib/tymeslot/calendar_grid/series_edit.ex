@@ -503,11 +503,14 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   # What only Tymeslot knows of the series, its video and the organiser's
   # colours, is read before the rows go and carried to the series as the
   # write left it (`SeriesCarry`), for the sync to find. The edited event
-  # keeps which entry its guests hold, for an email about the edit, and the
-  # series it is in now, to be found again by (`RewrittenOccurrence`).
+  # keeps which entry its guests hold and which guests it removed uninvited, for
+  # the emails about the edit, and the series it is in now, to be found again by
+  # (`RewrittenOccurrence`).
   defp resync_series(user_id, %{calendar_integration_id: integration_id} = stored, write) do
     # Sent first: what they tell the guests is part of what is carried.
-    :ok = GuestUpdate.send_held_membership(stored, user_id, first_occurrence_changes(write))
+    never_invited =
+      GuestUpdate.send_held_membership(stored, user_id, first_occurrence_changes(write))
+
     :ok = GuestUpdate.send_held_in_series(stored)
     carried = SeriesCarry.plan(user_id, stored, write)
 
@@ -520,7 +523,8 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
 
     %{
       guest_entry: SeriesCarry.guest_entry(carried),
-      written_series: written_series(stored, write)
+      written_series: written_series(stored, write),
+      never_invited: never_invited
     }
   end
 

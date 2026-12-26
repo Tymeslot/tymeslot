@@ -129,7 +129,7 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
           announce: Announcement.owed?(announcement)
         )
 
-        create_room(meeting, announcement, execution, args)
+        create_room(meeting, announcement, job)
 
       {:error, :not_found} ->
         Logger.warning("Meeting not found, discarding video room job", meeting_id: meeting_id)
@@ -182,7 +182,12 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
     announcement
     |> Announcement.to_args()
     |> Map.put("meeting_id", meeting_id)
-    |> new(queue: :video_rooms, priority: 0, unique: @unique)
+    |> new(
+      queue: :video_rooms,
+      priority: 0,
+      unique: @unique,
+      meta: Announcement.to_meta(announcement)
+    )
     |> Oban.insert()
     |> handle_insert(meeting_id, announcement)
   end
@@ -247,16 +252,17 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
 
   # The provider call runs in a supervised task so a hung connection cannot pin
   # the queue's worker for longer than the timeout.
-  defp create_room(meeting, announcement, execution, args) do
+  defp create_room(meeting, announcement, job) do
     meeting_id = meeting.id
+    execution = SnoozePolicy.executions(job)
     timeout_ms = creation_timeout_ms(meeting)
 
     case Bounded.run(fn -> Meetings.add_video_room_to_meeting(meeting_id) end, timeout_ms) do
       {:ok, {:ok, meeting}} ->
-        handle_success(meeting, announcement, execution)
+        handle_success(meeting, announcement, job)
 
       {:ok, {:error, :calendar_event_pending}} ->
-        wait_for_calendar_event(meeting_id, args)
+        wait_for_calendar_event(meeting_id, job)
 
       # Cancelled or expired, possibly while the provider made the room.
       # Whoever ended the meeting told its people, so nothing is announced.
@@ -269,7 +275,7 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
 
       {:ok, {:error, reason}} ->
         reason
-        |> handle_failure(meeting_id, announcement, execution)
+        |> handle_failure(meeting_id, announcement, job)
         |> to_oban_result(execution)
 
       {:ok, other} ->
@@ -280,7 +286,7 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
       # redacted before it is logged or Oban stores it.
       {:exit, reason} ->
         {:creation_crashed, LogFormat.reason(reason)}
-        |> handle_failure(meeting_id, announcement, execution)
+        |> handle_failure(meeting_id, announcement, job)
         |> to_oban_result(execution)
 
       :timeout ->
@@ -289,15 +295,20 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
           timeout_ms: timeout_ms
         )
 
-        handle_timeout(meeting_id, announcement, execution)
+        handle_timeout(meeting_id, announcement, job)
     end
   end
 
   # A fresh job starts its execution count again, which is the point. The
   # uniqueness window is deliberately not applied: it would match this job.
-  defp wait_for_calendar_event(meeting_id, args) do
-    case args
-         |> new(queue: :video_rooms, priority: 0, schedule_in: @calendar_event_wait_seconds)
+  defp wait_for_calendar_event(meeting_id, job) do
+    case job.args
+         |> new(
+           queue: :video_rooms,
+           priority: 0,
+           schedule_in: @calendar_event_wait_seconds,
+           meta: Announcement.carried_meta(job)
+         )
          |> Oban.insert() do
       {:ok, _job} ->
         :ok
@@ -315,20 +326,16 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
   # A room that arrives after recovery has already announced the meeting
   # without one must not announce it again; `Announcement.deliver/3` sees to
   # that.
-  defp handle_success(meeting, announcement, execution) do
+  defp handle_success(meeting, announcement, job) do
     Logger.info("Video room created successfully",
       meeting_id: Map.get(meeting, :id),
       room_ref: Redactor.fingerprint(Map.get(meeting, :video_room_id))
     )
 
-    Announcement.deliver(
-      announcement,
-      meeting,
-      Recovery.fallback_attempted?(execution)
-    )
+    Announcement.deliver(announcement, meeting, job)
   end
 
-  defp handle_failure(reason, meeting_id, announcement, execution) do
+  defp handle_failure(reason, meeting_id, announcement, job) do
     log_failure(reason, meeting_id)
 
     {:error, categorized} = ErrorPolicy.categorize(reason)
@@ -342,13 +349,13 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
       # An announcement that fails retries the job instead, so the booking is
       # still announced once its emails can be queued.
       categorized in @announce_without_room ->
-        with :ok <- announce_without_room(meeting_id, announcement, execution),
+        with :ok <- announce_without_room(meeting_id, announcement, job),
              do: {:discard, ErrorPolicy.discard_reason(categorized)}
 
-      Recovery.recovering?(execution, Announcement.owed?(announcement)) ->
+      recovering?(announcement, job) ->
         Recovery.enter(
           meeting_id,
-          execution,
+          job,
           "creation failed: #{LogFormat.reason(reason)}",
           announcement
         )
@@ -358,9 +365,9 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
     end
   end
 
-  defp announce_without_room(meeting_id, announcement, execution) do
+  defp announce_without_room(meeting_id, announcement, job) do
     if Announcement.owed?(announcement),
-      do: Recovery.send_fallback_notifications(meeting_id, announcement, execution),
+      do: Recovery.send_fallback_notifications(meeting_id, announcement, job),
       else: :ok
   end
 
@@ -371,9 +378,12 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
         reason: LogFormat.reason(reason)
       )
 
-  defp handle_timeout(meeting_id, announcement, execution) do
-    if Recovery.recovering?(execution, Announcement.owed?(announcement)) do
-      Recovery.enter(meeting_id, execution, "creation timed out", announcement)
+  defp recovering?(announcement, job),
+    do: Recovery.recovering?(SnoozePolicy.executions(job), Announcement.owed?(announcement))
+
+  defp handle_timeout(meeting_id, announcement, job) do
+    if recovering?(announcement, job) do
+      Recovery.enter(meeting_id, job, "creation timed out", announcement)
     else
       {:error, "Video room creation timed out"}
     end
