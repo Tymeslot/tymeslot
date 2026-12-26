@@ -152,7 +152,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
       sync-collection REPORT must pass `"0"`; see RFC 6578, Section 3.2.
     * `:status_overrides` — a `%{status => reason}` map applied before the
       shared table, for statuses that mean something specific to the report
-      being sent (410 as an expired sync token, say).
+      being sent (410 as an expired sync token, say). Where only the body says
+      whether the status has that meaning, a function of the response in the
+      reason's place answers the reason, or nil for the shared one.
     * `:max_response_bytes` — a tighter body budget than the HTTP client's
       default, for a report whose response has to be parsed whole. A body
       that exceeds it is abandoned mid-transfer and answers
@@ -362,14 +364,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
   @spec classify(Req.Response.t(), atom(), String.t(), keyword()) ::
           {:ok, Req.Response.t()} | {:error, CalDAVBase.error_reason()}
   defp classify(%Req.Response{status: status} = response, method, url, opts) do
-    overrides = Keyword.get(opts, :status_overrides, %{})
-
     cond do
       status in Keyword.fetch!(opts, :success) -> {:ok, response}
-      is_map_key(overrides, status) -> {:error, Map.fetch!(overrides, status)}
+      reason = overriding_reason(response, opts) -> {:error, reason}
       is_map_key(@status_reasons, status) -> {:error, Map.fetch!(@status_reasons, status)}
       status >= 500 -> {:error, :server_error}
       true -> {:error, unexpected_status(response, method, url)}
+    end
+  end
+
+  defp overriding_reason(%Req.Response{status: status} = response, opts) do
+    case opts |> Keyword.get(:status_overrides, %{}) |> Map.get(status) do
+      read when is_function(read, 1) -> read.(response)
+      reason -> reason
     end
   end
 

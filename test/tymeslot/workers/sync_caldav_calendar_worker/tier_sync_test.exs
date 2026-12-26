@@ -112,6 +112,51 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.TierSyncTest do
       assert Repo.reload!(integration).caldav_sync_tokens ==
                %{path_a => "token-a2", path_b => "token-b-fresh"}
     end
+
+    # RFC 6578 names the failed precondition in the body and leaves the status
+    # to RFC 4918, which allows either. SabreDAV answers 403.
+    for status <- [403, 409] do
+      test "a token refused as no longer valid with a #{status} restarts its path" do
+        integration = tier1_integration(%{path1() => "token-a", path2() => "stale-token-b"})
+
+        stub_tier1_server(
+          %{
+            path1() => {:delta, "token-a2"},
+            path2() => {:refused, unquote(status), invalid_sync_token_xml()}
+          },
+          fresh_token: "token-b-fresh"
+        )
+
+        assert :ok = run_sync(integration)
+
+        assert requests_for(path2()) == [:sync_collection, :propfind_sync_token, :calendar_query]
+        assert "event-from-path2@test" in cached_uids(integration)
+
+        assert Repo.reload!(integration).caldav_sync_tokens ==
+                 %{path1() => "token-a2", path2() => "token-b-fresh"}
+      end
+    end
+
+    # The body tells it from a calendar the account may no longer read.
+    for {name, body} <- [
+          {"another precondition", ~s(<d:error xmlns:d="DAV:"><d:need-privileges/></d:error>)},
+          {"no XML", "Forbidden"},
+          {"nothing", ""}
+        ] do
+      test "a 403 whose body names #{name} is a refusal, and keeps the token" do
+        integration = tier1_integration(%{path1() => "token-a", path2() => "token-b"})
+
+        stub_tier1_server(%{
+          path1() => {:delta, "token-a2"},
+          path2() => {:refused, 403, unquote(body)}
+        })
+
+        run_sync(integration)
+
+        assert requests_for(path2()) == [:sync_collection]
+        assert Repo.reload!(integration).caldav_sync_tokens[path2()] == "token-b"
+      end
+    end
   end
 
   # A path with no token used to send the initial sync-collection REPORT, which
@@ -420,9 +465,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.TierSyncTest do
 
   # A Tier 1 server for two paths. `paths` says how each path answers a
   # sync-collection REPORT: `{:delta, new_token}` with its event, `:gone` with
-  # a 410, `:too_large` with a body past the delta budget, or `:no_token` when
-  # the test expects none to be sent. The sync-token
-  # PROPFIND answers `opts[:fresh_token]`, or 500 with `token_probe: :fail`; a
+  # a 410, `{:refused, status, body}` with those, `:too_large` with a body past
+  # the delta budget, or `:no_token` when the test expects none to be sent. The
+  # sync-token PROPFIND answers `opts[:fresh_token]`, or 500 with `token_probe: :fail`; a
   # calendar-query returns the path's event, or a 500 with
   # `calendar_query: :fail`. Every request is reported to the test process.
   defp stub_tier1_server(paths, opts \\ []) do
@@ -450,6 +495,11 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.TierSyncTest do
             :gone ->
               Conn.send_resp(conn, 410, "Gone")
 
+            {:refused, status, body} ->
+              conn
+              |> Conn.put_resp_header("content-type", "application/xml")
+              |> Conn.send_resp(status, body)
+
             :too_large ->
               xml_resp(conn, oversized_delta())
           end
@@ -462,6 +512,16 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.TierSyncTest do
             else: respond_to_dual_paths(conn)
       end
     end)
+  end
+
+  defp tier1_integration(tokens) do
+    insert(:calendar_integration,
+      provider: "caldav",
+      is_active: true,
+      caldav_sync_tier: 1,
+      calendar_paths: Map.keys(tokens),
+      caldav_sync_tokens: tokens
+    )
   end
 
   # The requests the stub reported for `path`, oldest first.

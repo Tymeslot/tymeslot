@@ -236,6 +236,21 @@ defmodule Tymeslot.CalDAVSyncTestFixtures do
   end
 
   @doc """
+  The body SabreDAV refuses a sync token it no longer knows with, under a 403.
+  """
+  @spec invalid_sync_token_xml() :: String.t()
+  def invalid_sync_token_xml do
+    """
+    <?xml version="1.0" encoding="utf-8"?>
+    <d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+      <s:exception>Sabre\\DAV\\Exception\\InvalidSyncToken</s:exception>
+      <s:message>Invalid or unknown sync token</s:message>
+      <d:valid-sync-token/>
+    </d:error>
+    """
+  end
+
+  @doc """
   Stub responder for tests that configure two calendar paths and expect the
   worker to issue a REPORT against each. Returns a canned 207 Multi-Status
   payload for each known path and 404 for anything else.
