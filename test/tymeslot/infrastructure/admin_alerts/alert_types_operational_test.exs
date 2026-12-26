@@ -91,6 +91,28 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypesOperationalTest do
       assert text ==
                "Circuit breaker google reopened: its recovery probe failed (last error: HTTP 503)"
     end
+
+    test "says how long the breaker has been failing when a probe reopens it" do
+      for {opened_at, lasted} <- [
+            {"2026-09-27T14:01:30.000000Z", "less than a minute"},
+            {"2026-09-27T14:02:00.000000Z", "1 minute"},
+            {"2026-09-27T15:01:00.000000Z", "1 hour"},
+            {"2026-09-28T16:15:20.000000Z", "26 hours 14 minutes"}
+          ] do
+        alert = Map.put(breaker("google", opened_at), :last_error, "HTTP 503")
+
+        assert message(:circuit_breaker_open, alert) ==
+                 "Circuit breaker google has been failing for #{lasted}, since 2026-09-27 14:01 " <>
+                   "UTC: its latest recovery probe failed too (last error: HTTP 503)"
+      end
+    end
+
+    test "leaves the length of the outage out when its start is not known" do
+      alert = breaker("google", "2026-09-27T14:59:00Z", nil)
+
+      assert message(:circuit_breaker_open, alert) ==
+               "Circuit breaker google reopened: its recovery probe failed (last error: unknown)"
+    end
   end
 
   describe "queue monitor alerts" do
