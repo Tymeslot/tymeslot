@@ -440,7 +440,9 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   other one in `:_former_uid`, for what is kept by it to follow
   (`FormerUidQueries`): the published UID where it has a made one, and the made
   one where that is among `cached_uids`, those its feed's rows are cached under
-  (`made_uid_prefix/0`).
+  (`made_uid_prefix/0`). One with a made UID also keeps the published one in
+  `:published_uid`, which its cached row is found by when a later read can make
+  nothing of the event.
   """
   @spec parse(Response.t(), MapSet.t(String.t())) ::
           {:ok, [map()], [map()]} | {:error, error()}
@@ -493,7 +495,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
     do:
       Map.merge(event, %{
         uid: made_uid(slot(event)),
-        _former_uid: event.uid
+        _former_uid: event.uid,
+        published_uid: event.uid
       })
 
   defp put_own_uid(event, false, cached_uids) do

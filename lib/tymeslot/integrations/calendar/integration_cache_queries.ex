@@ -225,7 +225,9 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
       full, as `{provider_calendar_id, from, to}`. The calendar's rows
       overlapping one are not deleted.
     * `:unread` - the `provider_event_id`s of events the read could not make
-      anything of. Their rows, every occurrence's included, are not deleted.
+      anything of, or for events of a feed that share a UID, that UID
+      (`Ics.Feed.parse/2`). Their rows, every occurrence's included, are not
+      deleted.
   """
   @spec replace_cached_rows(pos_integer(), scope(), [map()], keyword()) ::
           {:ok, non_neg_integer()} | {:error, term()}
@@ -280,8 +282,15 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
 
   defp where_read(query, []), do: query
 
-  defp where_read(query, unread),
-    do: where(query, [e], is_nil(e.provider_event_id) or e.provider_event_id not in ^unread)
+  defp where_read(query, unread) do
+    query
+    |> where([e], is_nil(e.provider_event_id) or e.provider_event_id not in ^unread)
+    |> where(
+      [e],
+      is_nil(fragment("?->>'published_uid'", e.provider_metadata)) or
+        fragment("?->>'published_uid'", e.provider_metadata) not in ^unread
+    )
+  end
 
   defp keep_local_fields(attrs, nil, _local_fields), do: attrs
 
