@@ -113,7 +113,7 @@ defmodule Tymeslot.Analytics do
   defp check_ip_rate(ip), do: RateLimiter.check(:analytics_ip, ip)
 
   @doc """
-  Computes the conversion rate as a formatted percentage string.
+  Computes the conversion rate as a percentage, rounded to one decimal place.
 
   `converting_visitors` is counted independently from the bookings as the
   number of distinct `visitor_hash` values among their bookers. It is NOT
@@ -124,17 +124,13 @@ defmodule Tymeslot.Analytics do
   exceed unique visitors in production. The `min/2` cap is a structural guard,
   not a rare edge case.
 
-  Formatted to one decimal place (e.g. `"66.7"`). When `unique_visitors` is
-  zero, returns `"0.0"` to avoid a divide-by-zero. The returned string does not
-  include the `%` character — callers append it.
+  When `unique_visitors` is zero, returns `0.0` to avoid a divide-by-zero.
   """
-  @spec conversion_rate(non_neg_integer(), non_neg_integer()) :: String.t()
-  def conversion_rate(_converting_visitors, 0), do: "0.0"
+  @spec conversion_rate(non_neg_integer(), non_neg_integer()) :: float()
+  def conversion_rate(_converting_visitors, 0), do: 0.0
 
-  def conversion_rate(converting_visitors, unique_visitors) do
-    rate = min(100.0, converting_visitors / unique_visitors * 100)
-    :erlang.float_to_binary(rate, decimals: 1)
-  end
+  def conversion_rate(converting_visitors, unique_visitors),
+    do: Float.round(min(100.0, converting_visitors / unique_visitors * 100), 1)
 
   @doc """
   Extracts UTM parameters, custom tracking params, and referrer host from a

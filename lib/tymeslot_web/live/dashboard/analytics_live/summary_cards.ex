@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.SummaryCards do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Analytics
+  alias TymeslotWeb.Dashboard.AnalyticsLive.Figures
 
   attr :visits, :integer, required: true
   attr :unique_visitors, :integer, required: true
@@ -50,7 +51,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.SummaryCards do
             as a measured result; a dash says "nothing to measure yet". --%>
       <.stat_card
         label={dgettext("dashboard_analytics", "Conversion (est.)")}
-        value={if @unique_visitors > 0, do: "#{@conversion_rate}%", else: "—"}
+        value={if @unique_visitors > 0, do: "#{Figures.decimal(@conversion_rate)}%", else: "—"}
         value_label={if @unique_visitors == 0, do: dgettext("dashboard_analytics", "No visits yet")}
         loading?={@loading?}
         data-testid="conversion-card"

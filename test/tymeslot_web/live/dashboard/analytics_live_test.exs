@@ -376,6 +376,17 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLiveTest do
       assert has_element?(view, "[data-testid='analytics-sources'] > div", "Traffic sources")
     end
 
+    test "writes the conversion rate as the organiser's language does", %{conn: conn, user: user} do
+      user |> Changeset.change(locale: "de") |> Repo.update!()
+      for hash <- ~w(hash-a hash-b hash-c), do: seed_visit(user, "linkedin", hash)
+      insert(:meeting, organizer_user_id: user.id, utm_source: "linkedin", visitor_hash: "hash-a")
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/analytics")
+
+      assert has_element?(view, "[data-testid='conversion-card']", "33,3%")
+      assert has_element?(view, "[data-testid='analytics-sources'] tbody td", "33,3%")
+    end
+
     test "shows a conversion rate once there are visitors", %{conn: conn, user: user} do
       seed_visit(user, "linkedin", "hash-a")
 

@@ -76,7 +76,7 @@ defmodule Tymeslot.Analytics.CountingAccuracyTest do
     assert visits == 4
     assert unique == 3
     assert converting == 2
-    assert Analytics.conversion_rate(converting, unique) == "66.7"
+    assert Analytics.conversion_rate(converting, unique) == 66.7
 
     # Invariants the counting must always satisfy — converting ≤ unique means
     # the conversion clamp never has to engage.

@@ -221,23 +221,23 @@ defmodule Tymeslot.AnalyticsTest do
   # TR2 — conversion_rate/2 unit tests
   describe "conversion_rate/2" do
     test "returns 0.0 when unique_visitors is zero" do
-      assert Analytics.conversion_rate(0, 0) == "0.0"
-      assert Analytics.conversion_rate(5, 0) == "0.0"
+      assert Analytics.conversion_rate(0, 0) == 0.0
+      assert Analytics.conversion_rate(5, 0) == 0.0
     end
 
     test "caps at 100.0 when converting visitors exceed unique visitors" do
       # 5 converting, 4 unique → would be 125% (a dropped page-view write) but
       # capped at 100
-      assert Analytics.conversion_rate(5, 4) == "100.0"
+      assert Analytics.conversion_rate(5, 4) == 100.0
     end
 
     test "returns the correct percentage for normal cases" do
       # 2 converting visitors out of 3 unique visitors → 66.7%
-      assert Analytics.conversion_rate(2, 3) == "66.7"
+      assert Analytics.conversion_rate(2, 3) == 66.7
     end
 
     test "returns 100.0 when converting visitors equal unique visitors" do
-      assert Analytics.conversion_rate(10, 10) == "100.0"
+      assert Analytics.conversion_rate(10, 10) == 100.0
     end
   end
 
