@@ -29,7 +29,7 @@ defmodule Tymeslot.Emails.Shared.ReportLine do
 
   @doc """
   The report URL for the host with `user_id`, naming the `:poll` (token) or
-  `:meeting` (uid) in `target`, for an email whose payload does not carry
+  `:meeting` (id) in `target`, for an email whose payload does not carry
   one. Reads the host's profile only while reports are on.
   """
   @spec for_host(integer() | nil, keyword()) :: String.t() | nil

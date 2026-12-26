@@ -9,6 +9,7 @@ defmodule Tymeslot.AbuseReportsTest do
   import Tymeslot.Test.ClockHelpers
 
   alias Ecto.Changeset
+  alias Ecto.UUID
   alias Tymeslot.AbuseReports
   alias Tymeslot.AbuseReports.AbuseReportSchema
   alias Tymeslot.AdminAlertDelivery.DigestEntrySchema
@@ -101,9 +102,17 @@ defmodule Tymeslot.AbuseReportsTest do
       meeting = insert(:meeting, organizer_user_id: profile.user_id)
 
       assert {:ok, report} =
-               submit(profile, %{"reason" => "spam"}, poll: poll.token, meeting: meeting.uid)
+               submit(profile, %{"reason" => "spam"}, poll: poll.token, meeting: meeting.id)
 
       assert {report.poll_id, report.meeting_id} == {poll.id, meeting.id}
+    end
+
+    test "still finds a meeting a link names by its uid", %{profile: profile} do
+      meeting =
+        insert(:meeting, organizer_user_id: profile.user_id, uid: UUID.generate())
+
+      assert {:ok, report} = submit(profile, %{"reason" => "spam"}, meeting: meeting.uid)
+      assert report.meeting_id == meeting.id
     end
 
     test "ignores a poll or meeting belonging to someone else", %{profile: profile} do
@@ -112,9 +121,12 @@ defmodule Tymeslot.AbuseReportsTest do
       meeting = insert(:meeting, organizer_user_id: other.user_id)
 
       assert {:ok, report} =
-               submit(profile, %{"reason" => "spam"}, poll: poll.token, meeting: meeting.uid)
+               submit(profile, %{"reason" => "spam"}, poll: poll.token, meeting: meeting.id)
 
       assert {report.profile_id, report.poll_id, report.meeting_id} == {profile.id, nil, nil}
+
+      assert {:ok, report} = submit(profile, %{"reason" => "spam"}, meeting: meeting.uid)
+      assert report.meeting_id == nil
     end
 
     test "refuses everything while reports are off", %{profile: profile} do

@@ -462,7 +462,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
         meeting |> BookingPages.rebooking_address(organizer_profile) |> UrlBuilder.booking_url(),
       # Where an attendee or guest reports the host's page for abuse; nil while
       # reports are off. Only emails to them carry it (`ReportLine`).
-      abuse_report_url: AbuseReports.report_url(organizer_profile, meeting: meeting.uid),
+      abuse_report_url: AbuseReports.report_url(organizer_profile, meeting: meeting.id),
       meeting_url: meeting.meeting_url,
       organizer_video_url: meeting.organizer_video_url,
       attendee_video_url: meeting.attendee_video_url,

@@ -73,8 +73,10 @@ defmodule Tymeslot.AbuseReports do
   reports are off or the profile has no public address. A demo persona's
   page (`Tymeslot.Demo.demo_username?/1`) has no account behind it to
   report, so it gets nil too. `opts` names the
-  poll (`poll:`, its public token) or meeting (`meeting:`, its uid) the
-  report is about, which the form passes back on submit.
+  poll (`poll:`, its public token) or meeting (`meeting:`, its id) the
+  report is about, which the form passes back on submit. The link goes to
+  guests and the recipients of forwarded mail, so it never names a meeting by
+  its uid, with which anyone could cancel or move the booking.
   """
   @spec report_url(ProfileSchema.t() | %{username: String.t() | nil} | nil, target_opts()) ::
           String.t() | nil
@@ -219,12 +221,16 @@ defmodule Tymeslot.AbuseReports do
 
   defp owned_poll_id(_token, _user_id), do: nil
 
-  defp owned_meeting_id(uid, user_id) when is_binary(uid) and uid != "" do
-    case Meetings.get_meeting_by_uid_for_organizer(uid, user_id) do
+  # By id, as `report_url/2` names it, or by uid, as the links in emails
+  # already delivered do.
+  defp owned_meeting_id(ref, user_id) when is_binary(ref) and ref != "" do
+    with {:error, :not_found} <- Meetings.get_meeting_for_organizer(ref, user_id),
+         {:error, :not_found} <- Meetings.get_meeting_by_uid_for_organizer(ref, user_id) do
+      nil
+    else
       {:ok, %{id: id}} -> id
-      _other -> nil
     end
   end
 
-  defp owned_meeting_id(_uid, _user_id), do: nil
+  defp owned_meeting_id(_ref, _user_id), do: nil
 end

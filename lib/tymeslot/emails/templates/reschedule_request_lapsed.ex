@@ -46,7 +46,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
 
   @spec render(Meeting.t()) :: Swoosh.Email.t()
   def render(%Meeting{} = meeting) do
-    report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.uid)
+    report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.id)
     locale = RecipientLocale.attendee_locale(meeting)
     booking_page_url = booking_page_url(meeting)
 

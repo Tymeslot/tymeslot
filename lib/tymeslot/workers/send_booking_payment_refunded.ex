@@ -192,7 +192,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
       currency: payment.currency,
       is_full_refund?: refunded >= payment.amount_cents,
       locale: locale,
-      abuse_report_url: ReportLine.for_host(payment.host_user_id, meeting: meeting && meeting.uid)
+      abuse_report_url: ReportLine.for_host(payment.host_user_id, meeting: meeting && meeting.id)
     }
 
     {:ok, context}
