@@ -382,7 +382,6 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.ErrorsTest do
           calendar_paths: [path1()]
         )
 
-      # Confirmed an hour ago, so the refusal is still inside the grace period.
       insert(:provider_calendar_event,
         calendar_integration: integration,
         uid: "cached@test",

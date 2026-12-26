@@ -2,7 +2,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.DeletionRefusalsTest do
   @moduledoc """
   How the CalDAV walk combines the deletion breaker's refusal with the other
   outcomes a path can have: another refusal, a hard error, a missing
-  collection, and a CTag that must not advance past an unapplied listing.
+  collection, and a CTag that must not advance past an unapplied listing. And
+  how long a calendar has to be listed empty before that is believed, and the
+  bookings in it are cancelled.
   """
 
   use Tymeslot.DataCase, async: true
@@ -11,6 +13,20 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.DeletionRefusalsTest do
   @moduletag :calendar
 
   use Oban.Testing, repo: Tymeslot.Repo
+
+  import Tymeslot.CalDAVMissingBookingHelpers,
+    only: [
+      assert_cancelled: 1,
+      assert_kept: 2,
+      booking: 3,
+      confirmed_days_ago: 2,
+      integration: 1,
+      later: 1,
+      serve: 1,
+      sync: 1,
+      sync: 2,
+      tokens: 1
+    ]
 
   import Tymeslot.CalDAVSyncTestFixtures
   import Tymeslot.ConfigTestHelpers
@@ -272,6 +288,64 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.DeletionRefusalsTest do
       assert tokens[path1()] == "ctag-a"
       assert tokens[path2()] == "ctag-b2"
       assert cached_uids(integration) == Enum.sort(["healthy@test" | refused])
+    end
+  end
+
+  describe "a calendar listed empty by the daily full fetch" do
+    @daily %{"force_full_fetch" => true}
+    @hour 60 * 60
+
+    # On these tiers an unchanged event is returned by the daily fetch alone, so
+    # each was last confirmed at least a day ago.
+    for tier <- [1, 2] do
+      test "is believed after a day of it, and its bookings asked about again, on tier #{tier}" do
+        integration = integration(unquote(tier))
+        meeting = booking(integration, path1(), "booking@test")
+        confirmed_days_ago(integration, 2)
+        cached = cached_uids(integration)
+        serve(%{resources: %{path1() => []}})
+
+        for wait <- [0, 12 * @hour, 11 * @hour] do
+          later(wait)
+          assert {:discard, reason} = sync(integration, @daily)
+          assert reason =~ "circuit breaker"
+          assert cached_uids(integration) == cached
+          assert_kept(meeting, path1())
+        end
+
+        later(@hour)
+        assert {:snooze, wait} = sync(integration, @daily)
+        assert cached_uids(integration) == ["booking@test", "stays-#{path2()}"]
+        assert_kept(meeting, path1())
+
+        later(wait)
+        assert :ok = sync(integration)
+        assert cached_uids(integration) == ["stays-#{path2()}"]
+        assert_cancelled(meeting)
+        assert reload(integration).suspicious_listings == %{}
+      end
+    end
+
+    # Neither lists the calendar, and either says that it is as it was.
+    for {tier, sign} <- [{1, "a delta"}, {2, "an unchanged CTag"}] do
+      test "waits a whole day anew when #{sign} came between, on tier #{tier}" do
+        integration = integration(unquote(tier))
+        confirmed_days_ago(integration, 2)
+        cached = cached_uids(integration)
+        emptied = %{resources: %{path1() => []}}
+
+        serve(emptied)
+        assert {:discard, _refused} = sync(integration, @daily)
+
+        later(23 * @hour)
+        serve(%{tokens: tokens(integration)})
+        assert :ok = sync(integration)
+
+        later(2 * @hour)
+        serve(emptied)
+        assert {:discard, _refused} = sync(integration, @daily)
+        assert cached_uids(integration) == cached
+      end
     end
   end
 end

@@ -13,6 +13,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconcilerAtomicTest do
   @moduletag :integrations
   @moduletag :unit
 
+  import Tymeslot.Test.ClockHelpers
+
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
@@ -189,32 +192,56 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconcilerAtomicTest do
     @end_time ~U[2026-04-30 00:00:00Z]
     @sync_started_at ~U[2026-04-15 12:00:00.000000Z]
 
-    # 12h before @sync_started_at: inside the 24h grace period, so a suspicious
-    # batch containing this row is refused.
-    @recently_confirmed_at ~U[2026-04-15 00:00:00.000000Z]
+    @day 24 * 60 * 60
 
-    # 60h before @sync_started_at: past the grace period, so the absence counts
-    # as corroborated and the deletions are reconciled.
-    @long_unconfirmed_at ~U[2026-04-13 00:00:00.000000Z]
+    # Long before @sync_started_at, as an unchanged event is on a server that
+    # returns only what changed: how long the breaker waits has nothing to do
+    # with it.
+    @confirmed_at ~U[2026-04-12 00:00:00.000000Z]
 
-    defp seed_cached_event(integration, uid, synced_at \\ @recently_confirmed_at) do
-      insert(:provider_calendar_event,
-        calendar_integration: integration,
-        uid: uid,
-        provider: "caldav",
-        provider_calendar_id: "/cal/",
-        provider_event_id: "/cal/#{uid}.ics",
-        start_at: ~U[2026-04-15 10:00:00.000000Z],
-        end_at: ~U[2026-04-15 11:00:00.000000Z],
-        synced_at: synced_at
+    setup do
+      freeze_clock(@sync_started_at)
+    end
+
+    defp seed_cached_event(integration, uid, attrs \\ []) do
+      insert(
+        :provider_calendar_event,
+        Keyword.merge(
+          [
+            calendar_integration: integration,
+            uid: uid,
+            provider: "caldav",
+            provider_calendar_id: "/cal/",
+            provider_event_id: "/cal/#{uid}.ics",
+            start_at: ~U[2026-04-15 10:00:00.000000Z],
+            end_at: ~U[2026-04-15 11:00:00.000000Z],
+            synced_at: @confirmed_at
+          ],
+          attrs
+        )
       )
     end
+
+    # Reads the calendar at `path` as one that lists `uids`.
+    defp read(integration, uids, path \\ "/cal/") do
+      SyncReconciler.process_full_fetch(
+        integration,
+        Enum.map(uids, &raw_event/1),
+        @start_time,
+        @end_time,
+        Clock.utc_now(),
+        path
+      )
+    end
+
+    defp cached_uids(integration),
+      do: integration.id |> ProviderCalendarEventQueries.list_refs() |> Enum.map(&elem(&1, 0))
 
     defp raw_event(uid) do
       %{
         uid: uid,
         summary: "Event #{uid}",
-        provider_event_id: "/cal/#{uid}.ics",
+        href: "/cal/#{uid}.ics",
         start_time: ~U[2026-04-15 14:00:00Z],
         end_time: ~U[2026-04-15 15:00:00Z],
         description: nil,
@@ -333,70 +360,74 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconcilerAtomicTest do
       end
     end
 
-    test "reconciles an empty listing once the cache has gone unconfirmed past the grace period",
-         %{integration: integration} do
+    test "reconciles an empty listing once it has been refused for a day", %{
+      integration: integration
+    } do
       # A calendar the user genuinely emptied produces the same listing as a
       # failed read. Without a release the refusal blocks the sync token and the
       # integration deadlocks: every later cycle re-fetches the same empty
       # listing and refuses again, forever.
-      seed_cached_event(integration, "cached-1", @long_unconfirmed_at)
+      seed_cached_event(integration, "cached-1")
 
-      assert :ok =
-               SyncReconciler.process_full_fetch(
-                 integration,
-                 [],
-                 @start_time,
-                 @end_time,
-                 @sync_started_at,
-                 "/cal/"
-               )
+      assert {:error, :suspicious_bulk_deletion} = read(integration, [])
+      advance_clock(@day - 1)
+      assert {:error, :suspicious_bulk_deletion} = read(integration, [])
+      assert cached_uids(integration) == ["cached-1"]
 
-      assert {:error, :not_found} =
-               ProviderCalendarEventQueries.get_by_uid(integration.id, "cached-1")
+      advance_clock(1)
+      assert :ok = read(integration, [])
+      assert cached_uids(integration) == []
     end
 
-    test "releases the ratio-based refusal after the grace period too",
-         %{integration: integration} do
-      for i <- 1..6, do: seed_cached_event(integration, "cached-#{i}", @long_unconfirmed_at)
+    test "releases the ratio-based refusal after a day too", %{integration: integration} do
+      for i <- 1..6, do: seed_cached_event(integration, "cached-#{i}")
 
-      # 5 of 6 missing — suspicious by ratio, but unconfirmed long enough to be real.
-      assert :ok =
-               SyncReconciler.process_full_fetch(
-                 integration,
-                 [raw_event("cached-1")],
-                 @start_time,
-                 @end_time,
-                 @sync_started_at,
-                 "/cal/"
-               )
+      assert {:error, :suspicious_bulk_deletion} = read(integration, ["cached-1"])
+      advance_clock(@day)
+      assert :ok = read(integration, ["cached-1"])
+      assert cached_uids(integration) == ["cached-1"]
+    end
 
-      for i <- 2..6 do
-        assert {:error, :not_found} =
-                 ProviderCalendarEventQueries.get_by_uid(integration.id, "cached-#{i}")
+    for {name, listed} <- [{"in full", 1..6}, {"in part", 1..4}] do
+      test "starts the day afresh once a listing has come back #{name}", %{
+        integration: integration
+      } do
+        for i <- 1..6, do: seed_cached_event(integration, "cached-#{i}")
+        listed = Enum.map(unquote(Macro.escape(listed)), &"cached-#{&1}")
+
+        assert {:error, :suspicious_bulk_deletion} = read(integration, [])
+        advance_clock(@day - 60)
+        assert :ok = read(integration, listed)
+        advance_clock(120)
+        assert {:error, :suspicious_bulk_deletion} = read(integration, [])
+        assert Enum.sort(cached_uids(integration)) == listed
+
+        advance_clock(@day)
+        assert :ok = read(integration, [])
+        assert cached_uids(integration) == []
       end
-
-      assert {:ok, _event} = ProviderCalendarEventQueries.get_by_uid(integration.id, "cached-1")
     end
 
-    test "keeps refusing while any missing event was confirmed inside the grace period",
-         %{integration: integration} do
-      seed_cached_event(integration, "cached-1", @long_unconfirmed_at)
-      seed_cached_event(integration, "cached-2", @recently_confirmed_at)
+    test "is not hastened by an event recorded missing long before", %{integration: integration} do
+      seed_cached_event(integration, "cached-1", missing_since: @confirmed_at)
 
-      # The newest missing row decides: one recent confirmation means this could
-      # still be a transient failed read, so nothing is deleted.
-      assert {:error, :suspicious_bulk_deletion} =
-               SyncReconciler.process_full_fetch(
-                 integration,
-                 [],
-                 @start_time,
-                 @end_time,
-                 @sync_started_at,
-                 "/cal/"
-               )
+      assert {:error, :suspicious_bulk_deletion} = read(integration, [])
+      assert cached_uids(integration) == ["cached-1"]
+    end
 
-      assert {:ok, _event} = ProviderCalendarEventQueries.get_by_uid(integration.id, "cached-1")
-      assert {:ok, _event} = ProviderCalendarEventQueries.get_by_uid(integration.id, "cached-2")
+    test "waits a day for each calendar, whatever another one lists", %{integration: integration} do
+      seed_cached_event(integration, "cached-1")
+
+      seed_cached_event(integration, "other-1",
+        provider_calendar_id: "/other/",
+        provider_event_id: "/other/other-1.ics"
+      )
+
+      assert {:error, :suspicious_bulk_deletion} = read(integration, [])
+      advance_clock(@day)
+      assert {:error, :suspicious_bulk_deletion} = read(integration, [], "/other/")
+      assert :ok = read(integration, [])
+      assert cached_uids(integration) == ["other-1"]
     end
   end
 

@@ -91,6 +91,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           exchange_sync_states: %{optional(String.t()) => String.t()},
           items_unlisted_at: DateTime.t() | nil,
           unread_events: %{optional(String.t()) => String.t()} | nil,
+          suspicious_listings: %{optional(String.t()) => String.t()} | nil,
           last_external_sync_at: DateTime.t() | nil,
           last_full_sync_at: DateTime.t() | nil,
           user: Tymeslot.Auth.UserSchema.t() | Ecto.Association.NotLoaded.t(),
@@ -270,6 +271,11 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # title of one of them (`Tymeslot.Integrations.Calendar.UnreadEvents`).
     field(:unread_events, :map)
 
+    # The CalDAV calendars whose last listing left out too much to be believed,
+    # by path, each with the time of the first such listing in a row
+    # (`Tymeslot.Integrations.Calendar.CalDAV.SuspiciousListingQueries`).
+    field(:suspicious_listings, :map)
+
     # Integration sync health
     field(:last_external_sync_at, :utc_datetime)
     field(:last_full_sync_at, :utc_datetime)
@@ -364,7 +370,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     ])
     |> update_change(:delegated_mailboxes, &DelegatedMailboxes.normalise/1)
     |> update_change(:base_url, &PathUtils.normalize_base_url/1)
-    |> prune_caldav_sync_tokens()
+    |> prune_unsynced_caldav_paths()
     |> restart_google_sync()
     |> validate_required([:name, :provider, :user_id])
     # The column is a varchar(255); provider-supplied names (an Outlook mailbox,
@@ -502,13 +508,29 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
 
   # A path's sync token only describes that path while it is synced. Kept after
   # the owner deselects a calendar, it would resume a later reselection from a
-  # delta that assumes the cache already holds everything before it.
-  defp prune_caldav_sync_tokens(changeset) do
-    with {:ok, paths} <- fetch_change(changeset, :calendar_paths),
-         %{} = tokens when map_size(tokens) > 0 <- get_field(changeset, :caldav_sync_tokens) do
-      put_change(changeset, :caldav_sync_tokens, Map.take(tokens, paths || []))
-    else
-      _unchanged -> changeset
+  # delta that assumes the cache already holds everything before it. Nor does a
+  # suspicious listing from before the gap say anything of one after it.
+  defp prune_unsynced_caldav_paths(changeset) do
+    case fetch_change(changeset, :calendar_paths) do
+      {:ok, paths} ->
+        Enum.reduce(
+          [:caldav_sync_tokens, :suspicious_listings],
+          changeset,
+          &keep_paths(&2, &1, paths || [])
+        )
+
+      :error ->
+        changeset
+    end
+  end
+
+  defp keep_paths(changeset, field, paths) do
+    case get_field(changeset, field) do
+      %{} = by_path when map_size(by_path) > 0 ->
+        put_change(changeset, field, Map.take(by_path, paths))
+
+      _none ->
+        changeset
     end
   end
 

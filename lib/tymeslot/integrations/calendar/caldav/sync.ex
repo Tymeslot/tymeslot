@@ -52,6 +52,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors
   alias Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue
+  alias Tymeslot.Integrations.Calendar.CalDAV.SuspiciousListingQueries
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.FreeBusyRefresh
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.State
@@ -461,7 +462,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
     {events, deleted_hrefs, new_sync_token} = delta
 
     case SyncReconciler.process_tier1(integration, events, deleted_hrefs, read_at: read_at) do
+      # The cache now holds what the server says the calendar does, whatever a
+      # full listing before it has left out.
       :ok ->
+        SuspiciousListingQueries.delete(integration.id, path)
         State.put(integration, sync_token: {path, new_sync_token})
         :ok
 
@@ -521,6 +525,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
         calendar_path: path
       )
 
+      # The calendar stands as it was last read well, whatever a listing since
+      # has left out.
+      SuspiciousListingQueries.delete(integration.id, path)
       State.put(integration, [])
       :ok
     else

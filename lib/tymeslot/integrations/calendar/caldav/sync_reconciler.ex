@@ -67,6 +67,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   alias Tymeslot.Integrations.Calendar.CalDAV.FloatingRereads
   alias Tymeslot.Integrations.Calendar.CalDAV.HostAddresses
   alias Tymeslot.Integrations.Calendar.CalDAV.MissingBookings
+  alias Tymeslot.Integrations.Calendar.CalDAV.SuspiciousListingQueries
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.FormerUidQueries
@@ -85,7 +86,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   Cached events in the sync window that the listing leaves out are deleted,
   unless the deletion circuit breaker refuses the batch, in which case nothing
-  is written at all and the result is `{:error, :suspicious_bulk_deletion}`.
+  of it is written and the result is `{:error, :suspicious_bulk_deletion}`.
   See the moduledoc for the order of work and the results.
 
   Options:
@@ -127,24 +128,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   end
 
   defp reconcile_listing(integration, calendar_events, unreadable, read, calendar_path) do
-    {start_time, end_time, %{synced_at: sync_started_at} = context} = read
-
-    # An unreadable resource has no UID, so its rows are found by href, every
-    # occurrence of a series sharing the one. A listing speaks for the UIDs
-    # alone: other occurrences may still stand under a missing one's href.
-    read_cached = fn ->
-      for {uid, href} <-
-            ProviderCalendarEventQueries.list_refs_in_range(
-              integration.id,
-              start_time,
-              end_time,
-              sync_started_at,
-              calendar_path
-            ),
-          UrlBuilder.comparable_href(href) not in unreadable,
-          do: %{uid: uid, provider_event_id: nil}
-    end
-
+    {_start_time, _end_time, context} = read
+    read_cached = fn -> readable_refs(integration, unreadable, read, calendar_path) end
     cached = read_cached.()
     missing = missing(integration, cached, calendar_events)
 
@@ -152,20 +137,48 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
     renamed = calendar_events |> FormerUidQueries.claims() |> MapSet.new(&elem(&1, 0))
     gone = Enum.reject(missing, &(&1.uid in renamed))
 
-    judge = &deletion_verdict(integration, cached, &1, calendar_events, sync_started_at)
+    refused_since = SuspiciousListingQueries.refused_since(integration.id, calendar_path)
+    judge = &deletion_verdict(cached, &1, calendar_events, refused_since)
     {verdict, gone} = unless_moved(integration, judge.(gone), judge, gone, context)
 
     case verdict do
       # The next cycle re-evaluates against a fresh fetch. The worker discards
       # rather than retrying: a retry within this cycle would refuse alike.
       :refuse ->
+        SuspiciousListingQueries.put_new(integration.id, calendar_path, Clock.utc_now())
         log_suspicious_deletion(integration, cached, gone, calendar_path)
         {:error, :suspicious_bulk_deletion}
 
+      # Forgotten only once all of it is applied: a booking still to be looked
+      # up again leaves the next listing as suspicious as this one.
+      :proceed_after_grace ->
+        log_deletions(:proceed_after_grace, integration, gone, calendar_path)
+
+        with :ok <- apply_read(integration, calendar_events, missing, read_cached, context),
+             do: SuspiciousListingQueries.delete(integration.id, calendar_path)
+
       verdict ->
+        SuspiciousListingQueries.delete(integration.id, calendar_path)
         log_deletions(verdict, integration, gone, calendar_path)
         apply_read(integration, calendar_events, missing, read_cached, context)
     end
+  end
+
+  # The cached rows the listing speaks for. An unreadable resource has no UID, so
+  # its rows are found by href, every occurrence of a series sharing the one. A
+  # listing speaks for the UIDs alone: other occurrences may still stand under a
+  # missing one's href.
+  defp readable_refs(integration, unreadable, {start_time, end_time, context}, calendar_path) do
+    for {uid, href} <-
+          ProviderCalendarEventQueries.list_refs_in_range(
+            integration.id,
+            start_time,
+            end_time,
+            context.synced_at,
+            calendar_path
+          ),
+        UrlBuilder.comparable_href(href) not in unreadable,
+        do: %{uid: uid, provider_event_id: nil}
   end
 
   # Events another calendar of the account holds were moved there: they say
@@ -256,14 +269,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   # healthy fetch" never resolves the second case: the refusal blocks the sync
   # token, the next cycle re-fetches the same empty listing, and the integration
   # deadlocks. What separates the two is persistence over time — a transient
-  # read failure does not survive dozens of cycles. `synced_at` on the cached
-  # row is frozen at the last fetch that returned the event, so it already
-  # measures exactly that, with no extra state to store.
+  # read failure does not survive dozens of cycles.
   #
-  # So: refuse a suspicious batch only while its rows are still recent. Once
-  # every missing row has gone unconfirmed for `@bulk_delete_grace_hours`, the
-  # absence is treated as real and the deletions are reconciled. Ordinary small
-  # deletions stay below the threshold and are never delayed.
+  # So: refuse a suspicious batch for `@bulk_delete_grace_hours` from the first
+  # refusal (`SuspiciousListingQueries`), after which the absence is treated as
+  # real and the deletions are reconciled. A read of the calendar that is not
+  # suspicious in between ends the wait, and the next refusal starts another.
+  # Ordinary small deletions stay below the threshold and are never delayed.
+  #
+  # The wait cannot be read off the cached rows. `synced_at` only says when a
+  # fetch last returned the event, and on Tiers 1 and 2 an unchanged event is
+  # returned by the daily full fetch alone, so it is a day old before anything
+  # has gone missing. `missing_since` counts the wait of `MissingBookings`,
+  # which starts once the batch is let through.
   @bulk_delete_ratio_threshold 0.8
   @bulk_delete_min_cache 5
   @bulk_delete_grace_hours 24
@@ -272,17 +290,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   # circuit breaker held back until the absence was corroborated over time; it
   # is distinguished only so the release can be logged.
   @spec deletion_verdict(
-          map(),
           [MissingBookings.ref()],
           [MissingBookings.ref()],
           [CalendarEvent.t()],
-          DateTime.t()
+          DateTime.t() | nil
         ) :: :nothing_to_delete | :proceed | :proceed_after_grace | :refuse
-  defp deletion_verdict(integration, cached, missing, calendar_events, sync_started_at) do
+  defp deletion_verdict(cached, missing, calendar_events, refused_since) do
     cond do
       missing == [] -> :nothing_to_delete
       not suspicious_deletion?(cached, missing, calendar_events) -> :proceed
-      absent_beyond_grace?(integration, missing, sync_started_at) -> :proceed_after_grace
+      grace_over?(refused_since) -> :proceed_after_grace
       true -> :refuse
     end
   end
@@ -299,17 +316,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   defp over_delete_ratio?(_cached_count, _missing_count), do: false
 
-  # True once *every* missing row has gone unconfirmed for longer than the grace
-  # period; the newest of them decides. Measured against `sync_started_at`, the
-  # same reference `list_refs_in_range/5` uses to pick these rows, so the whole
-  # comparison runs off one clock.
-  defp absent_beyond_grace?(integration, missing, sync_started_at) do
-    cutoff = DateTime.add(sync_started_at, -@bulk_delete_grace_hours, :hour)
+  defp grace_over?(nil), do: false
 
-    case ProviderCalendarEventQueries.max_synced_at_for_uids(integration.id, uids(missing)) do
-      nil -> false
-      last_confirmed_at -> DateTime.before?(last_confirmed_at, cutoff)
-    end
+  defp grace_over?(refused_since) do
+    cutoff = DateTime.add(Clock.utc_now(), -@bulk_delete_grace_hours, :hour)
+    not DateTime.after?(refused_since, cutoff)
   end
 
   # Logged at :warning, not :error — the refusal is expected, self-resolving,

@@ -96,8 +96,7 @@ defmodule Tymeslot.CalDAVSyncTestFixtures do
     do: "#{uid}_#{Calendar.strftime(start_at, "%Y%m%dT%H%M%S")}"
 
   @doc """
-  Caches one event per uid on `path`, last confirmed an hour ago, so the
-  deletion breaker treats an empty listing as suspicious.
+  Caches one event per uid on `path`, last confirmed an hour ago.
   """
   @spec insert_confirmed_events(struct(), String.t(), [String.t()]) :: :ok
   def insert_confirmed_events(integration, path, uids) do
