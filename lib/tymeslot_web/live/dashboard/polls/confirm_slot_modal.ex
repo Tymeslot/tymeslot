@@ -15,6 +15,10 @@ defmodule TymeslotWeb.Dashboard.Polls.ConfirmSlotModal do
   again, so the dialog also says when the calendar has not answered yet, or
   could not be checked.
 
+  A time another booking holds would be refused, so the results do not open this
+  dialog for it. The check can still find one while the dialog is open, which
+  then says so and disables Confirm.
+
   `refusal/1` says how `PollsComponent` answers each reason
   `Polls.Confirm.confirm/3` refuses a confirmation with.
   """
@@ -23,7 +27,8 @@ defmodule TymeslotWeb.Dashboard.Polls.ConfirmSlotModal do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Phoenix.LiveView.JS
-  alias TymeslotWeb.Dashboard.Polls.PollResults
+  alias Tymeslot.Polls.SlotHealth
+  alias TymeslotWeb.Dashboard.Polls.{PollResults, SlotWarnings}
 
   attr :poll, :map, default: nil
   attr :slot, :map, default: nil
@@ -45,6 +50,7 @@ defmodule TymeslotWeb.Dashboard.Polls.ConfirmSlotModal do
       confirm_label={dgettext("dashboard_polls", "Confirm this time")}
       cancel_label={dgettext("dashboard_polls", "Not yet")}
       on_cancel={JS.push("close_confirm_slot_modal", target: @myself)}
+      confirm_disabled={SlotHealth.booked?(@health)}
       on_confirm={JS.push("confirm_slot", value: %{slot: @slot.id}, target: @myself)}
       data-testid="confirm-slot"
     >
@@ -65,6 +71,13 @@ defmodule TymeslotWeb.Dashboard.Polls.ConfirmSlotModal do
       </p>
       <p :if={@health == :checking} class="mt-2" data-testid="confirm-slot-checking">
         {dgettext("dashboard_polls", "Still checking your calendar for conflicts…")}
+      </p>
+      <p
+        :if={SlotHealth.booked?(@health)}
+        class="mt-2 font-semibold"
+        data-testid="confirm-slot-booked"
+      >
+        {SlotWarnings.booked_message(@health)}
       </p>
       <p :if={@health == :conflict} class="mt-2 font-semibold" data-testid="confirm-slot-conflict">
         {dgettext(

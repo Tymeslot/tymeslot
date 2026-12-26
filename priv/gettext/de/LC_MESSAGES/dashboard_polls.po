@@ -1046,3 +1046,13 @@ msgstr "Ihr Kalender konnte nicht geprüft werden, daher sind Überschneidungen 
 #, elixir-autogen, elixir-format
 msgid "Your calendar could not be checked, so this time may clash with an event on it."
 msgstr "Ihr Kalender konnte nicht geprüft werden, daher könnte sich diese Zeit mit einem Ereignis darin überschneiden."
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Another booking has this time."
+msgstr "Für diese Zeit gibt es bereits eine andere Buchung."
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking this time right now. It may be free again within the hour."
+msgstr "Diese Zeit wird gerade von jemandem gebucht. Möglicherweise ist sie innerhalb der nächsten Stunde wieder frei."

@@ -22,6 +22,7 @@ defmodule TymeslotWeb.Dashboard.PollResultsTest do
   alias Tymeslot.Polls.Confirm
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
+  alias TymeslotWeb.Dashboard.Polls.ConfirmSlotModal
 
   defp log_in(conn, user) do
     conn |> init_test_session(%{}) |> fetch_session() |> log_in_user(user)
@@ -34,6 +35,15 @@ defmodule TymeslotWeb.Dashboard.PollResultsTest do
     |> render_click()
 
     view |> element("#confirm-slot-modal [data-testid='confirm-slot']") |> render_click()
+  end
+
+  defp book(user, slot, status) do
+    insert(:meeting,
+      organizer_user_id: user.id,
+      status: status,
+      start_time: slot.start_time,
+      end_time: slot.end_time
+    )
   end
 
   describe "Poll results" do
@@ -417,26 +427,79 @@ defmodule TymeslotWeb.Dashboard.PollResultsTest do
     } do
       %{poll: poll, slot1: slot1} = open_poll_with_votes(user)
 
-      # The host already has a confirmed meeting at the slot time.
-      insert(:meeting,
-        organizer_user_id: user.id,
-        status: :confirmed,
-        start_time: slot1.start_time,
-        end_time: slot1.end_time
-      )
-
       {:ok, view, _html} = live(conn, ~p"/dashboard/polls")
       select_poll(view, poll)
 
-      html =
-        confirm_slot(view, slot1)
+      # Booked after the results had checked the time.
+      book(user, slot1, :confirmed)
 
+      assert confirm_slot(view, slot1) =~ "This time is no longer free"
+
+      # The refusal checks the times again, which marks this one.
       await_slot_health(view)
-      assert html =~ "This time is no longer free"
+      assert has_element?(view, "#poll-slot-#{slot1.id}-booked", "Another booking has this time.")
 
       {:ok, reloaded} = Polls.get_poll_for_host(poll.id, user.id)
       assert reloaded.status == :open
       assert reloaded.confirmed_meeting_id == nil
+    end
+
+    for {status, message} <- [
+          confirmed: "Another booking has this time.",
+          awaiting_payment:
+            "Someone is booking this time right now. It may be free again within the hour."
+        ] do
+      test "a slot with a booking that is #{status} says so and cannot be confirmed", %{
+        conn: conn,
+        user: user
+      } do
+        %{poll: poll, slot1: slot1, slot2: slot2} = open_poll_with_votes(user)
+        book(user, slot1, unquote(status))
+
+        {:ok, view, _html} = live(conn, ~p"/dashboard/polls")
+        select_poll(view, poll)
+
+        assert has_element?(view, "#poll-slot-#{slot1.id}-booked", unquote(message))
+
+        assert has_element?(
+                 view,
+                 "#poll-slot-#{slot1.id} button[phx-click='request_confirm_slot'][disabled]" <>
+                   "[aria-describedby='poll-slot-#{slot1.id}-booked']"
+               )
+
+        refute has_element?(view, "#poll-slot-#{slot2.id}-booked")
+
+        # A click sent before the button was disabled opens nothing either.
+        view
+        |> element("#poll-slot-#{slot2.id} button[phx-click='request_confirm_slot']")
+        |> render_click(%{"slot" => slot1.id})
+
+        refute has_element?(view, "#confirm-slot-modal")
+      end
+    end
+
+    # The check can find the booking while the dialog is already open.
+    test "the open confirmation refuses a time found to be booked" do
+      html =
+        render_component(&ConfirmSlotModal.confirm_slot_modal/1,
+          poll: %{title: "Sync", timezone: "Etc/UTC"},
+          slot: %{
+            id: "slot-1",
+            start_time: ~U[2027-01-12 10:00:00Z],
+            end_time: ~U[2027-01-12 11:00:00Z]
+          },
+          slot_health: %{"slot-1" => :taken},
+          checking?: false,
+          time_format: nil,
+          myself: %Phoenix.LiveComponent.CID{cid: 1}
+        )
+
+      assert html =~ "Another booking has this time."
+
+      button =
+        LazyHTML.query(LazyHTML.from_fragment(html), "[data-testid='confirm-slot'][disabled]")
+
+      assert Enum.count(button) == 1
     end
 
     test "confirming a slot inside time off explains the refusal and keeps the poll open", %{

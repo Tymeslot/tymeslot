@@ -175,21 +175,24 @@ defmodule TymeslotWeb.Dashboard.PollConfirmRefusalsTest do
 
     # A booking still awaiting its attendee's email verification holds its
     # slot but is hidden from the host, so the refusal must not speak of a
-    # meeting they cannot see.
-    test "confirming a time held by a hidden booking refuses it without naming a meeting", %{
-      conn: conn,
-      user: user
-    } do
+    # meeting they cannot see. The results disable Confirm for a time already
+    # held, so this one is taken after they were checked.
+    test "confirming a time a hidden booking took meanwhile refuses it without naming a meeting",
+         %{
+           conn: conn,
+           user: user
+         } do
       %{poll: poll, slot1: slot1} = open_poll_with_votes(user)
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/polls")
+      select_poll(view, poll)
+      render_async(view)
 
       insert(:awaiting_verification_meeting,
         organizer_user_id: user.id,
         start_time: slot1.start_time,
         end_time: slot1.end_time
       )
-
-      {:ok, view, _html} = live(conn, ~p"/dashboard/polls")
-      select_poll(view, poll)
 
       confirm_slot(view, slot1)
       slot_html = view |> element("#poll-slot-#{slot1.id}") |> render()

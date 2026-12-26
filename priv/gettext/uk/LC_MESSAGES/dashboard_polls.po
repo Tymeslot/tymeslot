@@ -1060,3 +1060,13 @@ msgstr "Не вдалося перевірити ваш календар, том
 #, elixir-autogen, elixir-format
 msgid "Your calendar could not be checked, so this time may clash with an event on it."
 msgstr "Не вдалося перевірити ваш календар, тому цей час може перетинатися з подією в ньому."
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Another booking has this time."
+msgstr "На цей час уже є інше бронювання."
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking this time right now. It may be free again within the hour."
+msgstr "Хтось саме зараз бронює цей час. Можливо, протягом години він знову звільниться."

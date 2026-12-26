@@ -17,7 +17,7 @@ defmodule TymeslotWeb.Dashboard.Polls.CandidateTimesField do
   attr :id, :string, required: true
   attr :slots, :list, required: true
   attr :time_off_keys, :any, required: true
-  attr :conflict_keys, :any, required: true
+  attr :clashes, :map, required: true, doc: "`SlotWarnings.calendar_check/3`'s, by row key"
   attr :calendar_unread?, :boolean, required: true
   attr :errors, :list, default: []
   attr :week, :map, required: true, doc: "the attributes `AvailabilityWeek.grid/1` takes"
@@ -69,7 +69,7 @@ defmodule TymeslotWeb.Dashboard.Polls.CandidateTimesField do
         <SlotWarnings.warnings
           key={slot.key}
           time_off?={MapSet.member?(@time_off_keys, slot.key)}
-          conflict?={MapSet.member?(@conflict_keys, slot.key)}
+          clash={@clashes[slot.key]}
         />
       </div>
 

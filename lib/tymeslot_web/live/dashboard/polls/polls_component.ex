@@ -39,6 +39,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
   alias Tymeslot.Polls
   alias Tymeslot.Polls.Confirm
   alias Tymeslot.Polls.Invitations
+  alias Tymeslot.Polls.SlotHealth
   alias Tymeslot.Scheduling.LinkAccessPolicy
 
   alias TymeslotWeb.Dashboard.Polls.{
@@ -262,7 +263,12 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
   @impl Phoenix.LiveComponent
   def handle_event("request_confirm_slot", %{"slot" => slot_id}, socket) do
     slots = if poll = socket.assigns.selected_poll, do: poll.time_slots, else: []
-    {:noreply, assign(socket, :confirming_slot, Enum.find(slots, &(&1.id == slot_id)))}
+
+    # The button of a time another booking holds is disabled; a click sent
+    # before the page showed that still arrives.
+    if SlotHealth.booked?(socket.assigns.slot_health[slot_id]),
+      do: {:noreply, socket},
+      else: {:noreply, assign(socket, :confirming_slot, Enum.find(slots, &(&1.id == slot_id)))}
   end
 
   @impl Phoenix.LiveComponent
@@ -458,7 +464,8 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
 
   # The slot was booked out from under the poll, perhaps by a booking the host
   # cannot see (one still unverified or unpaid), so the copy names no meeting.
-  # The poll stays open and its conflict badges are refreshed.
+  # The poll stays open and its times are checked again, which marks this one
+  # as taken or held.
   defp refresh_taken_slot(socket, :slot_taken), do: reload_selected(socket, refresh_health: true)
   defp refresh_taken_slot(socket, _reason), do: socket
 

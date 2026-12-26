@@ -1046,3 +1046,13 @@ msgstr "No se pudo comprobar tu calendario, así que no se marcan los conflictos
 #, elixir-autogen, elixir-format
 msgid "Your calendar could not be checked, so this time may clash with an event on it."
 msgstr "No se pudo comprobar tu calendario, así que este horario podría chocar con uno de sus eventos."
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Another booking has this time."
+msgstr "Otra reserva ya ocupa este horario."
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking this time right now. It may be free again within the hour."
+msgstr "Alguien está reservando este horario ahora mismo. Es posible que vuelva a quedar libre en menos de una hora."
