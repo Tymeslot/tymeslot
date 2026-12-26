@@ -21,6 +21,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
   say, answers as if it had no event. So an event is only taken for deleted
   while the booking's own calendar is among those the account can write to.
 
+  The answer is about the event at the time the booking had when it was asked
+  for. A booking moved during the lookup stands: the job that writes its new
+  time finds the event missing and writes another.
+
   ## When Google does not say
 
   A lookup that fails for the moment changes nothing and is made again by
@@ -71,7 +75,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
     case look_up(integration, meeting, WritableCalendars.list(integration), opts) do
       :gone ->
         ref = %{provider_event_id: CalendarEventMapping.event_identifier(meeting), uid: nil}
-        Sync.reconcile_deletions(integration, [ref])
+        asked_about = %{meeting.id => CalendarEventMapping.missing_notice(meeting)}
+        Sync.reconcile_deletions(integration, [ref], asked_about: asked_about)
 
       :stands ->
         :ok

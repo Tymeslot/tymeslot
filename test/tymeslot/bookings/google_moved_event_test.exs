@@ -163,6 +163,36 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
       assert Repo.reload!(ctx.meeting).status == :cancelled
     end
 
+    for asked_by <- [:sync, :check] do
+      test "keeps a booking its guest moves while the #{asked_by} looks for its deleted event",
+           ctx do
+        FakeGoogleCalendar.delete(ctx.google, ctx.booking_calendar, ctx.meeting.provider_event_id)
+
+        look =
+          case unquote(asked_by) do
+            :sync -> fn -> sync(ctx.integration) end
+            :check -> check_queued_by_sync(ctx)
+          end
+
+        FakeGoogleCalendar.after_lookup(ctx.google, ctx.other_calendar, fn ->
+          reschedule(ctx.meeting)
+        end)
+
+        assert :ok = look.()
+
+        moved = Repo.reload!(ctx.meeting)
+        assert moved.start_time == DateTime.add(ctx.meeting.start_time, 3600, :second)
+        assert moved.status == ctx.meeting.status
+        assert moved.calendar_sync_status == nil
+        refute_enqueued(worker: EmailWorker)
+
+        # The reschedule's own job, still to run, writes the event anew.
+        assert :ok = run(moved, "update")
+        assert [{_calendar, event}] = FakeGoogleCalendar.live_events(ctx.google)
+        assert starts_at(event) == moved.start_time
+      end
+    end
+
     # The host's new event must block its time whatever becomes of the booking.
     test "takes in the account's other changes while a calendar gives no answer", ctx do
       [{_calendar, event}] = FakeGoogleCalendar.live_events(ctx.google)
@@ -610,6 +640,15 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
     result = perform_job(CheckGoogleBookingWorker, job.args, opts)
     unless match?({:snooze, _seconds}, result), do: Repo.delete!(job)
     result
+  end
+
+  # A check left by a sync that one calendar did not answer, ready to run now that
+  # it does.
+  defp check_queued_by_sync(ctx) do
+    FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 503)
+    assert :ok = sync(ctx.integration)
+    FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, nil)
+    &check/0
   end
 
   defp lookups(google, calendar) do

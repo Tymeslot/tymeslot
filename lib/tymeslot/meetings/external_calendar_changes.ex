@@ -477,7 +477,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
 
         act_on(signal, updated_meeting)
 
-      {:ok, :already_set} ->
+      {:ok, unchanged} when unchanged in [:already_set, :moved_on] ->
         :ok
 
       {:error, reason} ->
@@ -496,7 +496,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   defp record_status(meeting, status),
     do: MeetingCalendarQueries.update_calendar_sync_status_if_changed(meeting.id, status)
 
-  defp act_on(:deleted, meeting), do: ExternalDeletion.cancel(meeting)
+  defp act_on(:deleted, meeting), do: ExternalDeletion.cancel_recorded(meeting)
 
   defp act_on(:modified, meeting) do
     notify_host(meeting, :modified)

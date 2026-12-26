@@ -103,6 +103,22 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
         assert_kept(ctx.meeting, "new", "own-projects")
       end
 
+      test "keeps a booking moved to another time while its event was looked for", ctx do
+        earlier = DateTime.add(ctx.meeting.start_time, -1, :hour)
+
+        search = fn ->
+          ctx.meeting |> Changeset.change(start_time: earlier) |> Repo.update!()
+          ok(%{"value" => []})
+        end
+
+        serve(%{}, %{"/me/calendars/own-projects/events" => search})
+        report_gone(ctx)
+        assert :ok = check()
+
+        assert_kept(ctx.meeting, "old", "own-default")
+        assert Repo.reload!(ctx.meeting).start_time == earlier
+      end
+
       test "keeps the booking and tells the host when Graph refuses the search", ctx do
         serve(%{}, %{"/me/calendars/own-projects/events" => answer(400, "ErrorInvalidRequest")})
         report_gone(ctx)
@@ -551,9 +567,9 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
   end
 
   # Graph over `calendars`, the events each holds. `failing` answers a path
-  # with a response of its own, and `listed` are the calendars the account
-  # reaches. An own event is read by its id alone, a colleague's only through
-  # their calendar.
+  # with a response of its own, or that of a function, and `listed` are the
+  # calendars the account reaches. An own event is read by its id alone, a
+  # colleague's only through their calendar.
   defp serve(calendars, failing \\ %{}, listed \\ ["own-default", "own-projects", "pat-cal"]) do
     stub(Tymeslot.HTTPClientMock, :request, fn :get, url, _body, _headers, _opts ->
       %URI{path: "/v1.0" <> path, query: query} = URI.parse(url)
@@ -565,7 +581,7 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
           page(Process.get(:delta), "next")
 
         {%{^path => failure}, _segments} ->
-          failure
+          given(failure)
 
         {_failing, ["me", "calendars"]} ->
           ok(%{"value" => Enum.map(listed, &calendar/1)})
@@ -581,6 +597,9 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
       end
     end)
   end
+
+  defp given(answer) when is_function(answer), do: answer.()
+  defp given(answer), do: answer
 
   # What the default calendar's delta reports, whatever `serve/3` answers.
   defp serve_delta(events), do: Process.put(:delta, events)

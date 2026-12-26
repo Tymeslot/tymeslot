@@ -27,12 +27,39 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueWiring
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Meetings.Approval
+  alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.ExternalDeletion
   alias Tymeslot.Meetings.Workers.ExternalDeletionWorker
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.EmailWorker
+
+  for {what, change} <- [
+        "another time": [start_time: ~U[2030-06-05 11:00:00Z], end_time: ~U[2030-06-05 12:00:00Z]],
+        "another event": [provider_event_id: "written-anew"]
+      ] do
+    test "a booking given #{what} since it was read is not cancelled for the old one's deletion" do
+      integration = insert(:calendar_integration)
+
+      read =
+        insert(:meeting,
+          organizer_user_id: integration.user_id,
+          calendar_integration_id: integration.id,
+          provider_event_id: "deleted",
+          status: :confirmed,
+          start_time: ~U[2030-06-04 11:00:00Z],
+          end_time: ~U[2030-06-04 12:00:00Z]
+        )
+
+      read |> Changeset.change(unquote(Macro.escape(change))) |> Repo.update!()
+
+      assert :ok = ExternalCalendar.apply_external_calendar_change_to_meeting(read, :deleted)
+
+      assert %{status: :confirmed, calendar_sync_status: nil} = Repo.reload!(read)
+      assert all_enqueued() == []
+    end
+  end
 
   describe "a booking in a CalDAV calendar" do
     setup do

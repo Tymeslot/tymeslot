@@ -23,6 +23,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.Calendar.TimingChange
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Profiles
 
@@ -202,6 +203,12 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
      provider may never report the deletion again
      (`Tymeslot.Meetings.ExternalDeletion`).
 
+  A caller that looked the events up first passes `asked_about:`, a map from
+  the id of each meeting it asked about to the event and time it asked for
+  (`CalendarEventMapping.missing_notice/1`). A meeting that has another by now
+  is left alone: the answer is not about it, and a reschedule queues the write
+  of its event along with the new time.
+
   Both steps are batched: the whole list costs two `DELETE`s and one `SELECT`
   rather than roughly three round-trips per ref, which matters because the
   common case is a cancelled event with no linked meeting paying the full
@@ -231,7 +238,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
       SeriesRules.forget_orphans(integration.id)
     end
 
-    reconcile_deleted_meetings(integration, refs)
+    reconcile_deleted_meetings(integration, refs, Keyword.get(opts, :asked_about, %{}))
   end
 
   # Mirrors the per-ref precedence exactly: a ref carrying a uid is deleted by
@@ -260,7 +267,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
     :ok
   end
 
-  defp reconcile_deleted_meetings(integration, refs) do
+  defp reconcile_deleted_meetings(integration, refs, asked_about) do
     # A `deletion_ref()` carries the same two identifiers a meeting does, so it
     # feeds the shared identity rule (`Tymeslot.Meetings.CalendarEventLink`)
     # directly. A CalDAV booking stores no href, so a ref reaches it only by
@@ -278,9 +285,17 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
     # id arriving as separate deletions. The repeat is already harmless
     # downstream, so this only saves the second round-trip.
     |> Enum.uniq_by(& &1.id)
+    |> Enum.filter(&still_asked_about?(&1, asked_about))
     |> Enum.each(&reconcile_deleted_meeting(integration, &1))
 
     :ok
+  end
+
+  defp still_asked_about?(%{id: meeting_id} = meeting, asked_about) do
+    case asked_about do
+      %{^meeting_id => notice} -> CalendarEventMapping.missing_notice(meeting) == notice
+      _not_looked_up -> true
+    end
   end
 
   defp reconcile_deleted_meeting(integration, meeting) do

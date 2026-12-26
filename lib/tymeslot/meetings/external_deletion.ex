@@ -33,19 +33,32 @@ defmodule Tymeslot.Meetings.ExternalDeletion do
   cancels the booking should its caller not. Without the job when it cannot be
   queued: the caller cancels as soon as it can either way.
 
+  The deletion is of the event `meeting` names, at the time it has there. A
+  booking given another event or time since it was read is `:moved_on`, and
+  nothing is recorded: a reschedule queues the write of its event along with the
+  new time. That is decided under the row's lock, so no new time slips in
+  between.
+
   Makes no request and tells nobody, so it may run in a caller's transaction.
   """
-  @spec record(Meeting.t()) :: {:ok, Meeting.t()} | {:ok, :already_set} | {:error, term()}
+  @spec record(Meeting.t()) ::
+          {:ok, Meeting.t()} | {:ok, :already_set | :moved_on} | {:error, term()}
   def record(%Meeting{} = meeting) do
     {:ok, recorded} =
       Repo.transaction(fn ->
-        with {:ok, %Meeting{} = marked} = result <- mark(meeting) do
+        with {:ok, current} <- MeetingQueries.get_meeting_for_update(meeting.id),
+             :ok <- check_unmoved(current, meeting),
+             {:ok, %Meeting{} = marked} = result <- mark(current) do
           queue_retry(marked)
           result
         end
       end)
 
     recorded
+  end
+
+  defp check_unmoved(current, meeting) do
+    if deletion(current) == deletion(meeting), do: :ok, else: {:ok, :moved_on}
   end
 
   # A refused job must not undo the mark, nor the transaction of a caller.

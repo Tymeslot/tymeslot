@@ -41,6 +41,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CancelledBookings do
   alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncReconciliation
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Workers.CheckGoogleBookingWorker
 
@@ -65,12 +66,12 @@ defmodule Tymeslot.Integrations.Calendar.Google.CancelledBookings do
 
     kept =
       bookings
-      |> Enum.reject(&(&1.id in gone))
+      |> Enum.reject(&is_map_key(gone, &1.id))
       |> ExternalCalendar.calendar_identifier_set()
 
     refs
     |> Enum.reject(&ExternalCalendar.linked_to_calendar_event?(&1, kept))
-    |> then(&Sync.reconcile_deletions(integration, &1, delete_cache: false))
+    |> then(&Sync.reconcile_deletions(integration, &1, delete_cache: false, asked_about: gone))
 
     queue_checks(integration, unanswered)
   end
@@ -86,14 +87,15 @@ defmodule Tymeslot.Integrations.Calendar.Google.CancelledBookings do
     |> Enum.filter(&CancellationCheck.cancellable?/1)
   end
 
-  # The ids of the bookings whose events are gone, and the bookings nothing
-  # was learnt of.
-  defp look_up(_integration, []), do: {[], []}
+  # The bookings whose events are gone, by id, each with the event and time
+  # asked about (`CalendarEventMapping.missing_notice/1`), and the bookings
+  # nothing was learnt of.
+  defp look_up(_integration, []), do: {%{}, []}
 
   defp look_up(integration, bookings) do
     calendars = WritableCalendars.list(integration)
     reported_by = Defaults.booking_calendar_id(integration)
-    look_up_each(integration, bookings, calendars, reported_by, deadline(), [])
+    look_up_each(integration, bookings, calendars, reported_by, deadline(), %{})
   end
 
   defp deadline, do: Clock.monotonic_ms() + @lookup_budget_ms
@@ -104,7 +106,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.CancelledBookings do
     with true <- Clock.monotonic_ms() < deadline,
          answer when answer in [:gone, :stands] <-
            MissingBookings.look_up(integration, meeting, calendars, reported_by: reported_by) do
-      gone = if answer == :gone, do: [meeting.id | gone], else: gone
+      gone =
+        if answer == :gone,
+          do: Map.put(gone, meeting.id, CalendarEventMapping.missing_notice(meeting)),
+          else: gone
+
       look_up_each(integration, rest, calendars, reported_by, deadline, gone)
     else
       _out_of_time_or_unanswered -> {gone, left}

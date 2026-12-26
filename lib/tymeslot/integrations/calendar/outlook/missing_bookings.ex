@@ -48,6 +48,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.Shared.FailureLevel
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Workers.CheckOutlookBookingWorker
 
@@ -191,14 +192,20 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
     drop_row(integration, missing)
   end
 
-  defp settle({:error, :not_found}, integration, _meeting, missing, _last?) do
-    with :ok <- drop_row(integration, missing) do
-      ExternalCalendar.apply_external_calendar_change(
-        integration.id,
-        missing.event_id,
-        nil,
-        :deleted
-      )
+  # The answer is about the event at the time `meeting` had when it was asked
+  # for. A booking moved since stands: the job that writes its new time finds the
+  # event missing and writes another.
+  defp settle({:error, :not_found}, integration, meeting, %{event_id: event_id} = missing, _last?) do
+    asked_about = CalendarEventMapping.missing_notice(meeting)
+
+    with :ok <- drop_row(integration, missing),
+         %{^event_id => current} <-
+           live_bookings(integration, [%{provider_event_id: event_id}]),
+         ^asked_about <- CalendarEventMapping.missing_notice(current) do
+      ExternalCalendar.apply_external_calendar_change_to_meeting(current, :deleted)
+    else
+      {:error, _reason} = error -> error
+      _cancelled_over_or_moved_on -> :ok
     end
   end
 
