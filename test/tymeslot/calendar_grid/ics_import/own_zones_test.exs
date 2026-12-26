@@ -76,6 +76,45 @@ defmodule Tymeslot.CalendarGrid.IcsImport.OwnZonesTest do
            ]
   end
 
+  # Fixed clocks hours away from UTC, so the end's date is not the UTC one.
+  test "an event ending on a date ends as that day starts in the file's own zone" do
+    zones =
+      for {name, offset} <- [{"West", "-0737"}, {"East", "+0737"}], into: "" do
+        """
+        BEGIN:VTIMEZONE
+        TZID:#{name}
+        BEGIN:STANDARD
+        DTSTART:16010101T000000
+        TZOFFSETFROM:#{offset}
+        TZOFFSETTO:#{offset}
+        END:STANDARD
+        END:VTIMEZONE
+        """
+      end
+
+    events =
+      for {uid, zone, date} <- [
+            {"west", "West", "20261006"},
+            {"east", "East", "20261006"},
+            {"same day", "West", "20261005"}
+          ] do
+        [
+          "UID:#{uid}",
+          "SUMMARY:#{uid}",
+          "DTSTART;TZID=#{zone}:20261005T180000",
+          "DTEND;VALUE=DATE:#{date}"
+        ]
+      end
+
+    assert {:ok, plan} = plan(zones, events, "Etc/UTC")
+
+    assert Enum.map(plan.events, &{&1.summary, &1.start_time, &1.end_time}) == [
+             {"west", ~U[2026-10-06 01:37:00Z], ~U[2026-10-06 07:37:00Z]},
+             {"east", ~U[2026-10-05 10:23:00Z], ~U[2026-10-05 16:23:00Z]},
+             {"same day", ~U[2026-10-06 01:37:00Z], ~U[2026-10-06 02:37:00Z]}
+           ]
+  end
+
   test "an event in a zone that cannot be read is left out" do
     unreadable =
       String.replace(ICalSeriesFixtures.custom_vtimezone(), "BYMONTH=3;BYDAY=-1SU", "BYWEEKNO=13")
