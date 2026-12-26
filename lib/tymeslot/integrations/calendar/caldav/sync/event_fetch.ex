@@ -164,13 +164,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
        when read == [] or status == {:error, :unauthorized},
        do: Reads.unanswered(paths)
 
-  defp reads(walk, paths, integration),
-    do:
-      Reads.new(
-        integration,
-        walk.refused,
-        paths -- (walk.read ++ walk.missing ++ walk.refused)
-      )
+  # A refused calendar bookings are written to has the integration flagged.
+  defp reads(walk, paths, integration) do
+    refused = Enum.reject(walk.refused, &Blocking.booking_calendar?(integration, &1))
+
+    %Reads{refused: refused, unanswered: paths -- (walk.read ++ walk.missing ++ refused)}
+  end
 
   defp with_refusals(%{halted?: true, status: status}, _integration, _path), do: status
   defp with_refusals(%{refused: [], status: status}, _integration, _path), do: status

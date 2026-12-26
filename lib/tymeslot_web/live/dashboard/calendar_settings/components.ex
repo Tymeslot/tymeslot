@@ -148,6 +148,10 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Components do
   attr :health_states, :map, default: %{}
   attr :stuck_changes, :map, default: %{}
 
+  attr :booking_calendars, :map,
+    default: %{},
+    doc: "`Calendar.booking_calendars_by_integration/2`"
+
   @spec connected_calendars_section(map()) :: Phoenix.LiveView.Rendered.t()
   def connected_calendars_section(assigns) do
     {active, inactive} = Enum.split_with(assigns.integrations, & &1.is_active)
@@ -195,6 +199,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Components do
           myself={@myself}
           health_states={@health_states}
           stuck_changes={@stuck_changes}
+          booking_calendars={@booking_calendars}
         />
       </div>
 
@@ -218,6 +223,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Components do
           myself={@myself}
           health_states={@health_states}
           stuck_changes={@stuck_changes}
+          booking_calendars={@booking_calendars}
         />
       </div>
 
@@ -241,6 +247,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Components do
           myself={@myself}
           health_states={@health_states}
           stuck_changes={@stuck_changes}
+          booking_calendars={@booking_calendars}
         />
       </div>
     </div>
@@ -251,6 +258,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Components do
   attr :myself, :any, required: true
   attr :health_states, :map, required: true
   attr :stuck_changes, :map, required: true
+  attr :booking_calendars, :map, required: true
 
   defp connection_rows(assigns) do
     ~H"""
@@ -261,6 +269,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Components do
           myself={@myself}
           health_state={Map.get(@health_states, integration.id)}
           stuck={Map.get(@stuck_changes, integration.id)}
+          booking_ids={get_in(@booking_calendars, [integration.id, :ids]) || []}
         />
       <% end %>
     </div>

@@ -273,6 +273,23 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SyncErrorNoticeTest do
 
     assert [notice] = notices(conn)
     assert notice =~ "Tymeslot cannot read the calendar “Calendar (Pat)”."
+    refute notice =~ "Bookings go into"
+  end
+
+  # It can be set to neither “Show only” nor “Off” while they do.
+  for left_out? <- [false, true] do
+    test "a refused calendar bookings go into says to move them (left out: #{left_out?})", %{
+      conn: conn,
+      user: user
+    } do
+      integration = refused_calendar(user, "outlook", default_booking_calendar_id: "pat")
+      if unquote(left_out?), do: CalendarFeed.mark_left_out(integration, "pat")
+
+      assert [notice] = notices(conn)
+
+      assert notice =~
+               "set it to “Show only” or “Off”. Bookings go into “Calendar (Pat)”. Before you can set it to “Show only” or “Off”, choose another calendar for them."
+    end
   end
 
   test "a reconnected calendar drops the reason it was flagged for", %{conn: conn, user: user} do
@@ -341,16 +358,19 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SyncErrorNoticeTest do
 
   # The card notices on a fresh visit to the page; the user has one calendar.
   # What a sync that was refused Pat's calendar leaves behind.
-  defp refused_calendar(user, provider) do
+  defp refused_calendar(user, provider, attrs \\ []) do
     integration =
-      insert(:calendar_integration,
-        user: user,
-        provider: provider,
-        is_active: true,
-        calendar_list: [
-          %CalendarEntry{id: "main", name: "Calendar", primary: true, selected: true},
-          %CalendarEntry{id: "pat", name: "Calendar", owner_name: "Pat", selected: true}
-        ]
+      insert(
+        :calendar_integration,
+        [
+          user: user,
+          provider: provider,
+          is_active: true,
+          calendar_list: [
+            %CalendarEntry{id: "main", name: "Calendar", primary: true, selected: true},
+            %CalendarEntry{id: "pat", name: "Calendar", owner_name: "Pat", selected: true}
+          ]
+        ] ++ attrs
       )
 
     :ok = ReadRefusal.settle(integration, %Reads{refused: ["pat"], unanswered: []})

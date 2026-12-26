@@ -180,21 +180,21 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
 
   @doc """
   Tells the owner of a calendar integration that its server will not let
-  Tymeslot read `calendar_name`, so their booking page offers no times.
+  Tymeslot read `calendar`, so their booking page offers no times.
   """
   @spec send_calendar_unreadable_notification(
           Tymeslot.Emails.EmailService.user_map(),
           map(),
-          String.t()
+          Tymeslot.Emails.EmailService.unreadable_calendar()
         ) :: {:ok, any()} | {:error, any()}
-  def send_calendar_unreadable_notification(user, integration, calendar_name) do
+  def send_calendar_unreadable_notification(user, integration, calendar) do
     Logger.info("Sending unreadable calendar notification",
       user_id: user.id,
       integration_id: integration.id
     )
 
     user
-    |> CalendarUnreadable.render(integration, calendar_name)
+    |> CalendarUnreadable.render(integration, calendar)
     |> Delivery.deliver()
   end
 

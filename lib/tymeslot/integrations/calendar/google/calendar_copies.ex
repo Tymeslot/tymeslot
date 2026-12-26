@@ -184,7 +184,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
     {refused, others} =
       Enum.split_with(calendar_ids, &(canonical_id(integration, &1) in copies.refused))
 
-    Reads.new(integration, refused, Enum.reject(others, &listed?(copies, &1)))
+    %Reads{refused: refused, unanswered: Enum.reject(others, &listed?(copies, &1))}
   end
 
   @doc """

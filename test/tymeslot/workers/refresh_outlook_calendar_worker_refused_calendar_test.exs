@@ -15,10 +15,10 @@ defmodule Tymeslot.Workers.RefreshOutlookCalendarWorkerRefusedCalendarTest do
   @moduletag sync: :mox_global
 
   import Mox
-  import Tymeslot.Factory
   import Tymeslot.Test.OutlookCalendarFeeds
   import Tymeslot.Test.UnreadableCalendarEmails
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
@@ -48,7 +48,9 @@ defmodule Tymeslot.Workers.RefreshOutlookCalendarWorkerRefusedCalendarTest do
              {:calendars_refused, ["Calendar (Pat Principal)"]}
 
     assert :ok = deliver(email)
-    assert_received {:unreadable_calendar, "Calendar (Pat Principal)"}
+
+    assert_received {:unreadable_calendar,
+                     %{name: "Calendar (Pat Principal)", takes_bookings?: false}}
 
     a_day_passes(email)
     for _cycle <- 1..2, do: assert(:ok = sync(integration))
@@ -116,23 +118,37 @@ defmodule Tymeslot.Workers.RefreshOutlookCalendarWorkerRefusedCalendarTest do
     assert unreadable_emails(integration) == []
   end
 
-  # Its host has to choose another calendar, which the email does not say.
-  test "is left out of the record while a meeting type books into it" do
-    host = insert(:user)
-    integration = outlook(user: host)
-
-    insert(:meeting_type,
-      user: host,
-      calendar_integration: integration,
-      target_calendar_id: "pat-cal"
-    )
-
+  # A booking calendar always blocks, so its host has to move the bookings
+  # before they can stop it closing the page.
+  test "is told of when bookings go into it, until they go elsewhere" do
+    integration = outlook(default_booking_calendar_id: "pat-cal")
+    %{id: id, user_id: host_id} = integration
     pat_answers(forbidden(), forbidden())
 
-    assert :ok = sync(integration)
+    for _cycle <- 1..2, do: assert(:ok = sync(integration))
 
-    assert reload(integration).reads_refused_calendar_id == nil
-    assert unreadable_emails(integration) == []
+    assert [%{args: %{"calendar_id" => "pat-cal"}} = email] = unreadable_emails(integration)
+
+    assert Calendar.booking_page_health(host_id) ==
+             {:calendars_refused, ["Calendar (Pat Principal)"]}
+
+    refute reload(integration).needs_reauth
+
+    assert :ok = deliver(email)
+
+    assert_received {:unreadable_calendar,
+                     %{name: "Calendar (Pat Principal)", takes_bookings?: true}}
+
+    assert {:error, :booking_calendar} =
+             Calendar.set_calendar_state(host_id, id, "pat-cal", :show)
+
+    integration
+    |> reload()
+    |> Changeset.change(default_booking_calendar_id: "own-default")
+    |> Repo.update!()
+
+    {:ok, _shown} = Calendar.set_calendar_state(host_id, id, "pat-cal", :show)
+    assert Calendar.booking_page_health(host_id) == :taking_bookings
   end
 
   # Pat's calendar as its feed and as the booking page's live listing find it.

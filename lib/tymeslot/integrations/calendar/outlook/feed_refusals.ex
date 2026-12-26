@@ -38,7 +38,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedRefusals do
     if Enum.any?(outcomes, &match?({_feed, :read}, &1)) do
       answers = Enum.group_by(unread, &answer(integration, &1), fn {id, _outcome} -> id end)
 
-      Reads.new(integration, answers[:refused] || [], answers[:unanswered] || [])
+      %Reads{refused: answers[:refused] || [], unanswered: answers[:unanswered] || []}
     else
       Reads.unanswered(Enum.map(unread, fn {id, _outcome} -> id end))
     end

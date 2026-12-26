@@ -33,14 +33,14 @@ defmodule Tymeslot.Test.UnreadableCalendarEmails do
 
   @doc """
   Runs the email's job, leaves it in the state the queue would, and sends the
-  test `{:unreadable_calendar, name}` with the calendar the email names.
+  test `{:unreadable_calendar, calendar}` with the calendar the email is about.
   """
   @spec deliver(Oban.Job.t()) :: :ok | {:discard, String.t()} | {:error, term()}
   def deliver(email) do
     test_pid = self()
 
-    stub(EmailServiceMock, :send_calendar_unreadable_notification, fn _to, _about, name ->
-      send(test_pid, {:unreadable_calendar, name})
+    stub(EmailServiceMock, :send_calendar_unreadable_notification, fn _to, _about, calendar ->
+      send(test_pid, {:unreadable_calendar, calendar})
       {:ok, "sent"}
     end)
 

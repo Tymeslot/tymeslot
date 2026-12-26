@@ -391,6 +391,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
 
       flagged = Repo.reload!(integration)
       assert %{needs_reauth: true, reauth_cause: :calendar_refused} = flagged
+      # The email asking to reconnect is the one about it.
+      assert unreadable_emails(integration) == []
 
       assert StoredReason.translate(flagged.sync_error) ==
                "The calendar server refused access to the calendar “Team”, used for bookings by “Team call”. Ask its owner to share it with you again, or choose another calendar for those bookings, then refresh your calendars."

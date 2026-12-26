@@ -16,6 +16,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerRefusedCalendarTest do
   import Mox
   import Tymeslot.Test.UnreadableCalendarEmails
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
 
@@ -57,7 +58,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerRefusedCalendarTest do
     assert Calendar.booking_page_health(host.id) == {:calendars_refused, ["Team (Pat)"]}
 
     assert :ok = deliver(email)
-    assert_received {:unreadable_calendar, "Team (Pat)"}
+    assert_received {:unreadable_calendar, %{name: "Team (Pat)", takes_bookings?: false}}
 
     a_day_passes(email)
     for _cycle <- 1..2, do: assert(:ok = sync(integration))
@@ -121,22 +122,35 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerRefusedCalendarTest do
     assert Repo.reload!(integration).reads_refused_calendar_id == nil
   end
 
-  # Its host has to choose another calendar, which the email does not say.
-  test "is left out of the record while a meeting type books into it", %{
+  # A booking calendar always blocks, so its host has to move the bookings
+  # before they can stop it closing the page.
+  test "is told of when only a meeting type books into it, until bookings go elsewhere", %{
     host: host,
     integration: integration
   } do
-    insert(:meeting_type,
-      user: host,
-      calendar_integration: integration,
-      target_calendar_id: "team"
-    )
+    meeting_type =
+      insert(:meeting_type,
+        user: host,
+        calendar_integration: integration,
+        target_calendar_id: "team"
+      )
 
     google_answers(%{"team" => @refused})
-    assert :ok = sync(integration)
+    for _cycle <- 1..2, do: assert(:ok = sync(integration))
 
-    assert Repo.reload!(integration).reads_refused_calendar_id == nil
-    assert unreadable_emails(integration) == []
+    assert [%{args: %{"calendar_id" => "team"}} = email] = unreadable_emails(integration)
+    assert Calendar.booking_page_health(host.id) == {:calendars_refused, ["Team (Pat)"]}
+    refute Repo.reload!(integration).needs_reauth
+
+    assert :ok = deliver(email)
+    assert_received {:unreadable_calendar, %{name: "Team (Pat)", takes_bookings?: true}}
+
+    assert {:error, :booking_calendar} =
+             Calendar.set_calendar_state(host.id, integration.id, "team", :show)
+
+    meeting_type |> Changeset.change(target_calendar_id: "own@example.com") |> Repo.update!()
+    {:ok, _shown} = Calendar.set_calendar_state(host.id, integration.id, "team", :show)
+    assert Calendar.booking_page_health(host.id) == :taking_bookings
   end
 
   # A calendar `answers` does not name is read, and empty.

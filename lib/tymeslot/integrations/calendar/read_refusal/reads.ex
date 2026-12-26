@@ -6,9 +6,6 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal.Reads do
   another, or that completed.
   """
 
-  alias Tymeslot.Integrations.Calendar.Blocking
-  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
-
   @enforce_keys [:refused, :unanswered]
   defstruct [:refused, :unanswered, checks_outstanding?: false]
 
@@ -21,8 +18,9 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal.Reads do
   deletion held back, a booking still being looked for) counts as read: the
   provider let it be read.
 
-  A refused calendar bookings are written to counts as `unanswered`: its owner
-  has to choose another, which is not what `ReadRefusal` tells them.
+  A calendar whose refusal has the sync flag the connection for reconnection
+  counts as `unanswered`, as its owner is told of it that way: in a CalDAV
+  sync, one bookings are written to.
 
   `checks_outstanding?` is a CalDAV sync's own: whether a calendar that was
   read left the check of a missing booking to be made again
@@ -33,18 +31,6 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal.Reads do
           unanswered: [String.t()],
           checks_outstanding?: boolean()
         }
-
-  @doc """
-  The reads of a sync of `integration` that was refused the calendars
-  `refused` and learnt nothing about `unanswered`. The refused calendars that
-  bookings are written to are counted among the latter.
-  """
-  @spec new(CalendarIntegrationSchema.t(), [String.t()], [String.t()]) :: t()
-  def new(integration, refused, unanswered) do
-    {bookings, refused} = Enum.split_with(refused, &Blocking.booking_calendar?(integration, &1))
-
-    %__MODULE__{refused: refused, unanswered: unanswered ++ bookings}
-  end
 
   @doc "The reads of a sync that asked for no calendar, or was refused none."
   @spec none() :: t()

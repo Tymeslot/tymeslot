@@ -21,9 +21,12 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   that read the calendar or found it no longer blocking, whatever became of
   the account's other calendars in it.
 
-  A calendar bookings are written to is not recorded here (`Reads.new/3`), since
-  its host has to choose another for them: a CalDAV sync flags the integration
-  for reconnection instead.
+  A calendar bookings are written to is recorded like any other, unless its
+  refusal has the sync flag the integration for reconnection, which tells the
+  host already: Google's default booking calendar, the default calendar of an
+  Outlook account, and on CalDAV each one. Such a calendar always blocks
+  (`Calendar.Blocking`), so its host has to move the bookings before they can
+  stop it blocking, which the email and the calendar's card say.
   """
 
   alias Tymeslot.Clock
