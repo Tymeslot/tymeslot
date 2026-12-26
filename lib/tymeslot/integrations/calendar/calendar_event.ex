@@ -13,10 +13,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
 
   @typedoc """
   What tells the row of an event from that of another date cached under the same
-  uid: the start its series was read with, or its own. `nil` when no row under
-  the uid of another event can be the event's.
+  uid: the start its series was read with, or its own, a date for an all-day
+  event. `nil` when no row under the uid of another event can be the event's.
   """
-  @type held :: {:series_start | :start, DateTime.t()} | nil
+  @type held :: {:series_start, DateTime.t()} | {:start, DateTime.t() | Date.t()} | nil
 
   @type t :: %__MODULE__{
           uid: String.t(),

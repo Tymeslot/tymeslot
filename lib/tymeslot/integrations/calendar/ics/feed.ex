@@ -435,15 +435,22 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   no single one. A series does: its dates are told apart by their own starts,
   and its changed dates are found by it. Those that start at the same time are
   copies of one event, reduced to one by `CalendarEvent.unique_copies/1`.
+
+  An event's UID changes as others come to share it or cease to, so it names the
+  other one in `:_former_uid`, for what is kept by it to follow
+  (`FormerUidQueries`): the published UID where it has a made one, and the made
+  one where that is among `cached_uids`, those its feed's rows are cached under
+  (`made_uid_prefix/0`).
   """
-  @spec parse(Response.t()) :: {:ok, [map()], [map()]} | {:error, error()}
-  def parse(%Response{body: body} = response) do
+  @spec parse(Response.t(), MapSet.t(String.t())) ::
+          {:ok, [map()], [map()]} | {:error, error()}
+  def parse(%Response{body: body} = response, cached_uids \\ MapSet.new()) do
     case body
          |> FeedText.clean(header(response, "content-type"))
          |> ICalParser.parse_document() do
       {:ok, events, skipped} ->
         {nameless, unreadable} = Enum.split_with(skipped, & &1.start_time)
-        {:ok, tell_apart(events) ++ Enum.map(nameless, &put_uid/1), unreadable}
+        {:ok, tell_apart(events, cached_uids) ++ Enum.map(nameless, &put_uid/1), unreadable}
 
       {:error, reason} when reason in [:too_large, :busy] ->
         {:error, reason}
@@ -457,7 +464,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
     end
   end
 
-  defp tell_apart(events) do
+  defp tell_apart(events, cached_uids) do
     {singles, others} = Enum.split_with(events, &single?/1)
     kept = singles |> CalendarEvent.unique_copies() |> Map.new(&{slot(&1), &1})
     sharing = Enum.frequencies_by(kept, fn {{uid, _start}, _event} -> uid end)
@@ -466,7 +473,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
     singles =
       for slot <- singles |> Enum.map(&slot/1) |> Enum.uniq(),
           event = Map.fetch!(kept, slot),
-          do: if(sharing[event.uid] > 1, do: %{event | uid: made_uid(slot)}, else: event)
+          do: put_own_uid(event, sharing[event.uid] > 1, cached_uids)
 
     others ++ singles
   end
@@ -476,6 +483,21 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   # The start alone is added to the UID, so that an event keeps its own when its
   # title or its length changes.
   defp slot(event), do: {event.uid, event.start_time}
+
+  defp put_own_uid(event, true, _cached_uids),
+    do: Map.merge(event, %{uid: made_uid(slot(event)), _former_uid: event.uid})
+
+  defp put_own_uid(event, false, cached_uids) do
+    with false <- Enum.empty?(cached_uids),
+         made = made_uid(slot(event)),
+         true <- made in cached_uids do
+      Map.put(event, :_former_uid, made)
+    else
+      _never_shared -> event
+    end
+  end
+
+  @made_uid_prefix "tymeslot-feed-event-"
 
   # Two events alike in all of these take the same time in the same way, so
   # they may share a UID and become one. One written for a date of a series has
@@ -498,6 +520,10 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
     content = :erlang.term_to_binary(identity, [:deterministic])
     digest = Base.encode16(:crypto.hash(:sha256, content), case: :lower)
 
-    "tymeslot-feed-event-#{digest}"
+    @made_uid_prefix <> digest
   end
+
+  @doc "What every UID made for an event of a feed begins with."
+  @spec made_uid_prefix() :: String.t()
+  def made_uid_prefix, do: @made_uid_prefix
 end

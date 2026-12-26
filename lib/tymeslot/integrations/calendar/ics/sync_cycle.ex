@@ -171,7 +171,9 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   # not be read, and the uids some of the rows may be cached under. Everything
   # else the feed was read into is given up here, before the rows are written.
   defp read(integration, document, zone, range) do
-    with {:ok, raw_events, skipped} <- Feed.parse(document) do
+    made_uids = FormerUidQueries.cached_from(integration.id, Feed.made_uid_prefix())
+
+    with {:ok, raw_events, skipped} <- Feed.parse(document, made_uids) do
       UnreadEvents.unparsed(:ics_url, skipped)
       unread = unread_uids(skipped, raw_events)
 

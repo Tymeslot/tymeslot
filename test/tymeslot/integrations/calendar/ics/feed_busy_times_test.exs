@@ -251,6 +251,49 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
       end
     end
 
+    test "keep what the host chose for one as others come to share its UID and go",
+         %{date: date} = ctx do
+      %{user: user, integration: integration} = ctx
+      next = Date.add(date, 7)
+
+      day = fn date ->
+        [
+          "UID:open",
+          "DTSTART;VALUE=DATE:#{Date.to_iso8601(date, :basic)}",
+          "SUMMARY:Open",
+          "TRANSP:TRANSPARENT"
+        ]
+      end
+
+      assert :ok = sync_feed(ctx, document([day.(date), event(date, "shift")]))
+      :ok = Bookability.set(user.id, integration.id, "open", true)
+
+      {:ok, _override} =
+        ColourOverrides.set_event_colour(user.id, {:external, integration.id, "shift"}, "sage")
+
+      chosen = Repo.all(ProviderCalendarEventSchema)
+      alone = [day.(date), event(date, "shift")]
+      shared = [day.(next), event(next, "shift") | alone]
+
+      for feed <- [shared, Enum.reverse(shared), alone] do
+        assert :ok = sync_feed(ctx, document(feed))
+        assert offered(ctx, date) == []
+        assert "12:00 PM" in offered(ctx, next)
+
+        # The same rows, under whatever UID they now have.
+        [open, shift] =
+          for row <- Enum.sort_by(chosen, &(&1.summary != "Open")), do: Repo.reload!(row)
+
+        assert Bookability.for_user(user.id) == %{{integration.id, open.uid} => true}
+
+        assert ColourOverrides.overrides_for(user.id) ==
+                 %{{:external, integration.id, shift.uid} => "sage"}
+      end
+
+      assert ProviderCalendarEventSchema |> Repo.all() |> Enum.map(& &1.uid) |> Enum.sort() ==
+               ["open", "shift"]
+    end
+
     test "leave a series, its changed dates and an event of its UID as they are",
          %{date: date} = ctx do
       changed_date = [

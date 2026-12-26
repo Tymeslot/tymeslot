@@ -292,7 +292,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
     fields
     |> Map.put(:uid, build_uid(raw))
-    |> Map.put(:former_uids, former_uids(raw))
+    |> Map.put(:former_uids, former_uids(raw, start_val))
     |> Map.merge(timing_fields(all_day, start_val, end_val))
     |> maybe_put_timezone(timezone)
     |> CalendarEvent.new()
@@ -327,7 +327,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
     }
   end
 
-  defp former_uids(raw) do
+  # Set by `Ics.Feed.parse/2`, on an event that does not repeat.
+  defp former_uids(%{_former_uid: uid}, start), do: [{uid, {:start, start}}]
+
+  defp former_uids(raw, _start) do
     for {suffix, held} <- raw[:_former_suffixes] || [],
         do: {"#{raw[:uid]}_#{suffix}", held}
   end
@@ -339,7 +342,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
       Map.drop(
         raw,
         [:raw_ical, :href, :partly_read, :duration_defaulted, :rdate_gap, :zone_gap, :vtimezone] ++
-          FloatingTimes.marker_keys()
+          [:_former_uid | FloatingTimes.marker_keys()]
       )
 
     case {raw[:rdates], OwnClock.of(raw)} do
