@@ -35,6 +35,7 @@ defmodule Tymeslot.Meetings.SessionMove do
   alias Tymeslot.Bookings.{CalendarJobs, SeatEffects}
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.Meetings.EmailVerification
 
@@ -54,6 +55,8 @@ defmodule Tymeslot.Meetings.SessionMove do
   alias Tymeslot.Notifications.Orchestrator
   alias Tymeslot.Repo
   alias Tymeslot.Workers.VideoSyncWorker
+
+  require Logger
 
   @type error ::
           :session_started
@@ -93,7 +96,8 @@ defmodule Tymeslot.Meetings.SessionMove do
     with :ok <- check(session, starts_at, closes_at, now),
          {:ok, seconds} <- new_length(session, opts[:duration_minutes]),
          times = %{start_time: starts_at, end_time: DateTime.add(starts_at, seconds)},
-         {:ok, {moved, released_holds}} <- write(session, times, closes_at) do
+         {:ok, {moved, released_holds}} <-
+           session |> write(times, closes_at) |> log_failure(session) do
       Checkout.abandon_released_seat_holds(released_holds)
       SeatEffects.broadcast_and_invalidate(moved)
       {:ok, moved}
@@ -177,6 +181,20 @@ defmodule Tymeslot.Meetings.SessionMove do
       end
     end)
   end
+
+  # Another meeting at the new time and a session gone meanwhile are answers to
+  # the host. Anything else is a move that could not be made.
+  defp log_failure({:error, reason} = error, session)
+       when reason not in [:time_conflict, :not_found] do
+    Logger.warning("Failed to move the planned session",
+      meeting_id: session.id,
+      reason: LogFormat.reason(reason)
+    )
+
+    error
+  end
+
+  defp log_failure(moved_or_refused, _session), do: moved_or_refused
 
   defp moved_attrs(session, times, closes_at) do
     times
