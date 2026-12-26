@@ -425,6 +425,25 @@ defmodule Tymeslot.AnalyticsTest do
     end
   end
 
+  describe "carry_utm/2" do
+    test "adds the UTM tags alone to the path, keeping its own query" do
+      params = %{
+        "utm_source" => "email",
+        "utm_term" => "",
+        "email" => "a@example.com",
+        "ref" => "x"
+      }
+
+      assert Analytics.carry_utm("/onboarding", params) == "/onboarding?utm_source=email"
+      assert Analytics.carry_utm("/a?b=1", params) == "/a?b=1&utm_source=email"
+    end
+
+    test "returns the path as it is when there are no tags" do
+      assert Analytics.carry_utm("/onboarding", %{"tab" => "x"}) == "/onboarding"
+      assert Analytics.carry_utm("/onboarding", :not_mounted_at_router) == "/onboarding"
+    end
+  end
+
   describe "dashboard_metrics/3" do
     defmodule DenyAnalyticsChecker do
       @behaviour Tymeslot.Features.CheckerBehaviour

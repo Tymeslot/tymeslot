@@ -186,6 +186,27 @@ defmodule Tymeslot.Analytics do
     |> Map.put(:referrer_host, UtmExtractor.referrer_host(referrer))
   end
 
+  @doc """
+  `path` with the UTM tags of `params` in its query.
+
+  For a gate that sends a visitor somewhere other than the page they asked
+  for: a web analytics tool reads the tags off the page that opens, so a
+  redirect without them loses where the visit came from. `params` may be the
+  `:not_mounted_at_router` an `on_mount` hook receives.
+  """
+  @spec carry_utm(String.t(), map() | :not_mounted_at_router) :: String.t()
+  def carry_utm(path, params) when is_map(params) do
+    case UtmExtractor.utm_tags(params) do
+      tags when tags == %{} ->
+        path
+
+      tags ->
+        path |> URI.parse() |> URI.append_query(URI.encode_query(tags)) |> URI.to_string()
+    end
+  end
+
+  def carry_utm(path, :not_mounted_at_router), do: path
+
   @type dashboard_metrics :: %{
           from: DateTime.t(),
           to: DateTime.t(),
