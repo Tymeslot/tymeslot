@@ -103,13 +103,6 @@ msgstr "Deja vacío el cierre de inscripciones para aceptarlas hasta el inicio. 
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
-msgid "Moving the date emails the %{count} person booked on it the new time."
-msgid_plural "Moving the date emails the %{count} people booked on it the new time."
-msgstr[0] "Si mueves la fecha, %{count} persona con reserva recibirá el nuevo horario por correo."
-msgstr[1] "Si mueves la fecha, las %{count} personas con reserva recibirán el nuevo horario por correo."
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
-#, elixir-autogen, elixir-format
 msgid "No dates planned yet."
 msgstr "Todavía no hay fechas planificadas."
 
@@ -362,3 +355,15 @@ msgstr "Alguien está reservando estas fechas ahora mismo, así que esta opción
 #, elixir-autogen, elixir-format
 msgid "Someone is booking this package right now, so dates can't be added or removed. Try again later. You can still move a date."
 msgstr "Alguien está reservando este paquete ahora mismo, así que no se pueden agregar ni quitar fechas. Inténtalo de nuevo más tarde. Sí puedes mover una fecha."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Changing the date, time or length emails the %{count} person booked on it."
+msgid_plural "Changing the date, time or length emails the %{count} people booked on it."
+msgstr[0] "Si cambias la fecha, la hora o la duración, %{count} persona con reserva recibirá un correo."
+msgstr[1] "Si cambias la fecha, la hora o la duración, las %{count} personas con reserva recibirán un correo."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This date can't last that long at this time. Please choose a shorter length or another time."
+msgstr "A esta hora, esta fecha no puede durar tanto. Elige una duración más corta u otra hora."

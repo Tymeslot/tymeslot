@@ -103,13 +103,6 @@ msgstr ""
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
-msgid "Moving the date emails the %{count} person booked on it the new time."
-msgid_plural "Moving the date emails the %{count} people booked on it the new time."
-msgstr[0] ""
-msgstr[1] ""
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
-#, elixir-autogen, elixir-format
 msgid "No dates planned yet."
 msgstr ""
 
@@ -361,4 +354,16 @@ msgstr ""
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
 #, elixir-autogen, elixir-format
 msgid "Someone is booking this package right now, so dates can't be added or removed. Try again later. You can still move a date."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Changing the date, time or length emails the %{count} person booked on it."
+msgid_plural "Changing the date, time or length emails the %{count} people booked on it."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This date can't last that long at this time. Please choose a shorter length or another time."
 msgstr ""

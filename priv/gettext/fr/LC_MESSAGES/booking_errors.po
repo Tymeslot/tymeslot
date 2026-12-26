@@ -385,3 +385,8 @@ msgstr "Les dates de ce type de réunion se réservent désormais ensemble, sous
 #, elixir-autogen, elixir-format
 msgid "This meeting type is no longer booked as a package. Please choose a date and time."
 msgstr "Ce type de réunion ne se réserve plus sous forme de pack. Veuillez choisir une date et une heure."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The host has changed how long this meeting lasts. Please check the new times and choose again."
+msgstr "L’organisateur a modifié la durée de cette réunion. Veuillez vérifier les nouveaux horaires et refaire votre choix."

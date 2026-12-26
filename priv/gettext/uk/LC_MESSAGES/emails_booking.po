@@ -437,6 +437,7 @@ msgid "View receipt: %{url}"
 msgstr "Переглянути квитанцію: %{url}"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
+#: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "WILL YOU BE THERE AT THE NEW TIME?"
 msgstr "ЧИ БУДЕТЕ ВИ ПРИСУТНІ В НОВИЙ ЧАС?"
@@ -447,6 +448,7 @@ msgid "WILL YOU BE THERE?"
 msgstr "ЧИ БУДЕТЕ ВИ ПРИСУТНІ?"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
+#: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Will you be there at the new time?"
 msgstr "Чи будете ви присутні в новий час?"
@@ -507,6 +509,7 @@ msgid "You've been added as a guest"
 msgstr "Вас додано як гостя"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
+#: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Your earlier response applied to the previous time, so please let us know again."
 msgstr "Ваша попередня відповідь стосувалася старого часу, тож повідомте нам ще раз."
@@ -785,3 +788,8 @@ msgstr "Змінилося лише посилання. Відкрийте вк�
 #, elixir-autogen, elixir-format
 msgid "Your video link has changed."
 msgstr "Ваше посилання на відеозустріч змінилося."
+
+#: lib/tymeslot/emails/templates/meeting_end_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{guest} - the meeting with %{organizer} now ends at %{to} instead of %{from}. It still starts at the same time."
+msgstr "Вітаю, %{guest}! Зустріч з %{organizer} тепер закінчується о %{to} замість %{from}. Вона починається в той самий час."

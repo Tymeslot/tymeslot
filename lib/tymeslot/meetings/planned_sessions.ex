@@ -25,8 +25,9 @@ defmodule Tymeslot.Meetings.PlannedSessions do
     * it is offered until registration closes, at `registration_closes_at`
       or, without one, at its start (`open?/2`), rather than by the type's
       availability schedule;
-    * the host moves it from the meeting type, with everyone on it
-      (`move/4`), rather than asking each participant to book again;
+    * the host moves it or changes its length from the meeting type, with
+      everyone on it (`move/5`), rather than asking each participant to book
+      again;
     * when registration closes, the host is emailed who signed up
       (`Tymeslot.Notifications.Email.PlannedSessionEmails`).
   """
@@ -55,7 +56,6 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   alias Tymeslot.MeetingTypes.OneOffEvents
   alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Repo
-  alias Tymeslot.Validation.Constraints
 
   @type add_error ::
           :not_fixed_dates
@@ -242,7 +242,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
     duration = Keyword.get(opts, :duration_minutes) || meeting_type.duration_minutes
 
     with :ok <- check_fixed_dates(meeting_type),
-         :ok <- check_duration(duration, meeting_type),
+         :ok <- FixedDates.check_session_length(duration, meeting_type),
          :ok <- check_start(starts_at, now),
          :ok <- check_registration_close(closes_at, starts_at, now),
          {:ok, session} <-
@@ -328,11 +328,12 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   @doc """
   Moves `session`, which `user_id` must own, to `starts_at` with everyone
   booked on it, registration closing at `closes_at` (`nil`: at the new
-  start). See `Tymeslot.Meetings.SessionMove`.
+  start), and lasting `:duration_minutes` where given. See
+  `Tymeslot.Meetings.SessionMove`.
   """
-  @spec move(Meeting.t(), integer(), DateTime.t(), DateTime.t() | nil) ::
+  @spec move(Meeting.t(), integer(), DateTime.t(), DateTime.t() | nil, keyword()) ::
           {:ok, Meeting.t()} | {:error, SessionMove.error()}
-  defdelegate move(session, user_id, starts_at, closes_at), to: SessionMove
+  defdelegate move(session, user_id, starts_at, closes_at, opts \\ []), to: SessionMove
 
   @doc """
   The type's next session people can still sign up for, or `nil`. For a
@@ -391,17 +392,6 @@ defmodule Tymeslot.Meetings.PlannedSessions do
 
   defp check_fixed_dates(meeting_type) do
     if FixedDates.sessions?(meeting_type), do: :ok, else: {:error, :not_fixed_dates}
-  end
-
-  # The type's own duration is taken as it stands: one saved before the step
-  # applied may be off it.
-  defp check_duration(duration, %{duration_minutes: duration}), do: :ok
-
-  defp check_duration(duration, _meeting_type) do
-    if is_integer(duration) and duration in Constraints.duration_minutes_range() and
-         rem(duration, Constraints.duration_step_minutes()) == 0,
-       do: :ok,
-       else: {:error, :invalid_duration}
   end
 
   defp check_start(starts_at, now) do

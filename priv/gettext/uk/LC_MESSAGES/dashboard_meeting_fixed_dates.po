@@ -105,14 +105,6 @@ msgstr "Залиште закриття реєстрації порожнім, �
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
-msgid "Moving the date emails the %{count} person booked on it the new time."
-msgid_plural "Moving the date emails the %{count} people booked on it the new time."
-msgstr[0] "Після перенесення дати %{count} зареєстрована особа отримає новий час електронною поштою."
-msgstr[1] "Після перенесення дати %{count} зареєстровані особи отримають новий час електронною поштою."
-msgstr[2] "Після перенесення дати %{count} зареєстрованих осіб отримають новий час електронною поштою."
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
-#, elixir-autogen, elixir-format
 msgid "No dates planned yet."
 msgstr "Дат ще не заплановано."
 
@@ -367,3 +359,16 @@ msgstr "Хтось саме зараз бронює ці дати, тому зм
 #, elixir-autogen, elixir-format
 msgid "Someone is booking this package right now, so dates can't be added or removed. Try again later. You can still move a date."
 msgstr "Хтось саме зараз бронює цей пакет, тому перелік його дат не можна змінити. Спробуйте пізніше. Однак дату все ще можна перенести."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Changing the date, time or length emails the %{count} person booked on it."
+msgid_plural "Changing the date, time or length emails the %{count} people booked on it."
+msgstr[0] "Після зміни дати, часу або тривалості %{count} зареєстрована особа отримає лист електронною поштою."
+msgstr[1] "Після зміни дати, часу або тривалості %{count} зареєстровані особи отримають лист електронною поштою."
+msgstr[2] "Після зміни дати, часу або тривалості %{count} зареєстрованих осіб отримають лист електронною поштою."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This date can't last that long at this time. Please choose a shorter length or another time."
+msgstr "Для цієї дати в цей час така тривалість неможлива. Виберіть меншу тривалість або інший час."

@@ -36,6 +36,7 @@ defmodule Tymeslot.Bookings.Create do
           required(:time) => String.t(),
           required(:duration) => integer() | String.t(),
           required(:user_timezone) => String.t(),
+          optional(:shown_end) => DateTime.t() | nil,
           optional(atom()) => term()
         }
   @type form_data :: %{optional(String.t()) => term()}

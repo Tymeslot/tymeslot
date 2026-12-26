@@ -71,6 +71,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.SeriesAccess
   alias Tymeslot.MeetingTypes.SeriesSettings
+  alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.Journey.Fact
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series.CarriedChoice
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series.Preview
@@ -293,9 +294,12 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
   """
   @spec request(map()) :: map() | nil
   def request(assigns) do
-    if PackageBooking.package?(assigns),
-      do: %{mode: :package, starts: PackageBooking.starts(assigns)},
-      else: chosen_request(assigns)
+    if PackageBooking.package?(assigns) do
+      {starts, ends} = assigns |> PackageBooking.spans() |> Enum.unzip()
+      %{mode: :package, starts: starts, shown_ends: ends}
+    else
+      chosen_request(assigns)
+    end
   end
 
   defp chosen_request(assigns) do
@@ -304,7 +308,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
         %{mode: :recurring, first_start: first, count: count}
 
       {true, %{mode: :flexible, starts: starts}} ->
-        %{mode: :flexible, starts: starts}
+        %{mode: :flexible, starts: starts, shown_ends: ChosenLength.shown_ends(assigns, starts)}
 
       _single ->
         nil

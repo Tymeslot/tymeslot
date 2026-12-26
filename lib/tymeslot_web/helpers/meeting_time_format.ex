@@ -1,6 +1,6 @@
 defmodule TymeslotWeb.Helpers.MeetingTimeFormat do
   @moduledoc """
-  Formats a meeting's start time for the public token-authenticated pages
+  Formats when a meeting is for the public token-authenticated pages
   (guest RSVP, seat management).
 
   These pages render for a recipient who has no session, so the string is
@@ -13,16 +13,22 @@ defmodule TymeslotWeb.Helpers.MeetingTimeFormat do
   alias Tymeslot.Utils.LocaleFormat
 
   @doc """
-  Renders `meeting.start_time` in `timezone`, suffixed with the zone it is
-  shown in. Falls back to the stored UTC time when the zone cannot be
-  resolved, so the page still states a time rather than nothing.
+  Renders the meeting's start and end in `timezone`, suffixed with the zone
+  they are shown in; an end on a later day carries its date. Falls back to the
+  stored UTC times when the zone cannot be resolved, so the page still states
+  a time rather than nothing.
   """
   @spec format_when(map(), String.t() | nil) :: String.t()
   def format_when(meeting, timezone) do
-    {dt, zone} = DateTimeUtils.shift_or_utc(meeting.start_time, timezone)
-    format_datetime(dt) <> " (#{zone})"
-  end
+    locale = Gettext.get_locale(TymeslotWeb.Gettext)
+    {starts, zone} = DateTimeUtils.shift_or_utc(meeting.start_time, timezone)
+    {ends, _zone} = DateTimeUtils.shift_or_utc(meeting.end_time, timezone)
 
-  defp format_datetime(dt),
-    do: LocaleFormat.format_weekday_datetime(dt, Gettext.get_locale(TymeslotWeb.Gettext))
+    finish =
+      if DateTime.to_date(starts) == DateTime.to_date(ends),
+        do: LocaleFormat.format_time(ends, locale),
+        else: LocaleFormat.format_weekday_datetime(ends, locale)
+
+    "#{LocaleFormat.format_weekday_datetime(starts, locale)} – #{finish} (#{zone})"
+  end
 end

@@ -85,6 +85,23 @@ defmodule TymeslotWeb.Themes.Shared.ChosenLengthTest do
     end
   end
 
+  describe "what a submission says its booker was shown" do
+    test "shown_end/1 is the end of the date picked, nil where the page lists none" do
+      picked = %{selected_date: "2027-01-05", selected_time: "02:00 PM"}
+
+      assert ChosenLength.shown_end(page(picked)) == ~U[2027-01-05 18:00:00Z]
+      assert ChosenLength.shown_end(page()) == nil
+      assert ChosenLength.shown_end(Map.put(picked, :meeting_type, @several)) == nil
+    end
+
+    test "shown_ends/2 follows the order asked for, nil for a date not listed" do
+      starts = [~U[2027-01-06 09:00:00Z], ~U[2027-01-07 09:00:00Z], ~U[2027-01-05 09:00:00Z]]
+
+      assert ChosenLength.shown_ends(page(), starts) ==
+               [~U[2027-01-06 10:30:00Z], nil, ~U[2027-01-05 09:30:00Z]]
+    end
+  end
+
   describe "meeting_type/1" do
     test "takes the type at the length chosen, which the calendar grids read" do
       assigns = %{meeting_type: @several, chosen_length_minutes: 60}

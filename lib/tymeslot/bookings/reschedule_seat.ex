@@ -96,7 +96,8 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
           required(:date) => String.t(),
           required(:time) => String.t(),
           required(:duration) => integer() | String.t(),
-          required(:user_timezone) => String.t()
+          required(:user_timezone) => String.t(),
+          optional(:shown_end) => DateTime.t() | nil
         }
 
   @spec execute(String.t(), reschedule_params(), integer() | nil) ::
@@ -285,7 +286,8 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   # (`Tymeslot.Meetings.PlannedSessions`), so the new time is not checked
   # against the schedule: only its start is read here. `check_target/5`
   # decides whether a session is there to take it, and gives the times that
-  # session has, whose length need not be the old one's.
+  # session has, whose length need not be the old one's. The seat is held to
+  # the end its booker was shown (`:shown_end`).
   defp new_times(params, old_meeting, meeting_type, config) do
     if FixedDates.sessions?(meeting_type) do
       with {:ok, {start_time, end_time}} <-
@@ -296,7 +298,12 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
                params.user_timezone
              ) do
         {:ok,
-         %{start_time: start_time, end_time: end_time, duration_minutes: old_meeting.duration}}
+         %{
+           start_time: start_time,
+           end_time: end_time,
+           duration_minutes: old_meeting.duration,
+           shown_end: Map.get(params, :shown_end)
+         }}
       end
     else
       Validation.prepare_new_times(params, old_meeting, meeting_type, config)
@@ -330,7 +337,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
            ) do
         %{planned: true} = session ->
           if PlannedSessions.open?(session),
-            do: {:ok, session_times(session)},
+            do: {:ok, Map.merge(new_times, session_times(session))},
             else: {:error, :slot_taken}
 
         _no_open_session ->
@@ -367,7 +374,8 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
         if last_live_seat?(old_meeting, participant), do: old_meeting.uid
       end,
       on_booked: fn booking -> settle_move(booking, old_meeting, participant) end,
-      join_only: FixedDates.sessions?(meeting_type)
+      join_only: FixedDates.sessions?(meeting_type),
+      shown_end: Map.get(new_times, :shown_end)
     )
     |> handle_move(old_meeting, participant)
   end
@@ -481,9 +489,10 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   # The mover already holds a live seat (`:already_booked`) or a checkout
   # still open (`:seat_held`) at the target slot, found under the lock before
   # the insert; the index catches the rest below. Or the type became a
-  # package since the seat was booked, and the target is one of its dates.
+  # package since the seat was booked, and the target is one of its dates, or
+  # the host gave the target another length than the page showed.
   defp handle_move({:error, reason}, old_meeting, participant)
-       when reason in [:already_booked, :seat_held, :package_only],
+       when reason in [:already_booked, :seat_held, :package_only, :session_length_changed],
        do: log_and_bounce(old_meeting, participant, reason, reason)
 
   defp handle_move({:error, %Ecto.Changeset{} = changeset}, old_meeting, participant) do

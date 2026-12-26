@@ -102,10 +102,13 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
     end
   end
 
-  # A fixed-date type's sessions, listed above its calendar
-  # (`SessionList`). Loaded with each month fetch, the moment the page
-  # re-reads what it offers, rather than on every render.
-  defp assign_planned_sessions(socket) do
+  @doc """
+  Reads a fixed-date type's sessions, listed above its calendar
+  (`SessionList`). Loaded with each month fetch and each seat update, the
+  moments the page re-reads what it offers, rather than on every render.
+  """
+  @spec assign_planned_sessions(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def assign_planned_sessions(socket) do
     assign(
       socket,
       :planned_sessions,

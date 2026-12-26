@@ -26,6 +26,13 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage do
     )
   end
 
+  def message(:session_length_changed) do
+    dgettext(
+      "booking_errors",
+      "The host has changed how long this meeting lasts. Please check the new times and choose again."
+    )
+  end
+
   def message(:availability_unverifiable) do
     dgettext(
       "booking_errors",

@@ -28,8 +28,9 @@ defmodule Tymeslot.Bookings.Create.Prepare do
 
   @doc """
   The booking data for one booking at the submitted date and time: `common/2`
-  plus the start and end in UTC, a fresh meeting uid, and the group slot the
-  booking would join.
+  plus the start and end in UTC, a fresh meeting uid, the group slot the
+  booking would join, and when the booker was shown a planned date to end
+  (`:shown_end`), which its seat is held to.
   """
   @spec booking_data(map(), map()) :: {:ok, map()} | {:error, atom()}
   def booking_data(meeting_params, form_data) do
@@ -49,7 +50,8 @@ defmodule Tymeslot.Bookings.Create.Prepare do
           meeting_uid: UUID.generate(),
           start_datetime: start_datetime,
           end_datetime: end_datetime,
-          date: date
+          date: date,
+          shown_end: Map.get(meeting_params, :shown_end)
         })
 
       # Read once, here, so the booking-limit pre-check and the calendar

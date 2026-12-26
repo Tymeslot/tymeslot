@@ -418,6 +418,37 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
   end
 
   @tag :capture_log
+  test "a date given another length while the page is open takes no moved seat", %{
+    conn: conn,
+    profile: profile,
+    group_type: group_type,
+    seat: seat
+  } do
+    dated = group_type |> Changeset.change(fixed_dates: true) |> Repo.update!()
+    starts_at = Date.utc_today() |> Date.add(5) |> DateTime.new!(~T[10:00:00], "Etc/UTC")
+    date = plan!(dated, starts_at)
+
+    {:ok, view, _html} =
+      live(
+        conn,
+        "/#{profile.username}/group-session?reschedule_seat_token=#{seat.management_token}&timezone=UTC"
+      )
+
+    BookingDriver.pick_slot(view, Date.to_iso8601(DateTime.to_date(starts_at)), "10:00 AM")
+    BookingDriver.continue(view)
+
+    date
+    |> Changeset.change(end_time: DateTime.add(date.end_time, 30, :minute))
+    |> Repo.update!()
+
+    submit_booking(view, "Moving Participant", "mover@example.com")
+
+    wait_until(fn -> render(view) =~ "The host has changed how long this meeting lasts." end)
+    assert [%{id: id}] = live_participants("mover@example.com")
+    assert id == seat.id
+  end
+
+  @tag :capture_log
   test "one date of a package is refused on arrival, saying they belong together", %{
     conn: conn,
     user: user,

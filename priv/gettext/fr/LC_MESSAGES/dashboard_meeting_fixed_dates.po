@@ -103,13 +103,6 @@ msgstr "Laissez la clôture des inscriptions vide pour accepter les inscriptions
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
-msgid "Moving the date emails the %{count} person booked on it the new time."
-msgid_plural "Moving the date emails the %{count} people booked on it the new time."
-msgstr[0] "Déplacer la date envoie la nouvelle heure par e-mail à la %{count} personne inscrite."
-msgstr[1] "Déplacer la date envoie la nouvelle heure par e-mail aux %{count} personnes inscrites."
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
-#, elixir-autogen, elixir-format
 msgid "No dates planned yet."
 msgstr "Aucune date prévue pour l’instant."
 
@@ -362,3 +355,15 @@ msgstr "Quelqu’un est en train de réserver ces dates, cette option ne peut do
 #, elixir-autogen, elixir-format
 msgid "Someone is booking this package right now, so dates can't be added or removed. Try again later. You can still move a date."
 msgstr "Quelqu’un est en train de réserver ce pack, il n’est donc pas possible d’ajouter ou de retirer des dates pour le moment. Réessayez plus tard. Vous pouvez toujours déplacer une date."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Changing the date, time or length emails the %{count} person booked on it."
+msgid_plural "Changing the date, time or length emails the %{count} people booked on it."
+msgstr[0] "Modifier la date, l’heure ou la durée envoie un e-mail à la %{count} personne inscrite."
+msgstr[1] "Modifier la date, l’heure ou la durée envoie un e-mail aux %{count} personnes inscrites."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This date can't last that long at this time. Please choose a shorter length or another time."
+msgstr "Cette date ne peut pas durer aussi longtemps à cet horaire. Veuillez choisir une durée plus courte ou un autre horaire."
