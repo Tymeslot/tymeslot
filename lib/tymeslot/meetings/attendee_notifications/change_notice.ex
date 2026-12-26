@@ -97,7 +97,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
 
   An invitation to an Exchange event states notes its cached row lacks
   (`ExchangeNotes`). They are recorded as those the guests were last told: where
-  they have changed since, the next notice reaches the new guest as well.
+  they have changed since, the next notice reaches the new guest as well. On an
+  event nobody was told a change of, they are unknown and left out, and the new
+  guest is taken to have been told those the next notice reads.
   """
   @spec guests_told(map(), {:sent | :cancelled, [String.t()]}) :: :ok
   def guests_told(%{calendar_integration_id: integration_id, uid: uid} = event, told)
@@ -118,7 +120,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   def guests_told(_not_cached, _told), do: :ok
 
   defp record_told(%{last_notified_state: state} = row, told) do
-    said = row |> ExchangeNotes.put(state["description"]) |> current_event_map()
+    said =
+      if ExchangeNotes.unread?(row) and not is_map_key(state, "description"),
+        do: row |> current_event_map() |> Map.delete(:description),
+        else: row |> ExchangeNotes.put(state["description"]) |> current_event_map()
 
     ProviderCalendarEventQueries.put_last_notified_state(
       row.id,
@@ -174,10 +179,16 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
 
   # The addresses of the guests owed an email, each with what they were last
   # told: their invitation, where they had one since the baseline was written,
-  # or else the baseline, which `summary` is the diff against.
+  # or else the baseline, which `summary` is the diff against. Notes that were
+  # unknown when the invitation was recorded (`guests_told/2`) count as told.
   defp owed(event, summary, current) do
     state = event.last_notified_state
-    invited = LastNotifiedState.invited(state)
+
+    invited =
+      Map.new(LastNotifiedState.invited(state), fn {email, said} ->
+        {email, Map.put_new(said, "description", current.description)}
+      end)
+
     shared = LastNotifiedState.shared(state)
     excluded = Recipients.excluded(event, user_id_for(event))
 

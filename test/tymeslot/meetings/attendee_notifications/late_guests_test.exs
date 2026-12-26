@@ -169,6 +169,34 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LateGuestsTest do
     assert tell(edited(event, description: "New agenda")) == [ann, ben]
   end
 
+  # Nor does anything say which notes the invitation stated, where nobody was told
+  # a change of the event before.
+  test "is not told of the notes of an Exchange event that were never recorded", ctx do
+    %{user: user, event: event, ann: ann, ben: ben} = ctx
+
+    event =
+      event
+      |> edited(provider: "exchange", last_notified_state: %{})
+      |> change_guests([ann, ben], user)
+      |> edited(description: "Agenda")
+
+    assert tell(event) == [ann]
+    assert tell(edited(event, description: "New agenda")) == [ann, ben]
+  end
+
+  test "is told of another change to such an event, and of no change to its notes", ctx do
+    %{user: user, event: event, ann: ann, ben: ben} = ctx
+
+    event =
+      event
+      |> edited(provider: "exchange", last_notified_state: %{})
+      |> change_guests([ann, ben], user)
+      |> edited(description: "Agenda", location: "Room 4")
+
+    assert %{[ann] => nil, [ben] => "Agenda"} ==
+             Map.new(emails(event), &{&1["attendee_emails"], &1["before_description"]})
+  end
+
   test "is told by an update that read the event before the invitation went out", ctx do
     %{user: user, event: event, ann: ann, ben: ben} = ctx
     before = event.last_notified_state
