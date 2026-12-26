@@ -48,6 +48,20 @@ defmodule Tymeslot.Meetings.MeetingQueries do
   end
 
   @doc """
+  Gets a single meeting by ID as it stands once any change being written to it
+  has committed, for a job about to tell someone outside of the meeting.
+
+  A change to a meeting queues its jobs in the transaction that makes it, and
+  leaves out one that is already queued. That job may start before the change
+  commits: a plain read would give it the meeting as it was, and nothing would
+  run after it to tell of the change. The share lock makes the read wait for
+  the commit. Called outside a transaction, it is released with the read, not
+  held while the job sends.
+  """
+  @spec get_settled_meeting(String.t()) :: {:ok, Meeting.t()} | {:error, :not_found}
+  def get_settled_meeting(id), do: get_locked_meeting(id, &lock(&1, "FOR SHARE"))
+
+  @doc """
   Fetches a meeting as a webhook payload describes it: with its guests, and
   the booking page it was booked through with that page's profile.
 
@@ -84,18 +98,14 @@ defmodule Tymeslot.Meetings.MeetingQueries do
   Gets a single meeting by ID and locks it for update.
   """
   @spec get_meeting_for_update(String.t()) :: {:ok, Meeting.t()} | {:error, :not_found}
-  def get_meeting_for_update(id) do
-    case UUID.cast(id) do
-      {:ok, uuid} ->
-        query = from(m in Meeting, where: m.id == ^uuid, lock: "FOR UPDATE")
+  def get_meeting_for_update(id), do: get_locked_meeting(id, &lock(&1, "FOR UPDATE"))
 
-        case Repo.one(query) do
-          nil -> {:error, :not_found}
-          meeting -> {:ok, meeting}
-        end
-
-      :error ->
-        {:error, :not_found}
+  defp get_locked_meeting(id, lock) do
+    with {:ok, uuid} <- UUID.cast(id),
+         %Meeting{} = meeting <- Meeting |> where([m], m.id == ^uuid) |> lock.() |> Repo.one() do
+      {:ok, meeting}
+    else
+      _missing -> {:error, :not_found}
     end
   end
 

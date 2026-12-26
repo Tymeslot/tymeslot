@@ -132,7 +132,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   """
   @spec update(term(), pos_integer(), [option()]) :: :ok | :skipped | {:error, term()}
   def update(meeting_id, _attempt, opts \\ []) do
-    case MeetingQueries.get_meeting(meeting_id) do
+    case MeetingQueries.get_settled_meeting(meeting_id) do
       {:ok, meeting} ->
         ErrorTracking.put_context(user_id: meeting.organizer_user_id)
 
