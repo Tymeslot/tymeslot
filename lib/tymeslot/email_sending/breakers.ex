@@ -6,6 +6,9 @@ defmodule Tymeslot.EmailSending.Breakers do
   tuples avoid user-derived atoms, and the existing dynamic breaker lifecycle
   expires idle revisions while preserving crash recovery on the running node.
   Recovery timing matches the platform email breaker and existing Oban snoozes.
+
+  None of them alerts the operator: the account is its owner's, and so is
+  putting it right.
   """
 
   alias Tymeslot.EmailSending.Sender
@@ -65,6 +68,7 @@ defmodule Tymeslot.EmailSending.Breakers do
               name: breaker,
               config: CircuitBreakerSupervisor.email_breaker_config(),
               labels: [kind: :email, provider: :custom_sender],
+              alert_after: :never,
               idle_timeout: CircuitBreaker.default_idle_timeout()}
            ) do
         {:ok, _pid} -> :ok
