@@ -157,8 +157,9 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
   @doc """
   Sends at once the invitations and cancellations held for `event`, or for the
   series it belongs to, until a change saved to sync later reached the calendar.
-  A move to another calendar calls it before it deletes the cached rows, without
-  which nobody would be told. It never fails the move: a failure is logged.
+  A move to another calendar and a write to the whole series call it before they
+  delete the cached rows, without which nobody would be told. It never fails
+  either: a failure is logged.
   """
   @spec send_held_membership(map(), pos_integer()) :: :ok
   def send_held_membership(%{calendar_integration_id: integration_id} = event, user_id) do

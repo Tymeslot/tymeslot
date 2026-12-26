@@ -35,6 +35,20 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
 
   @update "send_event_update_notification"
 
+  @caldav_series """
+  BEGIN:VCALENDAR
+  VERSION:2.0
+  BEGIN:VEVENT
+  UID:series
+  DTSTAMP:20260901T090000Z
+  DTSTART;TZID=Europe/Berlin:20261102T090000
+  DTEND;TZID=Europe/Berlin:20261102T100000
+  RRULE:FREQ=WEEKLY;COUNT=3
+  SUMMARY:Design review
+  END:VEVENT
+  END:VCALENDAR
+  """
+
   setup :verify_on_exit!
 
   setup do
@@ -305,31 +319,52 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
   describe "a write to the whole series" do
     test "an edit of every occurrence sends the update held for one", context do
       %{user: user, calendar: calendar} = context
-      with_scoped_config(:tymeslot, :calendar_module, Operations)
-      with_scoped_config(:tymeslot, :google_calendar_api_module, GoogleAPI)
-
-      master = %{
-        "id" => "series1",
-        "summary" => "Design review",
-        "start" => %{"dateTime" => "2026-06-01T09:00:00+02:00", "timeZone" => "Europe/Berlin"},
-        "end" => %{"dateTime" => "2026-06-01T10:00:00+02:00", "timeZone" => "Europe/Berlin"},
-        "recurrence" => ["RRULE:FREQ=WEEKLY;BYDAY=MO"]
-      }
-
-      stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 200, body: Jason.encode!(master)}}
-      end)
-
+      stub_series()
       event = told_occurrence(user, calendar)
 
-      assert {:ok, _updated} =
-               Changes.update_event(user.id, event, %{summary: "Renamed for all"},
-                 recurrence_scope: :all
-               )
+      assert {:ok, _updated} = rename_series(user, event)
 
       # The held update is about the change made before this edit.
       email = assert_told_once(event)
       refute email.html_body =~ "Renamed for all"
+    end
+
+    test "an edit of every occurrence invites the guests still held", context do
+      %{user: user} = context
+      with_scoped_config(:tymeslot, :calendar_module, Operations)
+
+      caldav =
+        insert(:calendar_integration,
+          user: user,
+          provider: "caldav",
+          base_url: "https://caldav.example.com",
+          calendar_paths: ["/cal/"]
+        )
+
+      event =
+        synced_event(caldav, ["ada@example.com", "ben@example.com"], %{
+          provider: "caldav",
+          provider_calendar_id: "/cal/",
+          uid: "series_20261102T090000",
+          provider_event_id: "/cal/series.ics",
+          timezone: "Europe/Berlin",
+          recurrence_rule: "FREQ=WEEKLY;COUNT=3",
+          provider_metadata: %{"uid" => "series"},
+          etag: "\"etag-1\"",
+          raw_ical: @caldav_series
+        })
+
+      hold_guests(user, event, "series", ["ada@example.com"])
+
+      expect(Tymeslot.HTTPClientMock, :put, fn _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 201, body: "", headers: %{}}}
+      end)
+
+      assert {:ok, _updated} = rename_series(user, event)
+
+      assert [email] = assert_told_as_it_went(event)
+      assert email.to == [{"", "ben@example.com"}]
+      assert calendar_attachment(email).data =~ "STATUS:CONFIRMED"
     end
 
     test "a move of the series sends the update held for one", context do
@@ -349,6 +384,27 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
       assert gone?(event)
       assert all_enqueued(worker: EmailWorker) == []
     end
+  end
+
+  defp stub_series do
+    with_scoped_config(:tymeslot, :calendar_module, Operations)
+    with_scoped_config(:tymeslot, :google_calendar_api_module, GoogleAPI)
+
+    master = %{
+      "id" => "series1",
+      "summary" => "Design review",
+      "start" => %{"dateTime" => "2026-06-01T09:00:00+02:00", "timeZone" => "Europe/Berlin"},
+      "end" => %{"dateTime" => "2026-06-01T10:00:00+02:00", "timeZone" => "Europe/Berlin"},
+      "recurrence" => ["RRULE:FREQ=WEEKLY;BYDAY=MO"]
+    }
+
+    stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
+      {:ok, %Req.Response{status: 200, body: Jason.encode!(master)}}
+    end)
+  end
+
+  defp rename_series(user, event) do
+    Changes.update_event(user.id, event, %{summary: "Renamed for all"}, recurrence_scope: :all)
   end
 
   defp move_series(user, event, integration) do

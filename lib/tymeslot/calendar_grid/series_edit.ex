@@ -506,8 +506,9 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   # keeps which entry its guests hold, for an email about the edit, and the
   # series it is in now, to be found again by (`RewrittenOccurrence`).
   defp resync_series(user_id, %{calendar_integration_id: integration_id} = stored, write) do
-    # Sent first: what it tells the guests is part of what is carried.
-    GuestUpdate.send_held_in_series(stored)
+    # Sent first: what they tell the guests is part of what is carried.
+    :ok = GuestUpdate.send_held_membership(stored, user_id)
+    :ok = GuestUpdate.send_held_in_series(stored)
     carried = SeriesCarry.plan(user_id, stored, write)
 
     with {:ok, address} <- Occurrence.series_address(stored),
