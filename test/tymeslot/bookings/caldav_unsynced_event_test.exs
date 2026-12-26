@@ -21,6 +21,7 @@ defmodule Tymeslot.Bookings.CaldavUnsyncedEventTest do
   import Tymeslot.MeetingTestHelpers
 
   alias Ecto.Changeset
+  alias Req.Test, as: ReqTest
   alias Tymeslot.CalDAVServer
   alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueWiring
@@ -104,6 +105,21 @@ defmodule Tymeslot.Bookings.CaldavUnsyncedEventTest do
       assert_kept(ctx.meeting, path1())
     end
 
+    test "follows an event the server keeps under a name of its own", ctx do
+      renamed = "#{path1()}kept%20by%20the-server.ics"
+      CalDAVServer.move(ctx.server, ctx.href, renamed)
+      serve_calendar(ctx)
+
+      assert :ok = sync(ctx.integration)
+      assert_kept(ctx.meeting, path1())
+      assert row(ctx).provider_event_id == renamed
+
+      CalDAVServer.remove(ctx.server, renamed)
+      serve_calendar(ctx)
+      sync_until_settled(ctx.integration)
+      assert_cancelled(ctx.meeting)
+    end
+
     test "is dropped when Tymeslot deletes the event", ctx do
       assert {:ok, _cancelled} = Meetings.cancel_meeting(ctx.meeting)
       assert :ok = run(ctx.meeting, "delete")
@@ -111,6 +127,22 @@ defmodule Tymeslot.Bookings.CaldavUnsyncedEventTest do
       assert CalDAVServer.hrefs(ctx.server) == []
       refute ctx.meeting.calendar_uid in cached_uids(ctx.integration)
     end
+  end
+
+  # The listing was answered before the event was there, and is held against the
+  # cache after its row is.
+  test "an event written while a sync is reading the calendar is not taken for deleted", ctx do
+    integration = integration(3, integration_attrs(ctx.user))
+    meeting = booked(ctx.user, integration)
+    ctx = Map.merge(ctx, %{integration: integration, meeting: meeting})
+    serve_calendar(ctx, after_listing: fn -> assert :ok = run(meeting, "create") end)
+
+    assert :ok = sync(integration)
+
+    assert [_href] = CalDAVServer.hrefs(ctx.server)
+    assert searches() == []
+    assert row(ctx).missing_since == nil
+    assert_kept(Repo.reload!(meeting), path1())
   end
 
   # The queued row says what to write, not where the server keeps the event.
@@ -186,12 +218,37 @@ defmodule Tymeslot.Bookings.CaldavUnsyncedEventTest do
   # The syncs read over the real HTTP client, the search for one event too.
   defp serve_calendar(ctx, opts \\ []) do
     with_scoped_config(:tymeslot, http_client_module: HTTPClient)
-    with_scoped_config(:tymeslot, req_test_plug: {Req.Test, :tymeslot_http})
+    with_scoped_config(:tymeslot, req_test_plug: {ReqTest, :tymeslot_http})
 
-    serve(%{
+    account = %{
       resources: CalDAVServer.by_collection(ctx.server),
       deltas: %{path1() => %{deleted: Keyword.get(opts, :deleted, [])}}
-    })
+    }
+
+    case opts[:after_listing] do
+      nil -> serve(account)
+      write -> serve_then(account(account), write)
+    end
+  end
+
+  # Runs `write` once, with the writes' own HTTP client, after the calendar was
+  # listed.
+  defp serve_then(account, write) do
+    pending = start_supervised!({Agent, fn -> true end})
+    calendar = path1()
+
+    ReqTest.stub(:tymeslot_http, fn conn ->
+      answered = CalDAVAccountStub.serve(conn, account)
+
+      if conn.method == "REPORT" and conn.request_path == calendar and
+           Agent.get_and_update(pending, &{&1, false}) do
+        with_scoped_config(:tymeslot, http_client_module: Tymeslot.HTTPClientMock)
+        write.()
+        with_scoped_config(:tymeslot, http_client_module: HTTPClient)
+      end
+
+      answered
+    end)
   end
 
   defp row(ctx) do
