@@ -689,8 +689,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
 
   @doc """
   Stores the sync token Google ended a read of `integration`'s booking
-  calendar with, unless bookings have moved to another calendar since
-  `integration` was read: a token is only good for the calendar it came from.
+  calendar with, unless bookings have moved to another calendar, or the
+  integration to another account, since `integration` was read: a token is only
+  good for the calendar it came from.
   """
   @spec put_google_sync_token(CalendarIntegrationSchema.t(), String.t()) :: :ok
   def put_google_sync_token(%CalendarIntegrationSchema{} = integration, token) do
@@ -702,6 +703,14 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
         "? IS NOT DISTINCT FROM ?",
         c.default_booking_calendar_id,
         type(^integration.default_booking_calendar_id, :string)
+      )
+    )
+    |> where(
+      [c],
+      fragment(
+        "? IS NOT DISTINCT FROM ?",
+        c.provider_account_id,
+        type(^integration.provider_account_id, :string)
       )
     )
     |> Repo.update_all(set: [google_sync_token: token])

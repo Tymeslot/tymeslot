@@ -133,6 +133,15 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
     as: :put_found
 
   @doc """
+  Forgets which events of the integration's meetings were seen to stand, for an
+  integration that may be connected to another account than they were seen in.
+  One that is missing is then not taken for deleted until it has been seen there.
+  """
+  defdelegate forget_events_seen(calendar_integration_id),
+    to: CalendarEventStandingQueries,
+    as: :forget_seen
+
+  @doc """
   Clears an `"externally_modified"` flag once a sync pass finds the provider event agreeing
   again; detection is stateless, so only such a pass can retire the flag.
   """

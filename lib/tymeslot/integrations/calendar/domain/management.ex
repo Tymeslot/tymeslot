@@ -24,6 +24,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   alias Tymeslot.Integrations.HealthCheck.UserRecovery
   alias Tymeslot.Integrations.Shared.Providers.Families
   alias Tymeslot.Integrations.Telemetry
+  alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   require Logger
@@ -413,6 +414,10 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   `{:error, :duplicate_account}` when another active integration already uses
   the same account, as switching it back on would be. Call it after the
   provider round trip, never around one, so the lock is not held across HTTP.
+
+  One that never recorded its account may be reconnected to another, which has
+  none of the events of its bookings, so they are no longer taken as seen
+  (`ExternalCalendar.forget_events_seen/1`).
   """
   @spec reconnect_integration(CalendarIntegrationSchema.t(), integration_attrs()) ::
           {:ok, CalendarIntegrationSchema.t()}
@@ -424,6 +429,9 @@ defmodule Tymeslot.Integrations.Calendar.Management do
            {:ok, updated} <- IntegrationWrites.update(stored, attrs) do
         if updated.is_active and not stored.is_active,
           do: CalendarIntegrationActivationQueries.require_full_read(updated)
+
+        if is_nil(stored.provider_account_id) and is_binary(updated.provider_account_id),
+          do: ExternalCalendar.forget_events_seen(updated.id)
 
         if updated.is_active, do: PrimaryElection.adopt_if_vacant(updated)
         updated
