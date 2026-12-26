@@ -199,6 +199,7 @@ msgstr "O que devo fazer?"
 
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #: lib/tymeslot/emails/templates/calendars_removed.ex
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
 #: lib/tymeslot/emails/templates/integration_paused.ex
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #: lib/tymeslot/emails/templates/integration_unhealthy.ex
@@ -348,6 +349,7 @@ msgstr "Siga os passos indicados pelo %{provider}"
 msgid "Health probes for your %{integration} integration have been failing intermittently for 48+ hours."
 msgstr "As verificações da sua integração %{integration} estão a falhar de forma intermitente há mais de 48 horas."
 
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
 #: lib/tymeslot/emails/templates/integration_paused.ex
 #, elixir-autogen, elixir-format
 msgid "How do I bring it back?"
@@ -812,3 +814,103 @@ msgstr "Peça ao titular do calendário que o partilhe novamente consigo. Para a
 #, elixir-autogen, elixir-format
 msgid "Bookings go into “%{calendar}”. Before you can set it to “Show only” or “Off”, choose another calendar for them."
 msgstr "As marcações são adicionadas ao calendário «%{calendar}». Antes de o poder definir como «Apenas mostrar» ou «Desativado», escolha outro calendário para as receber."
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "\"%{name}\" no longer accepts messages from Tymeslot."
+msgstr "«%{name}» já não aceita mensagens do Tymeslot."
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "Automation"
+msgstr "Automação"
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "Every message to \"%{name}\" has failed for at least a day."
+msgstr "Todas as mensagens para «%{name}» estão a falhar há pelo menos um dia."
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "Fix the cause and switch the connection back on, or delete it and set it up again"
+msgstr "Corrija a causa e volte a ativar a ligação, ou elimine-a e configure-a de novo"
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "If you no longer need it, you can simply delete it"
+msgstr "Se já não precisar da ligação, basta eliminá-la"
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "New bookings, changes and cancellations are not sent to \"%{name}\" until you switch it back on, and those you miss are not sent later. Your bookings, calendars and emails are not affected."
+msgstr "As novas marcações, as alterações e os cancelamentos não são enviados para «%{name}» até que volte a ativar a ligação, e os que ocorrerem entretanto não serão enviados mais tarde. As suas marcações, os seus calendários e os seus e-mails não são afetados."
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "Open Automation"
+msgstr "Abrir a Automação"
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "Open Automation in your dashboard"
+msgstr "Abra a secção «Automação» no seu painel"
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "Slack can no longer find the channel \"%{name}\" posts to."
+msgstr "O Slack já não encontra o canal onde «%{name}» publica."
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "Slack no longer accepts Tymeslot's access for \"%{name}\"."
+msgstr "O Slack já não aceita o acesso do Tymeslot associado a «%{name}»."
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "Telegram no longer accepts the bot token of \"%{name}\"."
+msgstr "O Telegram já não aceita o token do bot de «%{name}»."
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "The Slack account or workspace behind \"%{name}\" is no longer active."
+msgstr "A conta ou o espaço de trabalho do Slack associado a «%{name}» já não está ativo."
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "The bot can no longer reach the Telegram chat of \"%{name}\": it was removed from the chat, or the chat is gone."
+msgstr "O bot já não consegue aceder ao chat do Telegram de «%{name}»: foi removido do chat ou o chat já não existe."
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "The bot that posts for \"%{name}\" has been blocked in Telegram."
+msgstr "O bot que publica em nome de «%{name}» foi bloqueado no Telegram."
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "The webhook URL that \"%{name}\" posts to has been removed in Slack."
+msgstr "O URL de webhook para o qual «%{name}» publica foi removido no Slack."
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot does not switch the connection back on by itself. This is the only email about it, unless it is switched off again later."
+msgstr "O Tymeslot não volta a ativar a ligação automaticamente. Este é o único e-mail sobre o assunto, a menos que a ligação volte a ser desativada mais tarde."
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot no longer sends your booking events to \"%{name}\"."
+msgstr "O Tymeslot já não envia os seus eventos de marcação para «%{name}»."
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "Your Slack connection has been switched off"
+msgstr "A sua ligação ao Slack foi desativada"
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "Your Telegram connection has been switched off"
+msgstr "A sua ligação ao Telegram foi desativada"
+
+#: lib/tymeslot/emails/templates/channel_switched_off.ex
+#, elixir-autogen, elixir-format
+msgid "Your webhook has been switched off"
+msgstr "O seu webhook foi desativado"

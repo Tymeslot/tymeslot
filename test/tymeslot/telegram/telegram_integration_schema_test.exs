@@ -373,23 +373,12 @@ defmodule Tymeslot.Telegram.TelegramIntegrationSchemaTest do
       refute TelegramIntegrationSchema.should_be_active?(integration)
     end
 
-    test "returns false when failure_count reaches max" do
+    test "returns true however many deliveries have failed, until one disables it" do
       integration = %TelegramIntegrationSchema{
         is_active: true,
         chat_id: "123",
         disabled_at: nil,
-        failure_count: TelegramIntegrationSchema.max_failure_count()
-      }
-
-      refute TelegramIntegrationSchema.should_be_active?(integration)
-    end
-
-    test "returns true when failure_count is below max" do
-      integration = %TelegramIntegrationSchema{
-        is_active: true,
-        chat_id: "123",
-        disabled_at: nil,
-        failure_count: TelegramIntegrationSchema.max_failure_count() - 1
+        failure_count: 25
       }
 
       assert TelegramIntegrationSchema.should_be_active?(integration)

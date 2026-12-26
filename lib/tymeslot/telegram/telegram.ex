@@ -26,7 +26,9 @@ defmodule Tymeslot.Telegram do
   alias Tymeslot.Features
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
+  alias Tymeslot.Notifications.ChannelSwitchOff
   alias Tymeslot.Notifications.EventOptions
+  alias Tymeslot.Notifications.FailureLimit
   alias Tymeslot.Security.SharedSecret
 
   alias Tymeslot.Telegram.{
@@ -341,11 +343,15 @@ defmodule Tymeslot.Telegram do
     TelegramQueries.record_success(integration)
   end
 
+  @doc """
+  Records a delivery that ended in failure, and switches the integration off
+  once the run of failures reaches `FailureLimit`.
+  """
   @spec record_failure(TelegramIntegrationSchema.t(), String.t()) ::
-          {:ok, TelegramIntegrationSchema.t()} | {:error, Ecto.Changeset.t() | :not_found}
+          {:ok, TelegramIntegrationSchema.t()} | {:error, term()}
   def record_failure(%TelegramIntegrationSchema{} = integration, _reason) do
     with {:ok, updated} <- TelegramQueries.increment_failure(integration) do
-      if updated.failure_count >= TelegramIntegrationSchema.max_failure_count() do
+      if FailureLimit.reached?(updated) do
         auto_disable(updated, "too_many_failures")
       else
         {:ok, updated}
@@ -353,10 +359,14 @@ defmodule Tymeslot.Telegram do
     end
   end
 
+  @doc "Switches the integration off for `reason`, telling its owner (`ChannelSwitchOff`)."
   @spec auto_disable(TelegramIntegrationSchema.t(), String.t()) ::
-          {:ok, TelegramIntegrationSchema.t()} | {:error, Ecto.Changeset.t() | :not_found}
+          {:ok, TelegramIntegrationSchema.t()} | {:error, term()}
   def auto_disable(%TelegramIntegrationSchema{} = integration, reason) do
-    with {:ok, disabled, previous} <- TelegramQueries.auto_disable(integration, reason) do
+    switch_off = fn -> TelegramQueries.auto_disable(integration, reason) end
+
+    with {:ok, disabled, previous} <-
+           ChannelSwitchOff.run(:telegram, switch_off, &ChannelReport.sending?/1) do
       ChannelReport.auto_disabled(previous, reason)
       {:ok, disabled}
     end

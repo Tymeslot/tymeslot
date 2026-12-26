@@ -97,14 +97,19 @@ defmodule Tymeslot.Emails.EmailServiceBehaviour do
   @callback send_booking_link(user_map(), String.t()) :: {:ok, any()} | {:error, any()}
   @callback send_email_change_verification(user_map(), String.t(), String.t()) ::
               {:ok, any()} | {:error, any()}
-  @callback send_email_change_notification(user_map(), String.t()) ::
+  @callback send_email_change_notification(user_map(), String.t(), DateTime.t()) ::
               {:ok, any()} | {:error, any()}
   @callback send_custom_sender_failing(user_map(), String.t()) :: {:ok, any()} | {:error, any()}
   @callback send_bookings_refused_by_sending_limit(user_map()) :: {:ok, any()} | {:error, any()}
   @callback send_custom_sender_changed(user_map(), String.t(), DateTime.t()) ::
               {:ok, any()} | {:error, any()}
-  @callback send_email_change_confirmation(:old | :new, user_map(), String.t(), String.t()) ::
-              {:ok, any()} | {:error, any()}
+  @callback send_email_change_confirmation(
+              :old | :new,
+              user_map(),
+              String.t(),
+              String.t(),
+              DateTime.t()
+            ) :: {:ok, any()} | {:error, any()}
   @callback send_reschedule_request(map()) :: {:ok, any()} | {:error, any()}
   @callback send_reschedule_request_unanswered(map(), String.t()) ::
               {:ok, any()} | {:error, any()}
@@ -134,6 +139,12 @@ defmodule Tymeslot.Emails.EmailServiceBehaviour do
               pos_integer()
             ) ::
               {:ok, any()} | {:error, any()}
+  @callback send_channel_switched_off(
+              user_map(),
+              channel :: :webhook | :slack | :telegram,
+              name :: String.t(),
+              reason :: atom()
+            ) :: {:ok, any()} | {:error, any()}
   @callback send_video_room_creation_error_notification(user_map(), map()) ::
               {:ok, any()} | {:error, any()}
   @callback send_video_room_out_of_reach(user_map(), String.t(), [map()]) ::

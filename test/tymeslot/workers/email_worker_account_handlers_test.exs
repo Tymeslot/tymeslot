@@ -56,12 +56,12 @@ defmodule Tymeslot.Workers.EmailWorkerAccountHandlersTest do
     end
   end
 
-  describe "handle_email_change_notification/1" do
+  describe "handle_email_change_notification/2" do
     test "successfully sends security notification to old address" do
       user = insert(:user)
       new_email = "new@example.com"
 
-      expect(EmailServiceMock, :send_email_change_notification, fn _user, ^new_email ->
+      expect(EmailServiceMock, :send_email_change_notification, fn _user, ^new_email, _at ->
         {:ok, "sent"}
       end)
 
@@ -83,7 +83,7 @@ defmodule Tymeslot.Workers.EmailWorkerAccountHandlersTest do
     test "returns error when email service fails" do
       user = insert(:user)
 
-      expect(EmailServiceMock, :send_email_change_notification, fn _user, _new_email ->
+      expect(EmailServiceMock, :send_email_change_notification, fn _user, _new_email, _at ->
         {:error, "delivery failed"}
       end)
 
@@ -95,7 +95,7 @@ defmodule Tymeslot.Workers.EmailWorkerAccountHandlersTest do
     end
   end
 
-  describe "handle_email_change_confirmations/1" do
+  describe "handle_email_change_confirmations/2" do
     test "successfully sends confirmations to both old and new addresses" do
       expect_confirmation(:old, {:ok, "sent"})
       expect_confirmation(:new, {:ok, "sent"})
@@ -140,7 +140,8 @@ defmodule Tymeslot.Workers.EmailWorkerAccountHandlersTest do
       expect(EmailServiceMock, :send_email_change_confirmation, fn ^role,
                                                                    _user,
                                                                    "old@example.com",
-                                                                   "new@example.com" ->
+                                                                   "new@example.com",
+                                                                   _at ->
         result
       end)
     end

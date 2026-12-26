@@ -256,10 +256,11 @@ defmodule Tymeslot.Emails.EmailService do
     to: AccountEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
-  defdelegate send_email_change_notification(user, new_email), to: AccountEmails
+  defdelegate send_email_change_notification(user, new_email, requested_at), to: AccountEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
-  defdelegate send_email_change_confirmation(role, user, old_email, new_email), to: AccountEmails
+  defdelegate send_email_change_confirmation(role, user, old_email, new_email, changed_at),
+    to: AccountEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_custom_sender_failing(user, category), to: AccountEmails
@@ -314,6 +315,9 @@ defmodule Tymeslot.Emails.EmailService do
   @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_integration_paused_notification(user, integration, type, days_unhealthy),
     to: IntegrationEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_channel_switched_off(user, channel, name, reason), to: IntegrationEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_video_room_creation_error_notification(user, integration),

@@ -51,7 +51,7 @@ defmodule Tymeslot.Mocks.Email do
     |> stub(:send_social_signup_confirmation, fn _recipient, _provider, _url -> send_result end)
     |> stub(:send_booking_link, fn _user, _url -> send_result end)
     |> stub(:send_email_change_verification, fn _user, _email, _url -> send_result end)
-    |> stub(:send_email_change_notification, fn _user, _email -> send_result end)
-    |> stub(:send_email_change_confirmation, fn _role, _user, _old, _new -> send_result end)
+    |> stub(:send_email_change_notification, fn _user, _email, _at -> send_result end)
+    |> stub(:send_email_change_confirmation, fn _role, _user, _old, _new, _at -> send_result end)
   end
 end

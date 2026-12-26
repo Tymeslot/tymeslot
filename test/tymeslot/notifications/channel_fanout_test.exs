@@ -11,8 +11,6 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
   alias Tymeslot.Notifications.ChannelFanout
   alias Tymeslot.Slack
   alias Tymeslot.Test.{EnqueuedJobs, LogCapture, ProcessAccessChecker}
-  alias Tymeslot.Webhooks
-  alias Tymeslot.Webhooks.WebhookSchema
   alias Tymeslot.Workers.{SlackWorker, TelegramWorker, WebhookWorker}
 
   # Every channel, with the factory that subscribes an integration of it and
@@ -224,29 +222,6 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
   end
 
   describe "dispatch/3 logging" do
-    test "does not log a routine skip as a scheduling failure",
-         %{user: user, meeting: meeting} do
-      # A webhook at the failure threshold but not yet marked disabled is
-      # listed for the event but skipped: `:integration_not_active`.
-      webhook =
-        insert(:webhook,
-          user: user,
-          events: ["meeting.created"],
-          failure_count: WebhookSchema.max_failure_count()
-        )
-
-      assert [{webhook.id, {:error, :integration_not_active}}] ==
-               Webhooks.schedule_for_event(user.id, "meeting.created", meeting)
-
-      LogCapture.attach()
-
-      assert :ok = ChannelFanout.dispatch(:meeting_created, meeting)
-
-      refute Enum.any?(LogCapture.drain(), fn %{msg: msg} ->
-               LogCapture.message_text(msg) =~ "Failed to schedule channel delivery"
-             end)
-    end
-
     test "logs a channel's scheduling failure with what failed", %{meeting: meeting} do
       LogCapture.attach()
 

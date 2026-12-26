@@ -114,11 +114,10 @@ defmodule Tymeslot.Workers.WebhookWorkerCircuitBreakerTest do
       assert updated_webhook.last_status == "success"
     end
 
-    test "automatically disables the webhook after 10 consecutive failed deliveries" do
+    test "automatically disables the webhook at the failure limit" do
       meeting = insert(:meeting)
-      # Webhook already has 9 failed deliveries; this one fails on its last
-      # attempt and is the 10th
-      webhook = insert(:webhook, failure_count: 9)
+      # This delivery fails on its last attempt and is the tenth in a row.
+      webhook = insert(:webhook, one_failure_from_switch_off())
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
         {:ok, %{status: 500, body: "Persistent failure"}}

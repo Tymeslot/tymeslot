@@ -61,6 +61,7 @@ defmodule Tymeslot.Notifications.EmailActions do
   alias Tymeslot.Notifications.Email.BookingVerificationEmails
   alias Tymeslot.Notifications.Email.CalendarSyncEmails
   alias Tymeslot.Notifications.Email.CancellationEmails
+  alias Tymeslot.Notifications.Email.ChannelEmails
   alias Tymeslot.Notifications.Email.EmailSendingEmails
   alias Tymeslot.Notifications.Email.EndChangeEmails
   alias Tymeslot.Notifications.Email.GroupMeetingEmails
@@ -192,10 +193,10 @@ defmodule Tymeslot.Notifications.EmailActions do
       {["user_id", "new_email", "verification_url_encrypted", "token_hash"],
        {AuthEmails, :handle_email_change_verification}},
     "send_email_change_notification" =>
-      {["user_id", "new_email"], {AuthEmails, :handle_email_change_notification}},
+      {["user_id", "new_email"], {AuthEmails, :handle_email_change_notification, :with_job}},
     "send_email_change_confirmations" =>
       {["user_id", "old_email", "new_email"],
-       {AuthEmails, :handle_email_change_confirmations, :with_job_id}},
+       {AuthEmails, :handle_email_change_confirmations, :with_job}},
     "send_booking_link_email" => {["user_id"], {OnboardingEmails, :handle_booking_link}},
     "send_custom_sender_failing" =>
       {["user_id", "category"], {EmailSendingEmails, :handle_custom_sender_failing}},
@@ -216,6 +217,9 @@ defmodule Tymeslot.Notifications.EmailActions do
     "send_integration_paused_notification" =>
       {["user_id", "integration_id", "integration_type"],
        {IntegrationEmails, :handle_integration_paused_notification}},
+    "send_channel_switched_off" =>
+      {["user_id", "channel", "integration_id", "disabled_at"],
+       {ChannelEmails, :handle_channel_switched_off}},
     "send_video_room_creation_error_notification" =>
       {["user_id", "integration_id", "error_code"],
        {IntegrationEmails, :handle_video_room_creation_error_notification}},

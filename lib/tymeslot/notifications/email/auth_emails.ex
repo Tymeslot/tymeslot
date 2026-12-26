@@ -14,6 +14,7 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.Handler
+  alias Tymeslot.Notifications.Email.JobTime
   alias Tymeslot.Utils.UrlBuilder
 
   @behaviour Handler
@@ -272,12 +273,20 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
     end
   end
 
-  @spec handle_email_change_notification(%{String.t() => term()}) ::
+  @doc """
+  Tells the current address of a requested change. The job is queued with the
+  request, so it dates it (`JobTime`).
+  """
+  @spec handle_email_change_notification(%{String.t() => term()}, Oban.Job.t() | nil) ::
           :ok | {:error, term()} | {:discard, String.t()}
-  def handle_email_change_notification(%{"user_id" => user_id, "new_email" => new_email}) do
+  def handle_email_change_notification(%{"user_id" => user_id, "new_email" => new_email}, job) do
     case UserQueries.get_user_with_profile(user_id) do
       {:ok, user} ->
-        case Config.email_service_module().send_email_change_notification(user, new_email) do
+        case Config.email_service_module().send_email_change_notification(
+               user,
+               new_email,
+               JobTime.queued_at(job)
+             ) do
           {:ok, _result} ->
             Logger.info("Queued email change notification sent",
               user_id: user_id,
@@ -305,14 +314,18 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
   @doc """
   Confirms an email change to the old and the new address. Each copy is claimed
   on the job, so a retry for the one that failed does not send the other again.
+  The job is queued as the change is committed, so it dates it (`JobTime`).
   """
-  @spec handle_email_change_confirmations(%{String.t() => term()}, DeliveryClaims.job_id()) ::
+  @spec handle_email_change_confirmations(%{String.t() => term()}, Oban.Job.t() | nil) ::
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_email_change_confirmations(
         %{"user_id" => user_id, "old_email" => old_email, "new_email" => new_email},
-        job_id
+        job
       ) do
     with {:ok, user} <- fetch_user(user_id, "email change confirmations") do
+      job_id = job && job.id
+      changed_at = JobTime.queued_at(job)
+
       [old_result, new_result] =
         results =
         for role <- [:old, :new] do
@@ -321,7 +334,8 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
               role,
               user,
               old_email,
-              new_email
+              new_email,
+              changed_at
             )
           end)
         end

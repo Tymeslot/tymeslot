@@ -87,7 +87,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
        slots: [],
        slot_counter: 0,
        time_off_keys: MapSet.new(),
-       conflict_keys: MapSet.new(),
+       clashes: %{},
        calendar_unread?: false,
        checked_ranges: [],
        week_offset: 0,
@@ -221,7 +221,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
             id={"poll-candidates-#{@id}"}
             slots={@slots}
             time_off_keys={@time_off_keys}
-            conflict_keys={@conflict_keys}
+            clashes={@clashes}
             calendar_unread?={@calendar_unread?}
             errors={error_list(@errors, :slots)}
             myself={@myself}
@@ -397,14 +397,12 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
     do: {:noreply, socket}
 
   def handle_async(:calendar_conflicts, {:ok, check}, socket),
-    do:
-      {:noreply,
-       assign(socket, conflict_keys: check.conflict_keys, calendar_unread?: check.unread?)}
+    do: {:noreply, assign(socket, clashes: check.clashes, calendar_unread?: check.unread?)}
 
   # The check never raises; an exit is the task cut short, so the calendar
   # went unread, as when its fetch fails.
   def handle_async(:calendar_conflicts, {:exit, _reason}, socket),
-    do: {:noreply, assign(socket, conflict_keys: MapSet.new(), calendar_unread?: true)}
+    do: {:noreply, assign(socket, clashes: %{}, calendar_unread?: true)}
 
   # Unread, the grid shows the week without busy times, as the warnings
   # show a time whose check failed without one.

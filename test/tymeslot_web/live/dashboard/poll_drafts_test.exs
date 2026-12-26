@@ -276,4 +276,32 @@ defmodule TymeslotWeb.Dashboard.PollDraftsTest do
     assert has_element?(view, "[data-testid='poll-slot-conflict-warning'][data-slot-key='0']")
     refute has_element?(view, "[data-testid='poll-slot-conflict-warning'][data-slot-key='1']")
   end
+
+  test "warns about a time another booking holds", %{conn: conn, user: user, date: date} do
+    {:ok, day} = Date.from_iso8601(date)
+
+    insert(:meeting,
+      organizer_user_id: user.id,
+      status: :confirmed,
+      start_time: DateTime.new!(day, ~T[09:00:00], "Etc/UTC"),
+      end_time: DateTime.new!(day, ~T[10:00:00], "Etc/UTC")
+    )
+
+    {:ok, view, _html} = live(conn, ~p"/dashboard/polls")
+    open_new_form(view)
+    view |> element("button", "Add time") |> render_click()
+
+    params = form_params(date, %{"slots" => %{"0" => "#{date}T09:00", "1" => "#{date}T14:00"}})
+    {pickers, fields} = Map.split(params["poll"], ~w(slots deadline))
+
+    view
+    |> form("form[phx-submit='create_poll']", %{"poll" => fields})
+    |> render_change(%{"poll" => pickers})
+
+    render_async(view)
+
+    warning = "[data-testid='poll-slot-booked-warning']"
+    assert has_element?(view, "#{warning}[data-slot-key='0']", "Another booking has this time.")
+    refute has_element?(view, "#{warning}[data-slot-key='1']")
+  end
 end

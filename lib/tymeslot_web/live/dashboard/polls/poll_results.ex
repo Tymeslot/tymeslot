@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
   candidate slot: the time, a proportional response bar, the counts, and a
   confirm action. Each slot carries a conflict badge when it clashes with the
   host's calendar, and the slots leading on yes votes are badged while voting
-  is open.
+  is open. A slot another booking holds says so, and cannot be confirmed.
 
   Who answered which way sits behind a per-slot disclosure rather than in the
   card itself. The host's question is which time wins, not how each individual
@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
 
   alias Tymeslot.Polls
   alias Tymeslot.Polls.PollParticipantSchema
+  alias Tymeslot.Polls.SlotHealth
   alias Tymeslot.Scheduling.LinkAccessPolicy
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
@@ -367,6 +368,12 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
   attr :myself, :any, required: true
 
   defp slot_summary(assigns) do
+    assigns =
+      assign(assigns,
+        booked?: SlotHealth.booked?(assigns.health),
+        booked_id: "poll-slot-#{assigns.slot.id}-booked"
+      )
+
     ~H"""
     <div
       id={"poll-slot-#{@slot.id}"}
@@ -420,6 +427,8 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
           size={:sm}
           icon="hero-check"
           class="shrink-0"
+          disabled={@booked?}
+          aria-describedby={if @booked?, do: @booked_id}
           phx-click="request_confirm_slot"
           phx-value-slot={@slot.id}
           phx-target={@myself}
@@ -427,6 +436,16 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
           {dgettext("dashboard_polls", "Confirm this time")}
         </Buttons.action_button>
       </div>
+
+      <p
+        :if={@booked?}
+        id={@booked_id}
+        class="flex items-center gap-1 text-token-sm text-amber-700"
+        data-testid="poll-slot-booked"
+      >
+        <Icons.icon name="hero-calendar-mini" class="w-4 h-4 shrink-0" />
+        {SlotWarnings.booked_message(@health)}
+      </p>
 
       <.response_bar counts={@counts} total={@participant_count} />
 

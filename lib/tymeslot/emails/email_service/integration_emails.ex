@@ -14,6 +14,7 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
     AdminAlertDigest,
     CalendarsRemoved,
     CalendarUnreadable,
+    ChannelSwitchedOff,
     IntegrationPaused,
     IntegrationReauthRequired,
     IntegrationUnhealthy,
@@ -40,6 +41,24 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
 
     user
     |> IntegrationUnhealthy.render(integration, type)
+    |> Delivery.deliver()
+  end
+
+  @doc """
+  Tells an owner that the system switched their webhook, Slack or Telegram
+  connection `name` off, and why.
+  """
+  @spec send_channel_switched_off(
+          Tymeslot.Emails.EmailService.user_map(),
+          ChannelSwitchedOff.channel(),
+          String.t(),
+          atom()
+        ) :: {:ok, any()} | {:error, any()}
+  def send_channel_switched_off(user, channel, name, reason) do
+    Logger.info("Sending channel switched off notice", user_id: user.id, channel: channel)
+
+    user
+    |> ChannelSwitchedOff.render(channel, name, reason)
     |> Delivery.deliver()
   end
 

@@ -1,14 +1,15 @@
 defmodule TymeslotWeb.Dashboard.Polls.SlotWarnings do
   @moduledoc """
   The advisory warnings under the create form's candidate-time rows
-  (`PollForm`): a time inside the host's time off, and a time that clashes
-  with an event in their calendar. Neither stops a poll being saved.
-  Confirmation refuses a time inside time off, but does not read the connected
-  calendars, so a calendar that could not be read is said to be unchecked
-  (`unread_notice/1`) rather than left to look clear.
+  (`PollForm`): a time inside the host's time off, a time another booking of
+  theirs holds, and a time that clashes with an event in their calendar. None
+  stops a poll being saved. Confirmation refuses the first two, but does not
+  read the connected calendars, so a calendar that could not be read is said to
+  be unchecked (`unread_notice/1`) rather than left to look clear.
 
   The rows are read as `ranges/3`, each keyed by its row, and both checks
-  answer with the keys of the rows they flag.
+  answer by the keys of the rows they flag. `booked_message/1` words a time
+  another booking holds, here and in the poll's results.
   """
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
@@ -19,6 +20,9 @@ defmodule TymeslotWeb.Dashboard.Polls.SlotWarnings do
   alias TymeslotWeb.Dashboard.Polls.{CandidateTimes, LocalTime}
 
   @conflict_timeout 6_000
+
+  @typedoc "Why a row is flagged: a calendar event, or another booking (`SlotHealth`)."
+  @type clash :: :conflict | :taken | :held
 
   @type range :: %{id: non_neg_integer(), start_time: DateTime.t(), end_time: DateTime.t()}
 
@@ -52,14 +56,15 @@ defmodule TymeslotWeb.Dashboard.Polls.SlotWarnings do
   end
 
   @doc """
-  Which `ranges` clash with an event in `user_id`'s calendar, as the keys of
-  their rows, and whether the calendar went unread (a slow or failed fetch,
-  `SlotHealth.check_within/2`), in which case no row is flagged. Fetches the
-  calendar, so the form runs it off the LiveView process. `poll_id`, the
-  draft's when there is one, only labels the log of a failed fetch.
+  What each of the `ranges` clashes with, by the key of its row and only for
+  those that clash, and whether the calendar went unread (a slow or failed
+  fetch, `SlotHealth.check_within/2`), in which case only the rows another
+  booking holds are flagged. Fetches the calendar, so the form runs it off the
+  LiveView process. `poll_id`, the draft's when there is one, only labels the
+  log of a failed fetch.
   """
   @spec calendar_check(integer(), Ecto.UUID.t() | nil, [range()]) ::
-          %{conflict_keys: MapSet.t(), unread?: boolean()}
+          %{clashes: %{non_neg_integer() => clash()}, unread?: boolean()}
   def calendar_check(user_id, poll_id, ranges) do
     health =
       SlotHealth.check_within(
@@ -68,7 +73,7 @@ defmodule TymeslotWeb.Dashboard.Polls.SlotWarnings do
       )
 
     %{
-      conflict_keys: for({key, :conflict} <- health, into: MapSet.new(), do: key),
+      clashes: Map.filter(health, fn {_key, status} -> status in [:conflict, :taken, :held] end),
       unread?: Enum.any?(health, &match?({_key, :unknown}, &1))
     }
   end
@@ -88,7 +93,7 @@ defmodule TymeslotWeb.Dashboard.Polls.SlotWarnings do
 
   attr :key, :integer, required: true
   attr :time_off?, :boolean, required: true
-  attr :conflict?, :boolean, required: true
+  attr :clash, :atom, required: true, values: [nil, :conflict, :taken, :held]
 
   @doc "The warnings under the row under `key`."
   @spec warnings(map()) :: Phoenix.LiveView.Rendered.t()
@@ -107,14 +112,36 @@ defmodule TymeslotWeb.Dashboard.Polls.SlotWarnings do
       )}
     </p>
     <p
-      :if={@conflict?}
-      data-testid="poll-slot-conflict-warning"
+      :if={@clash}
+      data-testid={
+        if @clash == :conflict, do: "poll-slot-conflict-warning", else: "poll-slot-booked-warning"
+      }
       data-slot-key={@key}
       class="flex items-center gap-1 text-token-xs text-amber-700"
     >
       <Icons.icon name="hero-calendar-mini" class="w-4 h-4 shrink-0" />
-      {dgettext("dashboard_polls", "This time clashes with an event in your calendar.")}
+      {clash_message(@clash)}
     </p>
     """
   end
+
+  defp clash_message(:conflict),
+    do: dgettext("dashboard_polls", "This time clashes with an event in your calendar.")
+
+  defp clash_message(booked), do: booked_message(booked)
+
+  @doc """
+  What to say of a time another booking holds. It names neither the booking nor
+  what it waits for: an unpaid or unverified one is not shown to the host
+  anywhere else.
+  """
+  @spec booked_message(:taken | :held) :: String.t()
+  def booked_message(:taken), do: dgettext("dashboard_polls", "Another booking has this time.")
+
+  def booked_message(:held),
+    do:
+      dgettext(
+        "dashboard_polls",
+        "Someone is booking this time right now. It may be free again within the hour."
+      )
 end
