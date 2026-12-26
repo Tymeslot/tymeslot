@@ -28,9 +28,13 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SyncErrorNoticeTest do
   alias Req.Test, as: ReqTest
   alias Tymeslot.ExchangeCase
   alias Tymeslot.FreeBusy
+  alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.Management
+  alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.LastReads
+  alias Tymeslot.Integrations.Calendar.ReadRefusal
+  alias Tymeslot.Integrations.Calendar.ReadRefusal.Reads
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.HealthCheck.Monitor
   alias Tymeslot.Profiles
@@ -241,6 +245,36 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SyncErrorNoticeTest do
     assert notices(conn) == []
   end
 
+  # A Google or Outlook sync stores no notice of its own, and the email about the
+  # calendar and the dashboard's banner both send the host to its card.
+  for provider <- ["google", "outlook"] do
+    test "a #{provider} calendar its provider refuses is named until it is shown only", %{
+      conn: conn,
+      user: user
+    } do
+      integration = refused_calendar(user, unquote(provider))
+
+      assert notices(conn) == [
+               "The calendar server refused access to the calendar “Calendar (Pat)”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or “Off”."
+             ]
+
+      {:ok, _shown} = Calendar.set_calendar_state(user.id, integration.id, "pat", :show)
+
+      assert notices(conn) == []
+    end
+  end
+
+  test "a refused Outlook calendar the free/busy feed goes without too is named once", %{
+    conn: conn,
+    user: user
+  } do
+    integration = refused_calendar(user, "outlook")
+    CalendarFeed.mark_left_out(integration, "pat")
+
+    assert [notice] = notices(conn)
+    assert notice =~ "Tymeslot cannot read the calendar “Calendar (Pat)”."
+  end
+
   test "a reconnected calendar drops the reason it was flagged for", %{conn: conn, user: user} do
     integration =
       insert(:calendar_integration,
@@ -306,6 +340,23 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SyncErrorNoticeTest do
     do: perform_job(SyncCalDavCalendarWorker, %{"calendar_integration_id" => integration.id})
 
   # The card notices on a fresh visit to the page; the user has one calendar.
+  # What a sync that was refused Pat's calendar leaves behind.
+  defp refused_calendar(user, provider) do
+    integration =
+      insert(:calendar_integration,
+        user: user,
+        provider: provider,
+        is_active: true,
+        calendar_list: [
+          %CalendarEntry{id: "main", name: "Calendar", primary: true, selected: true},
+          %CalendarEntry{id: "pat", name: "Calendar", owner_name: "Pat", selected: true}
+        ]
+      )
+
+    :ok = ReadRefusal.settle(integration, %Reads{refused: ["pat"], unanswered: []})
+    integration
+  end
+
   defp notices(conn) do
     {:ok, _view, html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
 

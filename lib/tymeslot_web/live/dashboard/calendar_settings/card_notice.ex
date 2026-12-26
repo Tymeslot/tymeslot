@@ -27,6 +27,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CardNotice do
       [
         paused_notice(integration) ||
           ConnectionLabels.calendar_notice(integration, health_state) || stuck_notice(stuck),
+        refused_notice(integration),
         left_out_notice(integration),
         removed_notice(Map.get(integration, :removed_calendars, []))
       ],
@@ -90,14 +91,22 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CardNotice do
     )
   end
 
-  # A connection that is off, paused or awaiting reconnection reads none of
-  # its calendars, and says so itself.
-  defp left_out_notice(%{is_active: true, needs_reauth: false} = integration) do
-    if not SystemPause.paused?(integration),
+  defp refused_notice(integration) do
+    notice = if reading?(integration), do: SyncNotice.refused_calendar(integration)
+    if notice, do: ConnectionLabels.translate_reason(notice)
+  end
+
+  defp left_out_notice(integration) do
+    if reading?(integration),
       do: integration |> SyncNotice.left_out_calendars() |> left_out_text()
   end
 
-  defp left_out_notice(_integration), do: nil
+  # A connection that is off, paused or awaiting reconnection reads none of
+  # its calendars, and says so itself.
+  defp reading?(%{is_active: true, needs_reauth: false} = integration),
+    do: not SystemPause.paused?(integration)
+
+  defp reading?(_integration), do: false
 
   defp left_out_text([]), do: nil
 

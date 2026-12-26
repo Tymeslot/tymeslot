@@ -1,7 +1,9 @@
 defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   @moduledoc """
-  A calendar whose CalDAV server will not let Tymeslot read it, while the
-  account's other calendars sync: usually one whose owner stopped sharing it.
+  A calendar whose provider (a CalDAV server, Google or Microsoft) will not let
+  Tymeslot read it, while the account's other calendars sync: usually one whose
+  owner stopped sharing it. Exchange has none, as the booking page goes by the
+  last known events of a mailbox that refuses.
 
   The connection works, so nothing is flagged for reconnection. But when the
   calendar blocks times, the booking page cannot tell when the host is busy and
@@ -19,8 +21,9 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   that read the calendar or found it no longer blocking, whatever became of
   the account's other calendars in it.
 
-  A calendar bookings are written to is not recorded here: its host has to
-  choose another, so the integration is flagged for reconnection.
+  A calendar bookings are written to is not recorded here (`Reads.new/3`), since
+  its host has to choose another for them: a CalDAV sync flags the integration
+  for reconnection instead.
   """
 
   alias Tymeslot.Clock
@@ -28,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.DisplayHelpers
   alias Tymeslot.Integrations.Calendar.ReadRefusal.Reads
   alias Tymeslot.Integrations.Calendar.ReadRefusalQueries
   alias Tymeslot.Integrations.Calendar.Selection
@@ -41,14 +45,15 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   @doc """
   Brings the record in step with what a sync of `integration` learnt of its
   calendars, however that sync ended. A refusal recorded stands while the
-  server says nothing about its calendar. A record or email that fails is left
-  for the next sync.
+  provider says nothing about its calendar, whatever else it refuses: two
+  calendars taking turns in the record would each be emailed about again. A
+  record or email that fails is left for the next sync.
   """
   @spec settle(integration(), Reads.t()) :: :ok
   def settle(%CalendarIntegrationSchema{} = integration, %Reads{} = reads) do
     cond do
-      closing = closing(integration, reads.refused) -> record(integration, closing)
       recorded_among(integration, reads.unanswered) -> :ok
+      closing = closing(integration, reads.refused) -> record(integration, closing)
       true -> ReadRefusalQueries.clear(integration.id)
     end
   end
@@ -64,10 +69,18 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
     recorded_among(integration, blocking) || List.first(blocking)
   end
 
-  defp recorded_among(%{reads_refused_calendar_id: nil}, _paths), do: nil
+  @doc "Whether `calendar_id` is the calendar recorded as refused on `integration`."
+  @spec recorded?(integration(), String.t()) :: boolean()
+  def recorded?(%{reads_refused_calendar_id: nil}, _calendar_id), do: false
 
-  defp recorded_among(%{reads_refused_calendar_id: recorded}, paths),
-    do: if(Enum.any?(paths, &UriUtils.uri_safe_match?(&1, recorded)), do: recorded)
+  def recorded?(%{reads_refused_calendar_id: recorded}, calendar_id),
+    do: UriUtils.uri_safe_match?(calendar_id, recorded)
+
+  defp recorded_among(integration, calendar_ids),
+    do:
+      if(Enum.any?(calendar_ids, &recorded?(integration, &1)),
+        do: integration.reads_refused_calendar_id
+      )
 
   defp record(%{id: id, user_id: user_id}, calendar_id) do
     recorded =
@@ -80,7 +93,7 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
       end)
 
     with {:error, reason} <- recorded do
-      Logger.error("Failed to record a calendar its server will not let be read",
+      Logger.error("Failed to record a calendar its provider will not let be read",
         calendar_integration_id: id,
         error: LogFormat.reason(reason)
       )
@@ -134,12 +147,18 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
     if closes_page?(integration, calendar_id), do: calendar_name(integration, calendar_id)
   end
 
-  @doc "The name `integration` lists `calendar_id` under, or the id itself."
+  @doc """
+  The name `integration` lists `calendar_id` under, with its owner's when it is
+  somebody else's, or the id itself.
+  """
   @spec calendar_name(integration(), String.t()) :: String.t()
   def calendar_name(integration, calendar_id) do
     case entry(integration, calendar_id) do
-      %CalendarEntry{name: name} when is_binary(name) and name != "" -> name
-      _unnamed_or_unlisted -> calendar_id
+      %CalendarEntry{name: name} = named when is_binary(name) and name != "" ->
+        DisplayHelpers.extract_calendar_display_name(named)
+
+      _unnamed_or_unlisted ->
+        calendar_id
     end
   end
 

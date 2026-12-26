@@ -635,7 +635,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
     end)
   end
 
-  defp pat_reads, do: Enum.count(requested(), &(&1 =~ "pat-cal" or &1 =~ "deltatoken=p"))
+  # Of its feed, not the listing the booking page would be given.
+  defp pat_reads,
+    do: Enum.count(requested(), &(&1 =~ "pat-cal/calendarView/delta" or &1 =~ "deltatoken=p"))
 
   defp feed_logs do
     for %{level: level} = event <- LogCapture.drain(),

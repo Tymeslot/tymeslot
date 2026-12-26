@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncNotice do
   alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
   alias Tymeslot.Integrations.Calendar.Exchange.SyncErrors, as: ExchangeSyncErrors
   alias Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars
+  alias Tymeslot.Integrations.Calendar.ReadRefusal
   alias Tymeslot.Integrations.Calendar.UnreadEvents
 
   @doc """
@@ -33,4 +34,25 @@ defmodule Tymeslot.Integrations.Calendar.SyncNotice do
   """
   @spec left_out_calendars(map()) :: [CalendarEntry.t()]
   defdelegate left_out_calendars(integration), to: UncachedCalendars, as: :left_out
+
+  @doc """
+  The notice, stored as `sync_error` is, naming the calendar of `integration`
+  that closes the booking page (`ReadRefusal`). Nil when there is none, or when
+  its owner is told of it already: a CalDAV sync stores this notice itself, and
+  `left_out_calendars/1` can name the calendar too.
+  """
+  @spec refused_calendar(map()) :: String.t() | nil
+  def refused_calendar(%{reads_refused_calendar_id: id} = integration) when is_binary(id) do
+    name = ReadRefusal.closing_calendar(integration)
+
+    if name && not refusal_told?(integration),
+      do: CalDAVErrors.describe_error({:blocking_calendar_refused, name})
+  end
+
+  def refused_calendar(_integration), do: nil
+
+  defp refusal_told?(integration) do
+    CalDAVErrors.refused_calendar_notice?(integration.sync_error) or
+      Enum.any?(left_out_calendars(integration), &ReadRefusal.recorded?(integration, &1.id))
+  end
 end
