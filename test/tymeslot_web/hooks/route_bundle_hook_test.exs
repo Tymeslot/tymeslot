@@ -3,6 +3,7 @@ defmodule TymeslotWeb.Hooks.RouteBundleHookTest do
   @moduletag :utils
 
   alias TymeslotWeb.Hooks.RouteBundleHook
+  alias TymeslotWeb.Router
 
   describe "on_mount/4" do
     test "assigns 'auth' bundle for AuthLive" do
@@ -24,6 +25,22 @@ defmodule TymeslotWeb.Hooks.RouteBundleHookTest do
       {:cont, updated_socket} = RouteBundleHook.on_mount(:default, %{}, %{}, socket)
 
       assert updated_socket.assigns.route_bundle == "dashboard"
+    end
+
+    test "assigns 'dashboard' bundle for every page of the signed-in live session" do
+      views =
+        for %{metadata: %{phoenix_live_view: {view, _action, _opts, %{name: :authenticated}}}} <-
+              Router.__routes__(),
+            uniq: true,
+            do: view
+
+      assert TymeslotWeb.Dashboard.AnalyticsLive in views
+
+      assert Enum.reject(views, fn view ->
+               socket = %Phoenix.LiveView.Socket{view: view}
+               {:cont, updated_socket} = RouteBundleHook.on_mount(:default, %{}, %{}, socket)
+               updated_socket.assigns.route_bundle == "dashboard"
+             end) == []
     end
 
     test "assigns nil bundle for OnboardingLive" do

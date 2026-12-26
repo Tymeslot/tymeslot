@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.SourcesTable do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Analytics
+  alias TymeslotWeb.Dashboard.AnalyticsLive.Figures
 
   attr :sources, :list, required: true
   attr :loading?, :boolean, default: false
@@ -30,7 +31,10 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.SourcesTable do
           label: row.utm_source || dgettext("dashboard_analytics", "(direct / unknown)"),
           visits: row.visits,
           bookings: row.bookings,
-          conversion: Analytics.conversion_rate(row.converting_visitors, row.unique_visitors)
+          conversion:
+            Figures.decimal(
+              Analytics.conversion_rate(row.converting_visitors, row.unique_visitors)
+            )
         }
       end)
 

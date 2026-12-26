@@ -170,3 +170,32 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Sign-ups"
 msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} fewer than in the previous period"
+msgid_plural "%{count} fewer than in the previous period"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} more than in the previous period"
+msgid_plural "%{count} more than in the previous period"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{points} percentage points higher than in the previous period"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{points} percentage points lower than in the previous period"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "Same as in the previous period"
+msgstr ""
