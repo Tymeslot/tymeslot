@@ -258,6 +258,50 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
              ]
     end
 
+    # A zone no known clock matches, so the event keeps it.
+    test "ends an event on the day its date names in a zone only the file defines" do
+      zone = fn name, offset ->
+        [
+          "BEGIN:VTIMEZONE",
+          "TZID:#{name}",
+          "BEGIN:STANDARD",
+          "DTSTART:16010101T000000",
+          "TZOFFSETFROM:#{offset}",
+          "TZOFFSETTO:#{offset}",
+          "END:STANDARD",
+          "END:VTIMEZONE"
+        ]
+      end
+
+      ends_on = fn uid, name, date ->
+        vevent([
+          "UID:#{uid}@x",
+          "SUMMARY:#{uid}",
+          "DTSTART;TZID=#{name}:20261005T180000",
+          "DTEND;VALUE=DATE:#{date}"
+        ])
+      end
+
+      plan =
+        plan!(
+          ics(
+            zone.("West", "-0737") ++
+              zone.("East", "+0737") ++
+              [
+                ends_on.("west", "West", "20261006"),
+                ends_on.("east", "East", "20261006"),
+                ends_on.("same day", "West", "20261005")
+              ]
+          )
+        )
+
+      assert Enum.map(plan.events, &{&1.summary, &1.start_time, &1.end_time}) == [
+               {"west", ~U[2026-10-06 01:37:00Z], ~U[2026-10-06 07:37:00Z]},
+               {"east", ~U[2026-10-05 10:23:00Z], ~U[2026-10-05 16:23:00Z]},
+               {"same day", ~U[2026-10-06 01:37:00Z], ~U[2026-10-06 02:37:00Z]}
+             ]
+    end
+
     test "strips null bytes from the text it writes" do
       plan =
         plan!(
