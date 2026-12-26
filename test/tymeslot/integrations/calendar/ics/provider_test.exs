@@ -10,6 +10,10 @@ defmodule Tymeslot.Integrations.Calendar.Ics.ProviderTest do
   @moduletag :integrations
   @moduletag :unit
 
+  import Tymeslot.ConfigTestHelpers
+
+  alias Plug.Conn
+  alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Ics.Provider
   alias Tymeslot.Integrations.Calendar.Selection
@@ -83,6 +87,42 @@ defmodule Tymeslot.Integrations.Calendar.Ics.ProviderTest do
 
       assert [%{feed_url: "https://feeds.example.com/basic.ics"}] =
                Provider.build_client_configs(integration)
+    end
+  end
+
+  describe "perform_connection_test/1" do
+    setup do
+      with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    end
+
+    test "stops a feed that takes longer to read than a sync may" do
+      ReqTest.stub(:tymeslot_http, fn _conn -> Process.sleep(:infinity) end)
+      with_scoped_config(:tymeslot, :ics_feed_max_run_ms, 100)
+
+      assert Provider.perform_connection_test(%{subscription_url: @feed_url}) ==
+               {:error, :too_large}
+    end
+
+    test "stops a feed that takes more memory to read than a sync may" do
+      events =
+        for n <- 1..5_000,
+            do: "BEGIN:VEVENT\nUID:event-#{n}\nDTSTART:20260810T090000Z\nEND:VEVENT\n"
+
+      feed = "BEGIN:VCALENDAR\nVERSION:2.0\n#{events}END:VCALENDAR\n"
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        conn
+        |> Conn.put_resp_header("content-type", "text/calendar")
+        |> Conn.send_resp(200, feed)
+      end)
+
+      assert Provider.perform_connection_test(%{subscription_url: @feed_url}) ==
+               {:ok, "Calendar feed reached: 5000 events found."}
+
+      with_scoped_config(:tymeslot, :ics_feed_max_heap_bytes, 8_000_000)
+
+      assert Provider.perform_connection_test(%{subscription_url: @feed_url}) ==
+               {:error, :too_large}
     end
   end
 

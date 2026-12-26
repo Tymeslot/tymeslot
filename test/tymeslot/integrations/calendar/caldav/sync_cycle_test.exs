@@ -394,7 +394,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
 
       assert SyncCalDavCalendarWorker.expected_outcome?(reason)
 
-      assert {:ok, %{needs_reauth: false, sync_error: sync_error, last_full_sync_at: nil}} =
+      assert {:ok, %{needs_reauth: false, sync_error: sync_error}} =
                CalendarIntegrationQueries.get(integration.id)
 
       assert sync_error =~ "could not understand"

@@ -182,12 +182,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
     outcome
   end
 
-  # Whether everything the server let the sync read was applied.
+  # Whether every calendar was read and applied, but for those whose own listing
+  # was refused, too large or unreadable.
   defp applied?(:ok), do: true
   defp applied?({:error, :booking_checks_outstanding}), do: true
   defp applied?({:error, :booking_calendar_refused}), do: true
   defp applied?({:error, {:meeting_type_calendar_refused, _path}}), do: true
   defp applied?({:error, {:calendar_refused, _path}}), do: true
+  defp applied?({:error, :response_too_large}), do: true
+  defp applied?({:error, :unreadable_calendar_data}), do: true
   defp applied?({:error, _reason}), do: false
 
   # ---------------------------------------------------------------------------
@@ -213,7 +216,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   # token is read in full until its checks are settled.
   #
   # Nor is a calendar that refuses access: every other one was read, and the
-  # refusal may last for as long as its owner withholds the share.
+  # refusal may last for as long as its owner withholds the share. Nor is one too
+  # large to read, or served without readable data, which may stay so as long:
+  # left without a token it is asked for in full at every sync, while the others
+  # go back to their changes. The deletion breaker's refusal is a reason, since
+  # only another full listing can settle it.
   @spec forced_full_fetch(struct(), map()) :: {result(), Reads.t()}
   defp forced_full_fetch(integration, client) do
     {result, _reads} = outcome = EventFetch.fetch_paths(integration, client)

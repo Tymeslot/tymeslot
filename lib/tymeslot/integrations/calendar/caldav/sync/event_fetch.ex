@@ -197,6 +197,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
 
   defp among?(paths, path), do: Enum.any?(paths, &UriUtils.uri_safe_match?(&1, path))
 
+  # The deletion breaker's refusal comes first: of these failures it alone keeps
+  # the daily full fetch due (`CalDAV.Sync`), which another must not hide.
+  defp graver({:error, :suspicious_bulk_deletion} = refusal, _later), do: refusal
   defp graver({:error, _reason} = earlier, {:error, :booking_checks_outstanding}), do: earlier
   defp graver(_earlier, error), do: error
 

@@ -326,6 +326,33 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.DeletionRefusalsTest do
       end
     end
 
+    # The full fetch is what settles the refusal, so it is not put off for a day
+    # by another calendar's failure, in whichever order the two are read.
+    test "keeps the daily fetch due when another calendar cannot be read either" do
+      for paths <- [[path1(), path2()], [path2(), path1()]] do
+        integration =
+          insert(:calendar_integration,
+            provider: "caldav",
+            is_active: true,
+            caldav_sync_tier: 3,
+            calendar_paths: paths
+          )
+
+        insert_confirmed_events(integration, path1(), ["r-a@test", "r-b@test"])
+        path_a = path1()
+
+        ReqTest.stub(:tymeslot_http, fn conn ->
+          if conn.request_path == path_a,
+            do: report(conn, []),
+            else: report(conn, [{"#{path2()}a.ics", ""}])
+        end)
+
+        assert {:discard, reason} = sync(integration, @daily)
+        assert reason =~ "circuit breaker"
+        assert reload(integration).last_full_sync_at == nil
+      end
+    end
+
     # Neither lists the calendar, and either says that it is as it was.
     for {tier, sign} <- [{1, "a delta"}, {2, "an unchanged CTag"}] do
       test "waits a whole day anew when #{sign} came between, on tier #{tier}" do
