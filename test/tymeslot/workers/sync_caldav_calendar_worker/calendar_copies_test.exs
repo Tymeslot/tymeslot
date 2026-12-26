@@ -65,23 +65,28 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.CalendarCopiesTest do
       assert filed(integration) == {path1(), href(path1())}
     end
 
-    test "is published as busy when the calendar that blocks holds it too" do
-      integration =
-        three_calendars(
-          &if(&1.id == path2(), do: Map.put(&1, :blocks_availability, false), else: &1)
-        )
+    # The feed tells a row's calendar by its address, which the last to write
+    # the row gave it.
+    for {read_last, others} <- [{path2(), [path1(), @third]}, {@third, [path1(), path2()]}] do
+      test "is published as busy when the calendar that blocks holds it too, #{read_last} read last" do
+        integration =
+          three_calendars(
+            &if(&1.id == path2(), do: Map.put(&1, :blocks_availability, false), else: &1),
+            unquote(others ++ [read_last])
+          )
 
-      insert(:profile, user: Repo.get!(UserSchema, integration.user_id))
-      resources = %{path2() => [copy(path2())], @third => [copy(@third)]}
-      serve(%{resources: resources})
-      assert :ok = sync(integration)
-      assert length(published(integration)) == 1
+        insert(:profile, user: Repo.get!(UserSchema, integration.user_id))
+        resources = %{path2() => [copy(path2())], @third => [copy(@third)]}
+        serve(%{resources: resources})
+        assert :ok = sync(integration)
+        assert length(published(integration)) == 1
 
-      # Only the calendar set to show alone has it now.
-      serve(%{resources: Map.delete(resources, @third)})
-      assert :ok = sync(integration)
-      assert filed(integration) == {path2(), href(path2())}
-      assert published(integration) == []
+        # Only the calendar set to show alone has it now.
+        serve(%{resources: Map.delete(resources, @third)})
+        assert :ok = sync(integration)
+        assert filed(integration) == {path2(), href(path2())}
+        assert published(integration) == []
+      end
     end
   end
 
@@ -378,12 +383,16 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.CalendarCopiesTest do
   defp href(path), do: "#{path}#{@meeting}.ics"
 
   # Bookings go to the first; `change` alters the list entries of the others.
-  defp three_calendars(change) do
+  defp three_calendars(change, paths \\ [path1(), path2(), @third]) do
     list =
       for entry <- listed([path1(), path2(), @third]),
           do: change.(%{entry | selected: true})
 
-    integration(3, calendar_paths: [path1(), path2(), @third], calendar_list: list)
+    integration(3,
+      calendar_paths: paths,
+      calendar_list: list,
+      default_booking_calendar_id: path1()
+    )
   end
 
   defp colleagues(entry), do: Map.put(entry, :owner_name, "Grace")
