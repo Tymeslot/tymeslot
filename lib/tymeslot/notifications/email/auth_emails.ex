@@ -12,6 +12,7 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.Handler
+  alias Tymeslot.Notifications.Email.JobTime
   alias Tymeslot.Utils.UrlBuilder
 
   @behaviour Handler
@@ -258,12 +259,20 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
     end
   end
 
-  @spec handle_email_change_notification(%{String.t() => term()}) ::
+  @doc """
+  Tells the current address of a requested change. The job is queued with the
+  request, so it dates it (`JobTime`).
+  """
+  @spec handle_email_change_notification(%{String.t() => term()}, Oban.Job.t() | nil) ::
           :ok | {:error, term()} | {:discard, String.t()}
-  def handle_email_change_notification(%{"user_id" => user_id, "new_email" => new_email}) do
+  def handle_email_change_notification(%{"user_id" => user_id, "new_email" => new_email}, job) do
     case UserQueries.get_user_with_profile(user_id) do
       {:ok, user} ->
-        case Config.email_service_module().send_email_change_notification(user, new_email) do
+        case Config.email_service_module().send_email_change_notification(
+               user,
+               new_email,
+               JobTime.queued_at(job)
+             ) do
           {:ok, _result} ->
             Logger.info("Queued email change notification sent",
               user_id: user_id,
@@ -288,19 +297,23 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
     end
   end
 
-  @spec handle_email_change_confirmations(%{String.t() => term()}) ::
+  @doc """
+  Tells both addresses that the change was made. The job is queued as the
+  change is committed, so it dates it (`JobTime`).
+  """
+  @spec handle_email_change_confirmations(%{String.t() => term()}, Oban.Job.t() | nil) ::
           :ok | {:error, term()} | {:discard, String.t()}
-  def handle_email_change_confirmations(%{
-        "user_id" => user_id,
-        "old_email" => old_email,
-        "new_email" => new_email
-      }) do
+  def handle_email_change_confirmations(
+        %{"user_id" => user_id, "old_email" => old_email, "new_email" => new_email},
+        job
+      ) do
     with {:ok, user} <- UserQueries.get_user_with_profile(user_id),
          {old_result, new_result} <-
            Config.email_service_module().send_email_change_confirmations(
              user,
              old_email,
-             new_email
+             new_email,
+             JobTime.queued_at(job)
            ) do
       organizer_success = match?({:ok, _result}, old_result)
       new_success = match?({:ok, _result}, new_result)

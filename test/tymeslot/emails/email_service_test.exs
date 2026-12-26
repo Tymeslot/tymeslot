@@ -204,12 +204,16 @@ defmodule Tymeslot.Emails.EmailServiceTest do
     end
   end
 
-  describe "send_email_change_notification/2" do
+  describe "send_email_change_notification/3" do
     test "warns the old address that a change was requested" do
       user = build_user_data(%{email: "old@example.com"})
 
       assert {:ok, _response} =
-               EmailService.send_email_change_notification(user, "new@example.com")
+               EmailService.send_email_change_notification(
+                 user,
+                 "new@example.com",
+                 ~U[2026-03-14 12:00:00Z]
+               )
 
       email = next_email()
       assert email.to == [{"Test User", "old@example.com"}]
@@ -218,12 +222,17 @@ defmodule Tymeslot.Emails.EmailServiceTest do
     end
   end
 
-  describe "send_email_change_confirmations/3" do
+  describe "send_email_change_confirmations/4" do
     test "confirms to the old address first, then the new one" do
       user = build_user_data()
 
       {old_result, new_result} =
-        EmailService.send_email_change_confirmations(user, "old@example.com", "new@example.com")
+        EmailService.send_email_change_confirmations(
+          user,
+          "old@example.com",
+          "new@example.com",
+          ~U[2026-03-14 12:00:00Z]
+        )
 
       assert {:ok, _response} = old_result
       assert {:ok, _response} = new_result

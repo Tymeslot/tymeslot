@@ -183,9 +183,10 @@ defmodule Tymeslot.Notifications.EmailActions do
       {["user_id", "new_email", "verification_url_encrypted", "token_hash"],
        {AuthEmails, :handle_email_change_verification}},
     "send_email_change_notification" =>
-      {["user_id", "new_email"], {AuthEmails, :handle_email_change_notification}},
+      {["user_id", "new_email"], {AuthEmails, :handle_email_change_notification, :with_job}},
     "send_email_change_confirmations" =>
-      {["user_id", "old_email", "new_email"], {AuthEmails, :handle_email_change_confirmations}},
+      {["user_id", "old_email", "new_email"],
+       {AuthEmails, :handle_email_change_confirmations, :with_job}},
     "send_booking_link_email" => {["user_id"], {OnboardingEmails, :handle_booking_link}},
     "send_custom_sender_failing" =>
       {["user_id", "category"], {EmailSendingEmails, :handle_custom_sender_failing}},

@@ -8,7 +8,6 @@ defmodule Tymeslot.Emails.EmailService.AccountEmails do
 
   require Logger
 
-  alias Tymeslot.Clock
   alias Tymeslot.Emails.Delivery
 
   alias Tymeslot.Emails.Templates.{
@@ -41,11 +40,16 @@ defmodule Tymeslot.Emails.EmailService.AccountEmails do
   end
 
   @doc """
-  Sends an email change notification to the OLD email address.
+  Sends the notice of an email change requested at `requested_at` to the OLD
+  email address.
   """
-  @spec send_email_change_notification(Tymeslot.Emails.EmailService.user_map(), String.t()) ::
+  @spec send_email_change_notification(
+          Tymeslot.Emails.EmailService.user_map(),
+          String.t(),
+          DateTime.t()
+        ) ::
           {:ok, any()} | {:error, any()}
-  def send_email_change_notification(user, new_email) do
+  def send_email_change_notification(user, new_email, requested_at) do
     Logger.info("Sending email change notification",
       user_id: user.id,
       old_email: user.email,
@@ -53,32 +57,32 @@ defmodule Tymeslot.Emails.EmailService.AccountEmails do
     )
 
     user
-    |> EmailChangeNotification.render(new_email, Clock.utc_now())
+    |> EmailChangeNotification.render(new_email, requested_at)
     |> Delivery.deliver()
   end
 
   @doc """
-  Sends email change confirmation to both OLD and NEW email addresses.
+  Sends confirmation of an email change made at `changed_at` to both OLD and
+  NEW email addresses.
   """
   @spec send_email_change_confirmations(
           Tymeslot.Emails.EmailService.user_map(),
           String.t(),
-          String.t()
+          String.t(),
+          DateTime.t()
         ) ::
           {{:ok, any()} | {:error, any()}, {:ok, any()} | {:error, any()}}
-  def send_email_change_confirmations(user, old_email, new_email) do
+  def send_email_change_confirmations(user, old_email, new_email, changed_at) do
     Logger.info("Sending email change confirmations",
       user_id: user.id,
       old_email: old_email,
       new_email: new_email
     )
 
-    confirmed_time = Clock.utc_now()
-
     [old_result, new_result] =
       for role <- [:old, :new] do
         role
-        |> EmailChangeConfirmed.render(user, old_email, new_email, confirmed_time)
+        |> EmailChangeConfirmed.render(user, old_email, new_email, changed_at)
         |> Delivery.deliver()
       end
 

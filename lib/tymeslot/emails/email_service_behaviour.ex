@@ -94,13 +94,13 @@ defmodule Tymeslot.Emails.EmailServiceBehaviour do
   @callback send_booking_link(user_map(), String.t()) :: {:ok, any()} | {:error, any()}
   @callback send_email_change_verification(user_map(), String.t(), String.t()) ::
               {:ok, any()} | {:error, any()}
-  @callback send_email_change_notification(user_map(), String.t()) ::
+  @callback send_email_change_notification(user_map(), String.t(), DateTime.t()) ::
               {:ok, any()} | {:error, any()}
   @callback send_custom_sender_failing(user_map(), String.t()) :: {:ok, any()} | {:error, any()}
   @callback send_bookings_refused_by_sending_limit(user_map()) :: {:ok, any()} | {:error, any()}
   @callback send_custom_sender_changed(user_map(), String.t(), DateTime.t()) ::
               {:ok, any()} | {:error, any()}
-  @callback send_email_change_confirmations(user_map(), String.t(), String.t()) ::
+  @callback send_email_change_confirmations(user_map(), String.t(), String.t(), DateTime.t()) ::
               {{:ok, any()} | {:error, any()}, {:ok, any()} | {:error, any()}}
   @callback send_reschedule_request(map()) :: {:ok, any()} | {:error, any()}
   @callback send_reschedule_request_unanswered(map(), String.t()) ::
