@@ -7,10 +7,10 @@ defmodule Tymeslot.Integrations.Calendar.TimingChange do
   alone is the host lengthening or shortening the meeting, which the meeting
   follows (`{:end_moved, end_time}`), but only when the host's calendar
   changed it: the end has to differ both from the meeting's and from the one
-  the calendar showed at the last sync that found the two in step
-  (`seen_calendar_end_time`). An end that differs from the meeting's but is
-  the one the calendar has shown all along was already accepted, so it is
-  no change.
+  the calendar showed when the two were last in step, at a sync or after a
+  write of Tymeslot's own (`seen_calendar_end_time`). An end that differs from
+  the meeting's but is the one the calendar has shown all along was already
+  accepted, so it is no change.
 
   A meeting with no seen end yet (one that predates the record) takes
   whatever the calendar shows as its starting point: an end the host changed

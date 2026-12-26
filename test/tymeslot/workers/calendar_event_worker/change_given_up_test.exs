@@ -14,7 +14,9 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
 
   import Mox
   import Tymeslot.ConfigTestHelpers
-  import Tymeslot.WorkerTestHelpers, only: [setup_calendar_scenario_with_paths: 0]
+
+  import Tymeslot.WorkerTestHelpers,
+    only: [booked_event: 1, setup_calendar_scenario_with_paths: 0]
 
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -152,6 +154,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
     meeting = booked([])
     stub(GoogleCalendarAPIMock, :list_calendars, fn _integration -> {:ok, []} end)
 
+    stub(Tymeslot.CalendarMock, :fetch_event, fn _ref, _meeting -> {:error, :not_found} end)
     stub(Tymeslot.CalendarMock, :update_event, fn _id, _data, _ctx -> {:error, :not_found} end)
 
     stub(Tymeslot.CalendarMock, :create_event, fn _data, _ctx ->
@@ -167,6 +170,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
     meeting = booked(provider: "caldav", provider_event_id: nil)
     CalDAVAccountStub.stub_without_events()
 
+    stub(Tymeslot.CalendarMock, :fetch_event, fn _ref, _meeting -> {:error, :not_found} end)
     stub(Tymeslot.CalendarMock, :update_event, fn _id, _data, _ctx -> {:error, :not_found} end)
 
     stub(Tymeslot.CalendarMock, :create_event, fn _data, _ctx ->
@@ -363,6 +367,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
     fail_writes(:server_error)
     assert {:snooze, _seconds} = run("update", meeting)
 
+    stub(Tymeslot.CalendarMock, :fetch_event, fn _ref, read -> {:ok, [booked_event(read)]} end)
     stub(Tymeslot.CalendarMock, :update_event, fn _id, _data, _ctx -> :ok end)
     assert :ok = run("update", meeting, waited: 1)
     assert notices(meeting) == []
@@ -433,6 +438,8 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
     stub(Tymeslot.CalendarMock, :create_event, fn _data, _ctx -> {:error, reason} end)
     stub(Tymeslot.CalendarMock, :update_event, fn _id, _data, _ctx -> {:error, reason} end)
     stub(Tymeslot.CalendarMock, :delete_event, fn _id, _ctx, _opts -> {:error, reason} end)
+    # A write that has waited reads the event first.
+    stub(Tymeslot.CalendarMock, :fetch_event, fn _ref, _meeting -> {:error, reason} end)
   end
 
   defp run(action, meeting, opts \\ []) do

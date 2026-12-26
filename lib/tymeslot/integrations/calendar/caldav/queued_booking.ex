@@ -21,7 +21,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.MovedEvent
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
+  alias Tymeslot.Integrations.Calendar.Providers.CaldavCommon
   alias Tymeslot.Meetings.CalendarEventMapping
+  alias Tymeslot.Meetings.CalendarWriteTiming
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
@@ -71,6 +73,51 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
         _not_caldav -> {:error, :event_search_refused}
       end
     end
+  end
+
+  @doc """
+  `event_data`, a queued change about to be written to the event of `row` in
+  `path`, with the time it is to carry: the host may have moved the event while
+  the change waited (`Tymeslot.Meetings.CalendarWriteTiming`). `read` is what
+  reading the event answered, where it has been read already. With it comes what
+  is to be called once the change is written.
+
+  Only a change that carries the booking's own time is judged. Any other was made
+  to the event itself, in the calendar grid.
+  """
+  @spec timed(row(), CalDAVBase.client(), String.t(), map(), {:ok, [CalendarEvent.t()]} | nil) ::
+          {:ok, map(), (-> :ok)} | {:error, term()}
+  def timed(%ProviderCalendarEventSchema{} = row, client, path, event_data, read \\ nil) do
+    meeting = claiming(row)
+
+    if meeting != nil and booked_time?(meeting, row) do
+      read = read || read_event(row, client, path)
+
+      with {:ok, event_data, outcome} <-
+             CalendarWriteTiming.settle_read(meeting, event_data, read),
+           do:
+             {:ok, event_data,
+              fn -> CalendarWriteTiming.written(meeting, event_data, outcome) end}
+    else
+      {:ok, event_data, fn -> :ok end}
+    end
+  end
+
+  defp booked_time?(meeting, %{start_at: %DateTime{} = start_at, end_at: %DateTime{} = end_at}),
+    do:
+      DateTime.compare(meeting.start_time, DateTime.truncate(start_at, :second)) == :eq and
+        DateTime.compare(meeting.end_time, DateTime.truncate(end_at, :second)) == :eq
+
+  defp booked_time?(_meeting, _all_day), do: false
+
+  defp read_event(row, client, path) do
+    client
+    |> Map.put(:calendar_paths, [path])
+    |> CaldavCommon.fetch_event(%{
+      uid: row.uid,
+      provider_event_id: row.provider_event_id,
+      calendar_integration_id: row.calendar_integration_id
+    })
   end
 
   @doc """

@@ -25,8 +25,10 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   alias Tymeslot.Infrastructure.Metrics
   alias Tymeslot.Integrations.Calendar.CalDAV.BookingDocument
   alias Tymeslot.Integrations.Calendar.CreatedEvent
+  alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.PermanentRefusal
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Calendar.Runtime.ClientManager
@@ -242,9 +244,25 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   single event, and any other error when it could not be told. An integration
   that is not the user's, or no longer active, is
   `{:error, :no_calendar_integration}`.
+
+  For a meeting, its own event is fetched from the calendar a write to it goes
+  to, and from no other: another one may hold a guest's copy. Only Outlook, whose
+  ids do not name a calendar, looks further, for an event that has moved. In
+  `event_ref`, only the href in `:provider_event_id` of a CalDAV event is used.
   """
-  @spec fetch_event(map(), {integration_id(), user_id()}) ::
+  @spec fetch_event(map(), {integration_id(), user_id()} | MeetingSchema.t()) ::
           {:ok, list()} | {:error, :not_found} | {:error, term()}
+  def fetch_event(event_ref, %MeetingSchema{calendar_integration_id: integration_id} = meeting)
+      when is_integer(integration_id) do
+    case ClientManager.resolve_client(meeting) do
+      %{} = client -> fetch_booked(client, event_ref, meeting)
+      nil -> {:error, :no_calendar_integration}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  def fetch_event(_event_ref, %MeetingSchema{}), do: {:error, :no_calendar_integration}
+
   def fetch_event(event_ref, {integration_id, user_id})
       when is_integer(integration_id) and is_integer(user_id) do
     case IntegrationLookup.fetch_integration_for_user(integration_id, user_id) do
@@ -258,6 +276,43 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
 
       {:error, _reason} ->
         {:error, :no_calendar_integration}
+    end
+  end
+
+  defp fetch_booked(client, event_ref, meeting) do
+    if ProviderConfig.caldav_based?(client.provider_type) do
+      fetch_document(client, event_ref, meeting)
+    else
+      ProviderAdapter.fetch_event(client, %{
+        provider_event_id: meeting.provider_event_id,
+        ical_uid: meeting.provider_event_ical_uid,
+        calendar_id: meeting.calendar_path || Defaults.booking_calendar_id(client.client),
+        calendar_integration_id: meeting.calendar_integration_id
+      })
+    end
+  end
+
+  # By its href where one is known, and under the name its UID gives it where
+  # nothing is there, as `write_update/4` writes it.
+  defp fetch_document(client, event_ref, meeting) do
+    %{calendar_uid: uid, calendar_integration_id: integration_id} = meeting
+    ref = %{uid: uid, calendar_integration_id: integration_id}
+
+    case event_ref[:provider_event_id] || cached_href(integration_id, uid) do
+      nil ->
+        ProviderAdapter.fetch_event(client, ref)
+
+      href ->
+        with {:error, :not_found} <-
+               ProviderAdapter.fetch_event(client, Map.put(ref, :provider_event_id, href)),
+             do: ProviderAdapter.fetch_event(client, ref)
+    end
+  end
+
+  defp cached_href(integration_id, uid) do
+    case ProviderCalendarEventQueries.get_by_uid(integration_id, uid) do
+      {:ok, cached} -> cached.provider_event_id
+      {:error, :not_found} -> nil
     end
   end
 

@@ -43,6 +43,13 @@ defmodule Tymeslot.Jobs do
   defdelegate earlier_job_executing?(worker, args, job), to: ObanJobQueries
 
   @doc """
+  Whether another of `worker`'s jobs whose args contain `args` was inserted
+  before `job`, has run and waits to run again. See
+  `Tymeslot.Jobs.ObanJobQueries.older_job_waiting?/3`.
+  """
+  defdelegate older_job_waiting?(worker, args, job), to: ObanJobQueries
+
+  @doc """
   Whether `worker` has a job inserted after `job` whose args contain `args`,
   and that was not given up on. See `Tymeslot.Jobs.ObanJobQueries.newer_job?/3`.
   """
