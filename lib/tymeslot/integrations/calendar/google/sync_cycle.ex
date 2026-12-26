@@ -27,6 +27,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   None of those reads tells that the event of a booking in another calendar was
   deleted, so a run ends by asking for such events by their id
   (`Tymeslot.Integrations.Calendar.Google.BookingsElsewhere`).
+
+  A secondary calendar Google refuses is skipped, and its host told when that
+  closes the booking page (`Tymeslot.Integrations.Calendar.ReadRefusal`).
   """
 
   require Logger
@@ -46,6 +49,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   alias Tymeslot.Integrations.Calendar.Google.ReadFailure
   alias Tymeslot.Integrations.Calendar.Google.SeriesMaster
   alias Tymeslot.Integrations.Calendar.PushSilence
+  alias Tymeslot.Integrations.Calendar.ReadRefusal
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
@@ -332,13 +336,6 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
     end
   end
 
-  defp sync_secondary_calendars(copies) do
-    case CalendarCopies.secondary_calendar_ids(copies.integration) do
-      [] -> {:ok, copies, [], []}
-      ids -> sync_each_secondary_calendar(copies, ids)
-    end
-  end
-
   # Iterates each selected secondary calendar, accumulating the ids of any that
   # no longer exist on Google's side, for `hand_over/4` to de-select in a
   # single write so that they are not fetched (and answered 404) on every sync,
@@ -347,8 +344,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   # (`CalendarCopies`), so that a row a higher calendar has lost is known to be
   # free when a lower one is read. The accumulator is
   # `{status, copies, missing_ids, listed}`.
-  defp sync_each_secondary_calendar(%{integration: integration} = copies, calendar_ids) do
+  defp sync_secondary_calendars(%{integration: integration} = copies) do
     {start_time, end_time} = window = Sync.window()
+    calendar_ids = CalendarCopies.secondary_calendar_ids(integration)
 
     {status, copies, missing_ids, listed} =
       Enum.reduce_while(calendar_ids, {:ok, copies, [], []}, fn calendar_id,
@@ -371,6 +369,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
             {:halt, {value, copies, missing, listed}}
         end
       end)
+
+    # A run that never gets here learnt nothing of these calendars.
+    ReadRefusal.settle(integration, CalendarCopies.reads(copies, calendar_ids))
 
     if status == :ok, do: {:ok, copies, listed, missing_ids}, else: status
   end
