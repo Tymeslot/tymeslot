@@ -9,6 +9,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliserDateEndTest do
 
   @moduletag :calendar
 
+  import ExUnit.CaptureLog
+
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Test.ICalSeriesFixtures
@@ -29,6 +31,35 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliserDateEndTest do
     #{rule}SUMMARY:Shift
     END:VEVENT
     """)
+  end
+
+  for {name, zone, first, second} <- [
+        {"east of UTC", "Pacific/Auckland", ~U[2026-09-14 21:00:00Z], ~U[2026-09-21 21:00:00Z]},
+        {"west of UTC", "America/New_York", ~U[2026-09-15 13:00:00Z], ~U[2026-09-22 13:00:00Z]},
+        {"known to its calendar alone", "Customized Time Zone", ~U[2026-09-15 07:00:00Z],
+         ~U[2026-09-22 07:00:00Z]}
+      ] do
+    test "takes an hour when the date is the day it starts, #{name}" do
+      hours =
+        for at <- unquote(Macro.escape([first, second])), do: {at, DateTime.add(at, 1, :hour)}
+
+      ics = series(unquote(zone), "20260915T090000", "20260915")
+      assert cached(ics) == hours
+      assert live(ics) == hours
+
+      ics = single(unquote(zone), "20260915T090000", "20260915")
+      assert cached(ics) == Enum.take(hours, 1)
+      assert live(ics) == Enum.take(hours, 1)
+    end
+  end
+
+  test "is reported as kept with a default length when it ends before it starts" do
+    ics = single("Pacific/Auckland", "20260915T090000", "20260915")
+    log = capture_log(fn -> cached(ics) end)
+    assert log =~ "Calendar event kept with a default duration"
+
+    ics = single("Pacific/Auckland", "20260915T090000", "20260916")
+    refute capture_log(fn -> cached(ics) end) =~ "default duration"
   end
 
   defp cached(ics) do

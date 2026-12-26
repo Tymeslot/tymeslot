@@ -66,6 +66,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   """
 
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock
+  alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.Recurrence.SteppingCost
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
 
@@ -133,6 +134,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   @spec expand_each([map()], DateTime.t(), DateTime.t()) ::
           {:ok, [{map(), [map()]}]} | {:error, :response_too_large}
   def expand_each(raw_events, range_start, range_end) do
+    raw_events = Enum.map(raw_events, &settle_date_end/1)
+
     if stepping_cost(raw_events, range_start, range_end) > @max_stepping_cost do
       {:error, :response_too_large}
     else
@@ -140,6 +143,21 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       overrides = index_overrides(raw_events, series)
 
       within_budget(raw_events, &expand_event(&1, range_start, range_end, overrides, series))
+    end
+  end
+
+  # An event that ends on a date before it starts is given the parser's default
+  # length, as one that ends at a time before it is (`ICalParser.settle_end/1`).
+  # Whether it does shows only once the date is midnight on the event's clock.
+  defp settle_date_end(raw) do
+    with %{start_time: %DateTime{} = starts, end_time: %Date{} = date} <- times(raw),
+         %{duration_defaulted: true, end_time: ends} <-
+           ICalParser.settle_end(%{start_time: starts, end_time: timed_end(raw, date)}) do
+      raw
+      |> Map.merge(%{end_time: ends, duration_defaulted: true})
+      |> Map.replace(:dtend, ends)
+    else
+      _ends_later -> raw
     end
   end
 
