@@ -67,13 +67,15 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
 
   defp total, do: 3 * price_cents()
 
-  # `refunded` cents given back with no completion recorded.
+  # Held long enough for the sweep, with `refunded` cents given back and no
+  # completion recorded.
   defp reverse_early(payment, status, refunded) do
     payment
     |> Changeset.change(
       status: status,
       refunded_amount_cents: refunded,
-      refunds_made_cents: refunded
+      refunds_made_cents: refunded,
+      inserted_at: DateTime.add(DateTime.utc_now(:second), -2, :hour)
     )
     |> Repo.update!()
   end
@@ -81,6 +83,15 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
   defp complete(:webhook, series) do
     assert :ok =
              CheckoutSessionCompleted.handle(completed_event("evt_EARLY", series.id, total()))
+  end
+
+  defp complete(:sweep, series) do
+    StripeStub.expect(
+      :retrieve_checkout_session,
+      completed_event("unused", series.id, total())["data"]["object"]
+    )
+
+    assert {:ok, %{reconciled: 1}} = perform_job(ReconcileAwaitingPayments, %{})
   end
 
   # A row whose Stripe ids were never attached (the attach failed, or a
@@ -173,10 +184,11 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
   end
 
   # A refund or a dispute at Stripe can be recorded while the payment is still
-  # pending, so the completion comes to a payment that is no longer pending.
+  # pending, so the completion, delivered or found by the sweep, comes to a
+  # payment that is no longer pending.
   describe "a payment refunded or disputed before its completion" do
     for {status, refunded} <- [partially_refunded: 1_000, disputed: 0],
-        by <- [:webhook] do
+        by <- [:webhook, :sweep] do
       test "confirms the series if #{status}, completed by #{by}", ctx do
         reverse_early(ctx.payment, unquote(status), unquote(refunded))
         complete(unquote(by), ctx.series)
@@ -192,7 +204,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
       end
     end
 
-    for by <- [:webhook] do
+    for by <- [:webhook, :sweep] do
       test "releases every session if refunded in full, completed by #{by}", ctx do
         [first | _rest] = BookingSeries.meetings(ctx.series.id)
         Phoenix.PubSub.subscribe(Tymeslot.PubSub, HeldMeetings.topic(first.id))
@@ -209,6 +221,20 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
         refute_enqueued(worker: SeriesAnnouncementWorker)
         refute_enqueued(worker: CalendarEventWorker)
       end
+    end
+
+    # No session is stubbed, so asking Stripe for one would be an error.
+    test "is not swept once its sessions no longer await payment", ctx do
+      reverse_early(ctx.payment, :refunded, total())
+
+      Repo.update_all(from(m in MeetingSchema, where: m.series_id == ^ctx.series.id),
+        set: [status: :expired]
+      )
+
+      assert {:ok, %{reconciled: 0, skipped: 0, errors: 0}} =
+               perform_job(ReconcileAwaitingPayments, %{})
+
+      assert Repo.reload!(ctx.payment).paid_at == nil
     end
   end
 
