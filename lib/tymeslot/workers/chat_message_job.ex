@@ -78,9 +78,9 @@ defmodule Tymeslot.Workers.ChatMessageJob do
   defp put_start(%{"event_type" => @rescheduled} = args, _seat, %DateTime{} = start_time),
     do: Map.put(args, "moved_to", DateTime.to_iso8601(start_time))
 
-  # Not for a seat of a group meeting: the host moving a planned session
-  # (`Tymeslot.Meetings.SessionMove`) tells no integration, so nothing would
-  # stand in for the seat's announcement.
+  # Not for a seat of a group meeting, whose announcement no move of its
+  # session overtakes (`told_by_no_move?/3`). A seat's move above keeps its time
+  # only to tell one move from the next.
   defp put_start(%{"event_type" => @created} = args, nil, %DateTime{} = start_time),
     do: Map.put(args, "booked_for", DateTime.to_iso8601(start_time))
 
@@ -104,7 +104,9 @@ defmodule Tymeslot.Workers.ChatMessageJob do
       (`Tymeslot.Notifications.Events`), which such an integration would not
       hear of;
     * a reschedule only while the meeting starts when that move put it: a
-      later move has a message of its own;
+      later move has a message of its own. A seat of a group meeting that
+      changed session is told of whatever its new session's time is now, as
+      the host moving that session tells no integration;
     * a series booked only until the series is cancelled.
   """
   @spec still_owed(map(), MeetingSchema.t(), [String.t()]) :: :ok | {:error, :overtaken}
@@ -134,7 +136,12 @@ defmodule Tymeslot.Workers.ChatMessageJob do
   defp stands?(event_type, meeting), do: Relevance.stands?(event_type, meeting)
 
   # Whether no later move has a message of its own for this integration. Jobs
-  # queued without the time are sent whatever the meeting's time is now.
+  # queued without the time are sent whatever the meeting's time is now, and so
+  # is a seat's message: moving a planned session tells no integration
+  # (`Tymeslot.Meetings.SessionMove`), so nothing would stand in for it.
+  defp told_by_no_move?(%{"participant_id" => seat}, _meeting, _events) when seat != nil,
+    do: true
+
   defp told_by_no_move?(%{"moved_to" => moved_to}, meeting, _events),
     do: starts_at?(meeting, moved_to)
 

@@ -230,6 +230,16 @@ defmodule Tymeslot.Workers.ChatMessageJobTest do
       assert perform_each(chat_jobs()) == [:ok, :ok]
     end
 
+    test "a seat moved onto a session the host moved meanwhile", %{host: host} do
+      session = insert(:group_meeting, organizer_user: host, planned: true)
+      seat = insert(:participant, meeting: session)
+      ChannelFanout.dispatch(:meeting_rescheduled, SeatView.at_event(session, seat))
+      update_row(session, start_time: DateTime.add(session.start_time, -1, :hour))
+
+      expect_sends(2)
+      assert perform_each(chat_jobs()) == [:ok, :ok]
+    end
+
     test "a request the host can still answer", %{host: host} do
       request = insert(:meeting, [organizer_user: host] ++ held())
       ChannelFanout.dispatch(:meeting_requested, request)
