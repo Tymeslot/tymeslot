@@ -282,7 +282,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
 
   defp settle_outcome({:ok, {:refund_scheduled, paid, released, cause}}, checkout, meta) do
     Logger.warning(
-      "checkout.session.completed: seat not booked, refund scheduled",
+      "checkout.session.completed: seat not booked, #{PaymentCompletion.refund_outcome(paid)}",
       [cause: cause] ++ meta
     )
 
