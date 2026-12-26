@@ -280,7 +280,7 @@ msgstr "Reembolso não efetuado"
 #: lib/tymeslot/emails/templates/refund_failed.ex
 #, elixir-autogen, elixir-format
 msgid "Refund of %{amount} to %{attendee} not made"
-msgstr "O reembolso de %{amount} a %{attendee} não foi efetuado"
+msgstr "O reembolso de %{amount} para %{attendee} não foi efetuado"
 
 #: lib/tymeslot/emails/templates/refund_failed.ex
 #, elixir-autogen, elixir-format
@@ -290,12 +290,12 @@ msgstr "O Stripe recusou ou não conseguiu concluir um reembolso."
 #: lib/tymeslot/emails/templates/refund_failed.ex
 #, elixir-autogen, elixir-format
 msgid "Stripe declined or could not complete the refund of %{amount} to %{attendee} for their booking."
-msgstr "O Stripe recusou ou não conseguiu concluir o reembolso de %{amount} a %{attendee} referente à respetiva marcação."
+msgstr "O Stripe recusou ou não conseguiu concluir o reembolso de %{amount} para %{attendee} referente à respetiva marcação."
 
 #: lib/tymeslot/emails/templates/refund_failed.ex
 #, elixir-autogen, elixir-format
 msgid "You cancelled sessions of a series, but Stripe declined or could not complete the refund of %{amount} to %{attendee}. The sessions stay cancelled."
-msgstr "Cancelou sessões de uma série, mas o Stripe recusou ou não conseguiu concluir o reembolso de %{amount} a %{attendee}. As sessões continuam canceladas."
+msgstr "Cancelou sessões de uma série, mas o Stripe recusou ou não conseguiu concluir o reembolso de %{amount} para %{attendee}. As sessões continuam canceladas."
 
 #: lib/tymeslot/emails/templates/refund_failed.ex
 #, elixir-autogen, elixir-format
@@ -312,12 +312,12 @@ msgstr[1] "%{count} participantes que pagaram estão a contestar os pagamentos, 
 #: lib/tymeslot/emails/templates/refund_failed.ex
 #, elixir-autogen, elixir-format
 msgid "You cancelled the remaining dates of a package, but Stripe declined or could not complete the refund of %{amount} to %{attendee}. The dates stay cancelled."
-msgstr "Cancelou as datas restantes de um pacote, mas o Stripe recusou ou não conseguiu concluir o reembolso de %{amount} a %{attendee}. As datas continuam canceladas."
+msgstr "Cancelou as datas restantes de um pacote, mas o Stripe recusou ou não conseguiu concluir o reembolso de %{amount} para %{attendee}. As datas continuam canceladas."
 
 #: lib/tymeslot/emails/templates/refund_failed.ex
 #, elixir-autogen, elixir-format
 msgid "Stripe declined or could not complete the refund of %{amount} to %{attendee} for their package."
-msgstr "O Stripe recusou ou não conseguiu concluir o reembolso de %{amount} a %{attendee} referente ao respetivo pacote."
+msgstr "O Stripe recusou ou não conseguiu concluir o reembolso de %{amount} para %{attendee} referente ao respetivo pacote."
 
 #: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
 #, elixir-autogen, elixir-format
