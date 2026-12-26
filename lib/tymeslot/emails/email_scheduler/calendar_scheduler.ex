@@ -145,10 +145,10 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   calendar (`discrepancy` is `:deleted` or `:modified`). Unique per meeting
   and discrepancy, so sync runs that see the same change again do not tell the
   host twice: for five minutes when the event was changed, as it may well be
-  changed again, and for a week when it is gone. Its loss can be reported by
-  several feeds, and each report be looked into for days before it is given up.
-  That an event stays gone for longer is no news either, which the meeting
-  remembers (`Tymeslot.Meetings.ExternalCalendar.notify_event_missing/1`).
+  changed again, and until it is sent when the event is gone. The meeting
+  itself remembers what loss its host was told of
+  (`Tymeslot.Meetings.ExternalCalendar.notify_event_missing/1`), so a notice
+  asked for after one was sent is always news.
   """
   @spec schedule_external_booking_change(term(), :deleted | :modified) :: :ok | {:error, term()}
   def schedule_external_booking_change(meeting_id, discrepancy)
@@ -161,20 +161,18 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
     |> EmailWorker.new(
       queue: :emails,
       priority: 1,
-      unique: [
-        period: external_change_unique_period(discrepancy),
-        fields: [:args, :queue],
-        keys: [:action, :meeting_id, :discrepancy]
-      ]
+      unique:
+        [fields: [:args, :queue], keys: [:action, :meeting_id, :discrepancy]] ++
+          external_change_unique_window(discrepancy)
     )
     |> Helpers.insert(meeting_id: meeting_id, discrepancy: discrepancy)
     |> Helpers.ok()
   end
 
-  # A week is as long as finished jobs are kept (the pruner's `max_age` in
-  # `config/runtime.exs`), so a longer period would not hold.
-  defp external_change_unique_period(:deleted), do: {7, :days}
-  defp external_change_unique_period(:modified), do: 300
+  # A notice still to be sent describes the booking as it stands by then, so it
+  # covers whatever happened to the booking while it waited.
+  defp external_change_unique_window(:deleted), do: [period: :infinity, states: :incomplete]
+  defp external_change_unique_window(:modified), do: [period: 300]
 
   @doc """
   Schedules the owner's notice that a booking's calendar event could not be

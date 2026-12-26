@@ -7,6 +7,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
   """
 
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :meetings
@@ -68,11 +69,28 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
   end
 
   # A sync reports a missing event on every run for as long as the booking
-  # stands, and the jobs that would show the host was told are pruned.
+  # stands.
   describe "telling the host that an event is missing" do
     test "happens once, however often and long it is reported", %{meeting: meeting} do
       assert told_of_missing?(meeting)
       refute told_of_missing?(meeting)
+
+      # Sent jobs are pruned while the booking still stands.
+      Repo.delete_all(Oban.Job)
+      refute told_of_missing?(meeting)
+    end
+
+    test "waits for a notice still to be sent, which tells of the booking as it then is", ctx do
+      args = %{
+        "action" => "send_external_booking_change",
+        "meeting_id" => ctx.meeting.id,
+        "discrepancy" => "deleted"
+      }
+
+      args |> EmailWorker.new(queue: :emails) |> Oban.insert!()
+
+      assert :ok = ExternalCalendar.notify_event_missing(ctx.meeting)
+      assert [%Oban.Job{args: ^args}] = all_enqueued(worker: EmailWorker)
     end
 
     test "happens again for a booking moved since", %{meeting: meeting} do
@@ -120,9 +138,16 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
     end
   end
 
+  # The notice counts as sent afterwards, and its job is kept as a finished one
+  # is, so that a later notice is weighed against it.
   defp told_of_missing?(meeting) do
     assert :ok = ExternalCalendar.notify_event_missing(meeting)
-    {count, _jobs} = Repo.delete_all(Oban.Job)
+
+    {count, _jobs} =
+      Oban.Job
+      |> where([job], job.state == "available")
+      |> Repo.update_all(set: [state: "completed", completed_at: DateTime.utc_now()])
+
     count == 1
   end
 
