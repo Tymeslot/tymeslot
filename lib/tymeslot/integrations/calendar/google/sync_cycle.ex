@@ -40,6 +40,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Defaults
+  alias Tymeslot.Integrations.Calendar.Google.AnnouncedChanges
   alias Tymeslot.Integrations.Calendar.Google.BookingsElsewhere
   alias Tymeslot.Integrations.Calendar.Google.CacheSweep
   alias Tymeslot.Integrations.Calendar.Google.CalendarCopies
@@ -89,7 +90,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
           event_count: event_count
         )
 
-        PushSilence.observe(integration, Enum.map(events, & &1["updated"]))
+        PushSilence.observe(integration, AnnouncedChanges.modified_at(events))
 
         relist =
           cond do
