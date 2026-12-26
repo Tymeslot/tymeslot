@@ -30,7 +30,9 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
   A line carries the job's id, worker, queue and attempt, and the crontab
   expression of a scheduled one. The rest of the job's meta stays out of it: the
   correlation id and the user are Logger metadata already, and Oban's
-  `cron_name` is a hash that appears nowhere in the crontab.
+  `cron_name` is a hash that appears nowhere in the crontab. Reasons and errors
+  are masked by `LogFormat`, since a mail server's refusal often quotes the
+  recipient's address.
 
   Plugin events are owned here for the same reason: the default logger would log
   them all at one level. Cron, Pruner and Lifeline each report a routine run
@@ -102,7 +104,7 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
   defp log_handler_failure(category, exception) do
     Logger.error("ObanLogger handler failed",
       event_category: category,
-      error: Exception.message(exception)
+      error: LogFormat.text(Exception.message(exception))
     )
 
     :ok
@@ -144,8 +146,7 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
       duration: convert(measurements[:duration]),
       queue_time: convert(measurements[:queue_time]),
       state: metadata[:state],
-      error:
-        Exception.format_banner(metadata[:kind], metadata[:reason], metadata[:stacktrace] || [])
+      error: LogFormat.banner(metadata[:kind], metadata[:reason], metadata[:stacktrace] || [])
     })
   end
 
@@ -163,7 +164,7 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
         plugin,
         Map.merge(output || %{}, %{
           duration: convert(measurements[:duration]),
-          error: error && Exception.format_banner(:error, error)
+          error: error && LogFormat.banner(:error, error)
         })
       )
     end
@@ -175,7 +176,7 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
     log_plugin_event(:error, "plugin:exception", plugin, %{
       duration: convert(measurements[:duration]),
       error:
-        Exception.format_banner(
+        LogFormat.banner(
           metadata[:kind] || :error,
           metadata[:reason] || metadata[:error],
           metadata[:stacktrace] || []

@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Base
+  alias Tymeslot.Integrations.Shared.StoredReason
 
   @doc """
   Turns an `t:Base.error_reason/0` into a sentence safe to show the account owner.
@@ -23,12 +24,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
   which is where diagnostics belong.
 
   Every answer is one of a fixed set of msgids, never text built from the
-  reason: the sentence is stored on the integration (`sync_error`) in
-  English and translated where it is shown, by looking it up as a msgid, so
-  an interpolated or passed-through string could never be translated, and a
-  string reason is internal English rather than anything written for the
-  owner. String reasons and unrecognised terms therefore collapse to a
-  generic sentence rather than being shown or inspected.
+  reason: the sentence is stored on the integration (`sync_error`) in English
+  and translated where it is shown, by looking it up as a msgid, so an
+  interpolated or passed-through string could never be translated, and a string
+  reason is internal English rather than anything written for the owner. A
+  calendar the sentence names is stored beside the msgid
+  (`StoredReason.with_bindings/2`). String reasons and unrecognised terms
+  therefore collapse to a generic sentence rather than being shown or inspected.
 
   The answer is the untranslated msgid (`dgettext_noop/2`), whatever the
   locale of the process asking: translating here would store the locale of
@@ -47,8 +49,38 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
     do:
       dgettext_noop(
         "integrations_calendar",
-        "A calendar shared with you as busy times only could not be read. Its last known busy times still block your booking page."
+        "A calendar shared with you as busy times only could not be read. Your booking page offers no times until it can be read again, or you set it to “Off”."
       )
+
+  # One calendar of several, by the name the owner knows it by.
+  def describe_error({:calendar_refused, calendar}) do
+    "integrations_calendar"
+    |> dgettext_noop(
+      "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or set it to “Off” in Tymeslot."
+    )
+    |> StoredReason.with_bindings(calendar: calendar)
+  end
+
+  # The same, for a calendar that blocks times: the booking page offers none
+  # while it cannot be read (`Calendar.ReadRefusal`).
+  def describe_error({:blocking_calendar_refused, calendar}) do
+    "integrations_calendar"
+    |> dgettext_noop(
+      "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or “Off”."
+    )
+    |> StoredReason.with_bindings(calendar: calendar)
+  end
+
+  # The same, for a calendar the meeting types named here book into: it cannot
+  # be deselected while they name it (`Calendar.Blocking`), and the connection
+  # stays flagged until a sync has run.
+  def describe_error({:meeting_type_calendar_refused, calendar, meeting_types}) do
+    "integrations_calendar"
+    |> dgettext_noop(
+      "The calendar server refused access to the calendar “%{calendar}”, used for bookings by “%{meeting_types}”. Ask its owner to share it with you again, or choose another calendar for those bookings, then refresh your calendars."
+    )
+    |> StoredReason.with_bindings(calendar: calendar, meeting_types: listed(meeting_types))
+  end
 
   def describe_error({:unexpected_status, _status}),
     do: dgettext_noop("integrations_calendar", "The calendar server refused the request.")
@@ -94,6 +126,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
         "integrations_calendar",
         "The calendar server is rate-limiting Tymeslot. Tymeslot will retry automatically."
       )
+
+  def describe_error({:rate_limited, seconds}) when is_integer(seconds),
+    do: describe_error(:rate_limited)
 
   def describe_error(:network_error),
     do:
@@ -143,12 +178,35 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
 
   def describe_error(_other), do: unknown_error_description()
 
+  defp listed(names) do
+    case Enum.split(names, 3) do
+      {names, []} -> Enum.join(names, ", ")
+      {names, _more} -> Enum.join(names ++ ["…"], ", ")
+    end
+  end
+
   defp unknown_error_description do
     dgettext_noop(
       "integrations_calendar",
       "Tymeslot could not complete the request against the calendar server."
     )
   end
+
+  @doc """
+  Whether `sync_error` is the notice a sync leaves when the server refused
+  one calendar and let the others be read. Such a sync completed, so the
+  connection counts as healthy and the notice is shown on its own
+  (`Tymeslot.Workers.SyncHealth`).
+  """
+  @spec refused_calendar_notice?(String.t() | nil) :: boolean()
+  def refused_calendar_notice?(sync_error) when is_binary(sync_error) do
+    StoredReason.msgid(sync_error) in Enum.map(
+      [:calendar_refused, :blocking_calendar_refused],
+      &StoredReason.msgid(describe_error({&1, ""}))
+    )
+  end
+
+  def refused_calendar_notice?(_sync_error), do: false
 
   @doc """
   Tells whether a failure would fail identically on an identical retry.

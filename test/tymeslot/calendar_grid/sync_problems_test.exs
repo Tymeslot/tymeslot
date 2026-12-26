@@ -54,6 +54,25 @@ defmodule Tymeslot.CalendarGrid.SyncProblemsTest do
              SyncProblems.list([%{@work | needs_reauth: true}], [], MapSet.new([1]))
   end
 
+  test "an account that only refuses bookings goes on syncing, so it is named only if that fails" do
+    refusing =
+      Map.merge(@work, %{
+        needs_reauth: true,
+        reauth_cause: :write_unauthorized,
+        writes_refused_at: ~U[2026-12-23 02:00:00Z]
+      })
+
+    assert SyncProblems.list([refusing], [], MapSet.new()) == []
+    assert [%{kind: :unreachable}] = SyncProblems.list([refusing], [], MapSet.new([1]))
+
+    assert [%{kind: :reauth}] =
+             SyncProblems.list(
+               [%{refusing | reauth_cause: :rejected_credentials}],
+               [],
+               MapSet.new()
+             )
+  end
+
   test "nothing to say when every account is fine" do
     assert SyncProblems.list(
              [@work, @home],

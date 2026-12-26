@@ -322,7 +322,10 @@ defmodule Tymeslot.Bookings.Reschedule do
   defp announce_in_transaction(%{status: :confirmed} = updated, %{status: :awaiting_approval}),
     do: Activation.activate_in_transaction(updated, with_video_room: true)
 
-  defp announce_in_transaction(_updated, _meeting), do: {:ok, []}
+  # Any other move is announced by its notice (see `announce/4`), which a
+  # booking whose own announcement is still to come needs none beside.
+  defp announce_in_transaction(updated, original),
+    do: {:ok, Events.take_over_announcement(updated, original.start_time)}
 
   # A booking back in the gate has not been rescheduled from the invitee's
   # point of view — it has been re-requested. Sending the reschedule email
@@ -391,7 +394,9 @@ defmodule Tymeslot.Bookings.Reschedule do
   # leave room creation to the approval that confirms the booking. When a room
   # is on its way, its job sends these notifications once the join link
   # exists.
-  defp announce(updated, original, _pending, acted_by) do
+  defp announce(updated, original, pending, acted_by) do
+    Events.dispatch_deferred(pending)
+
     case RescheduleLocation.create_room(updated, original, acted_by: acted_by) do
       :scheduled -> :ok
       :not_scheduled -> send_reschedule_notifications(updated, original, acted_by)
@@ -560,7 +565,7 @@ defmodule Tymeslot.Bookings.Reschedule do
   end
 
   defp schedule_calendar_job(updated) do
-    CalendarJobs.schedule_job(updated, "update")
+    CalendarJobs.schedule_move(updated)
   end
 
   # Enqueues the video-sync job that updates the provider-side meeting (e.g.

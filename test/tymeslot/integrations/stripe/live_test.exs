@@ -198,6 +198,10 @@ defmodule Tymeslot.Integrations.Stripe.LiveTest do
       Subscriptions.cancel(id(sub), %{})
     end)
 
+    step(flow, "CheckoutSessions.list", [needs: cust], fn ->
+      CheckoutSessions.list(%{customer: id(customer), limit: 3})
+    end)
+
     invoices =
       step(flow, "Invoices.list", [needs: cust], fn ->
         Invoices.list(%{customer: id(customer), limit: 3})

@@ -8,6 +8,12 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   # The reminder's copy, and the first email's, say "a week".
   @reauth_reminder_days 7
 
+  # Two syncs, a quarter of an hour apart, and a margin for them to run.
+  @unreadable_calendar_wait_seconds 35 * 60
+
+  # Long enough for a reconnected integration's jobs to follow one another.
+  @out_of_reach_wait_seconds 10 * 60
+
   @type entity_with_id :: %{required(:id) => pos_integer(), optional(atom()) => term()}
 
   @doc """
@@ -162,6 +168,40 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   end
 
   @doc """
+  Schedules the email telling an owner that their calendar server will not let
+  Tymeslot read `calendar_id`, so their booking page offers no times.
+
+  It waits for two more of the syncs that run every quarter of an hour, and
+  the handler drops it when one of them ended the refusal. The caller asks for
+  it at every sync until its owner has been told (`Calendar.ReadRefusal`); the
+  day's uniqueness makes one email of that, and bounds a server that refuses
+  and allows the same calendar by turns. A dropped job does not count, so the
+  next refusal, or an integration switched on again, is told of at once.
+  """
+  @spec schedule_calendar_unreadable_notification(pos_integer(), pos_integer(), String.t()) ::
+          :ok | {:error, term()}
+  def schedule_calendar_unreadable_notification(user_id, integration_id, calendar_id) do
+    %{
+      "action" => "send_calendar_unreadable_notification",
+      "user_id" => user_id,
+      "integration_id" => integration_id,
+      "calendar_id" => calendar_id
+    }
+    |> EmailWorker.new(
+      queue: :emails,
+      priority: 2,
+      schedule_in: @unreadable_calendar_wait_seconds,
+      unique: [
+        period: 24 * 60 * 60,
+        fields: [:args, :queue],
+        keys: [:action, :integration_id, :calendar_id]
+      ]
+    )
+    |> Helpers.insert([user_id: user_id, integration_id: integration_id], quiet_duplicates: true)
+    |> Helpers.ok()
+  end
+
+  @doc """
   Schedules the email telling an owner that their video provider refuses to
   create rooms for an integration, with the refusal's `code`.
 
@@ -180,6 +220,34 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
     }
     |> EmailWorker.new(queue: :emails, priority: 2)
     |> Helpers.insert(user_id: user_id, integration_id: integration_id, code: code)
+    |> Helpers.ok()
+  end
+
+  @doc """
+  Schedules the email asking a host to look at the video meetings of
+  `provider` that were not found (`Tymeslot.Meetings.VideoRoomReplacement`).
+
+  The email lists them as it is sent, #{div(@out_of_reach_wait_seconds, 60)} minutes
+  after the last of them came up: an integration given another account has all
+  its bookings' rooms looked for in one run, and the host gets one email about
+  the lot.
+  """
+  @spec schedule_video_room_out_of_reach(pos_integer(), String.t()) :: :ok | {:error, term()}
+  def schedule_video_room_out_of_reach(user_id, provider) do
+    %{"action" => "send_video_room_out_of_reach", "user_id" => user_id, "provider" => provider}
+    |> EmailWorker.new(
+      queue: :emails,
+      priority: 1,
+      schedule_in: @out_of_reach_wait_seconds,
+      replace: [scheduled: [:scheduled_at]],
+      unique: [
+        period: :infinity,
+        fields: [:args, :queue],
+        keys: [:action, :user_id, :provider],
+        states: [:available, :scheduled, :retryable]
+      ]
+    )
+    |> Helpers.insert(user_id: user_id, provider: provider)
     |> Helpers.ok()
   end
 

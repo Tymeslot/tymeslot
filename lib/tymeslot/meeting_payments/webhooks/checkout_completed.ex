@@ -363,10 +363,12 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
 
   # The meeting is gone: its host's account was deleted (the meetings go
   # with it and the payment row keeps no meeting), so there is no booking to
-  # confirm. A payment still awaiting its money is recorded paid and refunded
-  # in full like a refused one; one already recorded is a replay of this.
-  defp refund_orphaned(%{status: status} = payment, event_id, checkout)
-       when status in [:pending, :failed] do
+  # confirm. A payment not recorded yet, refunded at the provider before that
+  # or not, is recorded and what it has left refunded like a refused one; one
+  # already recorded is a replay of this.
+  defp refund_orphaned(%{status: status, paid_at: paid_at} = payment, event_id, checkout)
+       when status in [:pending, :failed] or
+              (is_nil(paid_at) and status in [:partially_refunded, :refunded]) do
     with {:ok, paid} <- PaymentCompletion.mark_paid(payment, event_id, checkout),
          {:ok, _refund} <- Refunds.request_remaining_refund(paid, :late_payment) do
       {:ok, {:refused, :meeting_missing, paid, nil}}

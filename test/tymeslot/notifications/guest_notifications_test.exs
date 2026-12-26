@@ -134,7 +134,7 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
       end)
     end
 
-    for reason <- [:rate_limited, :no_free_slot, :circuit_open],
+    for reason <- [:rate_limited, :no_free_slot, :circuit_open, :oauth_client_rejected],
         {notice, guest_fun, organizer_fun, attendee_fun} <- [
           {"reschedule", :send_guest_reschedule, :send_reschedule_email_to_organizer,
            :send_reschedule_email_to_attendee},
@@ -190,7 +190,7 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
           end_time: DateTime.add(meeting.end_time, -1, :day)
         })
 
-      assert {:error, "1 guest email(s) failed"} = run_job("send_reschedule_emails")
+      assert {:snooze, _seconds} = run_job("send_reschedule_emails")
       assert_received {:guest_send, "yes@example.com"}
       assert_received {:guest_send, "no@example.com"}
 
@@ -214,7 +214,7 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
 
       :ok = EmailScheduler.schedule_cancellation_emails(meeting.id)
 
-      assert {:error, "1 guest email(s) failed"} = run_job("send_cancellation_emails")
+      assert {:snooze, _seconds} = run_job("send_cancellation_emails")
       assert_received {:guest_send, "yes@example.com"}
       assert_received {:guest_send, "no@example.com"}
 
@@ -230,13 +230,39 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
 
       :ok = EmailScheduler.schedule_released_guest_cancellations(meeting.id)
 
-      assert {:error, "1 guest email(s) failed"} = run_job("send_released_guest_cancellations")
+      assert {:snooze, _seconds} = run_job("send_released_guest_cancellations")
       assert_received {:guest_send, "yes@example.com"}
       assert_received {:guest_send, "no@example.com"}
 
       assert :ok = run_job("send_released_guest_cancellations")
       assert_received {:guest_send, "no@example.com"}
       refute_received {:guest_send, _email}
+    end
+  end
+
+  describe "a guest whose address is refused" do
+    for {notice, guest_fun, organizer_fun, attendee_fun} <- [
+          {"reschedule", :send_guest_reschedule, :send_reschedule_email_to_organizer,
+           :send_reschedule_email_to_attendee},
+          {"cancellation", :send_guest_cancellation, :send_cancellation_email_to_organizer,
+           :send_cancellation_email_to_attendee}
+        ] do
+      test "does not keep the #{notice} job going once everybody else was told" do
+        status = if unquote(notice) == "cancellation", do: :cancelled, else: :confirmed
+        %{meeting: meeting} = meeting_with_guests(moved(%{status: status}))
+
+        expect(EmailServiceMock, unquote(organizer_fun), fn _email, _details -> {:ok, :sent} end)
+        expect(EmailServiceMock, unquote(attendee_fun), fn _email, _details -> {:ok, :sent} end)
+
+        expect(EmailServiceMock, unquote(guest_fun), 2, fn
+          "no@example.com", _details -> {:error, {:recipient_rejected, "550 no such user"}}
+          "yes@example.com", _details -> {:ok, :sent}
+        end)
+
+        schedule(unquote(notice), meeting)
+
+        assert :ok = run_queued("send_#{unquote(notice)}_emails")
+      end
     end
   end
 
@@ -272,8 +298,7 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
 
         schedule(unquote(notice), meeting)
 
-        assert {:error, reason} = run_queued(unquote(action))
-        refute match?({:recipient_rejected, _rejection}, reason)
+        assert {:snooze, _seconds} = run_queued(unquote(action))
 
         # The retry reaches the guest it missed; only the rejected attendee is
         # left, which no retry can help.
@@ -351,6 +376,33 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
 
       assert {:ok, _confirmed} = Approval.approve(meeting)
       run_reschedule_emails()
+    end
+
+    test "a booking sent back before its confirmation went out is announced once, by the notice" do
+      meeting = insert(:meeting, held(%{first_announced_at: DateTime.utc_now(:second)}))
+      {:ok, _guests} = Guests.create_for_meeting(meeting.id, ["new@example.com"])
+      confirmation = %{"meeting_id" => meeting.id}
+
+      assert {:discard, "Meeting not confirmed" = reason} =
+               EmailHandlers.execute_email_action("send_confirmation_emails", confirmation)
+
+      assert EmailHandlers.expected_discard?(reason)
+
+      for fun <- [:send_reschedule_email_to_organizer, :send_reschedule_email_to_attendee] do
+        expect(EmailServiceMock, fun, fn _email, _details -> {:ok, :sent} end)
+      end
+
+      expect(EmailServiceMock, :send_guest_reschedule, fn "new@example.com", details ->
+        assert details.guest_accept_url
+        {:ok, :sent}
+      end)
+
+      assert {:ok, _confirmed} = Approval.approve(meeting)
+      run_reschedule_emails()
+
+      # Told, so reminded like the others, and not sent a confirmation on top.
+      assert [_guest] = GuestQueries.list_for_reminder(meeting.id, 1, "hours")
+      assert :ok = EmailHandlers.execute_email_action("send_confirmation_emails", confirmation)
     end
 
     test "approving a first request leaves its guests to the confirmation invitation" do

@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.CalDAVAccountStub
 
   @client %{
     base_url: "https://caldav.example.com",
@@ -201,30 +202,36 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
     end
 
     # Counts requests and answers the HEAD probe, the `If-Match: *` update and
-    # the GET as absence; anything after that is handed to `on_recreate`.
+    # the GET as absence; anything after that is handed to `on_recreate`. The
+    # search for the event, not counted, finds it in no calendar.
     defp stub_missing_event(counter, on_recreate) do
-      ReqTest.stub(:tymeslot_http, fn conn ->
-        :counters.add(counter, 1, 1)
+      ReqTest.stub(:tymeslot_http, fn
+        %{method: method} = conn when method in ["PROPFIND", "REPORT"] ->
+          CalDAVAccountStub.serve(conn, %{calendars: ["/cal/"]})
 
-        case :counters.get(counter, 1) do
-          1 ->
-            assert conn.method == "HEAD"
-            Conn.send_resp(conn, 404, "")
-
-          2 ->
-            assert conn.method == "PUT"
-            assert Conn.get_req_header(conn, "if-match") == ["*"]
-            Conn.send_resp(conn, 412, "Precondition Failed")
-
-          3 ->
-            assert conn.method == "GET"
-            Conn.send_resp(conn, 404, "")
-
-          _further ->
-            on_recreate.(conn)
-        end
+        conn ->
+          :counters.add(counter, 1, 1)
+          answer_absent(conn, :counters.get(counter, 1), on_recreate)
       end)
     end
+
+    defp answer_absent(conn, 1, _on_recreate) do
+      assert conn.method == "HEAD"
+      Conn.send_resp(conn, 404, "")
+    end
+
+    defp answer_absent(conn, 2, _on_recreate) do
+      assert conn.method == "PUT"
+      assert Conn.get_req_header(conn, "if-match") == ["*"]
+      Conn.send_resp(conn, 412, "Precondition Failed")
+    end
+
+    defp answer_absent(conn, 3, _on_recreate) do
+      assert conn.method == "GET"
+      Conn.send_resp(conn, 404, "")
+    end
+
+    defp answer_absent(conn, _further, on_recreate), do: on_recreate.(conn)
 
     test "creates the event from the local copy when a live meeting claims the row",
          %{integration: integration} do

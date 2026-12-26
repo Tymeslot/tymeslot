@@ -122,6 +122,16 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
         assert_kept_and_host_told(ctx.meeting, "old", "own-default")
       end
 
+      test "follows the event by the UID the booking kept when no row has it", ctx do
+        Repo.delete_all(ProviderCalendarEventSchema)
+        ctx.meeting |> Changeset.change(provider_event_ical_uid: @uid) |> Repo.update!()
+        serve(%{"own-projects" => [booked("new")]})
+        report_gone(ctx)
+        assert :ok = check()
+
+        assert_kept(ctx.meeting, "new", "own-projects")
+      end
+
       test "tells nobody when its UID is not known but its id still answers", ctx do
         Repo.delete_all(ProviderCalendarEventSchema)
         serve(%{})
@@ -257,6 +267,28 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
       assert {:snooze, _seconds} = check()
       assert_kept(ctx.meeting, "old", "own-default")
     end
+  end
+
+  # Graph was never asked, so nothing is known of the event.
+  test "a token Microsoft would not renew is no answer: the lookup is made again", ctx do
+    with_scoped_config(:tymeslot,
+      outlook_oauth: [client_id: "client", client_secret: "secret", state_secret: "state"]
+    )
+
+    serve(%{})
+    notify(ctx.integration, "old")
+
+    ctx.integration
+    |> Changeset.change(token_expires_at: DateTime.add(DateTime.utc_now(:second), -60))
+    |> Repo.update!()
+
+    stub(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
+      {:ok, %Req.Response{status: 400, body: ~s({"error":"invalid_request"})}}
+    end)
+
+    capture_log(fn -> assert {:snooze, 120} = check() end)
+    assert_kept(ctx.meeting, "old", "own-default")
+    assert cached(ctx.integration) == {"own-default", "old"}
   end
 
   test "a lookup that crashes is made again, and nothing decided", ctx do
@@ -434,6 +466,20 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
     assert :ok = check()
     refute_enqueued(worker: EmailWorker)
     assert cached(ctx.integration) == nil
+  end
+
+  # Its age is what ends a check Graph never answers.
+  for uid <- [@uid, nil] do
+    test "a check waiting for days takes in a new report, #{if uid, do: "UID known", else: "no UID"}",
+         ctx do
+      missing = %{event_id: "old", uid: unquote(uid), cause: :default}
+      assert {:ok, job} = CheckOutlookBookingWorker.enqueue(ctx.integration.id, missing)
+      job |> Changeset.change(inserted_at: hours_ago(50)) |> Repo.update!()
+
+      assert {:ok, _job} = CheckOutlookBookingWorker.enqueue(ctx.integration.id, missing)
+      assert [%{id: id}] = pending()
+      assert id == job.id
+    end
   end
 
   # --- The account -----------------------------------------------------------

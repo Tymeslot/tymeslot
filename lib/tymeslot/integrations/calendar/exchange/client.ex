@@ -6,8 +6,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
   client; everything above it works with parsed documents and typed errors
   rather than `Req.Response` structs, mirroring the boundary
   `Tymeslot.Integrations.Calendar.CalDAV.Http` draws. The error vocabulary is
-  that module's too, so a status can only mean one thing across the two
-  families and the sync layer needs no per-provider dialect.
+  that module's too, so the sync layer needs no per-provider dialect, with one
+  exception: a 404. Every EWS request goes to the one endpoint, and an item,
+  folder or mailbox that is not there is named by a response code inside a 200.
+  So a 404 comes from a proxy or an address EWS has left, says nothing about
+  what was asked for, and is `:endpoint_not_found`, never `:not_found`.
 
   EWS answers a SOAP fault with HTTP 500 as a matter of course (a malformed
   request body produces exactly that), so a 500 is parsed for a fault before
@@ -36,11 +39,15 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
   rather than this module's, and the split falls where the error vocabulary
   above already puts it: `:timeout`, `:network_error`, `:rate_limited` and
   `:server_error` say the server is unwell and trip the breaker, while
-  `:unauthorized`, `:forbidden`, `:not_found`, `:tls_error`, a
-  `{:soap_fault, _}` and an `{:unexpected_status, _}` describe one
-  integration's credentials, endpoint or request and leave breaker state
-  untouched. Tripping a shared breaker on those would let one organiser's
-  wrong password stop the syncs of everyone else on the same server.
+  `:unauthorized`, `:forbidden`, `:endpoint_not_found`, `:tls_error`, a
+  `{:soap_fault, _}` and an `{:unexpected_status, _}` describe one integration's
+  credentials, endpoint or request and leave breaker state untouched. So does a
+  fault asking the caller to wait: a `{:rate_limited, seconds}` is one mailbox
+  over its own throttling budget, whether or not the fault named the wait, and
+  `:server_unresponsive` is one mailbox's store or directory. The bare
+  `:rate_limited` is an HTTP 429, which says nothing of whose budget ran out.
+  Tripping a shared breaker on one integration's failures would let one
+  organiser's wrong password stop the syncs of everyone else on the same server.
   """
 
   alias Tymeslot.Infrastructure.Config
@@ -67,9 +74,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
   @type error_reason ::
           :unauthorized
           | :forbidden
-          | :not_found
+          | :endpoint_not_found
           | :timeout
           | :rate_limited
+          | Soap.wait()
           | :server_error
           | :network_error
           | :tls_error
@@ -80,13 +88,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
           | {:soap_fault, String.t()}
           | {:unexpected_status, pos_integer()}
 
-  # Statuses whose meaning is fixed, shared verbatim with the CalDAV
-  # classifier. Everything else is a 5xx (a server error, or a fault when it
-  # is a 500) or falls through to `{:unexpected_status, status}`.
+  # Statuses whose meaning is fixed, shared with the CalDAV classifier but for
+  # the 404 (see the moduledoc). Everything else is a 5xx (a server error, or a
+  # fault when it is a 500) or falls through to `{:unexpected_status, status}`.
   @status_reasons %{
     401 => :unauthorized,
     403 => :forbidden,
-    404 => :not_found,
+    404 => :endpoint_not_found,
     408 => :timeout,
     429 => :rate_limited
   }
@@ -104,12 +112,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
   @default_answer_timeout 120_000
 
   # Every EWS response is parsed whole, so it gets a budget well under the
-  # HTTP client's general default. The largest responses are batched
-  # `GetItem`s (100 items, `BaseShape=Default`, bodies included): 8 MB
-  # averages about 80 KB an item, several times a long HTML invitation with
-  # its attendee list. That average is not a per-item limit: a batch over
-  # budget is halved and retried by `ItemDiscovery.fetch_items/2`, so only a
-  # single item larger than 8 MB on its own is refused. The other operations
+  # HTTP client's general default. The one answer with no natural size is a
+  # single item's notes (`Requests.get_item_body/1`), the whole HTML body. A
+  # batched `GetItem` (100 items, `Requests.get_item/1`) names a dozen short
+  # properties and leaves the bodies out: 8 MB averages about 80 KB an item.
+  # That average is not a per-item limit: a batch over budget is halved and
+  # retried by `ItemDiscovery.fetch_items/2`, so only a single item larger
+  # than 8 MB on its own is refused. The other operations
   # ask for ids or a free/busy view and stay far below it: a `FindItem`
   # window at the default 1000-item `FindCountLimit` is about 0.4 MB, a
   # `SyncFolderItems` page of 512 changes about 0.25 MB.
@@ -176,8 +185,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
     # is not XML is the expected shape of a proxy error page rather than an
     # anomaly, and a parse warning would describe a status failure.
     case Soap.parse(body, log: false) do
-      {:error, {:soap_fault, _message}} = fault -> fault
-      _no_fault -> {:error, :server_error}
+      {:ok, _no_fault} -> {:error, :server_error}
+      {:error, :malformed_xml} -> {:error, :server_error}
+      {:error, _reason} = fault -> fault
     end
   end
 

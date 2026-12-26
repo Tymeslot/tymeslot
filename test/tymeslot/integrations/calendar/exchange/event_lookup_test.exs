@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
   use Tymeslot.DataCase, async: true
 
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.ClockHelpers
 
   @moduletag :calendar
   @moduletag :integrations
@@ -156,28 +157,54 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
     assert fetch(ctx, "ical-1") == {:error, {:response_code, "ErrorAccessDenied"}}
   end
 
-  # A server cuts a `FindItem` view at its `FindCountLimit`, earliest first, so
-  # a long read of a busy calendar stops short of an event ten days out.
-  test "is not not-found when a calendar is too busy to read in full", ctx do
-    ExchangeMailbox.remove(ctx.mailbox, ctx.id)
-    crowd(ctx.mailbox, "second-folder")
+  # A server lists only so many items at once, and says in one of two ways that
+  # a calendar has more.
+  for past_limit <- [:cut, :refused] do
+    describe "beside more events than the server lists at once, the rest #{past_limit}" do
+      setup ctx do
+        ExchangeMailbox.limit_find(ctx.mailbox, 3, unquote(past_limit))
+        ExchangeMailbox.crowd(ctx.mailbox, "second-folder", review_start(), 4)
+      end
 
-    assert fetch(ctx, "ical-1") == {:error, :truncated}
+      test "finds a moved event", ctx do
+        moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
+
+        assert {:ok, [%{provider_event_id: ^moved}]} = fetch(ctx, "ical-1")
+      end
+
+      test "says that a deleted event is not there", ctx do
+        ExchangeMailbox.remove(ctx.mailbox, ctx.id)
+
+        assert fetch(ctx, "ical-1") == {:error, :not_found}
+      end
+
+      test "is not not-found when a single day has more", ctx do
+        ExchangeMailbox.remove(ctx.mailbox, ctx.id)
+        ExchangeMailbox.crowd(ctx.mailbox, "second-folder", review_start(), 4, :at_once)
+
+        assert fetch(ctx, "ical-1") == {:error, :truncated}
+      end
+    end
   end
 
   test "reads only around the start the ref carries", ctx do
     moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
-    crowd(ctx.mailbox, "second-folder")
 
-    assert {:ok, [%{provider_event_id: ^moved}]} = fetch(ctx, "ical-1", start: review_start())
+    for start <- [review_start(), DateTime.to_date(review_start())] do
+      before = length(read_folders(ctx))
+      assert {:ok, [%{provider_event_id: ^moved}]} = fetch(ctx, "ical-1", start: start)
+      assert length(read_folders(ctx)) - before == 2
+    end
   end
 
-  test "reads only around the date an all-day ref carries", ctx do
-    moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
-    crowd(ctx.mailbox, "second-folder")
+  # The write that waits for the answer has to end in time.
+  test "stops asking a slow server, and does not take the event for deleted", ctx do
+    ExchangeMailbox.remove(ctx.mailbox, ctx.id)
+    freeze_clock(DateTime.utc_now())
+    ExchangeMailbox.slow_down(ctx.mailbox, 20)
 
-    assert {:ok, [%{provider_event_id: ^moved}]} =
-             fetch(ctx, "ical-1", start: DateTime.to_date(review_start()))
+    assert fetch(ctx, "ical-1") == {:error, :timeout}
+    assert length(read_folders(ctx)) == 2
   end
 
   # The item id cannot say the event is gone without an answer from the server.
@@ -200,12 +227,6 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
   defp fetch(ctx, uid, lookup \\ []) do
     ref = %{uid: uid, ical_uid: uid, provider_event_id: ctx.id, calendar_id: "main-folder"}
     Events.fetch_event(Map.merge(ref, Map.new(lookup)), {ctx.exchange.id, ctx.user.id})
-  end
-
-  # More earlier items in `folder` than the server answers to one view.
-  defp crowd(mailbox, folder) do
-    ExchangeMailbox.limit_find(mailbox, 3)
-    ExchangeMailbox.crowd(mailbox, folder, review_start(), 4)
   end
 
   # The range a sync reads is over two years long, the most the server accepts

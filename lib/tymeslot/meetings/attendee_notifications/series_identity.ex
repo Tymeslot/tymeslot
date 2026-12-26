@@ -27,9 +27,19 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   invitation's entry too (`series_entry/2`): an edit of all of them moves it
   as far as it moved the occurrence, along with every other occurrence's
   entry the guest was sent (`moved_entries/2`), and a cancellation of every
-  occurrence removes them all (`cancelled_entries/1`). Which entries the
-  guest was sent is recorded as each email goes out (`SeriesEntries`), since
-  a write to the whole series drops the rows that would otherwise tell.
+  occurrence removes them all (`cancelled_entries/1`). An edit of one
+  occurrence and every following one does the same for those, which are a series
+  of their own by then, and a guest an edit takes off all of them loses each
+  they hold (`written_entries/1`). Which entries the guest was sent is
+  recorded as each email goes out (`SeriesEntries`), since a write to the whole
+  series drops the rows that would otherwise tell. The record also says which
+  guests hold each entry, and an edit of every occurrence changes for each guest
+  only those they hold (`held_by/2`).
+
+  An event or a series moved to another calendar is filed there under a new
+  UID, while its guests keep the entry they were sent. `SeriesEntries` records
+  which UID that is, and every UID answered here is the one the guests hold
+  (`held_entries/1` and `Tymeslot.Meetings.AttendeeNotifications.MovedEntries`).
 
   An Exchange item is addressed by its item id: the invitation of an event
   created here goes out before its iCalendar UID is known, and a sync then
@@ -46,12 +56,19 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   alias Tymeslot.Integrations.Calendar.Recurrence.SeriesStart
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState
+  alias Tymeslot.Meetings.AttendeeNotifications.Recipients
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
   alias Tymeslot.Utils.MapKeys
 
   @typedoc """
   A further entry an email's attachment changes: its UID and timing, a
   `Date` pair (end exclusive) for an all-day series, UTC instants otherwise.
+
+  `:filed_uid` is the UID its event is filed under, which differs from the
+  guest's `:uid` once the event was moved to another calendar.
+
+  `:held_by` are the addresses of the guests who hold the entry, nil when any
+  guest may (`SeriesEntries`).
 
   `:sent_sequence` is the SEQUENCE the guest was last sent for the entry, as
   the cached row of the occurrence it describes records it (nil when that
@@ -64,6 +81,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
           required(:uid) => String.t(),
           required(:start) => Date.t() | DateTime.t(),
           required(:end) => Date.t() | DateTime.t(),
+          optional(:filed_uid) => String.t(),
+          optional(:held_by) => [String.t()] | nil,
           optional(:sent_sequence) => non_neg_integer() | nil,
           optional(:sequence) => non_neg_integer() | nil
         }
@@ -73,18 +92,79 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
 
   @doc """
   The UID of the guest's entry for `event`: its series' UID for the series'
-  first occurrence, its item id on Exchange, its own uid otherwise. `event` is
-  the cached row, or a map naming its integration and uid, which is read back.
+  first occurrence, its item id on Exchange, its own uid otherwise; or the
+  one that UID replaced when the event was moved from another calendar.
+  `event` is the cached row, or a map naming its integration and uid, which
+  is read back, or the event as a write to its series left it, which says so
+  itself (`:guest_entry`).
   """
   @spec entry_uid(map()) :: String.t() | nil
+  def entry_uid(%{guest_entry: %{uid: uid}}), do: uid
+
   def entry_uid(event) do
     row = row(event)
+    held_uid(row, SeriesEntries.recorded(row))
+  end
 
+  @doc """
+  `entry_uid/1` for the cached row `row`, given the entries `recorded` for its
+  series. One no email named yet is `row`'s own, or a variant of it where the
+  guests hold that UID as another occurrence's (`SeriesEntries.free_uid/3`).
+  """
+  @spec held_uid(map(), [entry()]) :: String.t() | nil
+  def held_uid(row, recorded) do
+    filed_uid = filed_uid(row)
+
+    SeriesEntries.held_uid(recorded, filed_uid) ||
+      SeriesEntries.free_uid(row, own_uid(row), filed_uid)
+  end
+
+  @doc """
+  The UID `event` is filed under where it is now, which its record finds it
+  by once it was moved: the series' UID for the series' first occurrence, its
+  item id on Exchange, its own uid otherwise.
+
+  Outlook gives a copied series' occurrences uids of their own, which say
+  nothing of the ones they were copied from. So an occurrence there is filed
+  under its series' UID and the slot the series put it in
+  (`Tymeslot.Integrations.Calendar.Recurrence.Occurrence.original_start/1`),
+  which the copy keeps, the way Google writes its uids.
+  """
+  @spec filed_uid(map()) :: String.t() | nil
+  def filed_uid(%{guest_entry: %{filed_uid: filed_uid}}), do: filed_uid
+
+  def filed_uid(event) do
+    row = row(event)
+    outlook_slot_uid(row) || own_uid(row)
+  end
+
+  defp own_uid(row) do
     case first_occurrence(row) do
       {:first, series_uid, _first} -> series_uid
-      _other -> exchange_item_id(row) || Map.get(event, :uid)
+      _other -> exchange_item_id(row) || Map.get(row, :uid)
     end
   end
+
+  defp outlook_slot_uid(row) do
+    with "outlook" <- to_string(Map.get(row, :provider)),
+         {:other, series_uid, _first} <- first_occurrence(row) do
+      "#{series_uid}_#{slot_stamp(SeriesStart.slot_of_cached(row))}"
+    else
+      _filed_by_its_uid -> nil
+    end
+  end
+
+  defp slot_stamp(%Date{} = date), do: Calendar.strftime(date, "%Y%m%d")
+  defp slot_stamp(%DateTime{} = at), do: Calendar.strftime(at, "%Y%m%dT%H%M%SZ")
+
+  @doc """
+  `event`'s own entry as an email sends it, under `uid` at `sequence`, for
+  `SeriesEntries.record/3`.
+  """
+  @spec sent_entry(map(), String.t() | nil, non_neg_integer()) :: map()
+  def sent_entry(event, uid, sequence),
+    do:
+      event |> timing() |> Map.merge(%{uid: uid, filed_uid: filed_uid(event), sequence: sequence})
 
   defp exchange_item_id(row),
     do: if(ProviderConfig.ews?(Map.get(row, :provider)), do: Map.get(row, :provider_event_id))
@@ -107,7 +187,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
       start = shift(first, moved_by)
 
       %{
-        uid: series_uid,
+        uid: row |> SeriesEntries.recorded() |> SeriesEntries.held_uid(series_uid) || series_uid,
+        filed_uid: series_uid,
         start: start,
         end: shift(start, duration),
         sent_sequence: first_sent_sequence(row, first)
@@ -125,45 +206,87 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   out about on its own (one with a notified state or revision), which the
   guest holds under its own UID. The record survives a write to the whole
   series, which drops the series' rows; the rows cover what was emailed
-  before entries were recorded.
+  before entries were recorded. An entry nobody holds any more is left out.
   """
   @spec cancelled_entries(map()) :: [entry()]
   def cancelled_entries(event) do
     row = row(event)
+    recorded = SeriesEntries.recorded(row)
 
-    others(
-      [series_entry(row) | SeriesEntries.recorded(row) ++ emailed_occurrences(row)],
-      entry_uid(row)
-    )
+    [series_entry(row) | recorded ++ emailed_occurrences(row, recorded)]
+    |> others(held_uid(row, recorded))
+    |> Enum.reject(&(&1.held_by == []))
+  end
+
+  @doc """
+  Every entry besides `event`'s own that is recorded for the series a write to
+  all of it, or to `event` and every following occurrence, left `event` in
+  (`:guest_entry`); none for an event no such write answered.
+  """
+  @spec written_entries(map()) :: [entry()]
+  def written_entries(%{guest_entry: %{}} = event),
+    do: event |> SeriesEntries.recorded() |> others(entry_uid(event))
+
+  def written_entries(_event), do: []
+
+  @doc """
+  Every entry the guests of `event`, or of the series it belongs to, may
+  hold: the invitation's, or `event`'s own outside a series, and those of
+  every occurrence emailed about on its own (`cancelled_entries/1`).
+  """
+  @spec held_entries(map()) :: [entry()]
+  def held_entries(event) do
+    row = row(event)
+    recorded = SeriesEntries.recorded(row)
+    invited = List.wrap(series_entry(row) || own_entry(row, recorded))
+
+    # The cached rows first: a date moved on its own untold is not where its
+    # record says.
+    others(invited ++ emailed_occurrences(row, recorded) ++ recorded, nil)
   end
 
   @doc """
   Every entry besides `original`'s own that an edit of every occurrence of
-  the series `original` belongs to changes, `updated` being `original` as
-  the edit left it: the invitation's (`series_entry/2`), and every other
-  entry an email recorded for the series, each moved as far as the edit
-  moved `original` and given its new length. Read from the record, which
-  the edit's write leaves in place: by the time the email is built the
-  series' rows are gone.
+  the series `original` belongs to, or of `original` and every following one,
+  changes, `updated` being `original` as the edit left it: the invitation's
+  (`series_entry/2`), and every other entry an email recorded for the series.
+  Read from the record, which the edit's write leaves complete, each entry where
+  the edit put it (`MovedEntries.rewritten/4`): by the time the email is built
+  the series' rows are gone, or a sync has brought them back. Where no such
+  write answered `updated`, each entry is moved here (`moved/3`).
   """
   @spec moved_entries(map(), map()) :: [entry()]
+  def moved_entries(_original, %{guest_entry: %{}} = updated), do: written_entries(updated)
+
   def moved_entries(original, updated) do
-    row = row(original)
+    recorded = original |> row() |> SeriesEntries.recorded()
 
-    recorded =
-      with {:ok, moved_by} <- moved_by(original, updated),
-           {:ok, duration} <- duration(updated) do
-        row
-        |> SeriesEntries.recorded()
-        |> Enum.map(fn entry ->
-          start = shift(entry.start, moved_by)
-          %{entry | start: start, end: shift(start, duration)}
-        end)
-      else
-        _untimed -> []
-      end
+    others(
+      [series_entry(original, updated) | Enum.map(recorded, &moved(&1, original, updated))],
+      entry_uid(original)
+    )
+  end
 
-    others([series_entry(original, updated) | recorded], entry_uid(original))
+  @doc """
+  `entry` as an edit of its occurrence leaves it: moved as far as the edit moved
+  `original` to `updated`, and given its new length where the edit changed it.
+  Left as it is when either has no timing.
+  """
+  @spec moved(entry(), map(), map()) :: entry()
+  def moved(entry, original, updated) do
+    with {:ok, moved_by} <- moved_by(original, updated),
+         {:ok, duration} <- duration(updated) do
+      start = shift(entry.start, moved_by)
+
+      ending =
+        if duration(original) == {:ok, duration},
+          do: shift(entry.end, moved_by),
+          else: shift(start, duration)
+
+      %{entry | start: start, end: ending}
+    else
+      _untimed -> entry
+    end
   end
 
   @doc """
@@ -184,15 +307,44 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
     end
   end
 
-  @doc "`entries` as an email job's JSON arg, each with its `:sequence` when set."
-  @spec to_arg([entry()]) :: [%{String.t() => String.t() | non_neg_integer()}]
+  @doc """
+  `entries` as an email job's JSON arg, each with its `:sequence` when set,
+  and its `:held_by` when known.
+  """
+  @spec to_arg([entry()]) :: [%{String.t() => String.t() | non_neg_integer() | [String.t()]}]
   def to_arg(entries) do
     Enum.map(entries, fn entry ->
-      put_sequence(
-        %{"uid" => entry.uid, "start" => encode(entry.start), "end" => encode(entry.end)},
-        Map.get(entry, :sequence)
-      )
+      %{"uid" => entry.uid, "start" => encode(entry.start), "end" => encode(entry.end)}
+      |> put_known("sequence", Map.get(entry, :sequence))
+      |> put_known("held_by", Map.get(entry, :held_by))
     end)
+  end
+
+  @doc "Those of `entries` the guest at `address`, as the event spells it, may hold."
+  @spec held_by([entry()], String.t()) :: [entry()]
+  def held_by(entries, address) do
+    address = Recipients.email(%{email: address})
+
+    Enum.filter(entries, fn entry ->
+      holders = Map.get(entry, :held_by)
+      is_nil(holders) or address in holders
+    end)
+  end
+
+  @doc """
+  Whether every guest of `event` holds its entry when no record of the entry
+  says otherwise: it is the invitation's, or the row has a notified state or
+  revision, so an email about it went to them all.
+  """
+  @spec sent_to_all?(map()) :: boolean()
+  def sent_to_all?(event) do
+    row = row(event)
+
+    case first_occurrence(row) do
+      {:first, _series_uid, _first} -> true
+      {:other, _series_uid, _first} -> emailed?(row)
+      :none -> Map.get(row, :recurring_event_id) in [nil, ""] or emailed?(row)
+    end
   end
 
   @doc """
@@ -206,7 +358,15 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
       %{"uid" => uid, "start" => start, "end" => ending} = entry when is_binary(uid) ->
         with %{} = start <- decode(start),
              %{} = ending <- decode(ending),
-             do: [%{uid: uid, start: start, end: ending, sequence: sequence_arg(entry)}],
+             do: [
+               %{
+                 uid: uid,
+                 start: start,
+                 end: ending,
+                 sequence: sequence_arg(entry),
+                 held_by: entry["held_by"]
+               }
+             ],
              else: (_unreadable -> [])
 
       _unreadable ->
@@ -216,10 +376,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
 
   def from_arg(_none), do: []
 
-  defp put_sequence(arg, sequence) when is_integer(sequence),
-    do: Map.put(arg, "sequence", sequence)
-
-  defp put_sequence(arg, _none), do: arg
+  defp put_known(arg, _key, nil), do: arg
+  defp put_known(arg, key, value), do: Map.put(arg, key, value)
 
   defp sequence_arg(%{"sequence" => sequence}) when is_integer(sequence) and sequence >= 0,
     do: sequence
@@ -246,26 +404,31 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
 
   # The entries besides `own_uid`'s, once each: the first listed keeps its
   # timing, and the highest revision any of them was sent at is kept, since
-  # the guest holds that one.
+  # the guest holds that one, with the guests the record says hold it, and the
+  # UID it is filed under where any of them knows another than its own.
   defp others(entries, own_uid) do
     kept = Enum.reject(entries, &(is_nil(&1) or &1.uid == own_uid))
-    sequences = Enum.group_by(kept, & &1.uid, &Map.get(&1, :sent_sequence))
+    by_uid = Enum.group_by(kept, & &1.uid)
 
     kept
     |> Enum.uniq_by(& &1.uid)
-    |> Enum.map(fn entry ->
-      highest =
-        sequences |> Map.fetch!(entry.uid) |> Enum.reject(&is_nil/1) |> Enum.max(fn -> nil end)
+    |> Enum.map(fn %{uid: uid} = entry ->
+      same = Map.fetch!(by_uid, uid)
+      sequences = same |> Enum.map(&Map.get(&1, :sent_sequence)) |> Enum.reject(&is_nil/1)
 
-      Map.put(entry, :sent_sequence, highest)
+      Map.merge(entry, %{
+        sent_sequence: Enum.max(sequences, fn -> nil end),
+        held_by: Enum.find_value(same, &Map.get(&1, :held_by)),
+        filed_uid: Enum.find(Enum.map(same, & &1.filed_uid), uid, &(&1 != uid))
+      })
     end)
   end
 
-  defp emailed_occurrences(row) do
+  defp emailed_occurrences(row, recorded) do
     row
     |> series_rows()
     |> Enum.filter(&emailed?/1)
-    |> Enum.flat_map(&own_entry/1)
+    |> Enum.flat_map(&own_entry(&1, recorded))
   end
 
   # The SEQUENCE last sent for the invitation's entry, which the series'
@@ -291,15 +454,30 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   end
 
   defp emailed?(row),
-    do: not LastNotifiedState.empty?(row.last_notified_state || %{}) or row.ical_sequence > 0
+    do:
+      not LastNotifiedState.empty?(Map.get(row, :last_notified_state) || %{}) or
+        (Map.get(row, :ical_sequence) || 0) > 0
 
-  defp own_entry(%{all_day: true, start_date: %Date{} = from, end_date: %Date{} = to} = row),
-    do: [%{uid: entry_uid(row), start: from, end: to, sent_sequence: row.ical_sequence}]
+  @doc """
+  The entry of the cached row `row` itself, in a list, among the entries
+  `recorded` for its series; none for a row without a timing.
+  """
+  @spec own_entry(map(), [entry()]) :: [entry()]
+  def own_entry(row, recorded) do
+    case timing(row) do
+      %{start: _start, end: _end} = timing ->
+        [
+          Map.merge(timing, %{
+            uid: held_uid(row, recorded),
+            filed_uid: filed_uid(row),
+            sent_sequence: Map.get(row, :ical_sequence)
+          })
+        ]
 
-  defp own_entry(%{start_at: %DateTime{} = from, end_at: %DateTime{} = to} = row),
-    do: [%{uid: entry_uid(row), start: from, end: to, sent_sequence: row.ical_sequence}]
-
-  defp own_entry(_untimed), do: []
+      _untimed ->
+        []
+    end
+  end
 
   defp row(%ProviderCalendarEventSchema{} = row), do: row
   defp row(event), do: Occurrence.cached_row(event)

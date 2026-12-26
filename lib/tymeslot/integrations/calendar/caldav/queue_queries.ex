@@ -4,8 +4,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
 
   A cache row carries the ordinary provider columns *and* a small set of
   bookkeeping columns (`sync_state`, `sync_attempts`, `sync_last_attempt_at`,
-  `sync_last_error`, `sync_deferred_since`, `sync_reminders_changed`) recording a local change that has
-  not yet reached the server. Those columns have their own lifecycle: they are written when
+  `sync_last_error`, `sync_deferred_since`, `sync_reminders_changed`,
+  `sync_cancels_booking`) recording a local change that has not yet reached the
+  server. Those columns have their own lifecycle: they are written when
   Tymeslot declares a local intent, read back by `OfflineQueue.flush/2` at the
   start of each sync cycle, and cleared when the replay succeeds. That is a
   different concern from caching what a provider returned, and it is used by
@@ -186,6 +187,28 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
   end
 
   @doc """
+  Has the delete queued for the event `uid`, if any, no longer cancel the
+  booking (`sync_cancels_booking`). The delete itself stays queued.
+  """
+  @spec withdraw_cancellation(integer(), String.t()) :: :ok
+  def withdraw_cancellation(calendar_integration_id, uid) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id and e.uid == ^uid)
+    |> where([e], e.sync_cancels_booking)
+    |> Repo.update_all(set: [sync_cancels_booking: false])
+
+    :ok
+  end
+
+  @doc "Whether `row`, as it stands now, holds a delete that cancels its booking."
+  @spec cancels_booking?(ProviderCalendarEventSchema.t()) :: boolean()
+  def cancels_booking?(%ProviderCalendarEventSchema{id: id}),
+    do:
+      Repo.exists?(
+        from(e in ProviderCalendarEventSchema, where: e.id == ^id and e.sync_cancels_booking)
+      )
+
+  @doc """
   Marks the cache row of an event just written directly to the server as
   synced, whatever change it held: the direct write is the newer one.
 
@@ -240,6 +263,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
         sync_last_error: nil,
         sync_deferred_since: nil,
         sync_reminders_changed: false,
+        sync_cancels_booking: false,
         updated_at: now
       ],
       new_etag

@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSyncTest do
 
   alias Tymeslot.Availability.Cache
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Outlook.DeltaSync
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Security.Encryption
@@ -530,6 +531,41 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSyncTest do
       # clearing it would force a full re-bootstrap on every upstream blip.
       {:ok, reloaded} = CalendarIntegrationQueries.get(integration.id)
       assert reloaded.graph_delta_link == link
+    end
+
+    # Graph is asked five times in all: an open breaker spares it the sixth.
+    test "repeated Graph failures open the breaker every Outlook account shares" do
+      link = "https://graph.microsoft.com/v1.0/me/calendarView/delta?$deltatoken=current"
+
+      expect(Tymeslot.HTTPClientMock, :request, 5, fn :get, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 503, body: ""}}
+      end)
+
+      capture_log(fn ->
+        for _account <- 1..5 do
+          integration = outlook_integration(graph_delta_link: link)
+          assert {:error, :transient} = DeltaSync.fetch_and_apply(integration)
+        end
+
+        assert %{status: :open} = CalendarCircuitBreaker.status(:outlook)
+
+        integration = outlook_integration(graph_delta_link: link)
+        assert {:error, :transient} = DeltaSync.fetch_and_apply(integration)
+      end)
+    end
+
+    test "another calendar's failure carries what Graph answered" do
+      link = "https://graph.microsoft.com/v1.0/me/calendars/team/calendarView/delta?$deltatoken=a"
+      feeds = %{"team" => %{"delta_link" => link}}
+      integration = outlook_integration(graph_calendar_feeds: feeds)
+
+      expect(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 503, body: ""}}
+      end)
+
+      assert DeltaSync.fetch_and_apply(integration, {:calendar, "team"}) ==
+               {:error, :transient,
+                {:error, :server_error, "Graph answered the delta read with HTTP 503"}}
     end
   end
 end

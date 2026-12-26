@@ -4,120 +4,123 @@ defmodule Tymeslot.Integrations.Calendar.Google.CancelledBookings do
   cancelled.
 
   A booking is cancelled, and its guest told, when its own event is gone. A
-  delta entry need not be that event: the copies of one meeting share their
-  `iCalUID`, and mostly their event id too, so a host who removes their
-  invitation from the booking calendar produces a cancellation naming a
-  booking whose event stands in another calendar. A booking made into
-  another calendar (`calendar_path`, or the account's default calendar when
-  it names none) is therefore looked up there first, and left alone while its
-  event stands.
+  delta entry need not say so:
 
-  When Google fails that lookup for the moment, nothing is reconciled and the
-  failure is returned: the delta reports a cancellation once, so the run has
-  to read it again rather than move on. When Google refuses the lookup
-  outright, the booking is left alone: a missed cancellation leaves the owner
-  a booking to cancel by hand, a wrong one has already told the guest.
+    * An event the host moved to another calendar leaves a cancelled one
+      behind. The event is looked for in the account's other calendars
+      (`Google.BookedEvent`), and where it is found the booking follows it, so
+      that later changes are written there.
+    * The copies of one meeting share their `iCalUID`, and mostly their event
+      id too, so a host who removes their invitation from the booking calendar
+      produces a cancellation naming a booking whose event stands in another
+      calendar. A booking made into another calendar (`calendar_path`, or the
+      account's default calendar when it names none) is therefore looked up
+      there first, and left alone while its event stands.
+
+  ## When Google does not say
+
+  A delta reports a cancellation once, and holding the sync back for one lookup
+  would hold back every other change of the account too. So a booking whose
+  lookup failed for the moment is handed to
+  `Tymeslot.Workers.CheckGoogleBookingWorker`, which asks again until Google
+  answers or it gives up (`Google.MissingBookings`), and the run carries on.
+
+  ## Many at once
+
+  Each lookup takes a request per calendar, one after the other. A run goes on
+  looking for at most `@lookup_budget_ms` and stops at the first failure that
+  may pass, a rate limit among them; the bookings not asked about by then are
+  the worker's as well.
   """
 
-  require Logger
-
-  alias Tymeslot.Infrastructure.Config
-  alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Defaults
-  alias Tymeslot.Integrations.Calendar.Google.CalendarCopies
+  alias Tymeslot.Integrations.Calendar.Google.MissingBookings
+  alias Tymeslot.Integrations.Calendar.Google.WritableCalendars
   alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncReconciliation
   alias Tymeslot.Meetings.ExternalCalendar
+  alias Tymeslot.Workers.CheckGoogleBookingWorker
+
+  @lookup_budget_ms :timer.minutes(2)
 
   @doc """
   Reconciles the meetings linked to `refs`, the events the booking calendar's
-  delta reports cancelled, as deleted, but for those whose own event stands
-  in another calendar. Leaves the cache alone. `{:error, reason}`, with nothing
-  reconciled, when a lookup failed in a way worth retrying.
+  delta reports cancelled, as deleted, but for those whose own event stands in
+  another calendar. Leaves the cache alone. A booking whose lookup was not
+  answered is left as it is, with a check of it queued; `{:error, reason}` when
+  one could not be queued, so that the delta has to be read again.
+
+  Calls Google, so never to be called inside a transaction.
   """
   @spec reconcile(CalendarIntegrationSchema.t(), [SyncReconciliation.deletion_ref()]) ::
           :ok | {:error, term()}
   def reconcile(_integration, []), do: :ok
 
   def reconcile(%CalendarIntegrationSchema{} = integration, refs) do
+    bookings = linked_bookings(integration, refs)
+    {gone, unanswered} = look_up(integration, bookings)
+
+    kept =
+      bookings
+      |> Enum.reject(&(&1.id in gone))
+      |> ExternalCalendar.calendar_identifier_set()
+
+    refs
+    |> Enum.reject(&ExternalCalendar.linked_to_calendar_event?(&1, kept))
+    |> then(&Sync.reconcile_deletions(integration, &1, delete_cache: false))
+
+    queue_checks(integration, unanswered)
+  end
+
+  # The bookings a deletion would cancel.
+  defp linked_bookings(integration, refs) do
     identifiers = refs |> ExternalCalendar.calendar_identifier_set() |> MapSet.to_list()
 
-    booked_elsewhere =
-      integration.id
-      |> ExternalCalendar.list_meetings_by_calendar_identifiers(identifiers)
-      |> Map.values()
-      |> Enum.uniq_by(& &1.id)
-      |> Enum.filter(&booked_elsewhere?(integration, &1))
+    integration.id
+    |> ExternalCalendar.list_meetings_by_calendar_identifiers(identifiers)
+    |> Map.values()
+    |> Enum.uniq_by(& &1.id)
+    |> Enum.filter(&CancellationCheck.cancellable?/1)
+  end
 
-    with {:ok, meetings} <- standing(booked_elsewhere, integration) do
-      standing = ExternalCalendar.calendar_identifier_set(meetings)
+  # The ids of the bookings whose events are gone, and the bookings nothing
+  # was learnt of.
+  defp look_up(_integration, []), do: {[], []}
 
-      refs
-      |> Enum.reject(&ExternalCalendar.linked_to_calendar_event?(&1, standing))
-      |> then(&Sync.reconcile_deletions(integration, &1, delete_cache: false))
+  defp look_up(integration, bookings) do
+    calendars = WritableCalendars.list(integration)
+    reported_by = Defaults.booking_calendar_id(integration)
+    look_up_each(integration, bookings, calendars, reported_by, deadline(), [])
+  end
+
+  defp deadline, do: Clock.monotonic_ms() + @lookup_budget_ms
+
+  defp look_up_each(_integration, [], _calendars, _reported_by, _deadline, gone), do: {gone, []}
+
+  defp look_up_each(integration, [meeting | rest] = left, calendars, reported_by, deadline, gone) do
+    with true <- Clock.monotonic_ms() < deadline,
+         answer when answer in [:gone, :stands] <-
+           MissingBookings.look_up(integration, meeting, calendars, reported_by: reported_by) do
+      gone = if answer == :gone, do: [meeting.id | gone], else: gone
+      look_up_each(integration, rest, calendars, reported_by, deadline, gone)
+    else
+      _out_of_time_or_unanswered -> {gone, left}
     end
   end
 
-  defp booked_elsewhere?(integration, %{provider_event_id: event_id} = meeting)
-       when is_binary(event_id) do
-    booking_calendar = Defaults.booking_calendar_id(integration)
+  defp queue_checks(integration, bookings) do
+    reported_by = Defaults.booking_calendar_id(integration)
 
-    CancellationCheck.cancellable?(meeting) and
-      not CalendarCopies.same_calendar?(integration, calendar_of(meeting), booking_calendar)
-  end
+    Enum.reduce_while(bookings, :ok, fn meeting, :ok ->
+      :ok = MissingBookings.record_reported(integration, meeting, reported_by)
 
-  defp booked_elsewhere?(_integration, _meeting), do: false
-
-  # A booking that names no calendar was written to the account's default one.
-  defp calendar_of(%{calendar_path: path}) when is_binary(path) and path != "", do: path
-
-  defp calendar_of(_meeting),
-    do: Defaults.booking_calendar_id(%{default_booking_calendar_id: nil})
-
-  defp standing(meetings, integration) do
-    Enum.reduce_while(meetings, {:ok, []}, fn meeting, {:ok, standing} ->
-      case event_stands(integration, meeting) do
-        true -> {:cont, {:ok, [meeting | standing]}}
-        false -> {:cont, {:ok, standing}}
+      case CheckGoogleBookingWorker.enqueue(integration.id, meeting) do
+        :ok -> {:cont, :ok}
         {:error, _reason} = error -> {:halt, error}
       end
     end)
-  end
-
-  defp event_stands(integration, meeting) do
-    api = Config.google_calendar_api_module()
-
-    case api.get_event(integration, calendar_of(meeting), meeting.provider_event_id) do
-      {:ok, %{"status" => "cancelled"}} ->
-        false
-
-      {:ok, _event} ->
-        true
-
-      {:error, type, _message} when type in [:not_found, :gone] ->
-        false
-
-      {:error, type, _message} = failure ->
-        failed_lookup(integration, meeting, type, failure)
-
-      {:error, reason} = failure ->
-        failed_lookup(integration, meeting, reason, failure)
-    end
-  end
-
-  defp failed_lookup(integration, meeting, reason, failure) do
-    if CancellationCheck.passing_failure?(reason) do
-      {:error, reason}
-    else
-      Logger.warning("Could not check a booking's event in its own calendar; leaving it booked",
-        calendar_integration_id: integration.id,
-        meeting_id: meeting.id,
-        error: LogFormat.reason(failure)
-      )
-
-      true
-    end
   end
 end

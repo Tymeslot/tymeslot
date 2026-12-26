@@ -12,6 +12,8 @@ defmodule Tymeslot.Workers.WorkerBackoffSchedulesTest do
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.EmailWorker.AdminAlertScheduler
   alias Tymeslot.Workers.RefreshOutlookCalendarWorker
+  alias Tymeslot.Workers.SlackWorker
+  alias Tymeslot.Workers.TelegramWorker
   alias Tymeslot.Workers.VideoIntegrationDisconnectWorker
   alias Tymeslot.Workers.VideoSyncWorker
   alias Tymeslot.Workers.WebhookWorker
@@ -21,6 +23,8 @@ defmodule Tymeslot.Workers.WorkerBackoffSchedulesTest do
     {RefreshOutlookCalendarWorker, %{}, [30, 90, 240, 480, 480]},
     {VideoIntegrationDisconnectWorker, %{}, [30, 60, 120, 180, 180]},
     {VideoSyncWorker, %{}, [30, 60, 120, 180, 180]},
+    {SlackWorker, %{}, [30, 120, 600, 1_800]},
+    {TelegramWorker, %{}, [30, 120, 600, 1_800]},
     {WebhookWorker, %{}, [30, 120, 600, 1_800, 3_600, 10_800, 21_600, 21_600]},
     {EmailWorker, %{"action" => "send_confirmation"}, [1, 2, 4, 8, 16, 32, 64, 120, 120]},
     {EmailWorker, %{"action" => "send_admin_alert"},

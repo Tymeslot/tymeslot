@@ -18,13 +18,14 @@ defmodule Tymeslot.Bookings.Create.PaidBooking do
 
   Without a transaction spanning both, a failure after the meeting exists has
   to be compensated by hand: the meeting is expired so its slot is released
-  immediately instead of sitting as `awaiting_payment` until the reconciliation
-  sweep notices. That applies to a failed checkout *and* to failed guest
-  insertion, which runs after the meeting is committed.
+  immediately instead of sitting as `awaiting_payment` until a sweep notices.
+  That applies to a failed checkout *and* to failed guest insertion, which
+  runs after the meeting is committed.
 
-  The reconciliation sweep is still the net for failures that cannot be
-  observed from here at all, such as a crash between creating the session and
-  the client reaching the redirect.
+  The sweep of unpaid bookings
+  (`Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments`) is the net
+  for failures that cannot be observed from here at all: a stop before the
+  checkout opened, or between that and the client reaching the redirect.
   """
 
   require Logger
@@ -99,7 +100,8 @@ defmodule Tymeslot.Bookings.Create.PaidBooking do
   end
 
   # Best-effort: the booking has already failed, and failing to expire it only
-  # means the reconciliation sweep picks the slot up later instead of now.
+  # means the sweep of unpaid bookings frees the slot in about an hour instead
+  # of now.
   defp expire_unpaid_meeting(meeting, reason) do
     case Scheduling.update_meeting_with_conflict_check(meeting, %{status: :expired}) do
       {:ok, _expired} ->

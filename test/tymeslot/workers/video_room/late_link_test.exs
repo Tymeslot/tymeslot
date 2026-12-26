@@ -224,7 +224,7 @@ defmodule Tymeslot.Workers.VideoRoom.LateLinkTest do
       expect(EmailServiceMock, :send_guest_video_link, fn _email, _details -> {:ok, :sent} end)
 
       assert [job] = link_jobs()
-      assert {:error, _reason} = EmailWorker.perform(%{job | attempt: 1})
+      assert {:snooze, _seconds} = EmailWorker.perform(%{job | attempt: 1})
       assert :ok = EmailWorker.perform(%{job | attempt: 2})
     end
   end

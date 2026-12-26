@@ -13,7 +13,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventAddress do
   before discovery named the default calendar read `"primary"`, and an
   event moved between the account's calendars keeps its row's label until a
   sync files it again.
+
+  A booking whose create has not been answered goes by a UID of its own,
+  which is no address at all (`own_uid?/1`).
   """
+
+  alias Ecto.UUID
 
   alias Tymeslot.Integrations.Calendar.CalendarEntry
 
@@ -34,4 +39,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventAddress do
 
     if shared?, do: calendar_id
   end
+
+  @doc """
+  Whether `event_id` is a UID Tymeslot gave a booking and not an id of Graph's:
+  no event is at it, and Graph need not be asked. What Graph answers to an id
+  it did not mint is not documented, and a refusal would be taken for one of
+  the write itself.
+  """
+  @spec own_uid?(String.t()) :: boolean()
+  def own_uid?(event_id),
+    # As text only: `UUID.cast/1` also takes any 16 bytes for a raw UUID.
+    do: byte_size(event_id) == 36 and match?({:ok, _uid}, UUID.cast(event_id))
 end

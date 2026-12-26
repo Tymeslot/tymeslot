@@ -246,7 +246,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       assert bp.application_fee_cents == 0
     end
 
-    test "leaves a pending booking_payment (no session id) when Stripe Checkout fails",
+    test "fails the payment when Stripe Checkout cannot be opened",
          %{user: user, meeting_type: mt} do
       meeting =
         insert(:meeting,
@@ -261,12 +261,33 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       assert {:error, %StripeError{type: "api_error"}} =
                CheckoutSessions.create_session_for_booking(meeting)
 
-      # The Stripe call now runs OUTSIDE any DB transaction, so the row inserted
-      # before it is NOT rolled back. It remains `pending` with no checkout
-      # session id — exactly the shape the ReconcileAwaitingPayments sweeper
-      # treats as stale and cleans up. The pre-Stripe insert is the deliberate
-      # trade-off for not holding a pooled DB connection across the network call.
-      assert %{status: :pending, provider_checkout_id: nil} =
+      # The Stripe call runs outside any DB transaction, so the row inserted
+      # before it is not rolled back.
+      assert %{status: :failed, provider_checkout_id: nil} =
+               BookingPaymentQueries.by_meeting_id(meeting.id)
+    end
+
+    test "fails the payment when the opened session cannot be attached to it",
+         %{user: user, meeting_type: mt} do
+      meeting =
+        insert(:meeting,
+          organizer_user_id: user.id,
+          meeting_type_ref: mt,
+          status: :awaiting_payment
+        )
+
+      # An id the payment cannot hold makes the write fail.
+      StripeStub.expect(
+        :create_checkout_session,
+        StripeFixtures.object("checkout_session_payment", %{
+          "id" => 1,
+          "url" => "https://checkout.stripe.com/cs_UNATTACHED"
+        })
+      )
+
+      assert {:error, %Changeset{}} = CheckoutSessions.create_session_for_booking(meeting)
+
+      assert %{status: :failed, provider_checkout_id: nil} =
                BookingPaymentQueries.by_meeting_id(meeting.id)
     end
 

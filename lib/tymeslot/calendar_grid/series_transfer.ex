@@ -101,6 +101,9 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
       (`SeriesCarry`): its video, for the destination's sync to find, and
       the organiser's colour overrides, moved to the uids its occurrences
       will be cached under there.
+    * The entries the series' guests were sent are recorded against the new
+      series (`Tymeslot.Meetings.AttendeeNotifications.MovedEntries`), so that
+      later emails change them, unless the original was left behind.
     * The organiser's cached availability is invalidated.
     * A sync of the destination integration is requested, which caches the
       series where it now lives, and one of the source integration when it
@@ -130,6 +133,7 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
+  alias Tymeslot.Meetings.AttendeeNotifications.MovedEntries
 
   require Logger
 
@@ -355,9 +359,19 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
         )
     end)
 
+    :ok = GuestUpdate.send_held_in_series(stored)
+
+    # Read from the series' rows as well, so before they are deleted.
+    after_move("carry the entries the series' guests hold", context, fn ->
+      if written.source != :left_behind,
+        do:
+          stored
+          |> MovedEntries.held(user_id)
+          |> MovedEntries.carry_series(integration.id, written)
+    end)
+
     after_move("delete the series' cached rows", context, fn ->
       {:ok, address} = Occurrence.series_address(stored)
-      :ok = GuestUpdate.send_held_in_series(stored)
       :ok = EventDeletion.delete_series_rows(source_id, address)
     end)
 

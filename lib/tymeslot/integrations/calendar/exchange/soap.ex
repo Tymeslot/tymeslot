@@ -20,8 +20,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Soap do
   transport layer.
 
   Callers extract values with `xpath/2,3` here rather than with
-  `SafeXml.xpath/2,3`, because this one binds the `t:`, `m:` and `s:`
-  prefixes onto the expression and onto every subspec. Bindings live on the
+  `SafeXml.xpath/2,3`, because this one binds the `t:`, `m:`, `e:` and
+  `s:` prefixes onto the expression and onto every subspec. Bindings live on the
   expression itself (SweetXml's `~x` sigil builds it), and each subspec
   carries its own.
   """
@@ -47,12 +47,26 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Soap do
   `{:response_code, code}` carries the server's own code, EWS's vocabulary for
   what went wrong (`"ErrorAccessDenied"`, `"ErrorNonExistentMailbox"`), and
   `""` where the message stated none. `:no_response_messages` means the
-  document carried no message of the requested name at all.
+  document carried no message of the requested name at all. A code that only
+  asks the caller to wait is a `t:wait/0` instead.
   """
-  @type failure :: :no_response_messages | {:response_code, String.t()}
+  @type failure :: :no_response_messages | wait() | {:response_code, String.t()}
+
+  @typedoc """
+  A server that would answer the same request later: throttled, with the
+  seconds to wait, or without a service it depends on (its mailbox store, its
+  directory). In the vocabulary the CalDAV client uses for the same two states.
+
+  Throttling always carries its seconds, the server's own or a default. The
+  bare `:rate_limited` counts as a failure of the host
+  (`Tymeslot.Infrastructure.BreakerOutcome`), while a throttled mailbox is over
+  its own budget and says nothing about the others there.
+  """
+  @type wait :: {:rate_limited, pos_integer()} | :server_unresponsive
 
   @types_ns "http://schemas.microsoft.com/exchange/services/2006/types"
   @messages_ns "http://schemas.microsoft.com/exchange/services/2006/messages"
+  @errors_ns "http://schemas.microsoft.com/exchange/services/2006/errors"
   @soap_ns "http://schemas.xmlsoap.org/soap/envelope/"
 
   # Exchange 2013 is the lowest schema version carrying everything this
@@ -60,7 +74,23 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Soap do
   # accepts it. Naming a newer version would exclude older servers for no gain.
   @server_version "Exchange2013"
 
-  @namespaces [t: @types_ns, m: @messages_ns, s: @soap_ns]
+  @namespaces [t: @types_ns, m: @messages_ns, e: @errors_ns, s: @soap_ns]
+
+  # The caller is over its throttling budget, or over its share of connections.
+  # https://learn.microsoft.com/en-us/exchange/client-developer/exchange-web-services/ews-throttling-in-exchange
+  @throttled_codes ~w(ErrorServerBusy ErrorExceededConnectionCount)
+
+  # The wait for a throttled request whose answer names none.
+  @default_back_off_seconds 300
+
+  # The codes Microsoft documents as passing: try again later, a store or
+  # directory that is offline or overloaded, a mailbox being moved. The generic
+  # `ErrorInternalServerError` is not one, since it says nothing either way.
+  # https://learn.microsoft.com/en-us/exchange/client-developer/web-service-reference/responsecode
+  @transient_codes ~w(ErrorInternalServerTransientError ErrorMailboxStoreUnavailable
+                      ErrorADUnavailable ErrorADOperation ErrorInsufficientResources
+                      ErrorNotEnoughMemory ErrorTimeoutExpired ErrorConnectionFailed
+                      ErrorMailboxMoveInProgress)
 
   @doc """
   Wraps a request body in a SOAP envelope with the EWS version header.
@@ -86,7 +116,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Soap do
   Parses a SOAP response body.
 
   Returns `{:error, {:soap_fault, message}}` when the server answered a fault,
-  and `{:error, :malformed_xml}` when the body is not XML at all. A fault is a
+  or a `t:wait/0` when the fault's code only asks the caller to wait, and
+  `{:error, :malformed_xml}` when the body is not XML at all. A fault is a
   normal outcome on this path (EWS answers one for a malformed request), so it
   is a typed error rather than an exception.
 
@@ -97,7 +128,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Soap do
   that describes a status failure.
   """
   @spec parse(String.t(), keyword()) ::
-          {:ok, document()} | {:error, {:soap_fault, String.t()} | :malformed_xml}
+          {:ok, document()} | {:error, {:soap_fault, String.t()} | wait() | :malformed_xml}
   def parse(body, opts \\ []) when is_binary(body) do
     with {:ok, doc} <- parse_document(body, opts) do
       # The fault element is detected before its text is read: a fault whose
@@ -105,9 +136,15 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Soap do
       # would make it indistinguishable from no fault at all.
       case xpath(doc, ~x"//s:Fault"o) do
         nil -> {:ok, doc}
-        fault -> {:error, {:soap_fault, SafeXml.xpath(fault, ~x"./faultstring/text()"s)}}
+        fault -> {:error, fault_reason(fault)}
       end
     end
+  end
+
+  # The code sits in the fault's detail, beside the back-off hint.
+  defp fault_reason(fault) do
+    wait(fault, text(fault, ~x".//e:ResponseCode/text()")) ||
+      {:soap_fault, SafeXml.xpath(fault, ~x"./faultstring/text()"s)}
   end
 
   @doc "Returns every response message of the given local name."
@@ -177,11 +214,45 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Soap do
   defp first_failure(messages) do
     case Enum.find(messages, &(not succeeded?(&1))) do
       nil -> {:ok, messages}
-      failed -> {:error, {:response_code, response_code(failed)}}
+      failed -> {:error, message_failure(failed)}
     end
   end
 
-  @doc "Binds the EWS prefixes (`t:`, `m:`, `s:`) onto an xpath expression."
+  @doc """
+  Why a response message that is not a success failed. `code` is the message's
+  own, given by a caller that reads it from elsewhere than `response_code/1`
+  does.
+
+  A throttled request can be reported as `ErrorInternalServerError` with the
+  throttling named as its inner error, so the inner code is asked first.
+  """
+  @spec message_failure(document(), String.t() | nil) :: wait() | {:response_code, String.t()}
+  def message_failure(message, code \\ nil) do
+    code = code || response_code(message)
+
+    with nil <- wait(message, detail_value(message, "InnerErrorResponseCode")),
+         nil <- wait(message, code),
+         do: {:response_code, code}
+  end
+
+  defp wait(node, code) when code in @throttled_codes do
+    case node |> detail_value("BackOffMilliseconds") |> to_string() |> Integer.parse() do
+      {milliseconds, _rest} when milliseconds > 0 -> {:rate_limited, ceil(milliseconds / 1000)}
+      _no_hint -> {:rate_limited, @default_back_off_seconds}
+    end
+  end
+
+  defp wait(_node, code) when code in @transient_codes, do: :server_unresponsive
+  defp wait(_node, _code), do: nil
+
+  # What a failure adds to its code, by name: `<t:Value Name="...">`.
+  defp detail_value(node, name) do
+    node
+    |> xpath(~x".//t:Value"l)
+    |> Enum.find_value(&(text(&1, ~x"./@Name") == name && text(&1, ~x"./text()")))
+  end
+
+  @doc "Binds the EWS prefixes (`t:`, `m:`, `e:`, `s:`) onto an xpath expression."
   @spec bind(xpath_spec()) :: xpath_spec()
   def bind(%SweetXpath{} = expr) do
     Enum.reduce(@namespaces, expr, fn {prefix, uri}, acc -> add_namespace(acc, prefix, uri) end)

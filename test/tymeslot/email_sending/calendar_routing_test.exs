@@ -149,7 +149,7 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
       rcpt_replies: %{"second@example.com" => "451 4.3.0 Temporary mailbox failure"}
     )
 
-    assert {:error, _reason} = EmailWorker.perform(job)
+    assert {:snooze, _seconds} = EmailWorker.perform(job)
     assert_from(message(), "calendar@owner.example.com")
     refute_received {:smtp_relay, {:message, _more}}
 
@@ -208,7 +208,7 @@ defmodule Tymeslot.EmailSending.CalendarRoutingTest do
       rcpt_replies: %{"second@example.com" => "451 4.3.0 Temporary mailbox failure"}
     )
 
-    assert {:error, _reason} = EmailWorker.perform(job)
+    assert {:snooze, _seconds} = EmailWorker.perform(job)
     message()
     with_config(:tymeslot, custom_sender_enabled: false)
     assert :ok = EmailWorker.perform(%{job | attempt: 2})

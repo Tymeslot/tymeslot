@@ -5,6 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
   """
 
   require Logger
+  alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CalDAV.HostAddresses
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
@@ -18,8 +19,25 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
   @earliest_offset_seconds -14 * 3600
   @latest_offset_seconds 12 * 3600
 
+  # A server fault can be the query's: one that fails on a narrow time filter
+  # may still answer a wide one.
+  @server_faults [:server_error, :service_unavailable, :malformed_response]
+
+  # The same answer whatever range is asked for, or a wider one still further
+  # out of reach (`:response_too_large`).
+  @range_independent [
+    :circuit_open,
+    :forbidden,
+    :not_found,
+    :gone,
+    :private_address,
+    :tls_error,
+    :response_too_large
+  ]
+
   @doc """
-  Fetches events for the given client with a fallback to full list filtering when needed.
+  Fetches events for the given client, with a second read over a wider range
+  when the first fails for a reason another range could cure (a server fault).
   """
   @spec fetch_events_with_fallback(ProviderAdapter.adapter_client(), DateTime.t(), DateTime.t()) ::
           {:ok, list(map()), String.t()} | {:error, term(), String.t()}
@@ -51,27 +69,51 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
 
         wrap_events_result(client, error, :error)
 
-      {:error, :circuit_open} = error ->
-        # The fallback would go through the same open breaker and be refused
-        # too. The error stands: an empty answer here would offer slots over
-        # the host's real conflicts.
-        Logger.debug("Circuit breaker open, skipping fallback",
-          calendar_path: get_calendar_path(client)
-        )
-
-        wrap_events_result(client, error, :error)
-
       error ->
-        Logger.warning("Failed to fetch from calendar, trying fallback",
-          calendar_path: get_calendar_path(client)
-        )
-
-        case fallback_list_events_for_client(client, start_utc, end_utc, error) do
-          {:ok, events} -> wrap_events_result(client, {:ok, events})
-          error -> wrap_events_result(client, error, :error)
-        end
+        if range_independent?(error),
+          do: skip_fallback(client, error),
+          else: read_fallback(client, start_utc, end_utc, error)
     end
   end
+
+  # The error stands: an empty answer here would offer slots over the host's
+  # real conflicts.
+  defp skip_fallback(client, error) do
+    Logger.debug("Primary fetch failed whatever the range, skipping fallback",
+      calendar_path: get_calendar_path(client)
+    )
+
+    wrap_events_result(client, error, :error)
+  end
+
+  defp read_fallback(client, start_utc, end_utc, error) do
+    Logger.warning("Failed to fetch from calendar, trying fallback",
+      calendar_path: get_calendar_path(client)
+    )
+
+    case fallback_list_events_for_client(client, start_utc, end_utc, error) do
+      {:ok, events} -> wrap_events_result(client, {:ok, events})
+      error -> wrap_events_result(client, error, :error)
+    end
+  end
+
+  # Whether a read over another range would fail the same way: an open
+  # breaker, refused credentials, a missing calendar, a rate limit, or a server
+  # that cannot be reached or does not answer. Asking a hanging server again
+  # only keeps the caller, a booking page or a sync job, waiting for longer.
+  defp range_independent?({:error, reason, _message}), do: range_independent?({:error, reason})
+
+  defp range_independent?({:error, {:http_error, status, _body}}),
+    do: range_independent?({:error, {:http_error, status}})
+
+  defp range_independent?({:error, {:http_error, status}}) when is_integer(status),
+    do: status in [401, 403, 404, 408, 410, 429]
+
+  defp range_independent?({:error, reason}) when reason in @server_faults, do: false
+  defp range_independent?({:error, reason}) when reason in @range_independent, do: true
+
+  defp range_independent?({:error, reason}),
+    do: BreakerOutcome.transient?(reason) or BreakerOutcome.permanent_credential_error?(reason)
 
   # The fallback reads `ProviderAdapter.default_window/0`, widened to take in
   # the whole range asked for, and filters the answer to that range. The read

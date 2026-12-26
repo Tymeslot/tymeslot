@@ -1,6 +1,6 @@
 defmodule Tymeslot.Integrations.HealthCheck.ResponseHandlerPasswordRejectionTest do
   @moduledoc """
-  The health probe holds a password-based (CalDAV-family) calendar's rejected
+  The health probe holds a password calendar's (CalDAV family, Exchange) rejected
   credentials to `ReauthHandling.password_rejection_threshold/0` consecutive
   hard failures before flagging it, like the sync worker does. OAuth calendars
   keep flagging on the first refused grant.
@@ -35,7 +35,7 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandlerPasswordRejectionTest
     updated
   end
 
-  for provider <- ["caldav", "radicale", "nextcloud"] do
+  for provider <- ["caldav", "radicale", "nextcloud", "exchange"] do
     test "#{provider}: a first rejected probe does not flag" do
       integration =
         insert(:calendar_integration, provider: unquote(provider), needs_reauth: false)

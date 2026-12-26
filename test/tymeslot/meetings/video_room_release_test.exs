@@ -13,6 +13,8 @@ defmodule Tymeslot.Meetings.VideoRoomReleaseTest do
 
   import Tymeslot.MeetingTestHelpers
 
+  alias Ecto.Changeset
+  alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.VideoRoomRelease
   alias Tymeslot.Test.JobRefusal
@@ -56,7 +58,8 @@ defmodule Tymeslot.Meetings.VideoRoomReleaseTest do
         insert_meeting_for_user(user, %{
           video_provider: "teams",
           video_room_id: "AAMk-booking-event",
-          provider_event_id: "AAMk-booking-event"
+          provider_event_id: "AAMk-booking-event",
+          provider_event_ical_uid: "uid-of-the-event"
         })
 
       assert VideoRoomRelease.release(meeting) == {:ok, :calendar_event}
@@ -67,7 +70,8 @@ defmodule Tymeslot.Meetings.VideoRoomReleaseTest do
         args: %{
           "action" => "replace",
           "meeting_id" => meeting.id,
-          "event_id" => "AAMk-booking-event"
+          "event_id" => "AAMk-booking-event",
+          "event_ical_uid" => "uid-of-the-event"
         }
       )
     end
@@ -100,7 +104,8 @@ defmodule Tymeslot.Meetings.VideoRoomReleaseTest do
           video_provider: "teams",
           video_room_id: "AAMk-booking-event",
           provider_event_id: "AAMk-booking-event",
-          meeting_url: "https://teams.example/join"
+          meeting_url: "https://teams.example/join",
+          location: "https://teams.example/join"
         })
 
       %{meeting: meeting}
@@ -110,12 +115,22 @@ defmodule Tymeslot.Meetings.VideoRoomReleaseTest do
          %{meeting: meeting} do
       assert VideoRoomRelease.detach(meeting) == :ok
 
-      assert {:ok, %{video_room_id: nil}} = MeetingQueries.get_meeting(meeting.id)
+      assert {:ok, %{video_room_id: nil, meeting_url: nil, location: nil}} =
+               MeetingQueries.get_meeting(meeting.id)
 
       assert_enqueued(
         worker: CalendarEventWorker,
         args: %{"action" => "replace", "meeting_id" => meeting.id}
       )
+    end
+
+    test "leaves a booking alone that has moved elsewhere since it was read", %{meeting: meeting} do
+      moved_to_phone(meeting)
+
+      assert VideoRoomRelease.detach(meeting) == :ok
+
+      assert %{location: "+44 20 7946 0000", location_kind: :phone} = Repo.reload!(meeting)
+      refute_enqueued(worker: CalendarEventWorker)
     end
 
     test "keeps the room on the meeting when the release cannot be scheduled",
@@ -127,5 +142,65 @@ defmodule Tymeslot.Meetings.VideoRoomReleaseTest do
       assert {:ok, %{video_room_id: "AAMk-booking-event"}} =
                MeetingQueries.get_meeting(meeting.id)
     end
+  end
+
+  # A room its provider no longer has, as the disconnect of its integration and
+  # the clean-up scans let go of it, from a page of meetings read earlier.
+  describe "forget_video_room/1" do
+    setup do
+      %{user: user} = create_user_with_profile()
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          video_provider: "zoom",
+          video_room_id: "777",
+          video_room_enabled: true,
+          meeting_url: "https://zoom.us/j/777",
+          location: "https://zoom.us/j/777"
+        })
+
+      %{meeting: meeting}
+    end
+
+    test "clears the room and has the booking's event refreshed", %{meeting: meeting} do
+      assert Meetings.forget_video_room(meeting) == :ok
+
+      assert %{video_room_id: nil, meeting_url: nil, location: nil} = Repo.reload!(meeting)
+
+      assert_enqueued(
+        worker: CalendarEventWorker,
+        args: %{"action" => "update", "meeting_id" => meeting.id}
+      )
+    end
+
+    test "leaves a booking alone that has moved elsewhere since it was read", %{meeting: meeting} do
+      moved_to_phone(meeting)
+
+      assert Meetings.forget_video_room(meeting) == :ok
+      assert %{location: "+44 20 7946 0000", location_kind: :phone} = Repo.reload!(meeting)
+    end
+
+    test "leaves the room alone a booking was given since it was read", %{meeting: meeting} do
+      url = "https://zoom.us/j/888"
+
+      meeting
+      |> Changeset.change(video_room_id: "888", meeting_url: url, location: url)
+      |> Repo.update!()
+
+      assert Meetings.forget_video_room(meeting) == :ok
+
+      assert %{video_room_id: "888", meeting_url: ^url, location: ^url} = Repo.reload!(meeting)
+    end
+  end
+
+  defp moved_to_phone(meeting) do
+    meeting
+    |> Changeset.change(
+      video_room_id: nil,
+      meeting_url: nil,
+      location_kind: :phone,
+      location: "+44 20 7946 0000"
+    )
+    |> Repo.update!()
   end
 end

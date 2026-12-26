@@ -35,15 +35,23 @@ defmodule Tymeslot.Integrations.Calendar.Events do
 
   # A repeat rule the provider has no pattern for, or one it would move onto
   # days the organiser never chose, is refused the same way every time, as is
-  # a request the provider declined outright.
+  # a request the provider declined outright. `:unauthorized` and
+  # `:access_refused` here are a grant that does not cover the write, and
+  # `:former_calendar_refused` a calendar that takes no write any more, nor new
+  # bookings; a password server's refused login is `:login_refused`, which the
+  # next sync may find accepted again (`Management.settle_refused_write/2`).
   @non_queueable_errors [
                           :unauthorized,
+                          :access_refused,
                           :not_found,
                           :meeting_not_found,
                           :rate_limited,
                           :refused,
                           :conference_refused,
                           :booking_calendar_unavailable,
+                          :former_calendar_refused,
+                          :event_search_refused,
+                          :event_calendar_not_ours,
                           :rule_not_supported_by_outlook,
                           :day_missing_in_some_months
                         ] ++
@@ -191,6 +199,14 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   event is addressed by its provider-native id rather than its iCal UID.
   Outlook and CalDAV count an event that is not there as deleted, unless
   `missing: :error` asks for `{:error, :not_found}`, as Google always answers.
+
+  `creation_key:` names the create that wrote the event, as in `create_event/2`.
+  Exchange looks for the event by it when there is none at the id given.
+  Outlook and Google delete the event it wrote as well as the one at that id.
+  `ical_uid:` is the event's iCalendar UID, by which Outlook looks for one
+  that has moved to another calendar, where it has another id. Asked with it,
+  Outlook has looked everywhere before it counts an event as deleted; for any
+  other provider the caller looks (`Tymeslot.Integrations.Calendar.MovedEvent`).
 
   On a CalDAV-family calendar, `occurrence:` (see
   `Tymeslot.Integrations.Calendar.CalDAV.Events.occurrence/0`) deletes only
@@ -469,8 +485,8 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   @doc """
   Whether a failed calendar write is worth queueing for a later retry.
 
-  Authorisation failures, missing events or meetings, and rate limiting are
-  not: replaying the same write cannot succeed, or must wait on the
+  Authorisation failures, missing events or meetings, a refused search for an
+  event that is not where it was, and rate limiting are not: replaying the same write cannot succeed, or must wait on the
   provider's own retry schedule rather than the next sync cycle.
   """
   @spec queueable_error?(term()) :: boolean()

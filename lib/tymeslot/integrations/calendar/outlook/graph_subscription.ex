@@ -41,9 +41,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
   alias Tymeslot.Integrations.Calendar.Outlook.Paging
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesMaster
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarSweepQueries
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.Tokens
+  alias Tymeslot.Meetings.ExternalCalendar
 
   @doc """
   Fetches the initial `calendarView/delta` snapshot of the integration's feed
@@ -79,17 +81,32 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
              ),
            # Only the copies whose rows this feed stands for; see the note in
            # `DeltaSync.apply_delta/4`.
-           {:ok, calendar_events} <-
+           {:ok, written} <-
              FeedHoldings.write(integration, feed, calendar_events, replace: true) do
+        record_found(integration, events, calendar_events)
+
         # Before the link is stored, so that a crash here leaves the next
         # sweep to bootstrap again.
-        reconcile(integration, feed, calendar_events)
+        reconcile(integration, feed, written)
 
         # The window the new link tracks starts now, which is what
         # `DeltaSync.rebootstrap_due?/2` measures its age from.
         store_bootstrap(integration, feed, delta_link)
       end
     end)
+  end
+
+  # What `Outlook.FeedSweep` goes by: the bookings whose event stands, and the
+  # rows of events that were returned but could not be normalised.
+  defp record_found(integration, events, calendar_events) do
+    found = Enum.map(calendar_events, & &1.provider_event_id)
+
+    ExternalCalendar.record_events_found(integration.id, found)
+
+    ProviderCalendarSweepQueries.keep(
+      integration.id,
+      for(%{"id" => id} <- events, do: id) -- found
+    )
   end
 
   # A re-bootstrap (after a 410 or an obsolete delta link) is the only pass

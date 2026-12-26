@@ -61,6 +61,22 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountQueries do
     )
   end
 
+  @doc """
+  As `by_provider_account/2`, with the row locked (`SELECT ... FOR UPDATE`)
+  until the surrounding transaction ends.
+  """
+  @spec lock_by_provider_account(ProviderKey.t(), String.t()) :: ConnectAccountSchema.t() | nil
+  def lock_by_provider_account(provider, account_id) do
+    Repo.one(
+      from c in ConnectAccountSchema,
+        where:
+          c.provider == ^provider and c.provider_account_id == ^account_id and
+            is_nil(c.deleted_at),
+        limit: 1,
+        lock: "FOR UPDATE"
+    )
+  end
+
   @spec insert_placeholder(integer()) ::
           {:ok, ConnectAccountSchema.t()} | {:error, Ecto.Changeset.t()}
   def insert_placeholder(user_id) do

@@ -5,7 +5,18 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
   Every event in the cache is an instance of this struct. Providers produce
   these via `new/1` or `new!/1` during normalisation — validation happens at
   construction time so downstream code can trust the shape.
+
+  `former_uids` is not cached: it names uids the event's row may still be cached
+  under, for the write that caches the event (`FormerUidQueries`), each with
+  what the row then holds (`t:held/0`).
   """
+
+  @typedoc """
+  What tells the row of an event from that of another date cached under the same
+  uid: the start its series was read with, or its own. `nil` when no row under
+  the uid of another event can be the event's.
+  """
+  @type held :: {:series_start | :start, DateTime.t()} | nil
 
   @type t :: %__MODULE__{
           uid: String.t(),
@@ -41,7 +52,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
           provider_updated_at: DateTime.t() | nil,
           provider_metadata: map(),
           raw_ical: String.t() | nil,
-          created_by_tymeslot: boolean()
+          created_by_tymeslot: boolean(),
+          former_uids: [{String.t(), held()}]
         }
 
   @enforce_keys [
@@ -87,7 +99,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
     links: [],
     reminders: [],
     provider_metadata: %{},
-    created_by_tymeslot: false
+    created_by_tymeslot: false,
+    former_uids: []
   ]
 
   @spec new(map()) :: {:ok, t()} | {:error, String.t()}
@@ -137,13 +150,25 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
   The live-read `events` (plain maps) with the copies of one event, which
   share a uid and a start, reduced to one. A copy that blocks is kept over one
   that does not: the host may have declined a meeting on one calendar and
-  accepted it on another, and the time is busy.
+  accepted it on another, and the time is busy. Of those alike in that, the
+  one that ends last is kept: a copy may have been lengthened, or missed the
+  organiser's change, and the time is busy while any of them runs.
   """
   @spec unique_copies([map()]) :: [map()]
   def unique_copies(events) do
     events
-    |> Enum.sort_by(&blocking?/1, :desc)
+    |> Enum.sort_by(&{blocking?(&1), last_second(&1)}, :desc)
     |> Enum.uniq_by(&{&1[:uid], &1[:start_time]})
+  end
+
+  # Copies share their start, so an all-day event's dates, which begin when its
+  # owner's day does, are only ever compared with each other.
+  defp last_second(event) do
+    case event[:end_time] || event[:start_time] do
+      %DateTime{} = last -> DateTime.to_unix(last)
+      %Date{} = last -> Date.to_gregorian_days(last) * 86_400
+      _unknown -> 0
+    end
   end
 
   @doc """

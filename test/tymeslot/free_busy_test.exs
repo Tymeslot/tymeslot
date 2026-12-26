@@ -427,7 +427,7 @@ defmodule Tymeslot.FreeBusyTest do
         {:ok, [graph_event("pat-1", "2030-06-03T11:00:00", "2030-06-03T12:00:00", "busy")]}
       end)
 
-      ics = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
+      {:ok, ics} = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
 
       assert ics =~ "FREEBUSY;FBTYPE=BUSY:20300603T090000Z/20300603T100000Z"
       assert ics =~ "FREEBUSY;FBTYPE=BUSY:20300603T110000Z/20300603T120000Z"
@@ -438,7 +438,7 @@ defmodule Tymeslot.FreeBusyTest do
         {:ok, [graph_event("pat-1", "2030-06-03T11:00:00", "2030-06-03T12:00:00", "free")]}
       end)
 
-      ics = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
+      {:ok, ics} = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
 
       refute ics =~ "20300603T110000Z"
     end
@@ -450,7 +450,7 @@ defmodule Tymeslot.FreeBusyTest do
         {:error, :unauthorized, "Access is denied."}
       end)
 
-      ics = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
+      {:ok, ics} = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
 
       assert ics =~ "FREEBUSY;FBTYPE=BUSY:20300603T090000Z/20300603T100000Z"
     end
@@ -480,7 +480,7 @@ defmodule Tymeslot.FreeBusyTest do
         {:ok, []}
       end)
 
-      ics = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
+      {:ok, ics} = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
 
       assert ics =~ "FREEBUSY;FBTYPE=BUSY:20300603T130000Z/20300603T140000Z"
       refute_received {:read_live, _calendar_id}
@@ -503,7 +503,7 @@ defmodule Tymeslot.FreeBusyTest do
           {:ok, [graph_event("pat-1", "2030-06-03T11:00:00", "2030-06-03T12:00:00", "busy")]}
         end)
 
-        ics = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
+        {:ok, ics} = FreeBusy.feed(profile, now: ~U[2030-06-01 00:00:00Z])
 
         assert ics =~ "FREEBUSY;FBTYPE=BUSY:20300603T110000Z/20300603T120000Z"
       end
@@ -547,7 +547,7 @@ defmodule Tymeslot.FreeBusyTest do
         status: "confirmed"
       )
 
-      ics = FreeBusy.feed(profile, now: now)
+      {:ok, ics} = FreeBusy.feed(profile, now: now)
 
       start_str = busy_start |> DateTime.to_iso8601(:basic) |> String.replace(~r/\.\d+/, "")
       end_str = busy_end |> DateTime.to_iso8601(:basic) |> String.replace(~r/\.\d+/, "")

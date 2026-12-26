@@ -58,31 +58,26 @@ defmodule Tymeslot.Emails.EmailService.AccountEmails do
   end
 
   @doc """
-  Sends email change confirmation to both OLD and NEW email addresses.
+  Sends the confirmation of an email change to one of the two addresses, the
+  `:old` or the `:new` one.
   """
-  @spec send_email_change_confirmations(
+  @spec send_email_change_confirmation(
+          :old | :new,
           Tymeslot.Emails.EmailService.user_map(),
           String.t(),
           String.t()
-        ) ::
-          {{:ok, any()} | {:error, any()}, {:ok, any()} | {:error, any()}}
-  def send_email_change_confirmations(user, old_email, new_email) do
-    Logger.info("Sending email change confirmations",
+        ) :: {:ok, any()} | {:error, any()}
+  def send_email_change_confirmation(role, user, old_email, new_email) do
+    Logger.info("Sending email change confirmation",
       user_id: user.id,
+      address: role,
       old_email: old_email,
       new_email: new_email
     )
 
-    confirmed_time = Clock.utc_now()
-
-    [old_result, new_result] =
-      for role <- [:old, :new] do
-        role
-        |> EmailChangeConfirmed.render(user, old_email, new_email, confirmed_time)
-        |> Delivery.deliver()
-      end
-
-    {old_result, new_result}
+    role
+    |> EmailChangeConfirmed.render(user, old_email, new_email, Clock.utc_now())
+    |> Delivery.deliver()
   end
 
   @doc """

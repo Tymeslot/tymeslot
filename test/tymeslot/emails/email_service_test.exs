@@ -131,12 +131,13 @@ defmodule Tymeslot.Emails.EmailServiceTest do
     end
   end
 
-  describe "send_no_password_to_reset/2" do
+  describe "send_no_password_to_reset/3" do
     test "tells a social account which provider it signs in with, and links to sign in" do
-      user = build_user_data(%{email: "social@example.com", provider: "github"})
+      user = build_user_data(%{email: "social@example.com"})
       sign_in_url = "https://example.com/auth/login"
 
-      assert {:ok, _response} = EmailService.send_no_password_to_reset(user, sign_in_url)
+      assert {:ok, _response} =
+               EmailService.send_no_password_to_reset(user, "github", sign_in_url)
 
       email = next_email()
       assert email.to == [{"Test User", "social@example.com"}]
@@ -218,15 +219,19 @@ defmodule Tymeslot.Emails.EmailServiceTest do
     end
   end
 
-  describe "send_email_change_confirmations/3" do
-    test "confirms to the old address first, then the new one" do
+  describe "send_email_change_confirmation/4" do
+    test "confirms to the address named" do
       user = build_user_data()
 
-      {old_result, new_result} =
-        EmailService.send_email_change_confirmations(user, "old@example.com", "new@example.com")
-
-      assert {:ok, _response} = old_result
-      assert {:ok, _response} = new_result
+      for role <- [:old, :new] do
+        assert {:ok, _response} =
+                 EmailService.send_email_change_confirmation(
+                   role,
+                   user,
+                   "old@example.com",
+                   "new@example.com"
+                 )
+      end
 
       old = next_email()
       assert old.to == [{"Test User", "old@example.com"}]
@@ -476,6 +481,37 @@ defmodule Tymeslot.Emails.EmailServiceTest do
       assert email.to == [{"Integration Owner", "owner@example.com"}]
       assert email.subject == "Your video integration has been paused"
       assert email.text_body =~ "after 14 days of failed health checks"
+      assert_no_more_emails()
+    end
+  end
+
+  describe "send_calendar_change_error/3" do
+    test "tells the organiser in their own language, in words and never a raw reason" do
+      organizer = insert(:user, locale: "de")
+
+      meeting =
+        insert(:meeting,
+          title: "Intro <Ada>",
+          organizer_user_id: organizer.id,
+          organizer_email: "sam@example.com"
+        )
+
+      for reason <- [:server_error, "{:http_error, 507}", "Calendar operation crashed: boom"] do
+        assert {:ok, _response} =
+                 EmailService.send_calendar_change_error(meeting, :update, reason)
+
+        email = next_email()
+        assert [{_name, "sam@example.com"}] = email.to
+        assert email.subject =~ "Aktion erforderlich: „Intro <Ada>“"
+        assert email.html_body =~ "Intro &lt;Ada&gt;"
+        assert email.html_body =~ "Ihr Kalender ist nicht auf dem aktuellen Stand"
+
+        for body <- [email.html_body, email.text_body] do
+          refute body =~ ~r/\b507\b/
+          refute body =~ "boom"
+        end
+      end
+
       assert_no_more_emails()
     end
   end

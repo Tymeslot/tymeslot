@@ -313,6 +313,28 @@ defmodule Tymeslot.Availability.OfferBookabilityTest do
     assert :ok = probe(ctx)
   end
 
+  test "Treat as Busy on a CalDAV series closes a date it never was chosen on", ctx do
+    caldav = insert(:calendar_integration, user: ctx.user, provider: "caldav", is_active: true)
+
+    holiday(%{ctx | integration: caldav}, %{
+      provider: "caldav",
+      provider_calendar_id: "/calendars/work/",
+      uid: "series-1_#{Date.to_iso8601(ctx.date, :basic)}",
+      provider_event_id: "/calendars/work/series-1.ics",
+      recurrence_rule: "FREQ=WEEKLY",
+      provider_metadata: %{"uid" => "series-1"}
+    })
+
+    assert "11:00 AM" in page(ctx, ctx.date)
+
+    :ok = Bookability.set_series(ctx.user.id, caldav.id, "series-1", true)
+    assert page(ctx, ctx.date) == []
+    assert {:error, _taken} = probe(ctx)
+
+    :ok = Bookability.clear_series(ctx.user.id, caldav.id, "series-1")
+    assert "11:00 AM" in page(ctx, ctx.date)
+  end
+
   test "an owner east of UTC: the re-check refuses the early hours of a busy day", ctx do
     %{user: user, profile: profile} =
       create_bookable_profile(timezone: "Pacific/Auckland", days: Enum.to_list(1..7))

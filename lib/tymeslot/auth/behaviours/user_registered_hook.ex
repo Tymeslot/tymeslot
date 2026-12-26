@@ -12,6 +12,11 @@ defmodule Tymeslot.Auth.Behaviours.UserRegisteredHook do
   backoff. It must be safe to run more than once for the same user.
 
   `metadata` arrives JSON-decoded: string keys, string or boolean values.
+  A sign-up form's carries `"terms_accepted"` and `"terms_accepted_at"`, the
+  moment the form was submitted as an ISO 8601 string. The hook can run long
+  after it, as can the account's creation (a link confirmed the next day), so
+  whatever depends on which terms were shown goes by that moment. It is
+  absent or nil for a link or job written by a version that did not record it.
   """
 
   @callback on_user_registered(user_id :: pos_integer(), metadata :: map()) ::

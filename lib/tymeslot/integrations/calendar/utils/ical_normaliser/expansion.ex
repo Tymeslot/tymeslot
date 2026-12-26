@@ -22,14 +22,18 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   `expand_all/3` adds these keys to the raw maps it returns, and
   `ICalNormaliser` reads them when it builds a `CalendarEvent`:
 
-    * `_recurring` — `true` on an occurrence generated from a series' RRULE.
-      Only such a map carries `_occ_start` and `_occ_end`.
-    * `_occ_start`, `_occ_end` — the occurrence's own start and end, in the
+    * `_recurring`: `true` on an occurrence generated from a series
+      (`series?/1`), by its RRULE or its RDATEs. Only such a map carries
+      `_occ_start` and `_occ_end`.
+    * `_occ_start`, `_occ_end`: the occurrence's own start and end, in the
       event's zone when timed, which replace the master's DTSTART/DTEND.
-    * `_uid_suffix` — the occurrence's stamp, appended to the master's UID as
+    * `_uid_suffix`: the occurrence's stamp, appended to the master's UID as
       `<uid>_<suffix>` to give each occurrence its own cache identity. Set on
       every generated occurrence and on every override (keyed by the slot its
       `RECURRENCE-ID` names); absent on a one-off event, which keeps its UID.
+    * `_former_suffixes`: the stamps an occurrence of a series in a zone that
+      only its calendar knows may be cached under from before
+      (`ICalNormaliser.OwnClock.former_keys/3`). Absent on any other.
 
   The markers are internal, and nothing that is stored or handed on carries
   them.
@@ -50,9 +54,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   busy hours open for booking.
   """
 
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
 
-  @expansion_keys [:_occ_start, :_occ_end, :_recurring, :_uid_suffix]
+  @expansion_keys [:_occ_start, :_occ_end, :_recurring, :_uid_suffix, :_former_suffixes]
 
   @doc """
   Expands `raw_events`, a batch as `ICalParser` emits it, into the events that
@@ -77,10 +82,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   defp with_occurrence_times(%{_recurring: true} = raw) do
     raw
     |> Map.merge(%{start_time: in_utc(raw._occ_start), end_time: in_utc(raw._occ_end)})
-    |> Map.drop(@expansion_keys)
+    |> Map.drop([:vtimezone | @expansion_keys])
   end
 
-  defp with_occurrence_times(raw), do: Map.drop(raw, @expansion_keys)
+  defp with_occurrence_times(raw), do: Map.drop(raw, [:vtimezone | @expansion_keys])
 
   defp in_utc(%DateTime{} = datetime), do: DateTime.shift_zone!(datetime, "Etc/UTC")
   defp in_utc(value), do: value
@@ -144,7 +149,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   # About what one row of `raw` takes: what the event says, in the row's columns
   # and again in its metadata, and the document it came in.
   defp stored_bytes(raw) do
-    {document, said} = Map.pop(raw, :raw_ical)
+    {document, said} = raw |> Map.delete(:vtimezone) |> Map.pop(:raw_ical)
     {dates, said} = Map.split(said, [:exdates, :rdates])
     dates = dates |> Map.values() |> Enum.sum_by(&length(List.wrap(&1)))
 
@@ -173,11 +178,25 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
 
   An override is never expanded: even one written with `RANGE=THISANDFUTURE`,
   which replaces its occurrence and every later one, is applied to its own slot
-  only — the wider reading needs the master's rule truncated as well and is not
-  attempted here.
+  only: the wider reading needs the master's rule truncated as well and is not
+  attempted here. `ICalNormaliser.normalise_events/3` reports it as a series
+  read only in part.
   """
   @spec override?(map()) :: boolean()
   def override?(raw), do: is_binary(raw[:recurrence_id]) and raw[:recurrence_id] != ""
+
+  @doc """
+  Whether `raw` is a series: a VEVENT that repeats by a rule (`RRULE`) or on
+  dates it lists (`RDATE`), and is no override of one.
+  """
+  @spec series?(map()) :: boolean()
+  def series?(raw),
+    do: not override?(raw) and (rule(raw) != nil or raw[:rdates] not in [nil, []])
+
+  defp rule(raw) do
+    rrule = raw[:rrule] || raw[:recurrence_rule]
+    if is_binary(rrule) and rrule != "", do: rrule
+  end
 
   # RFC 5545 §3.8.4.4 names an override's slot in the value type and zone of
   # the master's DTSTART, and the master's occurrences are keyed in that zone,
@@ -186,20 +205,22 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   # have written the override's timing in UTC or in any other zone.
   defp index_series_zones(raw_events) do
     for raw <- raw_events,
-        not override?(raw),
-        rrule = raw[:rrule] || raw[:recurrence_rule],
-        is_binary(rrule) and rrule != "",
+        series?(raw),
         into: %{},
-        do: {raw[:uid], raw[:timezone]}
+        do: {raw[:uid], OwnClock.of(raw) || raw[:timezone]}
   end
 
-  defp override_key(raw, series_zones),
-    do: occurrence_key(raw[:recurrence_id], Map.get(series_zones, raw[:uid], raw[:timezone]))
+  defp override_key(raw, series_zones) do
+    case Map.get(series_zones, raw[:uid], raw[:timezone]) do
+      %OwnClock{} = clock -> OwnClock.override_key(clock, raw) || written_key(raw)
+      timezone -> occurrence_key(raw[:recurrence_id], timezone)
+    end
+  end
+
+  defp written_key(raw), do: occurrence_key(raw[:recurrence_id], raw[:timezone])
 
   # The markers of each occurrence of `raw` in the range.
   defp expand_event(raw, range_start, range_end, overrides, series_zones) do
-    rrule = raw[:rrule] || raw[:recurrence_rule]
-
     cond do
       override?(raw) ->
         # The override replaces the occurrence its `RECURRENCE-ID` names, so it
@@ -208,23 +229,71 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
         # occurrence it stands in for, and suffixing from it would file the row
         # beside that occurrence instead of over it. Its timing, summary and
         # the rest still come from its own properties.
-        [%{_uid_suffix: override_key(raw, series_zones) || own_suffix(raw)}]
+        [
+          put_former(
+            %{_uid_suffix: override_key(raw, series_zones) || own_suffix(raw)},
+            former_override_suffixes(raw, series_zones)
+          )
+        ]
 
-      rrule && rrule != "" ->
-        expand_series(raw, rrule, range_start, range_end, overrides)
+      series?(raw) ->
+        expand_series(raw, OwnClock.of(raw), range_start, range_end, overrides)
 
       true ->
         [%{}]
     end
   end
 
-  defp expand_series(raw, rrule, range_start, range_end, overrides) do
+  defp former_override_suffixes(raw, series_zones) do
+    case series_zones[raw[:uid]] do
+      %OwnClock{} = clock ->
+        suffixes =
+          if key = written_key(raw),
+            do: [key],
+            else: former_start_suffixes(clock, raw[:start_time])
+
+        Enum.map(suffixes, &{&1, nil})
+
+      _known_or_none ->
+        []
+    end
+  end
+
+  defp former_start_suffixes(clock, %DateTime{} = start),
+    do: OwnClock.former_start_keys(clock, start)
+
+  defp former_start_suffixes(_clock, start), do: [occurrence_suffix(start)]
+
+  defp put_former(marks, suffixes) do
+    case Enum.reject(suffixes, fn {suffix, _held} -> suffix == marks._uid_suffix end) do
+      [] -> marks
+      former -> Map.put(marks, :_former_suffixes, former)
+    end
+  end
+
+  defp expand_series(raw, %OwnClock{} = clock, range_start, range_end, overrides) do
+    for occurrence <- OwnClock.occurrences(clock, raw, range_start, range_end),
+        suffix = OwnClock.key(clock, occurrence.wall),
+        not MapSet.member?(overrides, {raw[:uid], suffix}) do
+      put_former(
+        %{
+          _occ_start: occurrence.start,
+          _occ_end: occurrence.finish,
+          _recurring: true,
+          _uid_suffix: suffix
+        },
+        OwnClock.former_keys(clock, raw, occurrence)
+      )
+    end
+  end
+
+  defp expand_series(raw, nil, range_start, range_end, overrides) do
     timezone = raw[:timezone]
 
     expander_event = %{
       start_time: in_event_zone(raw[:dtstart] || raw[:start_time], timezone),
       end_time: in_event_zone(raw[:dtend] || raw[:end_time], timezone),
-      recurrence_rule: rrule
+      recurrence_rule: rule(raw)
     }
 
     exdates = parse_exdates(raw[:exdate] || raw[:exdates] || [])
@@ -244,6 +313,27 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
         _uid_suffix: suffix
       }
     end)
+  end
+
+  @doc """
+  The key a date an event lists (`RDATE`) is filed under, in the event's
+  `timezone`: what its occurrence's uid is suffixed with.
+  """
+  @spec listed_key(Date.t() | DateTime.t(), String.t() | nil) :: String.t()
+  def listed_key(date, timezone), do: date |> in_event_zone(timezone) |> occurrence_suffix()
+
+  @occurrence_uid ~r/\A(.+)_\d{8}(?:T\d{6})?\z/s
+
+  @doc """
+  The UID of the event an occurrence cached under `uid` belongs to; `nil` for a
+  uid that ends in no occurrence's key.
+  """
+  @spec series_uid(String.t()) :: String.t() | nil
+  def series_uid(uid) do
+    case Regex.run(@occurrence_uid, uid) do
+      [_all, series_uid] when is_binary(series_uid) -> series_uid
+      nil -> nil
+    end
   end
 
   defp own_suffix(raw), do: occurrence_suffix(raw[:dtstart] || raw[:start_time])
@@ -275,14 +365,16 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
 
   def in_event_zone(value, _timezone), do: value
 
-  # Local wall-clock time, deliberately not UTC. `_occ_start` has already been
+  # Local wall-clock time, deliberately not UTC (`OwnClock.key/2` says what it is
+  # in a zone only the calendar knows). `_occ_start` has already been
   # shifted into the event's own zone, so a `Z` here would label a local time as
   # UTC. The wall clock is also the more stable of the two: it does not move
   # across a DST transition, so an occurrence keeps one identity all year and
   # the cache updates its row instead of growing a second one. Rows are keyed on
   # `(calendar_integration_id, uid)`, so changing this format changes identity
   # for every occurrence already cached and needs a migration to rewrite them,
-  # in `event_colour_overrides.provider_uid` as well as in the cache itself.
+  # in the `provider_uid` of `event_colour_overrides` and
+  # `event_bookability_overrides` as well as in the cache itself.
   # `20260904094944_strip_utc_label_from_occurrence_uids` is the pattern to
   # follow.
   defp occurrence_suffix(%Date{} = date), do: Calendar.strftime(date, "%Y%m%d")

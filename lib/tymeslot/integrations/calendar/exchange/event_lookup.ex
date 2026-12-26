@@ -22,7 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   sync reads it, `FindItem` over a `CalendarView` and a batched `GetItem`,
   and its items are matched on the UID they carry.
 
-  ## Around the event's own time first, and only when read in full
+  ## Around the event's own time first, and for a limited time
 
   A move keeps the event's time too, so a ref carrying the start the event
   was cached with (`start`) is looked for a day either side of it first, a
@@ -30,16 +30,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   any zone. Found there, the answer stands. Not found in any folder, the
   event may also have been rescheduled since the sync, so the search runs
   again over the whole range a sync reads (`Sync.booking_window/0`), wherever
-  a sync would show it, one `CalendarView` after another
-  (`ItemDiscovery.view_windows/2`): the full read is paid only when the
-  narrow one misses. A ref without a start is looked for over that whole
-  range alone.
+  a sync would show it: the full read is paid only when the narrow one
+  misses. A ref without a start is looked for over that whole range alone.
 
-  `FindItem` answers at most the server's `FindCountLimit` worth of items,
-  earliest first, so a busy folder read over a long window is cut short of
-  its later items, where bookings are. A folder whose view the server cut
-  answers `{:error, :truncated}` (`ItemDiscovery.all_item_ids/1`): the event
-  may be past the cut, so its absence there is unproven.
+  A view too full for the server to answer is read in parts
+  (`ItemDiscovery.list_item_ids/5`). A folder with a day it cannot answer in
+  full is `{:error, :truncated}`, and one still unread when `@search_ms` are
+  up `{:error, :timeout}`: either leaves the event's absence unproven.
 
   ## Which folders, each read once
 
@@ -65,6 +62,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   `:not_found`.
   """
 
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.Exchange.Client
   alias Tymeslot.Integrations.Calendar.Exchange.ClientConfig
@@ -79,6 +77,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   @type answer :: {:ok, [CalendarEvent.t()]} | {:error, :not_found} | {:error, term()}
 
   @search_margin_days 1
+
+  # How long a search may go on beginning requests. The write it is made for
+  # has to end within `WriteDeadline`.
+  @search_ms :timer.seconds(30)
 
   @doc """
   Fetches the event at the item id in `provider_event_id`. `:not_found` when
@@ -109,6 +111,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   @spec find_moved_event(ClientConfig.t() | map(), map()) :: answer()
   def find_moved_event(client, event_ref) do
     config = ClientConfig.new(client)
+    deadline = Clock.monotonic_ms() + @search_ms
 
     with {:ok, uid} <- search_uid(event_ref) do
       selected = config |> Provider.item_client_configs() |> Enum.map(& &1.calendar_id)
@@ -117,7 +120,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
       event_ref
       |> search_windows()
       |> Enum.reduce_while({{:error, :not_found}, folders}, fn window, {_miss, folders} ->
-        case search(config, selected, folders, {uid, window}) do
+        case search(config, selected, folders, {uid, window, deadline}) do
           {{:error, :not_found}, _folders} = miss -> {:cont, miss}
           answer -> {:halt, answer}
         end
@@ -128,8 +131,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
 
   # The answer for one window, and the folders with the other folders listed
   # once a window has needed them, so a later window does not list them again.
-  defp search(config, selected, folders, {uid, window}) do
-    case first_in(folders.selected, uid, window) do
+  defp search(config, selected, folders, sought) do
+    case first_in(folders.selected, sought) do
       {:ok, _events} = found ->
         {found, folders}
 
@@ -140,7 +143,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
 
         answer =
           EventSearch.first_found(
-            [fn -> in_selected end, fn -> in_others(others, uid, window) end],
+            [fn -> in_selected end, fn -> in_others(others, sought) end],
             & &1.()
           )
 
@@ -151,8 +154,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   defp listed(:unlisted, config, selected), do: other_folders(config, selected)
   defp listed(others, _config, _selected), do: others
 
-  defp in_others({:ok, others}, uid, window), do: first_in(others, uid, window)
-  defp in_others({:error, _reason} = error, _uid, _window), do: error
+  defp in_others({:ok, others}, sought), do: first_in(others, sought)
+  defp in_others({:error, _reason} = error, _sought), do: error
 
   # The UID the item carries: the series' for an occurrence, which is cached
   # under its own item id. A row still cached under its item id names none.
@@ -174,27 +177,23 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   defp search_windows(%{start: %DateTime{} = start}) do
     [
       {DateTime.add(start, -@search_margin_days, :day),
-       DateTime.add(start, @search_margin_days, :day)}
-      | sync_views()
+       DateTime.add(start, @search_margin_days, :day)},
+      Sync.booking_window()
     ]
   end
 
-  defp search_windows(_event_ref), do: sync_views()
+  defp search_windows(_event_ref), do: [Sync.booking_window()]
 
-  defp sync_views do
-    {from, to} = Sync.booking_window()
-    ItemDiscovery.view_windows(from, to)
-  end
+  defp first_in(folders, sought),
+    do: EventSearch.first_found(folders, &in_folder(&1, sought))
 
-  defp first_in(folders, uid, window),
-    do: EventSearch.first_found(folders, &in_folder(&1, uid, window))
+  # The sync's read (`Provider.list_calendar_items/2`), within the time left.
+  defp in_folder(folder, {uid, {from, to}, deadline}) do
+    in_time = [deadline: deadline]
 
-  # The sync's read (`Provider.list_calendar_items/2`), but refusing a view
-  # the server cut short.
-  defp in_folder(folder, uid, {from, to}) do
-    with {:ok, doc} <- Client.call(folder, Requests.find_item(folder.calendar_id, from, to)),
-         {:ok, ids} <- ItemDiscovery.all_item_ids(doc),
-         {:ok, items} <- ItemDiscovery.fetch_items(folder, ids),
+    with {:ok, ids} <-
+           ItemDiscovery.list_item_ids(folder, folder.calendar_id, from, to, in_time),
+         {:ok, items} <- ItemDiscovery.fetch_items(folder, ids, in_time),
          {:ok, events} <- Provider.normalise_events(items, context(folder, folder.calendar_id)) do
       events
       |> Enum.filter(&match?(%{"ical_uid" => ^uid}, &1.provider_metadata))

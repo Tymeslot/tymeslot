@@ -25,6 +25,7 @@ defmodule Tymeslot.Bookings.RescheduleRequestExpiryTest do
   alias Tymeslot.Bookings.RescheduleRequestExpiry
   alias Tymeslot.Bookings.Workers.RescheduleRequestExpiryWorker
   alias Tymeslot.Bookings.Workers.RescheduleRequestSweepWorker
+  alias Tymeslot.EmailServiceMock
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
@@ -355,14 +356,7 @@ defmodule Tymeslot.Bookings.RescheduleRequestExpiryTest do
     test "tells every participant still on it" do
       %{user: user} = create_user_with_profile()
 
-      meeting =
-        insert_meeting_for_user(user, %{
-          start_offset: -@day,
-          capacity: 5,
-          attendee_name: nil,
-          attendee_email: nil,
-          reschedule_requested_at: DateTime.add(DateTime.utc_now(:second), -8 * @day)
-        })
+      meeting = lapsed_group_meeting(user)
 
       insert(:participant, meeting: meeting, name: "Pat One", email: "one@example.com")
       insert(:participant, meeting: meeting, name: "Pat Two", email: "two@example.com")
@@ -382,6 +376,52 @@ defmodule Tymeslot.Bookings.RescheduleRequestExpiryTest do
 
       assert {:error, {:not_reschedulable, :request_lapsed}} =
                Policy.can_reschedule_meeting?(reload(meeting))
+    end
+
+    test "retries for the participant whose email failed, though another's address is dead" do
+      with_scoped_config(:tymeslot, :email_service_module, EmailServiceMock)
+      %{user: user} = create_user_with_profile()
+      meeting = lapsed_group_meeting(user)
+      insert(:participant, meeting: meeting, email: "dead@example.com")
+      insert(:participant, meeting: meeting, email: "flaky@example.com")
+      insert(:participant, meeting: meeting, email: "fine@example.com")
+
+      assert {:ok, _expired} = RescheduleRequestExpiry.expire(meeting)
+
+      [job] =
+        all_enqueued(worker: EmailWorker, args: %{"action" => "send_reschedule_request_lapsed"})
+
+      expect(EmailServiceMock, :send_reschedule_request_lapsed, 3, fn seen_by ->
+        case seen_by.attendee_email do
+          "dead@example.com" -> {:error, {:recipient_rejected, "550 no such user"}}
+          "flaky@example.com" -> {:error, :provider_error}
+          "fine@example.com" -> {:ok, :sent}
+        end
+      end)
+
+      assert {:error, "Failed to send reschedule request lapsed emails"} =
+               EmailWorker.perform(%{job | attempt: 1})
+
+      expect(EmailServiceMock, :send_reschedule_request_lapsed, 2, fn seen_by ->
+        case seen_by.attendee_email do
+          "dead@example.com" -> {:error, {:recipient_rejected, "550 no such user"}}
+          "flaky@example.com" -> {:ok, :sent}
+        end
+      end)
+
+      # Only the dead address is left, which no retry can reach.
+      assert {:discard, reason} = EmailWorker.perform(%{job | attempt: 2})
+      assert EmailWorker.expected_outcome?(reason)
+    end
+
+    defp lapsed_group_meeting(user) do
+      insert_meeting_for_user(user, %{
+        start_offset: -@day,
+        capacity: 5,
+        attendee_name: nil,
+        attendee_email: nil,
+        reschedule_requested_at: DateTime.add(DateTime.utc_now(:second), -8 * @day)
+      })
     end
   end
 

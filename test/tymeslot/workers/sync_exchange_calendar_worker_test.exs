@@ -443,16 +443,52 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
       assert [_item] = grid_rows(integration)
     end
 
-    test "records a retryable failure without touching the cache", %{integration: integration} do
+    test "waits out a rate limit without touching the cache", %{integration: integration} do
       stub_full_sync()
       assert :ok = run(integration)
 
       ReqTest.stub(:tymeslot_http, fn conn -> Conn.resp(conn, 429, "Too Many Requests") end)
 
-      assert {:error, :rate_limited} = run(integration)
+      assert {:snooze, 300} = run(integration)
 
       assert [_busy] = availability_events(integration)
       assert [_item] = grid_rows(integration)
+    end
+
+    # Neither a failure of the integration nor anything its owner can act on.
+    test "waits out a busy server for as long as it asked, keeping the cache", %{
+      integration: integration
+    } do
+      stub_full_sync()
+      assert :ok = run(integration)
+
+      busy =
+        ExchangeCase.fault_envelope("Busy.",
+          code: "ErrorServerBusy",
+          values: [{"BackOffMilliseconds", 297_749}]
+        )
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        conn |> Conn.put_resp_content_type("text/xml") |> Conn.resp(500, busy)
+      end)
+
+      assert {:snooze, 298} = run(integration)
+
+      assert [_busy] = availability_events(integration)
+      assert [_item] = grid_rows(integration)
+      assert %{sync_error: nil} = Repo.reload!(integration)
+      assert health(integration).consecutive_sync_failures == 0
+    end
+
+    test "waits out a mailbox store that is offline", %{integration: integration} do
+      offline = ExchangeCase.fault_envelope("Offline.", code: "ErrorMailboxStoreUnavailable")
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        conn |> Conn.put_resp_content_type("text/xml") |> Conn.resp(500, offline)
+      end)
+
+      assert {:snooze, 600} = run(integration)
+      assert %{sync_error: nil} = Repo.reload!(integration)
     end
 
     test "discards the job when the integration no longer exists" do

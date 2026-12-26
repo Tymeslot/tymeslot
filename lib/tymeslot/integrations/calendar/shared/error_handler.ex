@@ -186,6 +186,10 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorHandler do
     )
   end
 
+  # The seconds the server asked for are for a job to wait, not for a reader.
+  def sanitize_error_message({:rate_limited, seconds}, provider) when is_integer(seconds),
+    do: sanitize_error_message(:rate_limited, provider)
+
   def sanitize_error_message(:response_too_large, provider) do
     specific_message(:response_too_large, provider)
   end
@@ -214,10 +218,26 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorHandler do
   # A body that would not decode is the service answering wrongly, not the
   # network failing to carry it.
   def sanitize_error_message(reason, _provider)
-      when reason in [:server_error, :service_unavailable, :malformed_response] do
+      when reason in [
+             :server_error,
+             :service_unavailable,
+             :server_unresponsive,
+             :malformed_response
+           ] do
     dgettext(
       "integrations_calendar",
       "The calendar service encountered an error. Please try again later."
+    )
+  end
+
+  # The operator has to fix the app registration and already knows
+  # (`Shared.OAuth.ClientRefusal`), or the provider would not renew the access
+  # token and did not say why; the owner can only wait.
+  def sanitize_error_message(reason, _provider)
+      when reason in [:oauth_client_rejected, :token_refresh_refused] do
+    dgettext(
+      "integrations_calendar",
+      "The calendar service is temporarily unavailable. Please try again later."
     )
   end
 

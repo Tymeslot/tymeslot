@@ -5,9 +5,16 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   a booking.
   """
 
+  alias Tymeslot.Clock
+  alias Tymeslot.Emails.EmailScheduler.EmailJobQueries
   alias Tymeslot.Emails.EmailScheduler.Helpers
+  alias Tymeslot.Emails.Templates.CalendarChangeError
   alias Tymeslot.Emails.Templates.CalendarSyncError
   alias Tymeslot.Workers.EmailWorker
+
+  # How long a notice that the calendar did not take a write stands for the
+  # same one again.
+  @told_for_days 1
 
   @doc """
   Schedules a calendar invitation email with high priority.
@@ -29,6 +36,14 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   being cached when it runs, except the notes of an Exchange event, which it
   reads from the server where `event_notes` says
   (`Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes.source/1`).
+
+  An email held back until a single event is over is dropped. One about an
+  event that is over already as it is scheduled is sent: its organiser asked
+  for that.
+
+  Not unique: the callers schedule once per change of an event or of who
+  attends it, and a guest added, removed and added again within minutes is
+  owed all three emails, the last of which says whether they attend.
   """
   @spec schedule_calendar_invitation(map()) :: :ok | {:error, term()}
   def schedule_calendar_invitation(params) do
@@ -55,18 +70,11 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
       "method" => Atom.to_string(method),
       "sequence" => sequence,
       "event_series" => Map.get(params, :series, false),
-      "event_removed" => Map.get(params, :removed, false)
+      "event_removed" => Map.get(params, :removed, false),
+      "relevant_until" => params |> event_over_at() |> still_ahead() |> Helpers.relevant_until()
     }
     |> Map.merge(notes_source_args(params))
-    |> EmailWorker.new(
-      queue: :emails,
-      priority: 0,
-      unique: [
-        period: 300,
-        fields: [:args, :queue],
-        keys: [:action, :attendee_email, :event_uid, :method]
-      ]
-    )
+    |> EmailWorker.new(queue: :emails, priority: 0)
     |> Helpers.insert(user_id: params.user_id, event_uid: params.event_uid)
     |> Helpers.ok()
   end
@@ -139,6 +147,8 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   host twice: for five minutes when the event was changed, as it may well be
   changed again, and for a week when it is gone. Its loss can be reported by
   several feeds, and each report be looked into for days before it is given up.
+  That an event stays gone for longer is no news either, which the meeting
+  remembers (`Tymeslot.Meetings.ExternalCalendar.notify_event_missing/1`).
   """
   @spec schedule_external_booking_change(term(), :deleted | :modified) :: :ok | {:error, term()}
   def schedule_external_booking_change(meeting_id, discrepancy)
@@ -168,28 +178,114 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
 
   @doc """
   Schedules the owner's notice that a booking's calendar event could not be
-  written. The job carries `error_reason` in its stored form
+  written, or that a `change` to it could not: `:create`, `:update`, `:delete`
+  or `:replaced`. The job carries `error_reason` in its stored form
   (`CalendarSyncError.storable_reason/1`), since an arbitrary term does not
   survive the job's JSON args and a provider's error can quote credentials or
-  addresses that have no place in `oban_jobs`. Unique per meeting
-  for five minutes, so the two ways a create can be given up on cannot both
-  send it.
+  addresses that have no place in `oban_jobs`.
+
+  Unique for a day per meeting, for what the owner is asked to do by hand and
+  the time it is about (`to_do`), and for the booking's revision
+  (`ical_sequence`), which tells a booking moved away and back from one never
+  moved. A late video link is a revision too, though it moves nothing, so the
+  revision it made is taken for the one before (`told_before_link?/2`).
+  Several writes of one booking can fail for the same reason (its create, then
+  the update adding its video link), and each would ask for the event the owner
+  was already told to enter; a later move, or a cancellation, asks for
+  something else.
   """
-  @spec schedule_calendar_sync_error(term(), term()) :: :ok | {:error, term()}
-  def schedule_calendar_sync_error(meeting_id, error_reason) do
-    %{
+  @spec schedule_calendar_sync_error(map(), :create | CalendarChangeError.change(), term()) ::
+          :ok | {:error, term()}
+  def schedule_calendar_sync_error(meeting, change, error_reason)
+      when change in [:create, :update, :delete, :replaced] do
+    request = %{
       "action" => "send_calendar_sync_error",
-      "meeting_id" => meeting_id,
-      "error_reason" => CalendarSyncError.storable_reason(error_reason)
+      "meeting_id" => meeting.id,
+      "to_do" => by_hand(meeting, change),
+      "revision" => meeting.ical_sequence
     }
-    |> EmailWorker.new(
-      queue: :emails,
-      priority: 1,
-      unique: [period: 300, fields: [:args, :queue], keys: [:action, :meeting_id]]
-    )
-    |> Helpers.insert(meeting_id: meeting_id)
-    |> Helpers.ok()
+
+    if told_before_link?(request, meeting) do
+      :ok
+    else
+      request
+      |> Map.put("change", Atom.to_string(change))
+      |> Map.put("error_reason", CalendarSyncError.storable_reason(error_reason))
+      |> EmailWorker.new(
+        queue: :emails,
+        priority: 1,
+        unique: [
+          period: {@told_for_days, :day},
+          fields: [:args, :queue],
+          keys: [:action, :meeting_id, :to_do, :revision]
+        ]
+      )
+      |> Helpers.insert(meeting_id: meeting.id)
+      |> Helpers.ok()
+    end
   end
+
+  # Whether the owner was asked the same at the revision before, and the video
+  # room has come since: its link then made this one
+  # (`Tymeslot.Meetings.VideoRoomAttachment`). A move there and back is two
+  # revisions, and a booking put in another place has no room until later.
+  defp told_before_link?(request, %{video_room_created_at: %DateTime{} = link_made_at}) do
+    now = Clock.utc_now()
+
+    request
+    |> Map.update!("revision", &(&1 - 1))
+    |> EmailJobQueries.queued_between?(
+      DateTime.add(now, -@told_for_days, :day),
+      # Stored to the second, which it may have begun after the notice.
+      DateTime.add(link_made_at, 1, :second)
+    )
+  end
+
+  defp told_before_link?(_request, _meeting), do: false
+
+  defp by_hand(meeting, change) do
+    Enum.join(
+      [
+        task(change),
+        DateTime.to_iso8601(meeting.start_time),
+        DateTime.to_iso8601(meeting.end_time)
+      ],
+      " "
+    )
+  end
+
+  defp task(:delete), do: "remove"
+  defp task(:replaced), do: "remove old"
+  defp task(_create_or_update), do: "enter"
+
+  # When the last of what the email is about is over; `nil` for a series, or an
+  # email that changes other entries as well, whose end is not known here.
+  defp event_over_at(%{series: true}), do: nil
+  defp event_over_at(%{event_recurrence_rule: rule}) when is_binary(rule), do: nil
+  defp event_over_at(%{other_entries: [_entry | _rest]}), do: nil
+
+  # The end date is exclusive, and the last place on earth to reach it does so
+  # twelve hours after UTC.
+  defp event_over_at(%{all_day: true, event_end_date: end_date}) when is_binary(end_date) do
+    case Date.from_iso8601(end_date) do
+      {:ok, date} -> DateTime.new!(date, ~T[12:00:00])
+      {:error, _reason} -> nil
+    end
+  end
+
+  defp event_over_at(%{event_end_at: end_at}) when is_binary(end_at) do
+    case DateTime.from_iso8601(end_at) do
+      {:ok, moment, _offset} -> moment
+      {:error, _reason} -> nil
+    end
+  end
+
+  defp event_over_at(_params), do: nil
+
+  defp still_ahead(nil), do: nil
+
+  defp still_ahead(moment),
+    do: if(DateTime.after?(moment, Clock.utc_now()), do: moment, else: nil)
 
   defp snapshot_args(%{event: %{} = event, series: series}) when series in [:following, :all],
     do: %{"event" => event, "series" => Atom.to_string(series)}

@@ -27,8 +27,11 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
   to whoever was missed, and the host's notice still counts the seats an
   earlier run reached. A transient failure retries the job; an address the
   provider rejects for good is not retried. The host's notice goes out once
-  nobody is left to retry and at least one attendee or guest was reached:
-  when nobody was, the host is not told that they were.
+  at least one attendee or guest was reached and no attendee is left to
+  retry; when nobody was reached, the host is not told that they were. It
+  does not wait for a guest still to be retried, since those retries can end
+  with the guest given up or the meeting started, and counts the guests
+  reached by then.
 
   Two jobs for one meeting running at the same instant (a retry's backoff
   landing exactly while the next job runs) could both tell a seat. That race
@@ -131,20 +134,29 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
     # Taken before any seat is told: telling the booker moves the meeting's
     # record on, and a retry must still give the host the end it replaced.
     host_from = host_previous_end(job_id, meeting.notified_end_time)
-    outcomes = attendee_outcomes(meeting, job_id) ++ guest_outcomes(meeting, job_id)
-    failures = for {:failed, _who, reason} <- outcomes, do: {:error, reason}
+    attendees = attendee_outcomes(meeting, job_id)
+    guests = guest_outcomes(meeting, job_id)
+    outcomes = attendees ++ guests
+    metadata = [meeting_id: meeting.id]
+
+    attendees_result = DeliveryOutcome.from_results("end change", metadata, failures(attendees))
+
+    guests_result =
+      DeliveryOutcome.from_guest_results("guest end change", metadata, failures(guests))
 
     cond do
       outcomes == [] ->
         {:discard, @nothing_to_tell}
 
-      failures != [] ->
-        {:error,
-         DeliveryOutcome.first_actionable(failures) ||
-           "End change notices failed for some recipients"}
+      attendees_result != :ok ->
+        DeliveryOutcome.combine("end change", metadata, [attendees_result, guests_result])
 
       Enum.any?(outcomes, &match?({:sent, _who, _told}, &1)) ->
-        notify_host(meeting, outcomes, host_from, job_id)
+        told_host = notify_host(meeting, outcomes, host_from, job_id)
+        DeliveryOutcome.combine("end change", metadata, [told_host, guests_result])
+
+      guests_result != :ok ->
+        guests_result
 
       true ->
         Logger.warning("End change reached no attendee; the host is not told it did",
@@ -154,6 +166,9 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
         :ok
     end
   end
+
+  defp failures(outcomes),
+    do: for({:failed, _who, reason} <- outcomes, do: {:error, reason})
 
   # The booker of a solo meeting, or each live participant of a group one,
   # with the meeting rendered as they see it (their own seat's calendar
@@ -270,7 +285,9 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
   # that the end a reached seat knew. A group meeting, or one the host
   # manages, has no booker seat, so its record is moved on here, once the
   # host's notice has gone out or been refused for good: before that, a retry
-  # could find it already moved.
+  # could find it already moved. A record that no longer holds the end the
+  # host's notice replaced was moved on by an earlier run, and stays: the end
+  # may have changed again since, which a job of its own tells the host.
   defp notify_host(meeting, outcomes, host_from, job_id) do
     reached = for {:sent, who, _known_end} <- outcomes, do: who
 
@@ -294,8 +311,9 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
         DeliveryOutcome.from_error(reason, "End change notice to the host failed")
 
       _sent_or_rejected ->
-        if MeetingSchema.group?(meeting) or HostManaged.managed?(meeting),
-          do: MeetingCalendarQueries.put_notified_end(meeting.id, meeting.end_time)
+        if meeting.notified_end_time == host_from and
+             (MeetingSchema.group?(meeting) or HostManaged.managed?(meeting)),
+           do: MeetingCalendarQueries.put_notified_end(meeting.id, meeting.end_time)
 
         :ok
     end

@@ -19,6 +19,8 @@ defmodule Tymeslot.Test.MediaFixtures do
     * `gps.mp4`: `©xyz`, 3GPP `loci` and Apple keyed location, a title, and
       creation times in the movie, track and media headers;
     * `gps.webm`: location, title and device tags, and `DateUTC`;
+    * `gps_track.mp4`, `gps_track.webm`: a second of picture and sound, and a
+      subtitle track of four samples giving a position, as a drone writes;
     * `not_an_image.txt`, `not_an_image.png`: a line of plain text, one with
       an extension no image picker accepts and one with an image's.
 

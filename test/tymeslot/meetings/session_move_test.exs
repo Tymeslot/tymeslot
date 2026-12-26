@@ -299,7 +299,7 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
       end
     end)
 
-    assert {:error, _reason} =
+    assert {:error, {:guest_emails_failed, 1}} =
              EmailHandlers.execute_email_action("send_seat_session_moved", job.args, job.id)
 
     # The retry sends the guest's copy only; the participant's is not repeated.

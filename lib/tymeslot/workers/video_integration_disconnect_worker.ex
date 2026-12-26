@@ -415,6 +415,7 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
   defp delete_meeting_room(integration, meeting),
     do:
       delete_room(integration, meeting.organizer_user_id, meeting.video_room_id,
+        ical_uid: meeting.video_room_ical_uid,
         log: [meeting_id: meeting.id],
         on_deleted: fn -> Meetings.forget_video_room(meeting) end
       )
@@ -429,7 +430,11 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorker do
 
   defp delete_room(integration, user_id, room_id, opts) do
     result =
-      Video.delete_meeting_room(user_id, integration_id: integration.id, room_id: room_id)
+      Video.delete_meeting_room(user_id,
+        integration_id: integration.id,
+        room_id: room_id,
+        room_ical_uid: opts[:ical_uid]
+      )
 
     case result do
       :ok ->

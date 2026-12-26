@@ -6,7 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
   Graph gives an event a new id when it moves to another calendar, so the old
   id is gone exactly as for a deleted event. The event is therefore looked for
   by its iCalendar UID, which a move keeps, before the booking is cancelled
-  and its guest told (`Outlook.EventLookup`). Found, the booking follows it to
+  and its guest told (`Outlook.BookedEvent`). Found, the booking follows it to
   its new id and calendar.
 
   The lookup is a job's (`Tymeslot.Workers.CheckOutlookBookingWorker`), not
@@ -20,10 +20,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
        cached row stays until the check is done.
     2. `check/3` looks the event up, acts on the answer and drops the row.
 
-  A row holds one event of a meeting (`Outlook.FeedHoldings`), and is the only
-  link from an event id to its UID. The notification for a moved event's new
-  id can come before the one for the old, and the row is then written over, so
-  `watch/2` queues the check at that moment, with the UID still at hand.
+  A row holds one event of a meeting (`Outlook.FeedHoldings`), and for a
+  booking that has not kept its event's UID is the only link from the event id
+  to it. The notification for a moved event's new id can come before the one
+  for the old, and the row is then written over, so `watch/2` queues the check
+  at that moment, with the UID still at hand.
 
   A booking is cancelled only when its event's id is gone, every calendar the
   account can write to answered that it has no event with the UID, and the
@@ -33,20 +34,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
   guest's copy is left, the host is emailed that the event is gone, to cancel
   the booking if the meeting is off. Two reports of one event, a notification
   and a delta say, are two checks, but one email
-  (`EmailScheduler.schedule_external_booking_change/2`).
+  (`ExternalCalendar.notify_event_missing/1`).
   """
 
   require Logger
 
-  alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
-  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
-  alias Tymeslot.Integrations.Calendar.Outlook.EventLookup
+  alias Tymeslot.Integrations.Calendar.Outlook.BookedEvent
   alias Tymeslot.Integrations.Calendar.Outlook.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Outlook.FeedHoldings
-  alias Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries
   alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
@@ -63,9 +60,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
   @typedoc "An event to look for, by its id alone when its UID is not known."
   @type missing :: %{event_id: String.t(), uid: String.t() | nil, cause: cause()}
 
-  # The names a booking calendar has when it is the account's default one.
-  @own_default [nil, "", "primary", "default"]
-
   @doc """
   Queues a check for each of `removals`, reported by `writer`, whose event a
   live booking is linked to, and answers the others. An event whose UID is not
@@ -77,7 +71,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
   def hold_back(integration, writer, removals) do
     bookings = live_bookings(integration, removals)
     {booked, others} = Enum.split_with(removals, &is_map_key(bookings, &1.provider_event_id))
-    uids = known_uids(integration, booked)
+    uids = known_uids(integration, bookings, booked)
     {known, unknown} = Enum.split_with(booked, &is_map_key(uids, &1.provider_event_id))
 
     checks = Enum.map(known ++ unknown, &{&1.provider_event_id, uids[&1.provider_event_id]})
@@ -125,30 +119,28 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
     |> Map.filter(fn {_event_id, meeting} -> CancellationCheck.cancellable?(meeting) end)
   end
 
-  # From the report itself, the event's own row, or a feed's note of a copy it
-  # yielded. Never from the row of one of its occurrences, whose UID is another,
-  # and an event cached without a UID is cached under its id.
-  defp known_uids(_integration, []), do: %{}
+  # From the report itself, the booking, or what the last sync left.
+  defp known_uids(_integration, _bookings, []), do: %{}
 
-  defp known_uids(integration, removals) do
+  defp known_uids(integration, bookings, removals) do
     event_ids = Enum.map(removals, & &1.provider_event_id)
 
-    yielded =
-      for {_calendar, %{"yielded" => %{} = copies}} <- integration.graph_calendar_feeds || %{},
-          {uid, event_id} <- copies,
+    recorded =
+      for event_id <- event_ids,
+          uid = bookings[event_id].provider_event_ical_uid,
+          into: %{},
           do: {event_id, uid}
 
-    cached =
-      for {uid, _calendar, event_id} <-
-            ProviderCalendarLabelQueries.filed_matching(integration.id, event_ids, []),
+    reported =
+      for %{provider_event_id: event_id, uid: uid} <- removals,
+          is_binary(uid) and uid != event_id,
+          into: %{},
           do: {event_id, uid}
 
-    reported = for %{provider_event_id: event_id, uid: uid} <- removals, do: {event_id, uid}
-
-    for {event_id, uid} <- yielded ++ cached ++ reported,
-        event_id in event_ids and is_binary(uid) and uid != event_id,
-        into: %{},
-        do: {event_id, uid}
+    integration
+    |> BookedEvent.ical_uids(event_ids)
+    |> Map.merge(recorded)
+    |> Map.merge(reported)
   end
 
   @doc """
@@ -175,50 +167,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
     end
   end
 
-  # Calls Graph, so never to be called inside a transaction.
   defp look_up(integration, meeting, missing) do
-    booked_in = meeting.calendar_path || integration.default_booking_calendar_id
-
-    ref = %{
+    BookedEvent.locate(integration, %{
       provider_event_id: missing.event_id,
       ical_uid: missing.uid,
-      calendar_id: booked_in
-    }
-
-    CalendarCircuitBreaker.with_breaker(:outlook, [quiet: true], fn ->
-      with {:error, :not_found} <- EventLookup.locate(integration, ref),
-           do: confirm_absence(integration, booked_in)
-    end)
-  end
-
-  # An account that lists no calendar it can write to was not searched. One
-  # that lost its access to the calendar booked into, another person's or one
-  # unknown, answers 404 for an event that may well stand there.
-  defp confirm_absence(integration, booked_in) do
-    case Config.outlook_calendar_api_module().list_calendars(integration) do
-      {:ok, calendars} ->
-        if Enum.any?(calendars, &(&1["canEdit"] != false)) and
-             (own_calendar?(integration, booked_in) or
-                Enum.any?(calendars, &(&1["id"] == booked_in))),
-           do: {:error, :not_found},
-           else: {:error, :unconfirmed}
-
-      {:error, type, _message} ->
-        {:error, if(type == :not_found, do: :unconfirmed, else: type)}
-
-      {:error, _reason} = error ->
-        error
-    end
-  end
-
-  # The account's own mailbox answers for all its calendars by event id alone.
-  defp own_calendar?(_integration, calendar_id) when calendar_id in @own_default, do: true
-
-  defp own_calendar?(integration, calendar_id) do
-    Enum.any?(
-      integration.calendar_list || [],
-      &(CalendarEntry.normalize(&1).id == calendar_id and CalendarEntry.own?(&1))
-    )
+      calendar_id: meeting.calendar_path || integration.default_booking_calendar_id
+    })
   end
 
   # The id answers after all. A notification's 404 was a passing one then, but
@@ -231,7 +185,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
     do: drop_row(integration, missing)
 
   defp settle({:ok, {raw, {:moved, calendar_id}}}, integration, meeting, missing, _last?) do
-    follow_move(integration, meeting, raw, calendar_id)
+    record_move(integration, meeting, raw, calendar_id)
     drop_row(integration, missing)
   end
 
@@ -249,6 +203,18 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
   # The id is gone, and there is no UID to search the other calendars by.
   defp settle({:error, :unconfirmed}, integration, meeting, %{uid: nil} = missing, _last?) do
     Logger.warning("A booking's Outlook event is gone and its UID unknown; leaving it booked",
+      calendar_integration_id: integration.id,
+      meeting_id: meeting.id
+    )
+
+    leave_booked(integration, meeting, missing)
+  end
+
+  # The booking is not a guest's copy of its event, so it is neither pointed
+  # at one nor, for want of proof, cancelled.
+  defp settle({:error, :guest_copy}, integration, meeting, missing, _last?) do
+    Logger.warning(
+      "Only a guest's copy of a booking's Outlook event was found; leaving it booked",
       calendar_integration_id: integration.id,
       meeting_id: meeting.id
     )
@@ -294,54 +260,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
   defp passing?(reason) when reason in [:unauthorized, :unconfirmed], do: true
   defp passing?(reason) when is_exception(reason), do: true
   defp passing?(reason), do: CancellationCheck.passing_failure?(reason)
-
-  # The booking is not a guest's copy of its event, so it is neither pointed
-  # at one nor, for want of proof, cancelled.
-  defp follow_move(integration, meeting, raw, calendar_id) do
-    if guest_copy?(integration, raw, calendar_id) do
-      Logger.warning(
-        "Only a guest's copy of a booking's Outlook event was found; leaving it booked",
-        calendar_integration_id: integration.id,
-        meeting_id: meeting.id
-      )
-
-      ExternalCalendar.notify_event_missing(meeting)
-    else
-      record_move(integration, meeting, raw, calendar_id)
-    end
-  end
-
-  # Whoever is invited to a meeting has a copy of it with its UID, which the
-  # search reaches in a calendar they share with the host. Graph calls the
-  # event organised by the calendar's owner or not, so one moved into another
-  # person's calendar is not theirs either; the owner of a copy is invited.
-  defp guest_copy?(integration, %{"isOrganizer" => false} = raw, calendar_id) do
-    case calendar_owner(integration, calendar_id) do
-      nil ->
-        true
-
-      owner ->
-        Enum.any?(raw["attendees"] || [], fn attendee ->
-          address = get_in(attendee, ["emailAddress", "address"])
-          is_binary(address) and String.downcase(address) == String.downcase(owner)
-        end)
-    end
-  end
-
-  defp guest_copy?(_integration, _raw, _calendar_id), do: false
-
-  defp calendar_owner(integration, calendar_id) do
-    entry =
-      (integration.calendar_list || [])
-      |> Enum.map(&CalendarEntry.normalize/1)
-      |> Enum.find(&(&1.id == calendar_id))
-
-    cond do
-      is_nil(entry) -> nil
-      CalendarEntry.own?(entry) -> integration.provider_account_email
-      true -> entry.owner_address
-    end
-  end
 
   defp record_move(integration, meeting, %{"id" => event_id} = raw, calendar_id) do
     :ok = ExternalCalendar.record_moved_event(meeting, event_id, calendar_id)

@@ -163,7 +163,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventNormaliser do
   defp classify_batch(_messages, []), do: :ok
 
   defp classify_batch(messages, failed) when length(failed) == length(messages),
-    do: {:error, {:response_code, Soap.response_code(hd(failed))}}
+    do: {:error, Soap.message_failure(hd(failed))}
 
   # Only counts and the server's own codes travel: a failed message names no
   # item, and nothing else in the response is safe to log — a subject or a

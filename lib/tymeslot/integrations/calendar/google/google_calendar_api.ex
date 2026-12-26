@@ -3,6 +3,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
   Google Calendar API client using direct HTTP calls.
   Handles authentication, token refresh, and calendar CRUD operations.
 
+  Every `event_id` is Google's own, and is sent as it is: Google documents it
+  as opaque. A caller that holds only a UID of Tymeslot's derives the id first
+  (`EventMapper.uuid_to_google_event_id/1`).
+
   Google's own notifications are suppressed on every write (`sendUpdates=none`),
   because Tymeslot sends its own: without it a create, update or delete would
   mail each attendee a second notice, a cancellation on delete.
@@ -120,6 +124,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
   single follow-up GET is issued to retrieve the populated `entryPoints`. If
   the second response is still pending the original response is returned as-is
   and the caller handles the missing URL.
+
+  `{:error, :already_exists, message}` when the calendar has an event under the
+  id already, a deleted one included.
   """
   @impl CalendarAPIBehaviour
   @spec create_event(CalendarIntegrationSchema.t(), String.t(), map()) ::
@@ -135,7 +142,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
       with {:ok, created} <-
-             make_request_with_body(:post, events_path(calendar_id), token, body, params: params) do
+             make_request_with_body(:post, events_path(calendar_id), token, body,
+               params: params,
+               response_handler: &handle_create_response(&1, events_path(calendar_id))
+             ) do
         if conference_requested? and conference_pending?(created) do
           event_id = created["id"]
           fetch_event_once(token, calendar_id, event_id, created)
@@ -197,12 +207,14 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
       |> EventMapper.carry_unmodelled_fields(event_data)
       |> EventMapper.put_provenance(event_data)
 
-    google_event_id = EventMapper.uuid_to_google_event_id(event_id)
+    # The id mapped from the UID is not the event's own when the event was
+    # created under another (`Google.KeyedCreate`).
+    body = Map.replace(body, "id", event_id)
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
       make_request_with_body(
         :put,
-        event_path(calendar_id, google_event_id),
+        event_path(calendar_id, event_id),
         token,
         body,
         params: write_params(event_data)
@@ -241,12 +253,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
         :ok
 
       color_id ->
-        google_event_id = EventMapper.uuid_to_google_event_id(event_id)
-
         Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
           make_request_with_body(
             :patch,
-            event_path(calendar_id, google_event_id),
+            event_path(calendar_id, event_id),
             token,
             %{"colorId" => color_id(color_id)},
             params: %{"sendUpdates" => "none"}
@@ -264,12 +274,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
   @spec patch_event(CalendarIntegrationSchema.t(), String.t(), String.t(), map()) ::
           {:ok, calendar_event()} | api_error()
   def patch_event(%CalendarIntegrationSchema{} = integration, calendar_id, event_id, body) do
-    google_event_id = EventMapper.uuid_to_google_event_id(event_id)
-
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
       make_request_with_body(
         :patch,
-        event_path(calendar_id, google_event_id),
+        event_path(calendar_id, event_id),
         token,
         body,
         params: %{"sendUpdates" => "none"}
@@ -308,8 +316,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
           {:ok, calendar_event()} | api_error()
   def get_event(%CalendarIntegrationSchema{} = integration, calendar_id, event_id) do
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      google_event_id = EventMapper.uuid_to_google_event_id(event_id)
-      make_request(:get, event_path(calendar_id, google_event_id), token)
+      make_request(:get, event_path(calendar_id, event_id), token)
     end)
   end
 
@@ -379,20 +386,19 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
   end
 
   @doc """
-  Deletes an event from the specified calendar.
+  Deletes an event from the specified calendar. One Google says is deleted
+  already (410) is `:not_found`, like one it does not know (404).
   """
   @impl CalendarAPIBehaviour
   @spec delete_event(CalendarIntegrationSchema.t(), String.t(), String.t()) ::
           :ok | api_error()
   def delete_event(%CalendarIntegrationSchema{} = integration, calendar_id, event_id) do
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      google_event_id = EventMapper.uuid_to_google_event_id(event_id)
-
-      case make_request(:delete, event_path(calendar_id, google_event_id), token, %{
+      case make_request(:delete, event_path(calendar_id, event_id), token, %{
              "sendUpdates" => "none"
            }) do
         {:ok, _response} -> :ok
-        {:error, :gone, _message} -> :ok
+        {:error, :gone, message} -> {:error, :not_found, message}
         error -> error
       end
     end)
@@ -415,11 +421,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
         destination_calendar_id
       ) do
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      google_event_id = EventMapper.uuid_to_google_event_id(event_id)
-
       make_request(
         :post,
-        event_path(calendar_id, google_event_id) <> "/move",
+        event_path(calendar_id, event_id) <> "/move",
         token,
         %{"destination" => destination_calendar_id, "sendUpdates" => "none"}
       )
@@ -572,6 +576,13 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
 
   defp handle_http_response(response, path) do
     ApiResponse.handle(response, path, label: "Google Calendar", custom: &ApiStatus.classify/1)
+  end
+
+  defp handle_create_response(response, path) do
+    ApiResponse.handle(response, path,
+      label: "Google Calendar",
+      custom: &ApiStatus.classify_create/1
+    )
   end
 
   # A colour to patch: the Google id of a palette key, `:clear` for none.

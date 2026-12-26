@@ -72,7 +72,7 @@ defmodule TymeslotWeb.Plugs.FetchCurrentUserTest do
         |> conn_with_session()
         |> UserAuth.create_session(user)
 
-      Session.revoke_all_sessions(user.id)
+      _hashes = Session.delete_session_rows(user.id)
 
       conn = FetchCurrentUser.call(conn, [])
 

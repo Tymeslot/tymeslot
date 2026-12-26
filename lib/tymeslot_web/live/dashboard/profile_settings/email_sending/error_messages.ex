@@ -96,10 +96,23 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages do
   end
 
   defp account(reason, provider)
-       when reason in [:provider_unavailable, :connection_unavailable, :breaker_unavailable] do
+       when reason in [
+              :provider_unavailable,
+              :connection_unavailable,
+              :breaker_unavailable
+            ] do
     dgettext(
       "dashboard_email_sending",
       "%{provider} is not responding at the moment. Try again shortly.",
+      provider: provider
+    )
+  end
+
+  # The provider refuses this deployment's OAuth app, whichever account is used.
+  defp account(:oauth_client_rejected, provider) do
+    dgettext(
+      "dashboard_email_sending",
+      "%{provider} is refusing this Tymeslot instance, not your account. Ask whoever runs this instance to put it right. You do not need to connect your account again.",
       provider: provider
     )
   end

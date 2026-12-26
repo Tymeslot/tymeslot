@@ -483,11 +483,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.ProviderTest do
           default_booking_calendar_id: "calendar123"
         )
 
-      expect(OutlookCalendarAPIMock, :delete_event, fn _int, "calendar123", "event123" ->
-        {:ok, :deleted}
-      end)
+      expect(OutlookCalendarAPIMock, :delete_event, fn _int, "calendar123", "event123" -> :ok end)
 
-      assert {:ok, :deleted} = Provider.call_delete_event(integration, "event123", [])
+      assert :ok = Provider.call_delete_event(integration, "event123", [])
     end
 
     # Deletes used to have no channel for the calendar at all, so an event on
@@ -502,11 +500,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.ProviderTest do
           default_booking_calendar_id: "calendar123"
         )
 
-      expect(OutlookCalendarAPIMock, :delete_event, fn _int, "calendar999", "event123" ->
-        {:ok, :deleted}
-      end)
+      expect(OutlookCalendarAPIMock, :delete_event, fn _int, "calendar999", "event123" -> :ok end)
 
-      assert {:ok, :deleted} =
+      assert :ok =
                Provider.call_delete_event(integration, "event123", calendar_id: "calendar999")
     end
   end

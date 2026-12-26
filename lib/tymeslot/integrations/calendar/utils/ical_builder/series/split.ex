@@ -78,6 +78,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
     zones = {Document.series_zone(components, timezone), timezone}
 
     with {:ok, {:vevent, master}} <- find_master(components),
+         :ok <- Document.ensure_placeable(components),
          properties = Document.properties(master),
          dtstart = ContentLines.find("DTSTART", properties),
          {:ok, rule} <- find_rule(properties),

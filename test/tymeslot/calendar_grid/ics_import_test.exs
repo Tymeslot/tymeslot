@@ -142,6 +142,17 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
       assert IcsImport.plan(only_cancelled) == {:error, :no_events}
     end
 
+    test "rejects a file over the event cap unread, in any case" do
+      vevent = "BEGIN:VEVENT\r\nEND:VEVENT\r\n"
+      many = ics([String.duplicate(vevent, IcsImport.max_file_events() + 1)])
+
+      assert IcsImport.plan(many) == {:error, :too_many_events}
+      assert IcsImport.plan(String.downcase(many)) == {:error, :too_many_events}
+
+      assert IcsImport.plan(String.replace(many, "VEVENT", "Vevent")) ==
+               {:error, :too_many_events}
+    end
+
     test "rejects a file over the size cap" do
       assert IcsImport.plan(:binary.copy("x", IcsImport.max_bytes() + 1)) == {:error, :too_large}
     end
@@ -194,24 +205,25 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
                IcsImport.plan(content, "Europe/Berlin")
     end
 
-    test "gives a timed event UTC as its zone in place of one the database does not know" do
-      plan =
-        plan!(
-          ics([
-            vevent([
-              "UID:m@x",
-              "SUMMARY:Mars",
-              "DTSTART;TZID=Mars/Olympus:20261102T100000",
-              "DTEND;TZID=Mars/Olympus:20261102T110000",
-              "RRULE:FREQ=DAILY;COUNT=2"
-            ]),
-            timed("z@x", "Zoneless series", "20261102T100000Z", "20261102T110000Z", [
-              "RRULE:FREQ=DAILY;COUNT=2"
-            ])
-          ])
-        )
+    test "gives a series in UTC that as its zone, and leaves out an event in an unknown one" do
+      mars =
+        vevent([
+          "UID:m@x",
+          "SUMMARY:Mars",
+          "DTSTART;TZID=Mars/Olympus:20261102T100000",
+          "DTEND;TZID=Mars/Olympus:20261102T110000"
+        ])
 
-      assert Enum.map(plan.events, & &1.timezone) == ["Etc/UTC", "Etc/UTC"]
+      zoneless =
+        timed("z@x", "Zoneless series", "20261102T100000Z", "20261102T110000Z", [
+          "RRULE:FREQ=DAILY;COUNT=2"
+        ])
+
+      plan = plan!(ics([mars, zoneless]))
+
+      assert [%{summary: "Zoneless series", timezone: "Etc/UTC"}] = plan.events
+      assert plan.unreadable == 1
+      assert IcsImport.plan(ics([mars])) == {:error, :unreadable_events}
     end
 
     test "gives an end the value type of its start" do
@@ -400,6 +412,25 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
       assert one.calendar_integration_id == ctx.integration.id
       refute one.uid in ["one@x", two.uid]
       refute Map.has_key?(one, :attendees)
+    end
+
+    test "writes an event that lists its dates on each of them, as separate events", ctx do
+      test_pid = self()
+
+      expect(Tymeslot.CalendarMock, :create_event, 3, fn data, _context ->
+        send(test_pid, {:written, data.uid, data.start_time, data.end_time})
+        {:ok, CreatedEvent.new(data.uid)}
+      end)
+
+      listed = ["RDATE:20261109T090000Z,20261112T130000Z"]
+      shift = timed("shift@x", "Shift", "20261105T090000Z", "20261105T100000Z", listed)
+
+      assert %{total: 3, created: 3} = IcsImport.run(ctx.target, plan!(ics([shift])))
+
+      assert_received {:written, first, ~U[2026-11-05 09:00:00Z], ~U[2026-11-05 10:00:00Z]}
+      assert_received {:written, second, ~U[2026-11-09 09:00:00Z], ~U[2026-11-09 10:00:00Z]}
+      assert_received {:written, third, ~U[2026-11-12 13:00:00Z], ~U[2026-11-12 14:00:00Z]}
+      assert [first, second, third] == Enum.uniq([first, second, third])
     end
 
     test "counts a failed write and carries on with the rest", ctx do

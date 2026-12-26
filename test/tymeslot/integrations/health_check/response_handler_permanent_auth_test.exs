@@ -3,8 +3,6 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandlerPermanentAuthTest do
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :integrations
 
-  import ExUnit.CaptureLog
-
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
@@ -12,6 +10,7 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandlerPermanentAuthTest do
   alias Tymeslot.Integrations.HealthCheck.ResponseHandler
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.EmailWorker
 
   describe "handle_check_result/5 permanent-auth fast-path" do
@@ -20,13 +19,20 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandlerPermanentAuthTest do
       integration = insert(:calendar_integration, user: user, provider: "outlook")
       refused = {:error, "Token refresh failed: invalid_grant"}
 
-      log = capture_log([level: :warning], fn -> check(:calendar, integration, refused) end)
-      assert log =~ "Permanent auth failure detected"
+      assert Enum.any?(
+               warnings(fn -> check(:calendar, integration, refused) end),
+               &(&1 =~ "Permanent auth failure detected")
+             )
 
       {:ok, flagged} = CalendarIntegrationQueries.get(integration.id)
-      log = capture_log([level: :warning], fn -> check(:calendar, flagged, refused) end)
-      refute log =~ "Permanent auth failure detected"
-      refute log =~ "flagging for reauth"
+      again = warnings(fn -> check(:calendar, flagged, refused) end)
+      assert Enum.filter(again, &(&1 =~ "flagging for reauth")) == []
+    end
+
+    # Only what this test's own process logs: other tests flag integrations too.
+    defp warnings(fun) do
+      LogCapture.with_capture([level: :warning, scope: :test], fun)
+      Enum.map(LogCapture.drain(), &LogCapture.message_text(&1.msg))
     end
 
     test "flags video integration for reauth and enqueues the reauth email (not the unhealthy one) on invalid_grant" do

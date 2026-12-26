@@ -229,8 +229,36 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoomTest do
                OAuthRoom.classify_token_result({:error, "Token refresh failed: invalid_grant"})
     end
 
-    test "hands anything else to the breaker" do
-      assert {:provider_error, "timeout"} = OAuthRoom.classify_token_result({:error, "timeout"})
+    test "keeps every other refusal of the request out of the breaker's reach" do
+      reasons = [
+        :oauth_client_rejected,
+        "Token refresh failed: interaction_required",
+        "Token refresh failed: consent_required",
+        "Token refresh failed: invalid_scope"
+      ]
+
+      assert Enum.reject(
+               reasons,
+               &(OAuthRoom.classify_token_result({:error, &1}) == {:error, &1})
+             ) == []
+    end
+
+    test "hands an outage of the token endpoint to the breaker" do
+      reasons = [
+        "timeout",
+        "Network error during token refresh: :timeout",
+        "Token refresh failed: HTTP 503 (see logs for details)",
+        "Token refresh failed: temporarily_unavailable",
+        "Token refresh failed: server_error"
+      ]
+
+      assert Enum.reject(
+               reasons,
+               &(OAuthRoom.classify_token_result({:error, &1}) == {:provider_error, &1})
+             ) == []
+    end
+
+    test "keeps a token as it is" do
       assert {:ok, "token"} = OAuthRoom.classify_token_result({:ok, "token"})
     end
   end

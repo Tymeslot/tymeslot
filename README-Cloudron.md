@@ -193,7 +193,7 @@ The package picks up each Tymeslot release from this repository's GitHub release
 
 ### Upgrading to a release that strips upload metadata
 
-Avatars and theme backgrounds no longer keep the location, capture time and camera or phone details that photos and videos often carry. Files uploaded before the update are cleaned automatically, once, in the background on the first start after updating; the app log reports `Upload metadata sweep finished` when it is done.
+Avatars and theme backgrounds no longer keep the location, capture time and camera or phone details that photos and videos often carry, nor the GPS, subtitle and other data tracks that action cameras and drones record beside the picture and sound. Files uploaded before the update are cleaned automatically, once, in the background on the first start after updating; the app log reports `Upload metadata sweep finished` when it is done.
 
 To run the clean-up again by hand, for instance after restoring an old copy of `/app/data/uploads`, run it inside the running app, which keeps the files' owner unchanged. It is safe to repeat.
 

@@ -4,11 +4,14 @@ defmodule Tymeslot.Auth.OAuth.SignupConfirmationTest do
 
   @moduletag :auth
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
+
   alias Tymeslot.Auth.OAuth.SignupConfirmation
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.OAuthProviderStub
   alias Tymeslot.Workers.EmailWorker
+  alias Tymeslot.Workers.UserRegisteredHookWorker
 
   defp oauth_data(email),
     do: %{email: email, provider_uid: "uid-#{email}", name: "Ada", terms_accepted: true}
@@ -73,5 +76,45 @@ defmodule Tymeslot.Auth.OAuth.SignupConfirmationTest do
 
     assert {:ok, :github, :sign_in} = SignupConfirmation.next_step(token, nil)
     assert {:error, :not_holder} = SignupConfirmation.confirm(token, {:browser, nil}, %{})
+  end
+
+  # The link can be followed a day after the form was submitted, and which
+  # terms the user was shown is decided by the form.
+  describe "the moment the terms were accepted" do
+    setup do
+      OAuthProviderStub.setup_providers(%{})
+      with_scoped_config(:tymeslot, :user_registered_hook, __MODULE__)
+      :ok
+    end
+
+    test "reaches the registration hook from the form, not from the confirmation" do
+      accepted_at = "2026-05-04T10:00:00.000000Z"
+
+      data = Map.put(oauth_data("e@example.com"), :terms_accepted_at, accepted_at)
+
+      assert %{"terms_accepted" => true, "terms_accepted_at" => ^accepted_at} =
+               hook_metadata(data, "198.51.100.144")
+    end
+
+    test "is nil for a link that does not carry it" do
+      assert %{"terms_accepted" => true, "terms_accepted_at" => nil} =
+               hook_metadata(oauth_data("f@example.com"), "198.51.100.145")
+    end
+  end
+
+  defp hook_metadata(oauth_data, ip) do
+    :sent = SignupConfirmation.request(:github, oauth_data, %{}, ip: ip)
+    [job] = links(oauth_data.email)
+    {:ok, url} = LinkArg.fetch(job.args, "confirm_url")
+
+    assert {:ok, :github, _user} =
+             SignupConfirmation.confirm(
+               Path.basename(url),
+               {:identity, :github, oauth_data.provider_uid},
+               %{}
+             )
+
+    assert [hook_job] = all_enqueued(worker: UserRegisteredHookWorker)
+    hook_job.args["metadata"]
   end
 end

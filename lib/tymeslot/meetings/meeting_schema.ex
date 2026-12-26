@@ -65,11 +65,13 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           cancel_url: String.t() | nil,
           meeting_url: String.t() | nil,
           video_room_id: String.t() | nil,
+          video_room_ical_uid: String.t() | nil,
           video_provider: String.t() | nil,
           organizer_video_url: String.t() | nil,
           attendee_video_url: String.t() | nil,
           video_room_enabled: boolean(),
           video_room_created_at: DateTime.t() | nil,
+          video_room_not_found_at: DateTime.t() | nil,
           video_room_expires_at: DateTime.t() | nil,
           reminder_time: String.t() | nil,
           default_reminder_time: String.t() | nil,
@@ -98,6 +100,10 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           calendar_sync_status: calendar_sync_status() | nil,
           calendar_sync_status_dismissed_at: DateTime.t() | nil,
           provider_event_id: String.t() | nil,
+          provider_event_ical_uid: String.t() | nil,
+          deleted_calendar_event_id: String.t() | nil,
+          seen_calendar_event_id: String.t() | nil,
+          missing_event_notice: String.t() | nil,
           ical_sequence: integer(),
           last_notified_state: map(),
           notified_end_time: DateTime.t() | nil,
@@ -249,6 +255,8 @@ defmodule Tymeslot.Meetings.MeetingSchema do
 
     # Video room integration
     field(:video_room_id, :string)
+    # Set for a room that is a calendar event of its own (`RoomData`).
+    field(:video_room_ical_uid, :string)
     # Retained independently of `video_integration_id` so a meeting still knows
     # where its room lives after the integration is deleted and the foreign key
     # nulls the link.
@@ -257,6 +265,8 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     field(:attendee_video_url, :string)
     field(:video_room_enabled, :boolean, default: false)
     field(:video_room_created_at, :utc_datetime)
+    # Set until the host has been asked about it (`UnreachedRoomQueries`).
+    field(:video_room_not_found_at, :utc_datetime)
     field(:video_room_expires_at, :utc_datetime)
 
     # Reminder settings
@@ -335,6 +345,21 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     field(:calendar_sync_status, Ecto.Enum, values: [:externally_deleted, :externally_modified])
     field(:calendar_sync_status_dismissed_at, :utc_datetime)
     field(:provider_event_id, :string)
+    # The iCalendar UID of that event, by which it is found once the provider
+    # gives it another id (Outlook and Exchange do when it is moved to another
+    # calendar).
+    # nil where the provider reported none, and for one written before it was kept.
+    field(:provider_event_ical_uid, :string)
+    # The identifier of the event Tymeslot itself deleted, while the meeting
+    # still carries it (`CalendarEventMapping.deleted?/1`).
+    field(:deleted_calendar_event_id, :string)
+    # The identifier of the event known to have stood in the calendar, while
+    # the meeting still carries it (`CalendarEventMapping.seen?/1`). nil on a
+    # meeting whose event nothing has looked at since this was kept.
+    field(:seen_calendar_event_id, :string)
+    # What the host was last told is missing
+    # (`CalendarEventMapping.missing_notice/1`).
+    field(:missing_event_notice, :string)
     # When the job creating the calendar event was last set off, its video
     # job with it; written by `Bookings.CalendarJobs.schedule_job/2`. nil on a
     # meeting whose event is not created by a job.
@@ -456,11 +481,13 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     :cancel_url,
     :meeting_url,
     :video_room_id,
+    :video_room_ical_uid,
     :video_provider,
     :organizer_video_url,
     :attendee_video_url,
     :video_room_enabled,
     :video_room_created_at,
+    :video_room_not_found_at,
     :video_room_expires_at,
     :reminder_time,
     :default_reminder_time,
@@ -487,6 +514,10 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     :calendar_sync_status,
     :calendar_sync_status_dismissed_at,
     :provider_event_id,
+    :provider_event_ical_uid,
+    :deleted_calendar_event_id,
+    :seen_calendar_event_id,
+    :missing_event_notice,
     :ical_sequence,
     :last_notified_state,
     :custom_fields_snapshot,

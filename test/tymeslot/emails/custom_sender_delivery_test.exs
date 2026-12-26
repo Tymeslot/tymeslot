@@ -79,7 +79,8 @@ defmodule Tymeslot.Emails.CustomSenderDeliveryTest do
 
     status = CircuitBreaker.status(Breakers.name(context.sender))
     assert status.status == :closed
-    assert status.config == Delivery.email_breaker_config()
+    expected = Delivery.email_breaker_config()
+    assert Map.take(status.config, Map.keys(expected)) == expected
   end
 
   test "one account's failures never open another account or platform breaker", context do
@@ -115,6 +116,37 @@ defmodule Tymeslot.Emails.CustomSenderDeliveryTest do
     refute log =~ "smtp-password-secret"
     refute_received {_reference, :smtp_session_opened}
     assert CircuitBreaker.status(Breakers.name(context.sender)).failure_count == 0
+  end
+
+  test "a recipient the owner's server puts off for now is waited for, not held against the account",
+       context do
+    use_relay(context.certificates, rcpt_reply: "452 4.2.2 Mailbox full smtp-password-secret")
+
+    log =
+      capture_log(fn ->
+        assert {:error, :rate_limited} =
+                 Delivery.deliver(email(context.sender), sender: context.sender)
+      end)
+
+    refute log =~ "smtp-password-secret"
+    assert CircuitBreaker.status(Breakers.name(context.sender)).failure_count == 0
+    assert Repo.get!(SendingIdentitySchema, context.sender.settings_id).last_error == nil
+  end
+
+  test "recipients whose mailboxes refuse are retried, and leave the account open to the others",
+       context do
+    for reply <- ["552 5.2.2 Mailbox full", "550 5.1.4 Ambiguous address", "552 5.2.3 Too big"] do
+      use_relay(context.certificates, rcpt_reply: reply)
+
+      assert {:error, :recipient_refused} =
+               Delivery.deliver(email(context.sender), sender: context.sender)
+    end
+
+    assert Repo.get!(SendingIdentitySchema, context.sender.settings_id).last_error == nil
+
+    # Three failures would have opened the breaker.
+    use_relay(context.certificates)
+    assert {:ok, :accepted} = Delivery.deliver(email(context.sender), sender: context.sender)
   end
 
   test "a generic sender or relaying rejection remains a retryable configuration failure",

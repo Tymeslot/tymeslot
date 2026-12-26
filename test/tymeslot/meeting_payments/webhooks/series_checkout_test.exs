@@ -152,6 +152,36 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
     assert [_one] = all_enqueued(worker: SeriesAnnouncementWorker)
   end
 
+  # A refund made at Stripe can be reported while the payment is still
+  # pending, so the completion finds it refunded already.
+  test "a payment refunded before its completion keeps its refunded status", %{
+    series: series,
+    payment: payment
+  } do
+    for {status, refunded} <- [partially_refunded: 1000, refunded: total()] do
+      Repo.update_all(from(m in MeetingSchema, where: m.series_id == ^series.id),
+        set: [status: :awaiting_payment]
+      )
+
+      Repo.reload!(payment)
+      |> Changeset.change(
+        status: status,
+        refunded_amount_cents: refunded,
+        refunds_made_cents: refunded,
+        paid_at: nil
+      )
+      |> Repo.update!()
+
+      event = completed_event("evt_#{status}", series.id, total())
+      assert :ok = CheckoutSessionCompleted.handle(event)
+
+      assert %{status: ^status, refunded_amount_cents: ^refunded, paid_at: %DateTime{}} =
+               Repo.reload!(payment)
+
+      assert statuses() == [:confirmed, :confirmed, :confirmed]
+    end
+  end
+
   test "a completion for a different amount is not the series' payment", %{
     series: series,
     payment: payment

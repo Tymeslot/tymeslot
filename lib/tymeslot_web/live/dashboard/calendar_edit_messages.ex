@@ -13,7 +13,14 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
   # What the domain's write gates refuse a move with
   # (`Tymeslot.CalendarGrid.EditGuard.write_gates/3`), worded as `refusal/1`
   # words them.
-  @write_gate_refusals [:booking, :unauthorized, :read_only, :group_booking, :syncing]
+  @write_gate_refusals [
+    :booking,
+    :unauthorized,
+    :read_only,
+    :group_booking,
+    :syncing,
+    :unaddressable_occurrence
+  ]
 
   @doc "The flash level and words for a refusal."
   @spec refusal(term()) :: {:error | :warning, String.t()}
@@ -50,6 +57,8 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
     do:
       {:warning,
        dgettext("dashboard_calendar", "This is a booking. Reschedule or cancel it from Bookings.")}
+
+  def refusal({:error, :unaddressable_occurrence}), do: {:warning, unmatched_series_message()}
 
   def refusal({:error, :moving}), do: {:warning, moving_message()}
 
@@ -122,9 +131,10 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
   def delete_failed_message(%{reason: :recurring_event}, _notify?),
     do: recurring_delete_refused_message()
 
-  # The cached row does not say which occurrence or series the event is.
+  # The cached row does not say which occurrence or series the event is, or its
+  # series is on a clock no occurrence of it can be named on.
   def delete_failed_message(%{reason: reason}, _notify?)
-      when reason in [:unaddressable_occurrence, :unaddressable_series] do
+      when reason in [:unaddressable_occurrence, :unaddressable_series, :unknown_timezone] do
     dgettext(
       "dashboard_calendar_events",
       "This event could not be deleted here. Please delete it in your calendar app."
@@ -308,6 +318,15 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
     dgettext(
       "dashboard_calendar_events",
       "This event could not be matched to its series. Refresh your calendars and try again."
+    )
+  end
+
+  @doc "The side panel closed: its event's series was changed elsewhere, and the event is no longer where it was."
+  @spec series_changed_message() :: String.t()
+  def series_changed_message do
+    dgettext(
+      "dashboard_calendar_events",
+      "This event's series has changed. Open the event again to keep editing it."
     )
   end
 

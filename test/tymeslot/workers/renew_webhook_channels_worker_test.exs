@@ -13,6 +13,7 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.RenewWebhookChannelsWorker
@@ -91,6 +92,46 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
         worker: RenewWebhookChannelsWorker,
         args: %{"calendar_integration_id" => integration.id}
       )
+    end
+  end
+
+  describe "perform/1 - integrations that only refuse bookings" do
+    setup do
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://tymeslot.example")
+    end
+
+    for {provider, channel} <- [
+          {"google",
+           [google_channel_id: "expiring", google_channel_expires_at: ~U[2026-01-01 00:00:00Z]]},
+          {"google", []},
+          {"outlook",
+           [
+             graph_subscription_id: "expiring",
+             graph_subscription_expires_at: ~U[2026-01-01 00:00:00Z]
+           ]},
+          {"outlook", []}
+        ] do
+      state = if channel == [], do: "missing", else: "expiring"
+
+      test "registers the #{state} channel of a #{provider} one, which goes on syncing" do
+        integration =
+          insert(
+            :calendar_integration,
+            [provider: unquote(provider)] ++ unquote(Macro.escape(channel))
+          )
+
+        {:ok, _flagged, :new_flag} = WriteRefusal.flag(integration)
+
+        assert :ok = perform_job(RenewWebhookChannelsWorker, %{})
+
+        assert_enqueued(
+          worker: RenewWebhookChannelsWorker,
+          args: %{
+            "calendar_integration_id" => integration.id,
+            "provider" => unquote(provider)
+          }
+        )
+      end
     end
   end
 
@@ -411,6 +452,28 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
 
       assert reloaded.sync_error ==
                "Microsoft rejected the stored credentials. Please reconnect the integration."
+    end
+
+    test "retries without flagging when Microsoft refuses the OAuth app" do
+      integration =
+        insert(:calendar_integration,
+          provider: "outlook",
+          graph_subscription_id: "expiring-sub",
+          graph_subscription_expires_at: DateTime.add(DateTime.utc_now(), 12, :hour),
+          needs_reauth: false
+        )
+
+      expect(OutlookCalendarAPIMock, :register_graph_subscription, fn _integration ->
+        {:error, :oauth_client_rejected, "Token refresh failed: invalid_client"}
+      end)
+
+      assert {:error, :oauth_client_rejected} =
+               perform_job(RenewWebhookChannelsWorker, %{
+                 "calendar_integration_id" => integration.id,
+                 "provider" => "outlook"
+               })
+
+      refute Repo.reload!(integration).needs_reauth
     end
 
     # Google answers 401 for an unverified webhook domain too, which no owner

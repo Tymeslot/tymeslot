@@ -7,13 +7,15 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   A meeting carries the event it owns as `calendar_uid` (the CalDAV family)
   or `provider_event_id` (every other provider), together with the
   integration and calendar path it was written to. An event the meeting does
-  not end up carrying is an orphan a retry would duplicate, so it is deleted
-  again, best effort, by the identifier the create returned.
+  not end up carrying is an orphan that blocks its host's time, so it is
+  deleted again, best effort, by the identifier the create returned.
   """
 
+  alias Ecto.UUID
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
+  alias Tymeslot.Meetings.CalendarEventStandingQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   require Logger
@@ -32,10 +34,90 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   def event_identifier(meeting), do: meeting.calendar_uid
 
   @doc """
+  Whether the meeting is known to have an event: a provider's id for one, or an
+  external identifier in `calendar_uid` (copied from `uid` when that column was
+  added). A CalDAV event is keyed by the UID the meeting was given at booking,
+  so one that was written cannot be told from one that was not.
+  """
+  @spec recorded?(MeetingSchema.t()) :: boolean()
+  def recorded?(%{provider_event_id: id}) when is_binary(id) and byte_size(id) > 0, do: true
+  def recorded?(%{calendar_uid: nil}), do: false
+  def recorded?(%{calendar_uid: uid}), do: UUID.cast(uid) == :error
+
+  @doc """
+  Whether Tymeslot itself deleted the event the meeting carries, as it does
+  when the host asks for a new time. The id is kept, since the key of the next
+  create derives from it (`with_creation_key/2`), and says nothing of an event
+  the host may have moved or deleted.
+  """
+  @spec deleted?(MeetingSchema.t()) :: boolean()
+  def deleted?(%{deleted_calendar_event_id: nil}), do: false
+  def deleted?(%{deleted_calendar_event_id: id} = meeting), do: event_identifier(meeting) == id
+
+  @doc "Records that Tymeslot has deleted the event `meeting` carries (`deleted?/1`)."
+  @spec record_deleted(MeetingSchema.t()) :: :ok
+  def record_deleted(meeting),
+    do: CalendarEventStandingQueries.put_deleted(meeting, event_identifier(meeting))
+
+  @doc """
+  Whether the event the meeting carries is known to have stood in its calendar:
+  Tymeslot wrote it, or a sync found it there. Of any other, one that is
+  missing may have been so for as long as the booking exists, which is no news
+  to act on.
+  """
+  @spec seen?(MeetingSchema.t()) :: boolean()
+  def seen?(%{seen_calendar_event_id: nil}), do: false
+  def seen?(%{seen_calendar_event_id: id} = meeting), do: event_identifier(meeting) == id
+
+  @doc """
+  Records that the event `meeting` carries stands, Tymeslot having just written
+  to it (`seen?/1`), which takes back that it was deleted (`deleted?/1`) or that
+  the host was told it is missing (`missing_notice/1`).
+  """
+  @spec record_standing(MeetingSchema.t()) :: :ok
+  def record_standing(meeting) do
+    if known_to_stand?(meeting),
+      do: :ok,
+      else: CalendarEventStandingQueries.put_seen(meeting, event_identifier(meeting))
+  end
+
+  @doc """
+  As `record_standing/1`, for an event a read of its calendar found, but for one
+  Tymeslot has deleted: the read may have begun before the deletion.
+  """
+  @spec record_found(MeetingSchema.t()) :: :ok
+  def record_found(meeting) do
+    if known_to_stand?(meeting),
+      do: :ok,
+      else: CalendarEventStandingQueries.put_seen_by_read(meeting, event_identifier(meeting))
+  end
+
+  defp known_to_stand?(%{deleted_calendar_event_id: nil, missing_event_notice: nil} = meeting),
+    do: seen?(meeting)
+
+  defp known_to_stand?(_meeting), do: false
+
+  @doc """
+  What a host told that the meeting's event is missing was told: which event,
+  and for which time. The same again is no news to them; a booking moved since,
+  or given another event, is.
+  """
+  @spec missing_notice(MeetingSchema.t()) :: String.t()
+  def missing_notice(meeting),
+    do: "#{event_identifier(meeting)}@#{DateTime.to_unix(meeting.start_time)}"
+
+  @doc "Whether the host has been told that the meeting's event is missing, as it stands."
+  @spec missing_told?(MeetingSchema.t()) :: boolean()
+  def missing_told?(%{missing_event_notice: nil}), do: false
+  def missing_told?(meeting), do: meeting.missing_event_notice == missing_notice(meeting)
+
+  @doc """
   Puts the key naming this create of the meeting's event into `event_data`,
-  so that a provider which can replay a create (Outlook's `transactionId`)
-  answers a retry with the event an earlier attempt wrote but never heard
-  back about, rather than writing a second.
+  so that a retry is answered with the event an earlier attempt wrote but
+  never heard back about, rather than writing a second: by the provider itself
+  where it can replay a create (Outlook's `transactionId`), and otherwise by
+  `Tymeslot.Integrations.Calendar.Google.KeyedCreate` and
+  `Tymeslot.Integrations.Calendar.Exchange.KeyedCreate`.
 
   The key carries the event the new one supersedes (the meeting's own UID on
   its first create), so a deliberate re-create, after the event was deleted,
@@ -43,19 +125,28 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   replay.
   """
   @spec with_creation_key(map(), MeetingSchema.t()) :: map()
-  def with_creation_key(event_data, meeting) do
-    Map.put(event_data, :creation_key, "#{meeting.id}:#{event_identifier(meeting)}")
-  end
+  def with_creation_key(event_data, meeting),
+    do: Map.put(event_data, :creation_key, creation_key(meeting))
 
   @doc """
-  Persists the provider mapping after a successful create. If persistence
-  fails, the provider event already exists but the meeting doesn't carry its
-  UID/provider_event_id — so a worker retry of `create` would create a
-  DUPLICATE (server-assigned-ID providers like Google/Outlook can't detect
-  the orphan). To keep the operation idempotent we compensate by deleting the
-  just-created event before surfacing the error, leaving the retry a clean
-  slate. CalDAV PUTs are idempotent on the caller-supplied UID, so a failed
-  delete there is harmless; the compensation primarily guards Google/Outlook.
+  The key a create of the meeting's event as it stands is named by
+  (`with_creation_key/2`). Given to a delete, it names the event such a create
+  may have written without the meeting ever learning its id.
+  """
+  @spec creation_key(MeetingSchema.t()) :: String.t()
+  def creation_key(meeting), do: "#{meeting.id}:#{event_identifier(meeting)}"
+
+  @doc """
+  Persists the provider mapping after a successful create. If that fails, the
+  event exists and the meeting does not name it, so it is deleted again before
+  the error is returned.
+
+  A retry of the create would mostly find the event: at the meeting's own UID on
+  CalDAV, and by its creation key (`with_creation_key/2`) on Google, Outlook and
+  Exchange. The deletion is for when none comes, since the booking may be
+  cancelled first, and for a retry the provider does not recognise, such as
+  Outlook's for a booking that has moved. A failed deletion therefore leaves an
+  orphan only then.
   """
   @spec persist_or_compensate(MeetingSchema.t(), CreatedEvent.t()) :: :ok | {:error, term()}
   def persist_or_compensate(meeting, %CreatedEvent{} = created) do
@@ -94,12 +185,16 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   def discard(meeting, %CreatedEvent{} = created) do
     case CreatedEvent.local_uid(created) do
       nil -> :ok
-      identifier -> delete_orphan(meeting, identifier)
+      identifier -> delete_orphan(meeting, identifier, address(created))
     end
   end
 
-  defp delete_orphan(meeting, identifier) do
-    case CalendarEvents.delete_event(identifier, meeting) do
+  # The id a provider minted is named as one: it is not a UID.
+  defp address(%CreatedEvent{uid: nil, provider_event_id: id}), do: [provider_event_id: id]
+  defp address(_keyed_by_uid), do: []
+
+  defp delete_orphan(meeting, identifier, opts) do
+    case CalendarEvents.delete_event(identifier, meeting, opts) do
       :ok ->
         :ok
 
@@ -171,11 +266,29 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   # not persisted here. `calendar_event_identifier/1` hands
   # `provider_event_id` back as the uid of the next write, and an href is not
   # one. It belongs on the cached grid row, which addresses events by URL.
+  #
+  # The iCalendar UID of an event with an id of its own always goes with that
+  # id: one left from an earlier event would find the wrong event.
   defp put_provider_mapping(attrs, %CreatedEvent{uid: uid}) when is_binary(uid),
-    do: Map.put(attrs, :calendar_uid, uid)
+    do:
+      Map.merge(attrs, %{
+        calendar_uid: uid,
+        provider_event_ical_uid: nil,
+        seen_calendar_event_id: uid,
+        deleted_calendar_event_id: nil,
+        missing_event_notice: nil
+      })
 
-  defp put_provider_mapping(attrs, %CreatedEvent{provider_event_id: id}) when is_binary(id),
-    do: Map.put(attrs, :provider_event_id, id)
+  defp put_provider_mapping(attrs, %CreatedEvent{provider_event_id: id} = created)
+       when is_binary(id),
+       do:
+         Map.merge(attrs, %{
+           provider_event_id: id,
+           provider_event_ical_uid: created.ical_uid,
+           seen_calendar_event_id: id,
+           deleted_calendar_event_id: nil,
+           missing_event_notice: nil
+         })
 
   defp put_provider_mapping(attrs, %CreatedEvent{}), do: attrs
 end

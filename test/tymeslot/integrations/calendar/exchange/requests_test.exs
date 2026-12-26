@@ -45,6 +45,30 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.RequestsTest do
     "ReminderMinutesBeforeStart" => "item:ReminderMinutesBeforeStart"
   }
 
+  describe "find_created_item/2" do
+    # EWS validates the order of the elements, and a server that is not asked
+    # for the property cannot show that the item carries it.
+    test "searches the whole folder for one item by the property and asks for it back" do
+      assert {:ok, doc} =
+               "folder-1"
+               |> Requests.find_created_item("key-1")
+               |> Soap.envelope()
+               |> Soap.parse()
+
+      names = for %{name: name} <- Soap.xpath(doc, ~x"//m:FindItem"e).children, do: name
+      assert names == ~w(ItemShape IndexedPageItemView Restriction ParentFolderIds)
+
+      assert Soap.text(doc, ~x"//t:AdditionalProperties/t:ExtendedFieldURI/@PropertyName") ==
+               "tymeslotCreationKey"
+
+      assert Soap.text(doc, ~x"//t:IsEqualTo/t:ExtendedFieldURI/@PropertyName") ==
+               "tymeslotCreationKey"
+
+      assert Soap.text(doc, ~x"//t:FieldURIOrConstant/t:Constant/@Value") == "key-1"
+      assert Soap.text(doc, ~x"//m:ParentFolderIds/t:FolderId/@Id") == "folder-1"
+    end
+  end
+
   describe "find_folder/0" do
     test "asks for calendar folders under the mailbox root with deep traversal" do
       xml = Requests.find_folder()

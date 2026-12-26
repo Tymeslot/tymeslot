@@ -14,6 +14,9 @@ defmodule Tymeslot.EmailSending.Tokens do
   only the owner connecting the account again brings it back. Tokens written
   under an encryption key missing from the keyring are
   `{:error, :credentials_unavailable}`: adding the key back recovers them.
+  A provider refusing this deployment's own OAuth app, whoever's account it is
+  asked for, is `{:error, :oauth_client_rejected}`: every account sends again
+  once the operator has fixed the app.
   """
 
   alias Tymeslot.EmailSending.AccountProvider
@@ -33,9 +36,6 @@ defmodule Tymeslot.EmailSending.Tokens do
     redirect: false
   ]
 
-  # The token endpoints' codes that send the owner back to the consent page.
-  @reconnect_codes ~w(invalid_grant interaction_required consent_required)
-
   @typedoc """
   `fresh?` is whether the provider issued the token just now, so that refusing it
   cannot be a matter of its age. `method` is there once the token stands in for
@@ -49,6 +49,7 @@ defmodule Tymeslot.EmailSending.Tokens do
   @type error ::
           :reconnect_required
           | :credentials_unavailable
+          | :oauth_client_rejected
           | :provider_unavailable
           | :connection_unavailable
           | :settings_changed
@@ -150,14 +151,15 @@ defmodule Tymeslot.EmailSending.Tokens do
     )
   end
 
-  # Anything else (an outage, a client secret that expired) is not the owner's
-  # to fix, and may pass.
+  # Anything else is not the owner's to fix, and may pass.
   defp refresh_error(error) do
-    codes = :refresh |> TokenEndpoint.error_message(error) |> BreakerOutcome.error_tokens()
+    message = TokenEndpoint.error_message(:refresh, error)
 
-    if Enum.any?(@reconnect_codes, &(&1 in codes)),
-      do: :reconnect_required,
-      else: :provider_unavailable
+    cond do
+      BreakerOutcome.client_rejected?(message) -> :oauth_client_rejected
+      BreakerOutcome.permanent_credential_error?(message) -> :reconnect_required
+      true -> :provider_unavailable
+    end
   end
 
   defp persist(identity, tokens) do

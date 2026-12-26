@@ -13,12 +13,14 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   alias Tymeslot.Emails.BookingDelivery
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.ReadRefusal
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.Shared.IntegrationTypes
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.RoomCreationError
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
   alias Tymeslot.Notifications.Email.CalendarEventDetails
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.Handler
@@ -35,6 +37,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   @user_gone "User not found"
   @event_gone "Event or user not found"
   @no_timing "Cached event has no timing"
+  @calendar_no_longer_closing "Calendar can be read again or no longer blocks times"
 
   @impl Handler
   def expected_discard?(reason),
@@ -47,7 +50,8 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
         @room_error_cleared,
         @user_gone,
         @event_gone,
-        @no_timing
+        @no_timing,
+        @calendar_no_longer_closing
       ]
 
   @spec handle_integration_unhealthy_notification(%{String.t() => term()}) ::
@@ -367,6 +371,52 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
     )
   end
 
+  # The refusal is checked again as the email goes out: a sync since may have
+  # read the calendar, or its owner stopped it blocking.
+  @spec handle_calendar_unreadable_notification(%{String.t() => term()}) ::
+          :ok | {:error, term()} | {:discard, String.t()}
+  def handle_calendar_unreadable_notification(%{
+        "user_id" => user_id,
+        "integration_id" => integration_id,
+        "calendar_id" => calendar_id
+      }) do
+    with_user_and_integration(
+      {user_id, :calendar, integration_id},
+      "unreadable calendar notification",
+      fn user, integration, _kind ->
+        if ReadRefusal.closes_page?(integration, calendar_id),
+          do: send_calendar_unreadable(user, integration, calendar_id),
+          else: {:discard, @calendar_no_longer_closing}
+      end
+    )
+  end
+
+  defp send_calendar_unreadable(user, integration, calendar_id) do
+    name = ReadRefusal.calendar_name(integration, calendar_id)
+
+    case Config.email_service_module().send_calendar_unreadable_notification(
+           user,
+           integration,
+           name
+         ) do
+      {:ok, _result} ->
+        ReadRefusal.told(integration, calendar_id)
+
+      {:error, reason} ->
+        Logger.error("Failed to send unreadable calendar notification",
+          user_id: user.id,
+          integration_id: integration.id,
+          error: LogFormat.reason(reason)
+        )
+
+        # No later email would reach the address either.
+        if match?({:recipient_rejected, _rejection}, reason),
+          do: ReadRefusal.told(integration, calendar_id)
+
+        DeliveryOutcome.from_error(reason, "Failed to send notification")
+    end
+  end
+
   @doc "Delivers a trusted calendar invitation snapshot only while its organizer remains active."
   @spec handle_calendar_invitation(%{String.t() => term()}) ::
           :ok | {:error, term()} | {:discard, String.t()}
@@ -374,7 +424,10 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
     with {:ok, user} <- Auth.get_user_with_profile(user_id),
          {:ok, details} <- CalendarEventDetails.invitation_details(user, with_notes(args)),
          {:ok, _email_result} <-
-           Config.email_service_module().send_calendar_invitation(args["attendee_email"], details) do
+           Config.email_service_module().send_calendar_invitation(
+             args["attendee_email"],
+             held_entries(details, args["attendee_email"])
+           ) do
       Logger.info("Calendar invitation sent",
         attendee_email: args["attendee_email"],
         event_uid: args["event_uid"]
@@ -399,7 +452,9 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
           error: LogFormat.reason(reason)
         )
 
-        DeliveryOutcome.from_error(reason, "Failed to send calendar invitation")
+        reason
+        |> DeliveryOutcome.from_error("Failed to send calendar invitation")
+        |> DeliveryOutcome.slow_retries_in_doubt([{:error, reason}])
     end
   end
 
@@ -489,17 +544,20 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   defp nothing_to_announce?(_changes, _args), do: false
 
   # A guest the email fails for is recorded on the event for the organiser
-  # (`UndeliveredUpdates`), and a guest it reaches cleared, so a retry that
-  # gets through takes the notice down again. A failure retries the job,
-  # snoozes it past an open circuit, or discards it when every remaining
-  # address is rejected outright; the guests already reached are not
-  # re-mailed, as each holds its claim.
+  # (`UndeliveredUpdates`), and a guest it reaches cleared, so a retry that gets
+  # through takes the notice down again. A failure retries the job, snoozes it
+  # past an open circuit or for a guest whose address may be dead, or discards
+  # it when every remaining address is rejected outright; the guests already
+  # reached are not re-mailed, as each holds its claim.
   defp deliver_event_update(attendee_emails, details, {integration_id, event_uid}, job_id) do
     results =
       Enum.map(attendee_emails, fn email ->
         result =
           DeliveryClaims.once(job_id, "attendee:#{email}", fn ->
-            Config.email_service_module().send_event_update_notification(email, details)
+            Config.email_service_module().send_event_update_notification(
+              email,
+              held_entries(details, email)
+            )
           end)
 
         UndeliveredUpdates.note_delivery(integration_id, event_uid, email, result)
@@ -508,10 +566,19 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
 
     metadata = [event_uid: event_uid, attendee_count: length(attendee_emails)]
 
-    with :ok <- DeliveryOutcome.from_results("event update", metadata, results) do
+    outcome =
+      "event update"
+      |> DeliveryOutcome.from_results(metadata, results)
+      |> DeliveryOutcome.slow_retries_in_doubt(results)
+
+    with :ok <- outcome do
       Logger.info("Event update notifications sent", metadata)
     end
   end
+
+  # `details` with the further entries the guest at `email` holds alone.
+  defp held_entries(details, email),
+    do: Map.update!(details, :other_entries, &SeriesIdentity.held_by(&1, email))
 
   # The owner and the integration a notice is about, both re-read at send
   # time; either one gone discards the job, as there is nobody left to tell.

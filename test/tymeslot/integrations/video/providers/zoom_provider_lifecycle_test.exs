@@ -100,22 +100,48 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProviderLifecycleTest do
       assert room.meeting_url == "https://zoom.us/j/123456789"
     end
 
-    test "returns structured error on Zoom API 401" do
+    test "refreshes a token Zoom refuses once, then creates the meeting with the new one" do
+      config = valid_config()
+      test_pid = self()
+
+      expect(ZoomOAuthHelperMock, :validate_token, fn ^config -> {:ok, :valid} end)
+      expect(ZoomOAuthHelperMock, :refresh_access_token, fn _refresh, nil, _opts -> fresh() end)
+
+      stub(HTTPClientMock, :request, fn verb, _url, _body, headers, _opts ->
+        {"Authorization", "Bearer " <> token} = List.keyfind(headers, "Authorization", 0)
+        send(test_pid, {verb, token})
+
+        case {verb, token} do
+          {_verb, "valid_token"} ->
+            {:ok, %Req.Response{status: 401, body: ~s({"code":124,"message":"Expired"})}}
+
+          {:post, "fresh_token"} ->
+            {:ok, %Req.Response{status: 201, body: ~s({"id":7,"join_url":"https://zoom.us/j/7"})}}
+
+          {:get, "fresh_token"} ->
+            {:ok, %Req.Response{status: 200, body: ~s({"id":7})}}
+        end
+      end)
+
+      assert {:ok, %{room_id: "7"}} = ZoomProvider.create_meeting_room(config)
+
+      assert_received {:post, "valid_token"}
+      assert_received {:post, "fresh_token"}
+      # The read-back carries the token that worked, not the refused one.
+      assert_received {:get, "fresh_token"}
+    end
+
+    test "returns :unauthorized when Zoom refuses the refreshed token too" do
       config = valid_config()
 
       expect(ZoomOAuthHelperMock, :validate_token, fn ^config -> {:ok, :valid} end)
+      expect(ZoomOAuthHelperMock, :refresh_access_token, fn _refresh, nil, _opts -> fresh() end)
 
-      expect(HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
-        {:ok,
-         %Req.Response{
-           status: 401,
-           body: Jason.encode!(%{"code" => 124, "message" => "Invalid access token"})
-         }}
+      expect(HTTPClientMock, :request, 2, fn :post, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 401, body: ~s({"code":124,"message":"Expired"})}}
       end)
 
-      assert {:error, {:http_error, 401, message}} = ZoomProvider.create_meeting_room(config)
-      assert String.contains?(message, "Invalid access token")
-      assert String.contains?(message, "124")
+      assert {:error, :unauthorized} = ZoomProvider.create_meeting_room(config)
     end
 
     test "returns error when response is missing join_url" do
@@ -600,6 +626,15 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProviderLifecycleTest do
 
       assert :ok = ZoomProvider.delete_meeting_room("123456789", config)
     end
+  end
+
+  defp fresh do
+    {:ok,
+     %{
+       access_token: "fresh_token",
+       refresh_token: "fresh_refresh",
+       expires_at: DateTime.add(DateTime.utc_now(), 3600, :second)
+     }}
   end
 
   defp valid_config do

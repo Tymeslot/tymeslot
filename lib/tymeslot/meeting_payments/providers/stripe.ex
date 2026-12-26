@@ -118,7 +118,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe do
   defdelegate cancel_revocation(account_id), to: DeauthorizeConnectAccount, as: :cancel_waiting
 
   @impl Provider
-  defdelegate schedule_resync(account_id), to: ResyncConnectAccount, as: :enqueue
+  defdelegate schedule_resync(account_id, delay_seconds), to: ResyncConnectAccount, as: :schedule
 
   @impl Provider
   def error_kind(%StripeError{} = error),

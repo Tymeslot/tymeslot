@@ -9,11 +9,12 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
 
     * `:created`, a new booking. For a solo meeting `Events.meeting_created/1`
       claims the event once per meeting, so a late room after the fallback
-      announcement, or a second job for the same meeting, can never announce
-      it twice. A group meeting instead releases each live seat's own
-      confirmation email, whose jobs are uniqued per seat, so re-releasing
-      them is likewise a no-op in the common case (see
-      `Events.announce_video_room_outcome/1`).
+      announcement, or a second job for the same meeting, can never announce it
+      twice. A booking moved meanwhile has had its claim taken by the move,
+      whose notice tells everyone (`Events.take_over_announcement/2`). A group
+      meeting instead releases each live seat's own confirmation email, whose
+      jobs are uniqued per seat, so re-releasing them is likewise a no-op in the
+      common case (see `Events.announce_video_room_outcome/1`).
 
     * `{:rescheduled, previous, rescheduled_to, opts}`, a reschedule that
       moved the meeting onto a video location it has no room for yet. `opts`
@@ -40,8 +41,13 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.Events
+  alias Tymeslot.Notifications.EventTypes
+  alias Tymeslot.Notifications.Relevance
 
   require Logger
+
+  @created EventTypes.to_event_type(:meeting_created)
+  @rescheduled EventTypes.to_event_type(:meeting_rescheduled)
 
   @typedoc "Where the meeting was before a reschedule, as its email reads it."
   @type previous_times :: %{start_time: DateTime.t(), end_time: DateTime.t()}
@@ -132,6 +138,13 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
   that failed left the claim free, and a job that stopped before recording
   anything is covered too.
 
+  Nothing is announced of a meeting that has stopped standing while its room
+  was on the way, by the rule its confirmation email is dropped by as it is
+  sent (`Tymeslot.Notifications.Email.MeetingEmails`,
+  `Tymeslot.Notifications.Email.RescheduleEmails`), so that webhooks, Slack and
+  Telegram do not hear of it either
+  (`Tymeslot.Notifications.Relevance.stands?/2`).
+
   A reschedule is not announced either when the meeting no longer starts when
   this reschedule put it: a later reschedule has moved it since, and has told
   the attendees about the meeting it is now.
@@ -143,20 +156,36 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
   @spec deliver(t(), MeetingSchema.t(), boolean()) :: :ok | {:error, term()}
   def deliver(:none, _meeting, _fallback_attempted?), do: :ok
 
-  def deliver(:created, meeting, _fallback_attempted?) do
+  def deliver(announcement, meeting, fallback_attempted?) do
+    if stands?(announcement, meeting) do
+      announce(announcement, meeting, fallback_attempted?)
+    else
+      Logger.info("Meeting changed before its room existed, not announcing it",
+        meeting_id: meeting.id,
+        status: meeting.status
+      )
+    end
+  end
+
+  defp stands?(:created, meeting), do: Relevance.stands?(@created, meeting)
+
+  defp stands?({:rescheduled, _previous, _rescheduled_to, _opts}, meeting),
+    do: Relevance.stands?(@rescheduled, meeting)
+
+  defp announce(:created, meeting, _fallback_attempted?) do
     Logger.info("Announcing the meeting now its room exists", meeting_id: meeting.id)
 
     with {:error, reason} <- Events.announce_video_room_outcome(meeting),
          do: {:error, {:announcement_failed, reason}}
   end
 
-  def deliver({:rescheduled, _previous, _rescheduled_to, _opts}, meeting, true) do
+  defp announce({:rescheduled, _previous, _rescheduled_to, _opts}, meeting, true) do
     Logger.info("Reschedule already announced without a room, not announcing it again",
       meeting_id: meeting.id
     )
   end
 
-  def deliver({:rescheduled, previous, rescheduled_to, opts}, meeting, false) do
+  defp announce({:rescheduled, previous, rescheduled_to, opts}, meeting, false) do
     if DateTime.compare(meeting.start_time, rescheduled_to) == :eq do
       announce_reschedule(meeting, previous, opts)
     else

@@ -132,7 +132,8 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider.Series do
   document}}` with the series' new document, or `nil` when nothing of it is
   left (or it was already gone).
   """
-  @spec delete(occurrence()) :: {:ok, %{document: String.t() | nil}}
+  @spec delete(occurrence()) ::
+          {:ok, %{document: String.t() | nil}} | {:error, :unknown_timezone}
   def delete(%{href: href, key: key} = occurrence) do
     with {:ok, entry} <- fetch(uid(href)),
          {:ok, document} <-
@@ -146,6 +147,9 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider.Series do
 
       {:error, :not_found} ->
         {:ok, %{document: nil}}
+
+      {:error, :unknown_timezone} = error ->
+        error
     end
   end
 

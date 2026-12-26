@@ -123,7 +123,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncCompletionLogTest do
     test "with nothing in it is a debug line", %{integration: integration} do
       answer(207, "application/xml", @empty_multistatus)
 
-      assert :ok = CalDAVSync.run(integration, false)
+      assert {:ok, _reads} = CalDAVSync.run(integration, false)
 
       assert [{:debug, %{changed_count: 0, deleted_count: 0}}] =
                lines("CalDAV Tier 1 sync fetched changes")
@@ -136,7 +136,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncCompletionLogTest do
         sync_collection_xml("#{path1()}event1.ics", ical_path1(), "token-2")
       )
 
-      assert :ok = CalDAVSync.run(integration, false)
+      assert {:ok, _reads} = CalDAVSync.run(integration, false)
 
       assert [{:info, %{changed_count: 1, calendar_integration_id: ^id}}] =
                lines("CalDAV Tier 1 sync fetched changes")
@@ -154,14 +154,14 @@ defmodule Tymeslot.Integrations.Calendar.SyncCompletionLogTest do
     test "of an empty calendar is a debug line", %{integration: integration} do
       answer(207, "application/xml", @empty_multistatus)
 
-      assert :ok = CalDAVSync.run(integration, false)
+      assert {:ok, _reads} = CalDAVSync.run(integration, false)
       assert [{:debug, %{event_count: 0}}] = lines("CalDAV full fetch completed")
     end
 
     test "that read an event is an info line", %{integration: %{id: id} = integration} do
       ReqTest.stub(:tymeslot_http, &respond_to_dual_paths/1)
 
-      assert :ok = CalDAVSync.run(integration, false)
+      assert {:ok, _reads} = CalDAVSync.run(integration, false)
 
       assert [{:info, %{event_count: 1, calendar_integration_id: ^id}}] =
                lines("CalDAV full fetch completed")

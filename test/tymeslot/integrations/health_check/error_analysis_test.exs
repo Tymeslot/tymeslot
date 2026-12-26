@@ -112,7 +112,7 @@ defmodule Tymeslot.Integrations.HealthCheck.ErrorAnalysisTest do
 
     test "classifies known permanent OAuth markers in strings as hard" do
       assert ErrorAnalysis.classify_error("invalid_grant") == :hard
-      assert ErrorAnalysis.classify_error("OAuth: invalid_client") == :hard
+      assert ErrorAnalysis.classify_error("OAuth: invalid_grant") == :hard
       assert ErrorAnalysis.classify_error("access_denied") == :hard
     end
 
@@ -137,7 +137,7 @@ defmodule Tymeslot.Integrations.HealthCheck.ErrorAnalysisTest do
         :token_expired,
         "invalid_grant",
         "Token has been expired or revoked. (invalid_grant)",
-        "OAuth: invalid_client",
+        "OAuth: invalid_grant",
         {:exception, "access_denied: user revoked"}
       ]
 

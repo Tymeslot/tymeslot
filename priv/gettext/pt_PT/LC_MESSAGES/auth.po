@@ -891,3 +891,8 @@ msgstr "Este nome é demasiado longo. Use no máximo %{max} carateres."
 #, elixir-autogen, elixir-format
 msgid "Wrong address? Start again"
 msgstr "Endereço errado? Começar de novo"
+
+#: lib/tymeslot_web/controllers/auth/account_restore_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Welcome back. Your account has been restored, but your booking page offers no times, because the calendar server refuses access to %{names}."
+msgstr "Olá de novo. A sua conta foi restaurada, mas a sua página de marcação não apresenta horas disponíveis, porque o servidor de calendário recusa o acesso a %{names}."

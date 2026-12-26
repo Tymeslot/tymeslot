@@ -2,7 +2,8 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
   @moduledoc """
   An external deletion whose auto-cancel loses to a cancellation made
   through another path (the guest, the host, a second sync) while the
-  deletion was being handled.
+  deletion was being handled, and how often a host is told that an event is
+  missing.
   """
 
   use Tymeslot.DataCase, async: true
@@ -12,12 +13,19 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
 
   import Mox
 
+  alias Ecto.Changeset
   alias Tymeslot.Clock
+  alias Tymeslot.Integrations.Calendar.CalendarEvent
+  alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.ExternalCalendarChanges
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingTransitionQueries
+  alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.EmailWorker
 
   @armed_key :cancel_after_sync_status_update
 
@@ -41,7 +49,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
         provider_event_id: "provider-event-#{System.unique_integer([:positive])}"
       )
 
-    %{meeting: meeting}
+    %{meeting: meeting, integration: integration}
   end
 
   test "treats a cancellation that won the race as done, and keeps the deletion recorded",
@@ -55,10 +63,83 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
 
     assert {:ok, reloaded} = MeetingQueries.get_meeting(meeting.id)
     assert reloaded.status == :cancelled
-    # A failed auto-cancel clears the status so the next sync retries; a lost
-    # race must not, since there is nothing left to retry.
     assert reloaded.calendar_sync_status == :externally_deleted
     assert is_nil(reloaded.cancellation_reason)
+  end
+
+  # A sync reports a missing event on every run for as long as the booking
+  # stands, and the jobs that would show the host was told are pruned.
+  describe "telling the host that an event is missing" do
+    test "happens once, however often and long it is reported", %{meeting: meeting} do
+      assert told_of_missing?(meeting)
+      refute told_of_missing?(meeting)
+    end
+
+    test "happens again for a booking moved since", %{meeting: meeting} do
+      assert told_of_missing?(meeting)
+
+      meeting
+      |> Changeset.change(
+        start_time: DateTime.add(meeting.start_time, 1, :day),
+        end_time: DateTime.add(meeting.end_time, 1, :day)
+      )
+      |> Repo.update!()
+
+      assert told_of_missing?(meeting)
+    end
+
+    test "happens again once a sync has read the event from its calendar", ctx do
+      meeting = ctx.meeting |> Changeset.change(calendar_path: "projects") |> Repo.update!()
+      assert told_of_missing?(meeting)
+
+      # A guest's copy of it.
+      read(ctx.integration, meeting, "colleague")
+      refute told_of_missing?(meeting)
+
+      read(ctx.integration, meeting, "projects")
+      assert told_of_missing?(meeting)
+    end
+
+    test "happens again once the event was written anew", %{meeting: meeting} do
+      assert told_of_missing?(meeting)
+
+      :ok =
+        ExternalCalendar.record_event_standing(meeting.calendar_integration_id, [
+          meeting.provider_event_id
+        ])
+
+      assert told_of_missing?(meeting)
+    end
+
+    test "is left for the next report when the notice cannot be queued", %{meeting: meeting} do
+      JobRefusal.with_refused_inserts(JobRefusal.worker(EmailWorker), :refused, fn ->
+        refute told_of_missing?(meeting)
+      end)
+
+      assert told_of_missing?(meeting)
+    end
+  end
+
+  defp told_of_missing?(meeting) do
+    assert :ok = ExternalCalendar.notify_event_missing(meeting)
+    {count, _jobs} = Repo.delete_all(Oban.Job)
+    count == 1
+  end
+
+  defp read(integration, meeting, calendar) do
+    Sync.post_commit_reconciliation(integration, [
+      %CalendarEvent{
+        provider: :google,
+        calendar_integration_id: integration.id,
+        provider_event_id: meeting.provider_event_id,
+        provider_calendar_id: calendar,
+        uid: "read@example.com",
+        all_day: false,
+        start_at: meeting.start_time,
+        end_at: meeting.end_time,
+        synced_at: DateTime.utc_now()
+      }
+    ])
   end
 
   describe "telemetry" do

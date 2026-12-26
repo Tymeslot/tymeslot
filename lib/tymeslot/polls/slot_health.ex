@@ -112,7 +112,7 @@ defmodule Tymeslot.Polls.SlotHealth do
     |> Events.convert_events_to_timezone(Profiles.get_user_timezone(user_id), "Etc/UTC")
   end
 
-  @spec slot_status(map(), [map()]) :: slot_status()
+  @spec slot_status(map(), [map()]) :: :ok | :conflict
   defp slot_status(slot, blocking_events) do
     if TimeRange.has_conflict_with_events?(slot.start_time, slot.end_time, blocking_events) do
       :conflict

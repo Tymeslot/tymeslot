@@ -13,10 +13,12 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
     AdminAlert,
     AdminAlertDigest,
     CalendarsRemoved,
+    CalendarUnreadable,
     IntegrationPaused,
     IntegrationReauthRequired,
     IntegrationUnhealthy,
-    VideoRoomCreationError
+    VideoRoomCreationError,
+    VideoRoomOutOfReach
   }
 
   @doc """
@@ -135,6 +137,27 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
   end
 
   @doc """
+  Asks the host `user` to look at the video meetings of `meetings`, which
+  were not found on the `provider` account they have connected.
+  """
+  @spec send_video_room_out_of_reach(
+          Tymeslot.Emails.EmailService.user_map(),
+          String.t(),
+          [map(), ...]
+        ) :: {:ok, any()} | {:error, any()}
+  def send_video_room_out_of_reach(user, provider, meetings) do
+    Logger.info("Sending video room out of reach notification",
+      user_id: user.id,
+      provider: provider,
+      count: length(meetings)
+    )
+
+    user
+    |> VideoRoomOutOfReach.render(provider, meetings)
+    |> Delivery.deliver()
+  end
+
+  @doc """
   Tells the owner of a calendar integration that the calendar server no
   longer has `calendar_names`, so Tymeslot has stopped using them.
   """
@@ -152,6 +175,26 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
 
     user
     |> CalendarsRemoved.render(integration, calendar_names)
+    |> Delivery.deliver()
+  end
+
+  @doc """
+  Tells the owner of a calendar integration that its server will not let
+  Tymeslot read `calendar_name`, so their booking page offers no times.
+  """
+  @spec send_calendar_unreadable_notification(
+          Tymeslot.Emails.EmailService.user_map(),
+          map(),
+          String.t()
+        ) :: {:ok, any()} | {:error, any()}
+  def send_calendar_unreadable_notification(user, integration, calendar_name) do
+    Logger.info("Sending unreadable calendar notification",
+      user_id: user.id,
+      integration_id: integration.id
+    )
+
+    user
+    |> CalendarUnreadable.render(integration, calendar_name)
     |> Delivery.deliver()
   end
 

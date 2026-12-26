@@ -64,6 +64,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           needs_reauth: boolean(),
           reauth_flagged_at: DateTime.t() | nil,
           reauth_cause: Telemetry.reauth_cause() | nil,
+          writes_refused_at: DateTime.t() | nil,
+          writes_refused_calendar_id: String.t() | nil,
+          reads_refused_calendar_id: String.t() | nil,
+          reads_refused_told_at: DateTime.t() | nil,
           provider_account_id: String.t() | nil,
           provider_account_email: String.t() | nil,
           provider_tenant_id: String.t() | nil,
@@ -85,6 +89,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           caldav_sync_tokens: %{optional(String.t()) => String.t()} | nil,
           caldav_sync_timezone: String.t() | nil,
           exchange_sync_states: %{optional(String.t()) => String.t()},
+          items_unlisted_at: DateTime.t() | nil,
+          unread_events: %{optional(String.t()) => String.t()} | nil,
           last_external_sync_at: DateTime.t() | nil,
           last_full_sync_at: DateTime.t() | nil,
           user: Tymeslot.Auth.UserSchema.t() | Ecto.Association.NotLoaded.t(),
@@ -157,6 +163,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
         :refused_api_key,
         :rejected_subscription_url,
         :calendar_gone,
+        :calendar_refused,
         :calendar_disabled,
         :no_calendar,
         :no_mailbox,
@@ -165,6 +172,20 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
         :other
       ]
     )
+
+    # When Google or Outlook last refused a booking as unauthorised; nil once
+    # the owner has reconnected or moved bookings off the calendar below
+    # (`WriteRefusal`). Written by the flagging queries and never cast.
+    field(:writes_refused_at, :utc_datetime)
+    # The calendar that refused it, among those the integration lists; nil
+    # while none has, and for a refusal recorded without one.
+    field(:writes_refused_calendar_id, :string)
+    # The calendar whose CalDAV server refused to let the last sync that asked
+    # read it, while it blocks times (`ReadRefusal`, which alone writes it);
+    # nil while there is none.
+    field(:reads_refused_calendar_id, :string)
+    # When its host was emailed about that refusal; nil until they are.
+    field(:reads_refused_told_at, :utc_datetime)
 
     field(:provider_account_id, :string)
     field(:provider_account_email, :string)
@@ -240,6 +261,14 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # Google and Graph hand out one token per account. Keyed by folder id, with
     # the mailbox's default calendar under `"calendar"`.
     field(:exchange_sync_states, :map, default: %{})
+
+    # When the last full read of an Exchange mailbox's items met a day the
+    # server would not list in full; nil once one has listed them all.
+    field(:items_unlisted_at, :utc_datetime)
+
+    # The calendars whose last sync met events it could not read, each with the
+    # title of one of them (`Tymeslot.Integrations.Calendar.UnreadEvents`).
+    field(:unread_events, :map)
 
     # Integration sync health
     field(:last_external_sync_at, :utc_datetime)

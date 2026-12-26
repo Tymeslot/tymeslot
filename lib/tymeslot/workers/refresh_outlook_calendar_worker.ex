@@ -82,6 +82,8 @@ defmodule Tymeslot.Workers.RefreshOutlookCalendarWorker do
     case SyncCycle.run(integration) do
       :ok -> :ok
       {:error, :unauthorized} -> handle_credentials_rejected(integration)
+      # The operator's to fix, and reported to them; nothing to ask the owner.
+      {:error, :oauth_client_rejected} = refused -> refused
       {:error, {stage, class}} -> give_up_or_retry(class, job, stage)
     end
   end

@@ -11,6 +11,7 @@ defmodule Tymeslot.WorkerTestHelpers do
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CreatedEvent
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Meetings.MeetingSchema
@@ -23,11 +24,12 @@ defmodule Tymeslot.WorkerTestHelpers do
 
   Calling the worker's `perform/1` twice with the returned job is how a test
   simulates a rescue: the same job, run again after its first run finished
-  its side effect but before Oban recorded the outcome.
+  its side effect but before Oban recorded the outcome. `opts` are the
+  worker's `new/2` options, such as the `:meta` of a job that has waited.
   """
-  @spec persisted_job(module(), map()) :: Oban.Job.t()
-  def persisted_job(worker, args) do
-    {:ok, job} = args |> worker.new() |> Oban.insert()
+  @spec persisted_job(module(), map(), keyword()) :: Oban.Job.t()
+  def persisted_job(worker, args, opts \\ []) do
+    {:ok, job} = args |> worker.new(opts) |> Oban.insert()
     %{job | attempt: 1}
   end
 
@@ -95,7 +97,8 @@ defmodule Tymeslot.WorkerTestHelpers do
         }
   def setup_calendar_scenario(opts \\ []) do
     user = insert(:user)
-    integration = insert(:calendar_integration, user: user)
+    provider = Keyword.get(opts, :provider, "caldav")
+    integration = insert(:calendar_integration, user: user, provider: provider)
 
     meeting_attrs = %{
       organizer_user_id: user.id,
@@ -115,6 +118,13 @@ defmodule Tymeslot.WorkerTestHelpers do
 
     %{user: user, integration: integration, meeting: meeting}
   end
+
+  @doc """
+  What a create of a meeting's event, refused as unauthorised, names as where
+  it was sent: the default calendar of `integration`.
+  """
+  @spec sent_to(CalendarIntegrationSchema.t()) :: WriteRefusal.sent_to()
+  def sent_to(integration), do: %{integration_id: integration.id, calendar_id: nil}
 
   @doc """
   Sets up a complete calendar scenario with user, CalDAV integration with calendar_paths

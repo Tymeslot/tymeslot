@@ -17,11 +17,15 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Defaults
+  alias Tymeslot.Integrations.Calendar.Google.BookedEvent
   alias Tymeslot.Integrations.Calendar.Google.ConferenceData
+  alias Tymeslot.Integrations.Calendar.Google.EventMapper
   alias Tymeslot.Integrations.Calendar.Google.EventNormaliser
+  alias Tymeslot.Integrations.Calendar.Google.KeyedCreate
   alias Tymeslot.Integrations.Calendar.Google.SeriesExceptions
   alias Tymeslot.Integrations.Calendar.Google.SeriesPatch
   alias Tymeslot.Integrations.Calendar.Google.SeriesSplit
+  alias Tymeslot.Integrations.Calendar.Google.WritableCalendars
   alias Tymeslot.Integrations.Calendar.Providers.OAuthProvider
   alias Tymeslot.Integrations.Calendar.Recurrence.SeriesSplit, as: RecurrenceSplit
   alias Tymeslot.Integrations.Calendar.Shared.{ErrorHandler, EventSearch, ProviderCommon}
@@ -148,17 +152,18 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
   end
 
   @impl OAuthProvider
-  @spec call_create_event(CalendarIntegrationSchema.t(), map()) ::
-          {:ok, map()} | {:error, atom(), String.t()}
+  @spec call_create_event(CalendarIntegrationSchema.t(), map()) :: KeyedCreate.result()
   def call_create_event(integration, event_attrs) do
     calendar_id =
       event_attrs[:calendar_id] || Defaults.booking_calendar_id(integration)
 
-    api_module().create_event(integration, calendar_id, event_attrs)
+    KeyedCreate.create_event(api_module(), integration, calendar_id, event_attrs)
   end
 
   @doc """
-  Writes `event_attrs` to the event.
+  Writes `event_attrs` to the event, addressed by the Google event id in
+  `:provider_event_id`, and without one by the id Tymeslot creates an event
+  of the UID `event_id` under.
 
   An `:occurrence` of scope `:all` in `event_attrs` (see
   `Recurrence.SeriesMove.edit/0`, naming the series in `:master_id`) edits
@@ -175,6 +180,12 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
   `{:ok, %{tail: %{uid: uid, id: id}}}`, the new series' `iCalUID` and id;
   an edit of the first occurrence is written as one of every occurrence. A
   refusal of the edit is answered before anything is written.
+
+  With `only_standing: true`, as for a booking, the event is read first, and
+  is `:not_found` when it is cancelled. Google keeps a deleted event, and leaves
+  one behind in a calendar it was moved out of, as a cancelled event that can
+  be restored: the write could bring that one back while the booking's stands
+  in another calendar.
   """
   @impl OAuthProvider
   @spec call_update_event(CalendarIntegrationSchema.t(), String.t(), map()) ::
@@ -194,18 +205,38 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
     calendar_id =
       event_attrs[:calendar_id] || Defaults.booking_calendar_id(integration)
 
-    effective_id = event_attrs[:provider_event_id] || event_id
-    api_module().patch_event_colour(integration, calendar_id, effective_id, event_attrs[:colour])
+    google_id = google_id(event_id, event_attrs[:provider_event_id])
+    api_module().patch_event_colour(integration, calendar_id, google_id, event_attrs[:colour])
   end
 
   def call_update_event(integration, event_id, event_attrs) do
     calendar_id =
       event_attrs[:calendar_id] || Defaults.booking_calendar_id(integration)
 
-    # Prefer the provider-native event ID when available (avoids iCalUID→ID conversion)
-    effective_id = event_attrs[:provider_event_id] || event_id
-    api_module().update_event(integration, calendar_id, effective_id, event_attrs)
+    google_id = google_id(event_id, event_attrs[:provider_event_id])
+
+    with :ok <- confirm_standing(integration, calendar_id, google_id, event_attrs),
+         do: api_module().update_event(integration, calendar_id, google_id, event_attrs)
   end
+
+  # An id Google gave is opaque, and not always of the form it asks of the ids
+  # it is given (an imported event's begins with an underscore), so it is used
+  # as it is. Only a UID is turned into the id Tymeslot creates its event under.
+  defp google_id(_uid, provider_event_id)
+       when is_binary(provider_event_id) and provider_event_id != "",
+       do: provider_event_id
+
+  defp google_id(uid, _unknown), do: EventMapper.uuid_to_google_event_id(uid)
+
+  defp confirm_standing(integration, calendar_id, event_id, %{only_standing: true}) do
+    case BookedEvent.in_calendar(integration, calendar_id, event_id) do
+      {:ok, _event} -> :ok
+      {:error, :not_found} -> {:error, :not_found, "No such event stands in the calendar"}
+      failure -> failure
+    end
+  end
+
+  defp confirm_standing(_integration, _calendar_id, _event_id, _event_attrs), do: :ok
 
   defp patch_series(integration, calendar_id, master, edit) do
     with {:ok, body} <- SeriesPatch.build(master, edit) do
@@ -271,19 +302,15 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
   Looks for an event in the account's other calendars, by the same Google
   event id: Google keeps an event's id, a recurring event's included, when it
   moves to another calendar. Only the calendars the organiser can write to
-  are asked, since an event cannot be moved into any other, and a reader's
-  or free/busy reader's answer (a 403 on a colleague's calendar) would
-  otherwise leave the event's absence unproven for ever.
+  are asked (`Google.WritableCalendars`).
   """
   @impl Tymeslot.Integrations.Calendar.Provider
   def find_moved_event(integration, %{calendar_id: calendar_id} = ref)
       when is_binary(calendar_id) and calendar_id != "" do
-    case api_module().list_calendars(integration) do
+    case WritableCalendars.list(integration) do
       {:ok, calendars} ->
         calendars
-        |> Enum.filter(&still_to_ask?(&1, calendar_id))
-        |> Enum.map(& &1["id"])
-        |> Enum.reject(&(&1 in [nil, ""]))
+        |> WritableCalendars.ids_except([calendar_id])
         |> EventSearch.first_found(&fetch_event(integration, %{ref | calendar_id: &1}))
 
       {:error, type, _message} ->
@@ -295,18 +322,6 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
   end
 
   def find_moved_event(_integration, _ref), do: {:error, :unaddressable}
-
-  # A calendar the organiser can write to, other than the one already asked.
-  defp still_to_ask?(calendar, calendar_id),
-    do:
-      not read_only_access_role?(calendar["accessRole"]) and
-        not already_asked?(calendar, calendar_id)
-
-  # The calendar list names the primary calendar by its address, never by
-  # the "primary" alias an event may have been recorded under.
-  defp already_asked?(%{"id" => calendar_id}, calendar_id), do: true
-  defp already_asked?(%{"primary" => true}, "primary"), do: true
-  defp already_asked?(_calendar, _calendar_id), do: false
 
   defp fetch_context(ref, calendar_id),
     do: %{
@@ -326,7 +341,15 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
     calendar_id =
       opts[:calendar_id] || Defaults.booking_calendar_id(integration)
 
-    api_module().delete_event(integration, calendar_id, event_id)
+    google_id = google_id(event_id, opts[:provider_event_id])
+
+    KeyedCreate.delete_event(
+      api_module(),
+      integration,
+      calendar_id,
+      google_id,
+      opts[:creation_key]
+    )
   end
 
   @doc """
@@ -370,6 +393,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
 
       {:error, :unauthorized, message} ->
         {:error, ProviderCommon.unauthorized_reason(message)}
+
+      # A reason the health check acts on, so it stays a reason.
+      {:error, :oauth_client_rejected, _message} ->
+        {:error, :oauth_client_rejected}
 
       {:error, :rate_limited, _message} ->
         {:error, dgettext("integrations_calendar", "Rate limited - please try again later")}
@@ -432,7 +459,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
       primary: cal["primary"] || false,
       selected: cal["primary"] || false,
       access_role: cal["accessRole"],
-      read_only: read_only_access_role?(cal["accessRole"]),
+      read_only: WritableCalendars.read_only?(cal["accessRole"]),
       blocks_availability: not informational_calendar?(cal["id"]),
       free_busy_only: cal["accessRole"] == "freeBusyReader",
       color: cal["backgroundColor"]
@@ -452,8 +479,4 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
     do: String.ends_with?(id, @informational_suffixes)
 
   defp informational_calendar?(_id), do: false
-
-  # Google's accessRole reports the caller's permission on the calendar:
-  # "owner"/"writer" can create events, "reader"/"freeBusyReader" cannot.
-  defp read_only_access_role?(role), do: role in ["reader", "freeBusyReader"]
 end

@@ -36,8 +36,8 @@ defmodule Tymeslot.Integrations.Telemetry do
   @typedoc """
   Why an integration needs reconnecting: a `t:Tymeslot.Integrations.Shared.ReauthHandling.cause/0`,
   a failure a sync worker or a booking write met (`:calendar_gone`,
-  `:calendar_disabled`, `:no_calendar`, `:no_mailbox`, `:missing_scope`,
-  `:write_unauthorized`), or `:other` for a flag raised without one.
+  `:calendar_refused`, `:calendar_disabled`, `:no_calendar`, `:no_mailbox`,
+  `:missing_scope`, `:write_unauthorized`), or `:other` for a flag raised without one.
   """
   @type reauth_cause ::
           :credentials_undecryptable
@@ -46,6 +46,7 @@ defmodule Tymeslot.Integrations.Telemetry do
           | :refused_api_key
           | :rejected_subscription_url
           | :calendar_gone
+          | :calendar_refused
           | :calendar_disabled
           | :no_calendar
           | :no_mailbox
@@ -78,6 +79,7 @@ defmodule Tymeslot.Integrations.Telemetry do
     :refused_api_key,
     :rejected_subscription_url,
     :calendar_gone,
+    :calendar_refused,
     :calendar_disabled,
     :no_calendar,
     :no_mailbox,

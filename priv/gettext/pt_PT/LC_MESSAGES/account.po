@@ -421,6 +421,7 @@ msgstr "Escolha o idioma do seu painel e dos e-mails que recebe. «Automático»
 msgid "This change can send your emails, bookings, calendar data or payments somewhere else, so it needs a recent sign-in."
 msgstr "Esta alteração pode enviar os seus e-mails, marcações, dados de calendário ou pagamentos para outro destino, por isso exige um início de sessão recente."
 
+#: lib/tymeslot/emails/templates/no_password_to_reset.ex
 #: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #, elixir-autogen, elixir-format
 msgid "Your account has no password, and the sign-in service you signed up with has been switched off. Only the operator of this Tymeslot instance can help, so please contact them."

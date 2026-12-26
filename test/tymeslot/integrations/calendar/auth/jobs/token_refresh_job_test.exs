@@ -238,8 +238,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobTest do
       assert {:discard, discard_reason} =
                TokenRefreshJob.perform(%Oban.Job{args: %{"integration_id" => integration.id}})
 
-      # The job record is where an operator reads the cause; the flag alone
-      # cannot tell a revoked grant from a broken client registration.
+      # The job record is where an operator reads the cause.
       assert discard_reason =~ "invalid_grant"
 
       updated = Repo.get!(CalendarIntegrationSchema, integration.id)
@@ -266,29 +265,59 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobTest do
       integration = insert_expired_google_integration(insert(:user))
 
       expect(GoogleCalendarAPIMock, :refresh_token, fn _integration ->
-        {:error, :unauthorized, "Token refresh failed: invalid_client"}
+        {:error, :unauthorized, "Token refresh failed: access_denied"}
       end)
 
       assert {:discard, discard_reason} =
                TokenRefreshJob.perform(%Oban.Job{args: %{"integration_id" => integration.id}})
 
-      assert discard_reason =~ "invalid_client"
+      assert discard_reason =~ "access_denied"
 
       updated = Repo.get!(CalendarIntegrationSchema, integration.id)
       assert updated.needs_reauth
       assert updated.sync_error == ReauthHandling.reauth_error_message(:rejected_credentials)
     end
 
-    test "retries a 400 whose body carries no OAuth error code instead of flagging the owner" do
-      # Every token-endpoint refusal reaches the job prefixed "unauthorized:",
-      # so a substring match on that word would call an unparseable 400 body
-      # (or invalid_request, unsupported_grant_type) a revoked grant and send
-      # an email the owner cannot act on. Only a recognised permanent code
-      # may do that.
+    for code <- ~w(interaction_required consent_required) do
+      test "flags a grant refused with #{code} as one its owner has to renew" do
+        integration = insert_expired_google_integration(insert(:user))
+
+        expect(GoogleCalendarAPIMock, :refresh_token, fn _integration ->
+          {:error, :unauthorized, "Token refresh failed: #{unquote(code)}"}
+        end)
+
+        assert {:discard, reason} =
+                 TokenRefreshJob.perform(%Oban.Job{args: %{"integration_id" => integration.id}})
+
+        assert TokenRefreshJob.expected_outcome?(reason)
+
+        updated = Repo.reload!(integration)
+        assert updated.needs_reauth
+        assert updated.sync_error == ReauthHandling.reauth_error_message(:expired_grant)
+      end
+    end
+
+    test "retries a refusal of this deployment's own app instead of flagging the owner" do
       integration = insert_expired_google_integration(insert(:user))
 
       expect(GoogleCalendarAPIMock, :refresh_token, fn _integration ->
-        {:error, :unauthorized, "Token refresh failed: HTTP 400 (see logs for details)"}
+        {:error, :oauth_client_rejected, "Token refresh failed: invalid_client"}
+      end)
+
+      assert {:error, _reason} =
+               TokenRefreshJob.perform(%Oban.Job{args: %{"integration_id" => integration.id}})
+
+      refute Repo.reload!(integration).needs_reauth
+      refute_enqueued(worker: EmailWorker)
+    end
+
+    test "retries a 400 whose body carries no OAuth error code instead of flagging the owner" do
+      # Only a code that names the grant may send the owner an email asking
+      # them to reconnect: here it is nothing they can act on.
+      integration = insert_expired_google_integration(insert(:user))
+
+      expect(GoogleCalendarAPIMock, :refresh_token, fn _integration ->
+        {:error, :token_refresh_refused, "Token refresh failed: HTTP 400 (see logs for details)"}
       end)
 
       assert {:error, _reason} =

@@ -17,6 +17,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerOfflineQueueTest do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
 
@@ -47,6 +48,51 @@ defmodule Tymeslot.Workers.CalendarEventWorkerOfflineQueueTest do
       assert cache_row.sync_state == "locally_created"
     end
 
+    test "a refused login leaves the write queued for the next sync" do
+      %{integration: integration, meeting: meeting} =
+        setup_calendar_scenario_with_paths()
+
+      expect(Tymeslot.CalendarMock, :create_event, fn _event_data, _context ->
+        {:error, {:unauthorized, sent_to(integration)}}
+      end)
+
+      assert {:error, :login_refused} =
+               perform_job(
+                 CalendarEventWorker,
+                 %{"action" => "create", "meeting_id" => meeting.id},
+                 attempt: 1
+               )
+
+      assert {:ok, cache_row} =
+               ProviderCalendarEventQueries.get_by_uid(integration.id, meeting.calendar_uid)
+
+      assert cache_row.sync_state == "locally_created"
+    end
+
+    # A permission given back is what the queue's replay recovers.
+    test "a create refused for good ends the job, is queued and tells the owner" do
+      %{integration: integration, meeting: meeting} =
+        setup_calendar_scenario_with_paths()
+
+      expect(Tymeslot.CalendarMock, :create_event, fn _event_data, _context ->
+        {:error, {:refused, :forbidden}}
+      end)
+
+      assert {:discard, "Calendar refused the request"} =
+               perform_job(CalendarEventWorker, %{
+                 "action" => "create",
+                 "meeting_id" => meeting.id
+               })
+
+      assert {:ok, %{sync_state: "locally_created"}} =
+               ProviderCalendarEventQueries.get_by_uid(integration.id, meeting.calendar_uid)
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_calendar_sync_error", "error_reason" => "refused"}
+      )
+    end
+
     test "failed update job tags the cache row as locally_modified" do
       %{integration: integration, meeting: meeting} =
         setup_calendar_scenario_with_paths()
@@ -57,7 +103,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerOfflineQueueTest do
         {:error, :server_error}
       end)
 
-      assert {:error, :server_error} =
+      assert {:snooze, 60} =
                perform_job(
                  CalendarEventWorker,
                  %{"action" => "update", "meeting_id" => meeting.id},
@@ -135,7 +181,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerOfflineQueueTest do
         {:error, :server_error}
       end)
 
-      assert {:error, :server_error} =
+      assert {:snooze, 60} =
                perform_job(
                  CalendarEventWorker,
                  %{"action" => "delete", "meeting_id" => meeting.id},
@@ -146,6 +192,50 @@ defmodule Tymeslot.Workers.CalendarEventWorkerOfflineQueueTest do
                ProviderCalendarEventQueries.get_by_uid(integration.id, meeting.calendar_uid)
 
       assert cache_row.sync_state == "locally_deleted"
+    end
+
+    # The update waited out an outage the cancellation's delete met too.
+    test "an update of a booking cancelled since leaves its queued delete to be made" do
+      %{integration: integration, meeting: meeting} = setup_calendar_scenario_with_paths()
+      {:ok, meeting} = MeetingQueries.update_meeting(meeting, %{status: :cancelled})
+
+      expect(Tymeslot.CalendarMock, :delete_event, fn _uid, _meeting, _opts ->
+        {:error, :server_error}
+      end)
+
+      assert {:snooze, 60} =
+               perform_job(CalendarEventWorker, %{
+                 "action" => "delete",
+                 "meeting_id" => meeting.id
+               })
+
+      assert :ok =
+               perform_job(CalendarEventWorker, %{
+                 "action" => "update",
+                 "meeting_id" => meeting.id
+               })
+
+      assert {:ok, %{sync_state: "locally_deleted"}} =
+               ProviderCalendarEventQueries.get_by_uid(integration.id, meeting.calendar_uid)
+    end
+
+    test "a delete of a booking that takes place again leaves its queued update to be made" do
+      %{integration: integration, meeting: meeting} = setup_calendar_scenario_with_paths()
+
+      expect(Tymeslot.CalendarMock, :update_event, fn _uid, _data, _meeting ->
+        {:error, :server_error}
+      end)
+
+      for {action, result} <- [{"update", {:snooze, 60}}, {"delete", :ok}] do
+        assert result ==
+                 perform_job(CalendarEventWorker, %{
+                   "action" => action,
+                   "meeting_id" => meeting.id
+                 })
+      end
+
+      assert {:ok, %{sync_state: "locally_modified"}} =
+               ProviderCalendarEventQueries.get_by_uid(integration.id, meeting.calendar_uid)
     end
 
     test "provider-success + mapping-persistence failure surfaces as {:error, _}" do

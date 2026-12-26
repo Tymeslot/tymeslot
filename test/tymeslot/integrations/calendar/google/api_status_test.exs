@@ -30,9 +30,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.ApiStatusTest do
         {"userRateLimitExceeded", "User Rate Limit Exceeded"},
         {"rateLimitExceeded", "Rate Limit Exceeded"}
       ] do
-    test "a 403 with reason #{reason} is :rate_limited" do
-      assert {:error, :rate_limited, unquote(message)} =
-               ApiStatus.classify(forbidden(unquote(reason), unquote(message)))
+    test "a 403 with reason #{reason} is :rate_limited, and its message names the reason" do
+      assert ApiStatus.classify(forbidden(unquote(reason), unquote(message))) ==
+               {:error, :rate_limited, unquote("#{message} (#{reason})")}
     end
   end
 

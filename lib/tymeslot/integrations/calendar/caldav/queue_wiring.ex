@@ -16,7 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
   `tag/3` and `clear/2` are idempotent. Calling `tag/3` twice results in
   one cache row with the most recent `sync_state`. Calling `clear/2`
   when the row is already `synced` (or absent) is a no-op. This lets the
-  worker call `clear/2` unconditionally on success without checking
+  worker call `clear/2` after every write that succeeds without checking
   prior state.
 
   ## Semantics of each action
@@ -28,6 +28,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
                   `"locally_created"` (`QueueQueries.upsert_queue_entry/1`).
     * `:delete` → `sync_state: "locally_deleted"`; minimum fields only —
                   a DELETE only needs the uid and the cached href.
+                  `cancels_booking: true` in `event_data` marks the host's
+                  own delete of a booking's calendar copy, whose replay
+                  cancels the booking (`CalDAV.QueuedBooking`), unless the
+                  booking is moved first (`withdraw_cancellation/1`).
   """
 
   require Logger
@@ -108,6 +112,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
     :ok
   end
 
+  @doc """
+  Has a delete the host queued for `meeting`'s event no longer cancel the
+  booking, which has been given a new time since. The delete itself still goes
+  out, and the update of the event then writes it afresh.
+
+  To be called in the transaction that moves the meeting, whose lock on the row
+  is what the replay of the delete waits for (`CalDAV.QueuedBooking`).
+  """
+  @spec withdraw_cancellation(MeetingSchema.t()) :: :ok
+  def withdraw_cancellation(%{calendar_integration_id: integration_id, calendar_uid: uid})
+      when is_integer(integration_id) and is_binary(uid),
+      do: QueueQueries.withdraw_cancellation(integration_id, uid)
+
+  def withdraw_cancellation(_meeting), do: :ok
+
   # The UID the provider event, and so its cache row, carries. A meeting's is
   # its `calendar_uid`: its `uid` is the booking's cancel/reschedule
   # capability and never reaches a calendar.
@@ -146,7 +165,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
   # The attrs are the write: `QueueQueries.upsert_queue_entry/1` replaces
   # exactly the columns present here and leaves every other one on the existing
   # row untouched. So a field is supplied only when the local change actually
-  # carried one. A queued delete, whose callers pass `%{}`, therefore writes
+  # carried one. A queued delete, whose callers pass no content, therefore writes
   # nothing but the queue marker, leaving the `etag`, `provider_event_id` and
   # `raw_ical` the replay needs to address the event.
   #
@@ -170,7 +189,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
       sync_attempts: 0,
       sync_last_attempt_at: now,
       sync_last_error: nil,
-      sync_deferred_since: nil
+      sync_deferred_since: nil,
+      sync_cancels_booking: action == :delete and event_data[:cancels_booking] == true
     }
     |> Map.merge(ownership_attrs(meeting, action))
     |> Map.merge(content_attrs(event_data))

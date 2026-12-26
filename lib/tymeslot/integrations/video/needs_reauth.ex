@@ -25,6 +25,9 @@ defmodule Tymeslot.Integrations.Video.NeedsReauth do
   `integration_id`/`user_id` has no row to flag, which is logged rather than
   treated as an error: the caller's own failure is already being reported.
 
+  A disconnected integration, whose rooms are still being deleted, is not
+  flagged: its owner has no use for being asked to reconnect it.
+
   ## Options
 
     * `:label`: provider name used in log lines. **Required.**
@@ -69,7 +72,7 @@ defmodule Tymeslot.Integrations.Video.NeedsReauth do
   # `ReauthHandling.flag/3` uses, so the two paths cannot drift on whether
   # reconnecting is announced.
   defp mark_needs_reauth(integration_id, user_id, message, cause) do
-    case IntegrationLookup.fetch_integration_for_user(integration_id, user_id) do
+    case IntegrationLookup.fetch_live_integration_for_user(integration_id, user_id) do
       {:ok, integration} -> ReauthHandling.flag_and_notify(:video, integration, message, cause)
       {:error, :not_found} -> :ok
     end

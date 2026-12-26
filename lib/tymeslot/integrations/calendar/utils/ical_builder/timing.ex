@@ -23,13 +23,16 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
   way the sync's parser cleans it (`Tymeslot.Timezones.sanitize/1`, which
   also maps Windows names), because the reference is the series' master and
   its zone is the series' zone, whatever zone the row being edited carries.
-  Two references leave the zone to the caller, who has it from the cached row:
-  a `TZID` no time zone database knows (one defined by the document's own
-  `VTIMEZONE` alone), and a floating wall clock, which names none and which the
-  sync places on the clock of the calendar's owner
+  A floating wall clock leaves the zone to the caller, who has it from the cached
+  row: it names none, and the sync places it on the clock of the calendar's owner
   (`ICalNormaliser.FloatingTimes`), recording on the row whose that was. One
   the caller has no zone for either is read in UTC. A UTC reference and a date
   have no zone.
+
+  A `TZID` no time zone database knows, one the document's own `VTIMEZONE`
+  defines, is a clock nothing can be written on (`placeable?/1`): the row of
+  such an event holds instants only, and a wall clock made from them would name
+  another time than the one meant. Such a line is refused.
   """
 
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
@@ -51,9 +54,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
 
   @doc """
   The IANA zone of the series whose `DTSTART` is `reference`: its `TZID`,
-  sanitised, when a time zone database knows it; `fallback` for a `TZID`
-  only the document's `VTIMEZONE` defines and for a floating time; and `nil`
-  for a UTC time or a date.
+  sanitised, when a time zone database knows it; `fallback` for a floating time,
+  and, to compare two readings of one document by, for a `TZID` only the
+  document's `VTIMEZONE` defines; and `nil` for a UTC time or a date.
   """
   @spec zone(String.t(), String.t() | nil) :: String.t() | nil
   def zone(reference, fallback) do
@@ -69,6 +72,18 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
           tzid -> known_zone(Timezones.sanitize(tzid)) || blank_to_nil(fallback)
         end
     end
+  end
+
+  @doc """
+  Whether a time can be written in the form of `reference`, a `DTSTART` line:
+  false only for a `TZID` no time zone database knows.
+  """
+  @spec placeable?(String.t()) :: boolean()
+  def placeable?(reference) do
+    {name_and_params, value} = ContentLines.split_value(reference)
+
+    form(reference, name_and_params, value) != :zoned or
+      known_zone(name_and_params |> ContentLines.tzid() |> Timezones.sanitize()) != nil
   end
 
   @doc """
@@ -88,7 +103,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
 
   Returns `{:error, :value_type_change}` when `value` is a date and the
   reference a date-time, or the reverse, and `{:error, :unknown_timezone}`
-  when the wall clock cannot be placed in any zone.
+  when the reference names a zone nothing can be placed in (`placeable?/1`).
   """
   @spec line(String.t(), Date.t() | DateTime.t(), String.t(), String.t() | nil) ::
           {:ok, String.t()} | {:error, :value_type_change | :unknown_timezone}
@@ -97,7 +112,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
     params = ContentLines.parameters(name_and_params)
     form = form(reference, name_and_params, reference_value)
 
-    with {:ok, stamp} <- stamp(value, form, zone(reference, timezone)) do
+    zone = if placeable?(reference), do: zone(reference, timezone)
+
+    with {:ok, stamp} <- stamp(value, form, zone) do
       {:ok, Enum.join([name | params], ";") <> ":" <> stamp}
     end
   end

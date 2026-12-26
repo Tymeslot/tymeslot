@@ -69,10 +69,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
       assert {:error, :forbidden} = Client.call(config(), "<m:FindFolder/>")
     end
 
-    test "maps 404 to :not_found" do
+    # EWS names a missing item in a response code, so a 404 is not about one.
+    test "maps 404 to :endpoint_not_found" do
       respond_with(404, "Not Found")
 
-      assert {:error, :not_found} = Client.call(config(), "<m:FindFolder/>")
+      assert {:error, :endpoint_not_found} = Client.call(config(), "<m:FindFolder/>")
     end
 
     test "maps 408 to :timeout" do
@@ -158,6 +159,27 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
 
       assert {:error, {:soap_fault, "The specified folder could not be found"}} =
                Client.call(config(), "<m:FindFolder/>")
+    end
+
+    test "reads a busy server's fault as a wait, with the seconds it asked for" do
+      respond_with(
+        500,
+        fault_envelope("The server cannot service this request right now.",
+          code: "ErrorServerBusy",
+          values: [{"BackOffMilliseconds", 297_749}]
+        )
+      )
+
+      assert {:error, {:rate_limited, 298}} = Client.call(config(), "<m:FindFolder/>")
+
+      respond_with(500, fault_envelope("Busy.", code: "ErrorServerBusy"))
+      assert {:error, {:rate_limited, 300}} = Client.call(config(), "<m:FindFolder/>")
+    end
+
+    test "reads a mailbox store that is offline as an unresponsive server" do
+      respond_with(500, fault_envelope("Offline.", code: "ErrorMailboxStoreUnavailable"))
+
+      assert {:error, :server_unresponsive} = Client.call(config(), "<m:FindFolder/>")
     end
 
     test "treats a 500 whose body is not a fault as a server error" do

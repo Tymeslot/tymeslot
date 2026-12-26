@@ -123,10 +123,11 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   `settle` is given the withdrawn meeting and the refund the release recorded
   itself, or `:none`. What it returns comes back as the third element, `nil`
   without a `settle` and for a series request, which is withdrawn and
-  refunded whole. Raising undoes the withdrawal.
+  refunded whole. Raising or `Repo.rollback/1` undoes the withdrawal, the
+  latter's reason being returned.
   """
   @spec withdraw_settling(Meeting.t(), settle() | nil, keyword()) ::
-          {:ok, Meeting.t(), term()} | {:error, Approval.error()}
+          {:ok, Meeting.t(), term()} | {:error, Approval.error() | term()}
   def withdraw_settling(%Meeting{} = meeting, settle, extra_changes \\ []) do
     {withdrawn_by, extra_changes} = Keyword.pop(extra_changes, :withdrawn_by, :attendee)
 
@@ -153,7 +154,7 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
     changes =
       [status: status, approval_resolved_at: ended_at, cancelled_at: ended_at] ++ extra_changes
 
-    with {:ok, released, nil} <-
+    with {:ok, released, _settled} <-
            with_released_meeting(meeting, changes, nil, &after_release/1),
          do: {:ok, released}
   end
@@ -182,6 +183,9 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
         )
 
         error
+
+      {:error, _undone} = error ->
+        error
     end
   end
 
@@ -189,7 +193,7 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   # somebody else first has written nothing, so it is returned rather than
   # rolled back: a caller may hold a transaction of its own.
   defp release_with_refund(meeting, changes, settle) do
-    {:ok, result} =
+    released =
       Repo.transaction(fn ->
         with {:ok, released} <-
                MeetingTransitionQueries.transition_from_awaiting_approval(meeting.id, changes) do
@@ -198,7 +202,7 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
         end
       end)
 
-    result
+    with {:ok, result} <- released, do: result
   end
 
   defp settle(nil, _released, _refund), do: nil

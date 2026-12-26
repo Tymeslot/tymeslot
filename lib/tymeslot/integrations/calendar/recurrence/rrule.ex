@@ -218,6 +218,20 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
   end
 
   @doc """
+  `rrule` with an `UNTIL` that is an instant in UTC written as `write` gives
+  that instant; any other rule as it is.
+  """
+  @spec shift_until(String.t(), (DateTime.t() -> String.t())) :: String.t()
+  def shift_until(rrule, write) when is_binary(rrule) do
+    with {:ok, %__MODULE__{until: until}} when is_binary(until) <- parse(rrule),
+         %DateTime{} = instant <- Until.utc_instant(until) do
+      replace_until(rrule, write.(instant))
+    else
+      _no_instant -> rrule
+    end
+  end
+
+  @doc """
   Builds an `RRULE` value from the editor's option map.
 
   Parts are emitted in a stable order: `FREQ`, `INTERVAL` (only when > 1),

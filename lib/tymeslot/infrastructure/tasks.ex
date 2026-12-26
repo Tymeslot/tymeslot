@@ -66,14 +66,17 @@ defmodule Tymeslot.Infrastructure.Tasks do
   caller does. For work on content from outside, whose cost is not known until
   it is done.
 
+  `timeout:` also bounds how long `fun` may take, in milliseconds: past it `fun`
+  is killed, and the answer is `{:error, :timeout}`.
+
   The limit is checked at each garbage collection and counts the copy the
   collection makes, so `fun` can hold about half of it for good. Binaries over
   64 bytes live outside the heap and are not counted.
   """
-  @spec run_within_heap(Supervisor.supervisor(), pos_integer(), (-> result)) ::
-          {:ok, result} | {:error, :out_of_memory}
+  @spec run_within_heap(Supervisor.supervisor(), pos_integer(), (-> result), keyword()) ::
+          {:ok, result} | {:error, :out_of_memory | :timeout}
         when result: term()
-  def run_within_heap(supervisor, max_bytes, fun) when is_function(fun, 0) do
+  def run_within_heap(supervisor, max_bytes, fun, opts \\ []) when is_function(fun, 0) do
     limit = %{
       size: div(max_bytes, :erlang.system_info(:wordsize)),
       kill: true,
@@ -91,9 +94,12 @@ defmodule Tymeslot.Infrastructure.Tasks do
         end
       end)
 
-    case Task.yield(task, :infinity) do
+    timeout = Keyword.get(opts, :timeout, :infinity)
+
+    case Task.yield(task, timeout) || Task.shutdown(task, :brutal_kill) do
       {:ok, {:returned, result}} -> {:ok, result}
       {:ok, {:raised, kind, reason, stacktrace}} -> :erlang.raise(kind, reason, stacktrace)
+      nil -> {:error, :timeout}
       {:exit, :killed} -> {:error, :out_of_memory}
       {:exit, reason} -> exit(reason)
     end

@@ -7,7 +7,8 @@ defmodule Tymeslot.CalendarGrid.SyncProblems do
       (`Tymeslot.Integrations.Calendar.SystemPause`), so it is not synced
       until its owner acts;
     * `:reauth`: the account needs signing in again, and is not synced until
-      then;
+      then. One that only refuses bookings (`WriteRefusal.only_problem?/1`)
+      goes on syncing, so it is named only for the reasons below;
     * `:unreachable`: its sync has kept failing or been discarded while the
       calendar was open (`failed_ids`, which the caller fills only once a
       failure persists, since one failed attempt is usually retried);
@@ -20,6 +21,7 @@ defmodule Tymeslot.CalendarGrid.SyncProblems do
 
   alias Tymeslot.CalendarGrid.EventPayload
   alias Tymeslot.Integrations.Calendar.SystemPause
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
 
   @type kind :: :paused | :reauth | :unreachable | :waiting
   @type problem :: %{
@@ -56,7 +58,7 @@ defmodule Tymeslot.CalendarGrid.SyncProblems do
   defp kind(%{id: id} = integration, failed_ids, titles) do
     cond do
       SystemPause.paused?(integration) -> :paused
-      integration.needs_reauth -> :reauth
+      integration.needs_reauth and not WriteRefusal.only_problem?(integration) -> :reauth
       MapSet.member?(failed_ids, id) -> :unreachable
       titles != [] -> :waiting
       true -> nil

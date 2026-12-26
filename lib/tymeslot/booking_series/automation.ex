@@ -148,6 +148,18 @@ defmodule Tymeslot.BookingSeries.Automation do
   end
 
   @doc """
+  Whether `event_type` still holds of the series its `series` object names, for
+  a message that had to wait: a booked series is news only until it is
+  cancelled, as in `announce/4`. Any other event, one about a single session
+  included, does not depend on the series.
+  """
+  @spec stands?(String.t(), summary() | place() | nil) :: boolean()
+  def stands?(@created, %{"id" => series_id}),
+    do: match?({:ok, %SeriesSchema{cancelled_at: nil}}, SeriesQueries.get(series_id))
+
+  def stands?(_event_type, _series), do: true
+
+  @doc """
   The `series` object of an event about one session: the series' id, the
   session's position in it and its session count, or nil for a booking
   outside any series. A seat view (`Tymeslot.Meetings.SeatView`) reads its

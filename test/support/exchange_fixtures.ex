@@ -13,7 +13,7 @@ defmodule Tymeslot.ExchangeFixtures do
   copy that stops matching the server keeps its test green.
   """
 
-  import Tymeslot.ExchangeCase, only: [response_envelope: 2, soap_envelope: 1]
+  import Tymeslot.ExchangeCase, only: [named_values: 1, response_envelope: 2, soap_envelope: 1]
 
   @item_id "item-1"
   @change_key "ck-1"
@@ -47,14 +47,15 @@ defmodule Tymeslot.ExchangeFixtures do
   Built by hand rather than through `response_envelope/2`, which always
   states `NoError`. A failed message carries no payload at all — no
   `m:RootFolder`, no `m:Items` — which is exactly the shape that reads as an
-  empty calendar to anything not checking the response code.
+  empty calendar to anything not checking the response code. `values` is what
+  the message adds to its code (`ExchangeCase.named_values/1`).
   """
-  @spec failed_response(String.t(), String.t()) :: String.t()
-  def failed_response(operation, code) do
+  @spec failed_response(String.t(), String.t(), [{String.t(), term()}]) :: String.t()
+  def failed_response(operation, code, values \\ []) do
     soap_envelope("""
     <m:#{operation}Response>
         <m:ResponseMessages>
-          #{failed_message(operation, code)}
+          #{failed_message(operation, code, values)}
         </m:ResponseMessages>
       </m:#{operation}Response>
     """)
@@ -338,10 +339,11 @@ defmodule Tymeslot.ExchangeFixtures do
 
   defp get_item_message({:error, code}), do: failed_message("GetItem", code)
 
-  defp failed_message(operation, code) do
+  defp failed_message(operation, code, values \\ []) do
     """
     <m:#{operation}ResponseMessage ResponseClass="Error">
       <m:ResponseCode>#{code}</m:ResponseCode>
+      <m:MessageXml>#{named_values(values)}</m:MessageXml>
     </m:#{operation}ResponseMessage>
     """
   end

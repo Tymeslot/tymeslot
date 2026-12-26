@@ -112,7 +112,7 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
     job =
       job("send_poll_deadline_reminders", %{"poll_id" => context.poll.id, "relevant_until" => nil})
 
-    assert {:error, _reason} = run(job)
+    assert {:snooze, _seconds} = run(job)
     first = message()
     assert_brand(first)
     assert first =~ context.participant.email
@@ -270,7 +270,7 @@ defmodule Tymeslot.EmailSending.PollRoutingTest do
              )
 
     send(relay, {:ack, reference})
-    assert {:error, _reason} = Task.await(pending, 2_000)
+    assert {:snooze, _seconds} = Task.await(pending, 2_000)
     refute_received {:smtp_relay, {:message, _more}}
     refute_email_sent()
 

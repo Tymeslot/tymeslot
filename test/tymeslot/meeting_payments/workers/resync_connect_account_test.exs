@@ -5,9 +5,11 @@ defmodule Tymeslot.MeetingPayments.Workers.ResyncConnectAccountTest do
   @moduletag :payments
   @moduletag :integration
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Stripe.Error, as: StripeError
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.MeetingPayments.Workers.ResyncConnectAccount
+  alias Tymeslot.Repo
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
 
@@ -143,12 +145,12 @@ defmodule Tymeslot.MeetingPayments.Workers.ResyncConnectAccountTest do
                perform_job(ResyncConnectAccount, %{"stripe_account_id" => "acct_500"})
     end
 
-    test "applies the snapshot even when the account's created matches the stored event time" do
+    test "applies the snapshot even when the account was created before the stored event time" do
       # Regression: the worker must stamp the snapshot with the current time,
       # not the account object's `created` (the constant account-creation time).
-      # Here the stored last_account_event_at equals that account-creation time;
-      # keying ordering off the object `created` would treat the resync as a
-      # stale `:eq` and silently drop the capability change.
+      # Here the stored last_account_event_at is later than that
+      # account-creation time; keying ordering off the object `created` would
+      # treat the resync as stale and silently drop the capability change.
       account_created = 1_600_000_000
 
       user = insert(:user)
@@ -161,7 +163,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ResyncConnectAccountTest do
           charges_enabled: false,
           payouts_enabled: false,
           details_submitted: false,
-          last_account_event_at: DateTime.from_unix!(account_created)
+          last_account_event_at: DateTime.from_unix!(account_created + 60)
         })
 
       StripeStub.expect(
@@ -183,4 +185,27 @@ defmodule Tymeslot.MeetingPayments.Workers.ResyncConnectAccountTest do
       assert reloaded.payouts_enabled == true
     end
   end
+
+  describe "schedule/2" do
+    test "with no delay, a resync already running stands in for it" do
+      assert {:ok, running} = ResyncConnectAccount.schedule("acct_ONCE", 0)
+      set_executing(running)
+
+      assert {:ok, %{conflict?: true}} = ResyncConnectAccount.schedule("acct_ONCE", 0)
+    end
+
+    # A running one may have read the account before the event that calls for
+    # this read.
+    test "with a delay, only a resync yet to start stands in for it" do
+      assert {:ok, running} = ResyncConnectAccount.schedule("acct_LATER", 0)
+      set_executing(running)
+
+      assert {:ok, %{conflict?: false} = later} = ResyncConnectAccount.schedule("acct_LATER", 2)
+      assert later.state == "scheduled"
+
+      assert {:ok, %{conflict?: true}} = ResyncConnectAccount.schedule("acct_LATER", 2)
+    end
+  end
+
+  defp set_executing(job), do: job |> Changeset.change(state: "executing") |> Repo.update!()
 end

@@ -31,7 +31,8 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
 
   Any other 4xx (400, 409, 412, 422, ...) is `:refused`: the provider
   understood the request and declined it, so sending it again changes
-  nothing, and that holds for a 403 whose body will not decode too. A success
+  nothing, and that holds for a 403 whose body will not decode too. A token
+  endpoint's refusal is not one of these (`token_refresh/1`). A success
   body that will not decode is `:malformed_response`, which, like a 5xx, is
   transient. `:network_error` is kept for a request that never got an answer.
 
@@ -43,6 +44,7 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
 
   require Logger
 
+  alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.Logging.ProviderBody
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Infrastructure.Retry
@@ -217,11 +219,23 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
   @doc """
   Maps a token endpoint refresh onto the calendar clients' refresh result.
 
-  A 400 or 401 is the provider refusing the credential, and its message keeps
-  the OAuth error code so the refresh job and the health check can tell a
-  revoked grant (`invalid_grant`) from other refusals. Anything else, a 200
-  that did not decode included, is transient, and missing client credentials
-  are an authentication error.
+  The OAuth error code of a 400 or 401 says what was refused, and the message
+  keeps it:
+
+    * the account's grant (`invalid_grant`), which is `:unauthorized`: only
+      the owner can fix it, by reconnecting
+      (`BreakerOutcome.permanent_credential_error?/1`);
+    * the app itself, `:oauth_client_rejected` and not the owner's to fix
+      (`BreakerOutcome.client_rejected?/1`);
+    * nothing, since the provider is in trouble: `:server_error`, like a 5xx
+      from its API;
+    * the request (`invalid_request`), or no code that names a cause:
+      `:token_refresh_refused`. Reconnecting would not help. Nor is it the
+      `:refused` of a call to the API: that call was never made, so nothing
+      is known of what it asked for, and a later refresh may be accepted.
+
+  Any other status is transient, a 200 that did not decode included, and
+  missing client credentials are an authentication error.
   """
   @spec token_refresh({:ok, TokenEndpoint.tokens()} | {:error, TokenEndpoint.refresh_error()}) ::
           {:ok, {String.t(), String.t(), DateTime.t()}} | {:error, atom(), String.t()}
@@ -230,8 +244,12 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
       ),
       do: {:ok, {access, refresh, expires_at}}
 
-  def token_refresh({:error, {:http_error, status, body}}) when is_oauth_error_status(status),
-    do: {:error, :unauthorized, ErrorParser.build_message("Token refresh failed", status, body)}
+  def token_refresh({:error, {:http_error, status, _body} = error})
+      when is_oauth_error_status(status) do
+    message = TokenEndpoint.error_message(:refresh, error)
+
+    {:error, refusal_reason(message), message}
+  end
 
   def token_refresh({:error, {:http_error, status, _body}}),
     do: {:error, :network_error, "HTTP #{status}"}
@@ -241,6 +259,15 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
 
   def token_refresh({:error, {:not_configured, message}}),
     do: {:error, :authentication_error, message}
+
+  defp refusal_reason(message) do
+    cond do
+      BreakerOutcome.client_rejected?(message) -> :oauth_client_rejected
+      BreakerOutcome.oauth_outage?(message) -> :server_error
+      BreakerOutcome.permanent_credential_error?(message) -> :unauthorized
+      true -> :token_refresh_refused
+    end
+  end
 
   defp default_handle({:ok, %{status: status, body: body}}, _label)
        when status in [200, 201, 204] do

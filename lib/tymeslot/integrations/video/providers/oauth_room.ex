@@ -2,7 +2,7 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
   @moduledoc """
   What the OAuth video providers (Zoom, Microsoft Teams, Google Meet) share:
   creating a room in its two circuit-breaker phases, telling a refused grant
-  from an outage, and keeping the integration's access token valid.
+  or app from an outage, and keeping the integration's access token valid.
 
   A provider describes itself with a `t:spec/0` and keeps only what is its
   own: its API calls, its scope rules and which of its refresh failures are
@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
 
   alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Shared.OAuth.ErrorParser
   alias Tymeslot.Integrations.Shared.OAuth.Refresh
   alias Tymeslot.Integrations.Video.IntegrationLookup
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
@@ -80,23 +81,35 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
   end
 
   @doc """
-  Sorts a token result for the circuit breaker. A refused grant
-  (`invalid_grant`, `invalid_client`, `access_denied`) is the tenant's
-  credential, not the provider's availability, and stays `{:error, _}`, out
-  of the breaker's reach (`BreakerOutcome.permanent_credential_error?/1`
-  shares the rule with the health check's reauth fast-path). Anything else, a
-  network error or an unrecognised status, is `{:provider_error, _}` for the
-  breaker to witness.
+  Sorts a token result for the circuit breaker, which every account of the
+  provider shares.
+
+  An OAuth error code is an answer: the provider is up and refused this
+  request. So a refused grant (`invalid_grant`, `interaction_required`;
+  `BreakerOutcome.permanent_credential_error?/1` shares the rule with the
+  health check's reauth fast-path), a refusal of this deployment's own app
+  (`:oauth_client_rejected`) and any other code stay `{:error, _}`, out of the
+  breaker's reach. The exceptions are the codes by which a provider reports
+  its own outage (`BreakerOutcome.oauth_outage?/1`). Those, a network error
+  and a status without a code are `{:provider_error, _}` for the breaker to
+  witness. A refreshed token that could not be saved (`:token_persist_failed`)
+  is our own failure, not the provider's.
   """
   @spec classify_token_result({:ok, term()} | {:error, term()}) ::
           {:ok, term()} | {:error, term()} | {:provider_error, term()}
   def classify_token_result({:ok, _token} = ok), do: ok
 
+  def classify_token_result({:error, :token_persist_failed} = error), do: error
+
   def classify_token_result({:error, reason} = error) do
-    if BreakerOutcome.permanent_credential_error?(reason),
-      do: error,
-      else: {:provider_error, reason}
+    if BreakerOutcome.permanent_credential_error?(reason) or
+         BreakerOutcome.client_rejected?(reason) or refused_with_code?(reason),
+       do: error,
+       else: {:provider_error, reason}
   end
+
+  defp refused_with_code?(reason),
+    do: ErrorParser.names_error_code?(reason) and not BreakerOutcome.oauth_outage?(reason)
 
   @doc """
   Returns `config` carrying a usable access token, refreshed first when the
@@ -212,7 +225,11 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
         )
 
         # The helper words the reason ("Token refresh failed: invalid_grant").
-        {:error, reason}
+        # A refusal of this deployment's own app becomes the reason every
+        # caller recognises it by.
+        if BreakerOutcome.client_rejected?(reason),
+          do: {:error, :oauth_client_rejected},
+          else: {:error, reason}
     end
   end
 

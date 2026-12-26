@@ -13,11 +13,13 @@ defmodule Tymeslot.Workers.SyncHealth do
   A completed cycle is evidence in the other direction, and it settles two
   things rather than one: the failure streak, and the `needs_reauth` flag that
   keeps a flagged integration out of booking. A completed cycle clears the flag
-  for every sync worker, so an integration that starts working again on its
-  own (a CalDAV password fixed on the server, a provider outage that resolved)
-  is not left flagged until its owner reconnects it by hand, with every
-  booking refusing it. Both halves live here for the same reason: five copies
-  of the rule drift apart.
+  for every sync worker, so an integration that starts working again on its own
+  (a CalDAV password fixed on the server, a provider outage that resolved) is
+  not left flagged until its owner reconnects it by hand, with every booking
+  refusing it. The one flag it leaves is for a booking Google or Outlook
+  refused, since reading says nothing about writing there
+  (`Tymeslot.Integrations.Calendar.WriteRefusal`). Both halves live here for the
+  same reason: five copies of the rule drift apart.
 
   ## Call it once, at the job boundary
 
@@ -39,6 +41,7 @@ defmodule Tymeslot.Workers.SyncHealth do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Integrations.HealthCheck
 
   @typedoc """
@@ -68,12 +71,13 @@ defmodule Tymeslot.Workers.SyncHealth do
     HealthCheck.mark_synced_successfully(:calendar, integration.id)
   end
 
-  # A completed cycle, whatever it has to tell the owner: a mailbox the
-  # integration lists beside the login's own that refused its read is the
-  # owner's to settle with that mailbox's owner, not a failing connection.
+  # A completed cycle, whatever it has to tell the owner: a calendar someone
+  # else shares with the login (an Exchange mailbox, a CalDAV calendar) that
+  # refused its read is the owner's to settle with whoever shares it, not a
+  # failing connection.
   # Counting it would build a streak that marks the whole integration
-  # unhealthy, notifies, and in the end pauses it, while the login's own
-  # calendar syncs.
+  # unhealthy, notifies, and in the end pauses it, while the other calendars
+  # sync.
   def record_outcome(integration, {:completed, notice}) do
     clear_reauth_flag(integration, notice)
     HealthCheck.mark_synced_successfully(:calendar, integration.id)
@@ -88,6 +92,12 @@ defmodule Tymeslot.Workers.SyncHealth do
   # across everyone else's badges. The failures that opened it were counted
   # where they happened.
   def record_outcome(_integration, {:snooze, _seconds}), do: :ok
+
+  # The provider refused this deployment's own OAuth app, which says nothing
+  # about the integration and is not its owner's to fix. Counted, it would
+  # mark every account of the provider unhealthy, email their owners and in
+  # the end pause them; uncounted, they sync again once the app is fixed.
+  def record_outcome(_integration, {:error, :oauth_client_rejected}), do: :ok
 
   # Everything else is a cycle that did not sync: `{:error, _}` on its way to
   # an Oban retry, and the deliberate `{:discard, _}` for failures no retry
@@ -110,17 +120,14 @@ defmodule Tymeslot.Workers.SyncHealth do
   # one per integration per 30 days by the notification job's uniqueness
   # window, not sent per cycle.
   defp clear_reauth_flag(integration, notice) do
-    case CalendarIntegrationQueries.clear_reauth_flag(integration, notice) do
-      {:ok, _updated} ->
-        :ok
-
-      {:error, changeset} ->
-        Logger.warning("Failed to clear calendar reconnection flag after a successful sync",
-          calendar_integration_id: integration.id,
-          error: LogFormat.reason(changeset)
-        )
-
-        :ok
+    with :none <- WriteRefusal.uphold(integration),
+         {:error, changeset} <- CalendarIntegrationQueries.clear_reauth_flag(integration, notice) do
+      Logger.warning("Failed to clear calendar reconnection flag after a successful sync",
+        calendar_integration_id: integration.id,
+        error: LogFormat.reason(changeset)
+      )
     end
+
+    :ok
   end
 end

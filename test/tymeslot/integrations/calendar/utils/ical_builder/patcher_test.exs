@@ -15,6 +15,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.PatcherTest do
   @moduletag :integrations
   @moduletag :unit
 
+  import Tymeslot.Test.ICalSeriesFixtures, only: [in_lower_case: 1]
+
   alias Tymeslot.Integrations.Calendar.ICalBuilder
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
 
@@ -105,6 +107,27 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.PatcherTest do
 
       assert patched =~ "BEGIN:VALARM"
       assert "TRIGGER:-PT10M" in lines(patched)
+    end
+
+    test "one written in lower case is edited in place, its alarm apart" do
+      changes = %{summary: "Renamed", reminders: [%{method: :popup, minutes_before: 30}]}
+
+      patched_lines =
+        @foreign_event
+        |> in_lower_case()
+        |> ICalBuilder.patch_event_properties(changes)
+        |> lines()
+
+      assert "SUMMARY:Renamed" in patched_lines
+      refute "summary:Sprint review" in patched_lines
+      assert "categories:WORK,TEAM" in patched_lines
+
+      assert "attendee;PARTSTAT=ACCEPTED;ROLE=REQ-PARTICIPANT;CN=Ada:mailto:ada@example.com" in patched_lines
+
+      # The old alarm went whole.
+      assert Enum.count(patched_lines, &(&1 == "BEGIN:VALARM")) == 1
+      refute "trigger:-PT10M" in patched_lines
+      refute "description:Reminder" in patched_lines
     end
 
     test "a property the payload leaves out is not rewritten" do
@@ -310,7 +333,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.PatcherTest do
           :attendee
         )
 
-      assert "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN=Bob:mailto:bob@example.com" in lines(
+      assert ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN="Bob":mailto:bob@example.com) in lines(
                patched
              )
 
@@ -344,7 +367,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.PatcherTest do
           :attendee
         )
 
-      assert "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN=Bob:mailto:bob@example.com" in lines(
+      assert ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN="Bob":mailto:bob@example.com) in lines(
                patched
              )
 
@@ -370,7 +393,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.PatcherTest do
           :attendee
         )
 
-      assert "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN=Bob:mailto:bob@example.com" in lines(
+      assert ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN="Bob":mailto:bob@example.com) in lines(
                patched
              )
     end
@@ -403,7 +426,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.PatcherTest do
 
       assert attendee_lines == [
                "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN=Ada:mailto:ada@example.com",
-               "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN=Bob:mailto:bob@example.com"
+               ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN="Bob":mailto:bob@example.com)
              ]
     end
   end

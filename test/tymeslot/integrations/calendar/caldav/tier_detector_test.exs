@@ -81,7 +81,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetectorTest do
            %{integration: integration} do
         stub_probe(unquote(probe), unquote(failure))
 
-        assert :ok = Sync.run(integration, false)
+        assert {:ok, _reads} = Sync.run(integration, false)
 
         assert_received :fetched_events
         assert stored_tier(integration) == nil
@@ -93,7 +93,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetectorTest do
            %{integration: integration} do
         stub_probe(unquote(probe), unquote(status))
 
-        assert :ok = Sync.run(integration, false)
+        assert {:ok, _reads} = Sync.run(integration, false)
 
         assert_received :fetched_events
         assert stored_tier(integration) == 3

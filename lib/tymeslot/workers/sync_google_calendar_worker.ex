@@ -136,7 +136,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorker do
   end
 
   # Google is refusing the credentials themselves: either the token refresh
-  # failed, so the grant is gone, or a 403 named insufficient permissions.
+  # named the grant as gone, or a 403 named insufficient permissions.
   # Rate limiting and a Calendar-less account are classified ahead of this in
   # `Google.ApiStatus`, so nothing merely transient lands here
   # and no retry can re-authorise anything.

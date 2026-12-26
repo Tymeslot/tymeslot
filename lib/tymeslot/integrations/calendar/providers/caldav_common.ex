@@ -111,13 +111,24 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
   # reports a calendar that is syncing perfectly as unreachable, and the
   # periodic health check would then alert on an integration that works.
   #
+  # A stored path that answers 403 is passed over for the next one, and only
+  # all of them refusing is a refusal: one calendar whose share was withdrawn
+  # says nothing about the login (`CalDAV.Sync.EventFetch`, *Refused paths*),
+  # wherever in the list it comes.
+  #
   # With no stored paths there is nothing to probe — this is onboarding, before
   # discovery has run — so the guess-then-RFC4791 chain is the only option.
   # `check_connectivity/1` must not be used there: with an empty path list it
   # falls back to probing `/`, which is exactly the request those servers
   # refuse, so new users on such a server would fail to connect at all.
-  defp probe(%{calendar_paths: [_first | _rest]} = client, opts),
-    do: check_connectivity(client, opts)
+  defp probe(%{calendar_paths: [_refused | [_next | _rest] = others]} = client, opts) do
+    case check_connectivity(client, opts) do
+      {:error, :forbidden} -> probe(%{client | calendar_paths: others}, opts)
+      result -> result
+    end
+  end
+
+  defp probe(%{calendar_paths: [_only]} = client, opts), do: check_connectivity(client, opts)
 
   defp probe(client, opts), do: Discovery.test_connection(client, opts)
 

@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels 
   alike.
   """
 
-  alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
+  alias Tymeslot.Integrations.Calendar.SyncNotice
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Shared.StoredReason
 
@@ -35,19 +35,17 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels 
 
   The failure is shown only once `HealthCheck.attention_status/2` calls the
   connection `:unhealthy` (a streak of failed syncs), not after a single one,
-  and a successful sync clears it. A sync that completed but for another
-  person's mailbox the connection lists, which could not be read, leaves a
-  notice there that is shown however healthy the connection is
-  (`DelegatedMailboxes.mailbox_notice?/1`), naming that mailbox. Every
-  calendar sync writer stores a fixed msgid (a mailbox notice with the
-  mailbox's address beside it), so it is translated here like a
-  reconnection reason.
+  and a successful sync clears it. A sync that completed with something to tell
+  the owner leaves a notice there (`SyncNotice.completed_sync?/1`), shown
+  however healthy the connection is. Every calendar sync writer stores a fixed
+  msgid (some with the name of what it is about beside it), so it is translated
+  here like a reconnection reason.
   """
   @spec calendar_notice(map(), map() | nil) :: String.t() | nil
   def calendar_notice(integration, health_state) do
     reconnect_reason(integration) ||
       if HealthCheck.attention_status(integration, health_state) == :unhealthy or
-           DelegatedMailboxes.mailbox_notice?(Map.get(integration, :sync_error)),
+           SyncNotice.completed_sync?(Map.get(integration, :sync_error)),
          do: stored_reason(integration)
   end
 

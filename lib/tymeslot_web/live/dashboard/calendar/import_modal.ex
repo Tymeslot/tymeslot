@@ -158,6 +158,15 @@ defmodule TymeslotWeb.Dashboard.Calendar.ImportModal do
                   before_date: long_date(@ics_import.summary.from, :a)
                 )}
               </span>
+              <span :if={@ics_import.summary.unreadable > 0}>
+                {dngettext(
+                  "dashboard_calendar_import",
+                  "1 event could not be read and is left out.",
+                  "%{number} events could not be read and are left out.",
+                  @ics_import.summary.unreadable,
+                  number: IcsImportFlow.number(@ics_import.summary.unreadable)
+                )}
+              </span>
             </p>
             <p class="mt-1 text-token-xs text-tymeslot-500">
               {dgettext(

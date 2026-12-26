@@ -13,7 +13,8 @@ defmodule TymeslotWeb.Components.Dashboard.PublicPageNotice do
 
   A calendar whose credentials were refused is still connected and bookable,
   so the page is ready by this rule and the refused calendar's own notice in
-  `DashboardLayout` is the one that speaks.
+  `DashboardLayout` is the one that speaks. The same goes for a calendar its
+  server will not let be read.
   """
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext

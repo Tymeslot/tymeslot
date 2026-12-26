@@ -104,7 +104,7 @@ defmodule Tymeslot.Notifications.Email.LegacyQueuedJobsTest do
         job = insert_job(job_args(unquote(action), meeting))
         :ok = DeliveryClaims.once(job.id, "#{unquote(notice)}:participants", fn -> :ok end)
 
-        assert %{failure: 1} = Oban.drain_queue(queue: :emails)
+        assert %{snoozed: 1} = Oban.drain_queue(queue: :emails)
         assert %{success: 1} = Oban.drain_queue(queue: :emails, with_scheduled: true)
 
         assert :ok = rerun(job)

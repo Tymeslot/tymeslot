@@ -56,24 +56,61 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
     failure_threshold: 3,
     time_window: :timer.minutes(1),
     recovery_timeout: :timer.minutes(2),
-    half_open_requests: 2
+    half_open_requests: 2,
+    success_clears_failures: false
   }
 
-  # OAuth providers are more lenient (rate limits and API quotas produce
-  # bursts of failures that are not outages); Nextcloud slightly so, for its
-  # heavier server operations. Every other provider takes the defaults.
+  # OAuth providers are more lenient, since every account shares the one
+  # breaker; Nextcloud slightly so, for its heavier server operations. Every
+  # other provider takes the defaults.
   @lenient %{failure_threshold: 5, recovery_timeout: :timer.minutes(5)}
+
+  # The rate limits of the OAuth providers are each account's own, while every
+  # account shares their breaker, so it does not count them:
+  #
+  #   * Google Calendar: per user or per calendar. The limits on the whole
+  #     project that name themselves still count.
+  #     https://developers.google.com/workspace/calendar/api/guides/errors
+  #   * Outlook, and Teams rooms, which are Outlook events: per mailbox.
+  #     https://learn.microsoft.com/en-us/graph/throttling-limits
+  #   * Google Meet: per user, and per project. Its answers do not say which.
+  #     https://developers.google.com/workspace/meet/api/guides/limits
+  #   * Zoom: per account.
+  #
+  # The provider-wide limits that cannot be told apart go uncounted too: a job
+  # that meets one waits or backs off by itself.
+  @per_account_limits &BreakerOutcome.classify_per_account_limits/1
+
+  # A customer's own calendar server may be asked for by one booking page
+  # alone, one read after another, and a read of one that hangs takes up to 40
+  # seconds (`CalDAV.Base.read_budget_ms/0`): the window has to hold a
+  # threshold's worth of those. A success clears the count, or a few timeouts
+  # scattered among good reads would open the breaker and leave the booking
+  # page without times.
+  @own_server %{time_window: :timer.minutes(5), success_clears_failures: true}
+
+  # The self-hosted providers, bar those that connect to one service's
+  # fixed address.
+  @own_server_providers Enum.filter(
+                          CalendarProviderConfig.caldav_based_providers() ++
+                            CalendarProviderConfig.ews_providers(),
+                          &is_nil(CalendarProviderConfig.locked_url_for(&1))
+                        )
 
   @kinds %{
     calendar: %{
       label: "Calendar",
       providers: CalendarProviderConfig.providers_with_circuit_breakers(),
-      configs: %{
-        google: @lenient,
-        outlook: @lenient,
-        nextcloud: %{failure_threshold: 4, recovery_timeout: :timer.minutes(3)}
-      },
-      classifiers: %{}
+      configs:
+        @own_server_providers
+        |> Map.new(&{&1, @own_server})
+        |> Map.merge(%{
+          google: @lenient,
+          outlook: @lenient,
+          nextcloud:
+            Map.merge(@own_server, %{failure_threshold: 4, recovery_timeout: :timer.minutes(3)})
+        }),
+      classifiers: %{google: @per_account_limits, outlook: @per_account_limits}
     },
     video: %{
       label: "Video",
@@ -91,9 +128,11 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
           into: %{},
           do: {provider, @lenient}
         ),
-      # Zoom's rate limits are each account's own, so its breaker does not
-      # count them (see `BreakerOutcome.classify_per_account_limits/1`).
-      classifiers: %{zoom: &BreakerOutcome.classify_per_account_limits/1}
+      classifiers: %{
+        google_meet: @per_account_limits,
+        teams: @per_account_limits,
+        zoom: @per_account_limits
+      }
     }
   }
 

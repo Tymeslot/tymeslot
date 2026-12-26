@@ -16,11 +16,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGuestsTest do
   import Mox
   import Phoenix.LiveView, only: [send_update: 3]
   import Tymeslot.Factory, only: [insert: 2]
+  import Tymeslot.TestHelpers.Eventually
   import TymeslotWeb.CalendarSurfaceHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
@@ -174,6 +176,30 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGuestsTest do
 
     refute has_element?(lv, "#calendar-panel-guests li", "Ada Lovelace")
     assert has_element?(lv, "#calendar-toast", "Removed ada@example.com.")
+  end
+
+  test "a guest invited, removed and invited again is emailed each time", %{lv: lv} do
+    invite(lv, "grace@example.com")
+    await_provider_update(lv)
+
+    lv
+    |> element(~s|#calendar-panel-guests button[phx-value-email="grace@example.com"]|)
+    |> render_click()
+
+    lv |> element("#calendar-remove-guest-confirm") |> render_click()
+    await_provider_update(lv)
+
+    invite(lv, "grace@example.com")
+    await_provider_update(lv)
+
+    sent =
+      [worker: EmailWorker, args: %{"attendee_email" => "grace@example.com"}]
+      |> all_enqueued()
+      |> Enum.sort_by(& &1.id)
+
+    assert Enum.map(sent, & &1.args["method"]) == ["request", "cancel", "request"]
+    assert [first, second, third] = Enum.map(sent, & &1.args["sequence"])
+    assert first < second and second < third
   end
 
   # A live group booking is drawn as the booking, never as its calendar copy,
@@ -368,6 +394,47 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGuestsTest do
 
       refute has_element?(lv, "#calendar-panel-untold")
       assert has_element?(lv, "#calendar-toast", "Guests will get an update.")
+    end
+
+    test "a change to one and every following event is told as an entry of the series it made", %{
+      conn: conn,
+      integration: integration
+    } do
+      stub(Tymeslot.CalendarMock, :update_event, fn _uid, _payload, _context ->
+        {:ok, %{tail: %{uid: "tail@google.com", id: "tail"}}}
+      end)
+
+      standup =
+        event(integration, "work", "Standup", ~U[2026-10-14 08:30:00Z], 15,
+          uid: "standup@google.com_20261014T083000Z",
+          recurring_event_id: "standup",
+          provider_metadata: %{"iCalUID" => "standup@google.com"},
+          attendees: [%{"email" => "ada@example.com"}]
+        )
+
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+
+      lv
+      |> element("#calendar-canvas")
+      |> render_hook("calendar:edit", %{"id" => "event-#{standup.id}"})
+
+      lv
+      |> element("#calendar-panel-location")
+      |> render_keydown(%{"key" => "Enter", "value" => "Room 4"})
+
+      lv |> element("#calendar-scope-following") |> render_click()
+      eventually(fn -> assert lv |> element("#calendar-panel-status") |> render() =~ "Saved" end)
+      lv |> element("#calendar-panel-tell-guests") |> render_click()
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_event_update_notification", "ical_uid" => standup.uid}
+      )
+
+      assert [%{uid: uid, held_by: ["ada@example.com"]}] =
+               SeriesEntries.recorded(%{standup | recurring_event_id: "tail"})
+
+      assert uid == standup.uid
     end
 
     test "a later change brings the note back after Tell guests cleared it", %{

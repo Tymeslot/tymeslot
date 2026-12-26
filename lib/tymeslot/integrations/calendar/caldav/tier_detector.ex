@@ -14,6 +14,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   server, so there is no tier to store. A 500 is an answer, as it is for
   `Errors.unsupported_request?/1`: some servers give one to every request that
   names an extension they lack, and would otherwise be probed every cycle.
+
+  The probe asks the first calendar that does not answer 403. The tier is the
+  whole integration's, so one calendar whose share was withdrawn must neither
+  end the sync of the others nor cost them their delta.
   """
 
   require Logger
@@ -30,7 +34,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
           :timeout | :network_error | :service_unavailable | :rate_limited | :circuit_open
 
   @doc """
-  Probes the server and returns `{:ok, tier}` or `{:error, reason}`.
+  Probes the server and returns `{:ok, tier}` or `{:error, reason}`,
+  `{:error, :forbidden}` only when every calendar path refuses the probe.
 
   When no calendar path is configured, defaults to Tier 3 without making any
   HTTP requests.
@@ -38,17 +43,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   @spec detect(integration :: map(), client :: map()) ::
           {:ok, 1 | 2 | 3} | {:error, :unauthorized | :forbidden | unanswered()}
   def detect(integration, client) do
-    primary_path =
-      client
-      |> Map.get(:calendar_paths, [])
-      |> List.first()
-
-    if is_nil(primary_path) do
-      {:ok, 3}
-    else
-      calendar_url = UrlBuilder.build_calendar_url(client.base_url, primary_path)
-      probe_sync_token(integration, calendar_url, client)
-    end
+    probe_paths(client, &probe_sync_token(integration, &1, client))
   end
 
   @doc false
@@ -81,15 +76,30 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   @spec detect_without_sync_collection(struct(), map()) ::
           {:ok, 2 | 3} | {:error, unanswered()}
   def detect_without_sync_collection(_integration, client) do
-    case client |> Map.get(:calendar_paths, []) |> List.first() do
-      nil -> {:ok, 3}
-      path -> probe_ctag(UrlBuilder.build_calendar_url(client.base_url, path), client)
-    end
+    client
+    |> probe_paths(&probe_ctag(&1, client))
+    |> tier_without_ctag()
   end
 
   # ---------------------------------------------------------------------------
   # Private helpers
   # ---------------------------------------------------------------------------
+
+  # The answer of the first path that gives one other than 403.
+  defp probe_paths(client, probe) do
+    client
+    |> Map.get(:calendar_paths, [])
+    |> Enum.reduce_while({:ok, 3}, fn path, _refusals ->
+      case probe.(UrlBuilder.build_calendar_url(client.base_url, path)) do
+        {:error, :forbidden} = refused -> {:cont, refused}
+        answer -> {:halt, answer}
+      end
+    end)
+  end
+
+  # Only the property was refused, which leaves the full fetch.
+  defp tier_without_ctag({:error, :forbidden}), do: {:ok, 3}
+  defp tier_without_ctag(answer), do: answer
 
   defp probe_sync_token(integration, calendar_url, client) do
     body = XmlHandler.build_propfind_request(properties: [:supported_report_set, :sync_token])
@@ -123,7 +133,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
     if xml_contains_sync_token?(xml_body) do
       {:ok, 1}
     else
-      probe_ctag(calendar_url, client)
+      calendar_url |> probe_ctag(client) |> tier_without_ctag()
     end
   end
 
@@ -137,7 +147,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
       {:ok, %Req.Response{body: ctag_xml}} ->
         if xml_contains_ctag?(ctag_xml), do: {:ok, 2}, else: {:ok, 3}
 
-      {:error, reason} when reason in @unanswered ->
+      {:error, reason} when reason in [:forbidden | @unanswered] ->
         {:error, reason}
 
       {:error, _reason} ->

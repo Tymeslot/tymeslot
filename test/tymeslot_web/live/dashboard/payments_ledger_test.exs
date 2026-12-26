@@ -65,7 +65,10 @@ defmodule TymeslotWeb.Dashboard.PaymentsLedgerTest do
   end
 
   test "the disconnect warning still counts checkouts in progress", %{conn: conn, user: user} do
-    payment(user, :booking_payment, "pending@example.com", status: :pending)
+    payment(user, :booking_payment, "pending@example.com",
+      status: :pending,
+      provider_checkout_id: "cs_LEDGER_OPEN"
+    )
 
     {:ok, view, _html} = live(conn, "/dashboard/integrations?tab=payments")
     view |> element("button[phx-click=open_disconnect_modal]") |> render_click()
@@ -78,7 +81,10 @@ defmodule TymeslotWeb.Dashboard.PaymentsLedgerTest do
     conn: conn,
     user: user
   } do
-    payment(user, :booking_payment, "pending@example.com", status: :pending)
+    payment(user, :booking_payment, "pending@example.com",
+      status: :pending,
+      provider_checkout_id: "cs_LEDGER_OPEN"
+    )
 
     payment(user, :booking_payment, "debit@example.com",
       status: :pending,

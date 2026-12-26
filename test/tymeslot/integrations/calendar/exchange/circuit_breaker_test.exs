@@ -114,7 +114,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CircuitBreakerTest do
     test "a refusal, a missing endpoint, a fault or an unmodelled status never opens it" do
       failures = [
         {403, "Forbidden", :forbidden},
-        {404, "Not Found", :not_found},
+        {404, "Not Found", :endpoint_not_found},
         {500, fault_envelope("ErrorSchemaValidation"), {:soap_fault, "ErrorSchemaValidation"}},
         {415, "Unsupported Media Type", {:unexpected_status, 415}},
         {200, "<html><body>Sign in", :malformed_xml}
@@ -128,6 +128,25 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CircuitBreakerTest do
         respond_with(status, body)
 
         assert {:error, ^expected} = Client.call(config(), @find_folder)
+      end
+
+      respond_with(200, ok_envelope())
+
+      assert {:ok, _doc} = Client.call(config(), @find_folder)
+    end
+  end
+
+  describe "a throttled mailbox" do
+    test "never opens the breaker, whether or not the server names a wait" do
+      hint = [{"BackOffMilliseconds", 90_000}]
+
+      for values <- [[], hint] do
+        respond_with(500, fault_envelope("Busy.", code: "ErrorServerBusy", values: values))
+
+        for _attempt <- 1..(@threshold * 2) do
+          assert {:error, reason} = Client.call(config(), @find_folder)
+          refute reason == :circuit_open
+        end
       end
 
       respond_with(200, ok_envelope())

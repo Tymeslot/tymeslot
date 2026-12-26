@@ -114,6 +114,23 @@ defmodule Tymeslot.Workers.PollManagementEmailsTest do
     end
   end
 
+  describe "send_poll_new_times once voting has closed" do
+    test "asks nobody to answer times they can no longer vote on", ctx do
+      insert(:poll_participant, poll: ctx.poll, voted_at: DateTime.utc_now(:second))
+      closed_at = DateTime.add(DateTime.utc_now(:second), -1, :minute)
+      Repo.update!(Changeset.change(ctx.poll, deadline_at: closed_at))
+
+      assert {:discard, "poll voting closed"} =
+               perform_job(EmailWorker, %{
+                 "action" => "send_poll_new_times",
+                 "poll_id" => ctx.poll.id,
+                 "slot_ids" => [ctx.slot.id]
+               })
+
+      refute_received {:email, _any}
+    end
+  end
+
   describe "send_poll_cancelled" do
     test "tells every participant that the poll will not go ahead", ctx do
       insert_invitee(ctx.poll, email: "ada@example.com")

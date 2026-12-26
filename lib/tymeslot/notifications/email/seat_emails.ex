@@ -17,8 +17,8 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
     * a cancellation claims each send on the job (`DeliveryClaims`), since the
       seat's stamps were spent on its confirmation;
     * a guest's invitation (a confirmation, or the new seat of a move) is
-      stamped on the guest; platform failures are best effort, while custom
-      SMTP failures keep the job pending for the missed guests;
+      stamped on the guest, and one that fails keeps the job pending for the
+      missed guests, unless the address is refused outright;
     * a guest's cancellation (a cancellation, or the old seat of a move) is
       claimed on the job like the two above, and one that fails fails the
       job, so the retry writes only to the guests not yet told.
@@ -48,12 +48,16 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
   alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.SeatJobs
   alias Tymeslot.Notifications.GuestNotifications
+  alias Tymeslot.Notifications.Relevance
 
   @behaviour Handler
 
-  # Every discard here is `SeatJobs`' or `MeetingEmails`', and theirs to answer.
+  @move_over "Both times of the move are over"
+
+  # Every other discard here is `SeatJobs`' or `MeetingEmails`', and theirs
+  # to answer.
   @impl Handler
-  def expected_discard?(_reason), do: false
+  def expected_discard?(reason), do: reason == @move_over
 
   @doc """
   A booked seat: the participant's confirmation, the organiser's "a spot was
@@ -129,7 +133,7 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
       meeting_id,
       participant_id,
       "seat cancellation emails",
-      {:any, :cancelled},
+      {:cancellation_due, :cancelled},
       &send_cancellation(&1, &2, slot, job_id)
     )
   end
@@ -151,7 +155,10 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
   calendars. So when the new seat is already gone by the time this runs
   (cancelled, or its meeting cancelled) the job still cancels the old entry
   for the participant and their guests, and only the new seat's invitations
-  are skipped.
+  are skipped. A new seat whose meeting is over is skipped alike, and an old
+  one once its cancellation is no longer news
+  (`Tymeslot.Notifications.Relevance.cancellation/1`); with both times past the
+  job sends nothing.
 
   The old seat carries the execution's same sending context. When one is
   present, both slots must belong to its owner before any copy is sent.
@@ -175,11 +182,20 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
       {:any, :any},
       fn meeting, participant ->
         with {:ok, old} <- old_seat(old_participant_id, meeting) do
-          send_reschedule(meeting, participant, old, old_slot, job_id)
+          if over?(meeting) and not cancellation_due?(old),
+            do: {:discard, @move_over},
+            else: send_reschedule(meeting, participant, old, old_slot, job_id)
         end
       end
     )
   end
+
+  defp over?(meeting), do: not Relevance.relevant?(Relevance.meeting_end(meeting))
+
+  defp cancellation_due?(nil), do: false
+
+  defp cancellation_due?(%{meeting: old_meeting}),
+    do: Relevance.relevant?(Relevance.cancellation(old_meeting))
 
   # The payload's view of a job's slot arguments. A slot held again was
   # emptied of confirmed seats too, so it reads as freed wherever that only
@@ -290,7 +306,10 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
     recipient = Recipient.from_participant(participant)
     details = AppointmentBuilder.from_meeting(meeting, recipient, nil)
     email_service = Config.email_service_module()
-    new_seat_live? = ParticipantSchema.live?(participant) and not MeetingState.slot_void?(meeting)
+
+    new_seat_live? =
+      ParticipantSchema.live?(participant) and not MeetingState.slot_void?(meeting) and
+        not over?(meeting)
 
     attendee_result =
       unless_stamped(participant, :confirmation_sent_at, fn ->
@@ -315,7 +334,8 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
         )
       end)
 
-    old_guests_result = cancel_old_guests(old_seat, job_id)
+    old_guests_result =
+      if cancellation_due?(old_seat), do: cancel_old_guests(old_seat, job_id), else: :ok
 
     new_guests_result =
       if new_seat_live?,
@@ -365,15 +385,25 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
   # The new seat still stands: its invitation, carrying the old seat's
   # cancellation as a second attachment (or alone, when the old seat can no
   # longer be named). The new seat has gone: only the old seat's
-  # cancellation, since the new one's has been, or is being, sent on its own.
+  # cancellation, if that is still news, since the new one's has been, or is
+  # being, sent on its own.
   defp send_moved_seat_to_participant(email_service, email, details, nil, true),
     do: email_service.send_appointment_confirmation_to_attendee(email, details)
 
   defp send_moved_seat_to_participant(_email_service, _email, _details, nil, false),
     do: {:ok, :skipped}
 
-  defp send_moved_seat_to_participant(email_service, email, _details, %{details: old}, false),
-    do: email_service.send_cancellation_email_to_attendee(email, old)
+  defp send_moved_seat_to_participant(
+         email_service,
+         email,
+         _details,
+         %{details: old} = seat,
+         false
+       ) do
+    if cancellation_due?(seat),
+      do: email_service.send_cancellation_email_to_attendee(email, old),
+      else: {:ok, :skipped}
+  end
 
   defp send_moved_seat_to_participant(email_service, email, details, %{details: old}, true) do
     old_event = %{
@@ -391,8 +421,6 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
 
   defp put_original_time(details, %{details: old}),
     do: Map.put(details, :original_start_time_owner_tz, old.start_time_owner_tz)
-
-  defp cancel_old_guests(nil, _job_id), do: :ok
 
   defp cancel_old_guests(%{meeting: meeting, participant: participant, details: details}, job_id) do
     GuestNotifications.notify_seat_cancelled(
@@ -421,7 +449,7 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
 
       nil ->
         result = send.()
-        if settled?(result), do: stamp(participant, field)
+        if DeliveryOutcome.settled?(result), do: stamp(participant, field)
         result
     end
   end
@@ -431,8 +459,4 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
 
   defp stamp(participant, :organizer_notified_at),
     do: ParticipantQueries.mark_organizer_notified(participant)
-
-  defp settled?({:ok, _result}), do: true
-  defp settled?({:error, {:recipient_rejected, _reason}}), do: true
-  defp settled?(_result), do: false
 end

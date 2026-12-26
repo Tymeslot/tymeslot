@@ -213,6 +213,31 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProviderTest do
     end
   end
 
+  describe "delete_meeting_room/2 reauth flagging" do
+    test "flags the integration on a 401 from the Meet API" do
+      integration =
+        insert(:video_integration,
+          provider: "google_meet",
+          token_expires_at: DateTime.add(DateTime.utc_now(), 3600, :second)
+        )
+
+      config =
+        Map.merge(valid_token_config(), %{
+          integration_id: integration.id,
+          user_id: integration.user_id
+        })
+
+      expect(HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 401, body: "Unauthorized"}}
+      end)
+
+      assert {:error, {:http_error, 401, _message}} =
+               GoogleMeetProvider.delete_meeting_room("space-id", config)
+
+      assert Repo.reload!(integration).needs_reauth
+    end
+  end
+
   describe "create_meeting_room/1 reauth flagging" do
     test "flags the integration as needs_reauth on a 401 from the Meet API" do
       user = insert(:user)

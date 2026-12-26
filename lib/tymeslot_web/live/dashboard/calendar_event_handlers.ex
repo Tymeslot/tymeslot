@@ -163,6 +163,13 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
     )
   end
 
+  defp update_failed_message(:unknown_timezone) do
+    dgettext(
+      "dashboard_calendar_events",
+      "This series uses a time zone that only your calendar app knows, so it cannot be changed like this here. Please make this change in your calendar app."
+    )
+  end
+
   # What is left of a count is counted again when the change is written, from
   # the series as it is then, which a sync may have changed since the scope
   # was chosen. The prompt offered that scope, so these say the series moved

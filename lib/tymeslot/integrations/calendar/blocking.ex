@@ -4,15 +4,15 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   `CalendarEntry.blocks_availability`), and the rule that a booking calendar
   always does.
 
-  A calendar bookings are written to must block, or the host's own events in
-  it would be ignored when slots are offered. A booking calendar is the one
-  `Defaults.booking_target/1` names for an integration (its stored default,
-  else the provider's primary) and any calendar a meeting type names as its
-  `target_calendar_id`. So `set/3` refuses to make one show only, and choosing
-  a calendar as a booking target (`promote_booking_target/3`,
+  A calendar bookings are written to must block, or the host's own events in it
+  would be ignored when slots are offered. A booking calendar is the one
+  `Defaults.booking_target/1` names for an integration (its stored default, else
+  the provider's primary) and any calendar an unarchived meeting type names as
+  its `target_calendar_id`. So `set/3` refuses to make one show only, and
+  choosing a calendar as a booking target (`promote_booking_target/4`,
   `set_default_booking_calendar/2`) makes it block in the same write. Nothing
-  demotes it again: a calendar stays blocking when a meeting type stops
-  naming it, or is deleted.
+  demotes it again: a calendar stays blocking when a meeting type stops naming
+  it, or is archived or deleted.
 
   ## Lock order
 
@@ -20,11 +20,15 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   selection write takes (`CalendarSelectionQueries.with_locked/2`, or
   `lock_stored/1` inside a meeting type's transaction, which must go on when
   the integration is gone). A meeting-type write that names a booking calendar
-  runs `promote_booking_target/3` first, in its own transaction, so it locks:
+  runs `promote_booking_target/4` first, in its own transaction, so it locks:
 
     1. the user's row, `FOR KEY SHARE` (`CalendarIntegrationLockQueries.lock_owner/1`);
     2. the calendar integration's row, `FOR UPDATE`;
     3. the meeting type's row, by writing it.
+
+  A meeting type moved from one integration to another writes to both, so
+  both rows are locked at step 2, in ascending order
+  (`CalendarIntegrationLockQueries.lock_owner_and_integrations/2`).
 
   Deleting an integration locks its row before it clears the meeting types
   that name it, and deleting an account locks the user's row before its
@@ -52,10 +56,13 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.Google.CopyHandover
   alias Tymeslot.Integrations.Calendar.IntegrationWrites
+  alias Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.SyncSchedule
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
+  alias Tymeslot.Integrations.Calendar.WriteRefusalQueries
   alias Tymeslot.MeetingTypes.BookingCalendar
   alias Tymeslot.Utils.UriUtils
   alias Tymeslot.Workers.RenewWebhookChannelsWorker
@@ -299,7 +306,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
 
   @doc """
   Whether `calendar_id` is a booking calendar of `integration`: the calendar
-  bookings on it go to, or one a meeting type of its owner names.
+  bookings on it go to, or one an unarchived meeting type of its owner names.
 
   On an Exchange login only the main calendar and the calendars of other
   people's mailboxes are held to the rule: busy time is read for a mailbox
@@ -313,6 +320,30 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
     held_to_rule?(integration, calendar_id) and
       Enum.any?(booking_ids, &UriUtils.uri_safe_match?(&1, calendar_id))
   end
+
+  @doc """
+  Whether new bookings on `integration` can still go to `calendar_id`, which
+  a booking went to before: it is the integration's default as its booking
+  client addresses it (`Defaults.booking_calendar_id/1`), or a booking
+  calendar (`booking_calendar?/2`). `nil`, a booking that recorded no
+  calendar, went to the default. True as well for the provider's name for the
+  account's main calendar when the list does not say which one that is.
+  """
+  @spec takes_new_bookings?(integration(), String.t() | nil) :: boolean()
+  def takes_new_bookings?(_integration, nil), do: true
+
+  def takes_new_bookings?(integration, calendar_id) do
+    listed_id = listed_id(integration, calendar_id)
+
+    is_nil(listed_id) or calendar_id == Defaults.booking_calendar_id(integration) or
+      booking_calendar?(integration, listed_id)
+  end
+
+  # Google and Outlook answer to these names for the account's main calendar.
+  defp listed_id(integration, name) when name in ["primary", "default"],
+    do: Defaults.primary_id(integration.calendar_list || [])
+
+  defp listed_id(_integration, calendar_id), do: calendar_id
 
   @doc """
   Writes a whole new `calendar_list`, from a reconnect or a fresh discovery,
@@ -428,7 +459,9 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
 
   @doc """
   Makes `calendar_id` of the user's integration `integration_id` block, as a
-  meeting type is about to name it as its booking calendar. Call it inside
+  meeting type is about to name it as its booking calendar, or to come back
+  from the archive naming it. One the host has deselected is selected again,
+  since a deselected calendar never blocks. Call it inside
   the transaction that writes the meeting type, before that write (see the
   lock order in the moduledoc).
 
@@ -436,37 +469,73 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   it already blocked, or when the integration or the calendar is gone (the
   meeting type's own validation answers for those), and `{:error, :not_found}`
   when the user is gone, their account deleted while this waited.
+
+  `moved_from` is the calendar of this integration the meeting type books into
+  until then: its id, `:default` for the integration's default, or `nil` when
+  it books into none. Moving it off the calendar that refused a booking ends
+  that refusal (`WriteRefusal.ended_by_move?/3`); a new meeting type moves
+  nothing off it.
   """
-  @spec promote_booking_target(pos_integer(), pos_integer(), String.t()) ::
-          {:ok, :promoted | :unchanged} | {:error, term()}
-  def promote_booking_target(user_id, integration_id, calendar_id) do
+  @spec promote_booking_target(
+          pos_integer(),
+          pos_integer(),
+          String.t(),
+          String.t() | :default | nil
+        ) :: {:ok, :promoted | :unchanged} | {:error, term()}
+  def promote_booking_target(user_id, integration_id, calendar_id, moved_from) do
     with true <- CalendarIntegrationLockQueries.lock_owner(user_id),
          {:ok, %{user_id: ^user_id} = stored} <-
            CalendarSelectionQueries.lock_stored(integration_id) do
-      promote(stored, calendar_id)
+      with {:ok, stored} <- lift_when_moved(stored, moved_from, calendar_id),
+           do: promote(stored, calendar_id)
     else
       false -> {:error, :not_found}
       _gone_or_another_users -> {:ok, :unchanged}
     end
   end
 
+  defp lift_when_moved(%{writes_refused_at: nil} = stored, _moved_from, _calendar_id),
+    do: {:ok, stored}
+
+  defp lift_when_moved(stored, nil, _calendar_id), do: {:ok, stored}
+
+  defp lift_when_moved(stored, :default, calendar_id) do
+    from = List.first(default_booking_ids(stored)) || ""
+    lift_when_moved(stored, from, calendar_id)
+  end
+
+  defp lift_when_moved(stored, from, calendar_id) do
+    if WriteRefusal.ended_by_move?(stored, {from, calendar_id}, booking_calendar_ids(stored)),
+      do: WriteRefusalQueries.lift(stored),
+      else: {:ok, stored}
+  end
+
   # The sync a calendar of another person's mailbox needs once it blocks is
   # requested in the caller's transaction, so it is queued only if the
   # meeting type is written.
   defp promote(fresh, calendar_id) do
-    case find(fresh.calendar_list, calendar_id) do
-      %CalendarEntry{blocks_availability: false} = entry ->
-        with {:ok, updated} <-
-               Selection.persist_calendar_list(fresh, put(fresh.calendar_list, calendar_id, true)),
-             {:ok, _updated} <-
-               request_needed_sync(
-                 {:ok, {updated, starts_reading?(fresh, entry, {:blocks, true})}}
-               ),
-             do: {:ok, :promoted}
-
-      _blocking_or_unlisted ->
-        {:ok, :unchanged}
+    with %CalendarEntry{} = entry <- find(fresh.calendar_list, calendar_id),
+         change = booking_change(fresh, entry),
+         true <- changed(entry, change) != entry do
+      with {:ok, updated} <-
+             Selection.persist_calendar_list(
+               fresh,
+               apply_change(fresh.calendar_list, entry.id, change)
+             ),
+           {:ok, _updated} <-
+             request_needed_sync({:ok, {updated, starts_reading?(fresh, entry, change)}}),
+           do: {:ok, :promoted}
+    else
+      _blocking_or_unlisted -> {:ok, :unchanged}
     end
+  end
+
+  # What makes `entry` block. A folder of an Exchange login's own mailbox
+  # blocks, or cannot, whether or not it is shown, so that is left alone.
+  defp booking_change(integration, entry) do
+    if kind(integration, entry) in [:exchange_main, :exchange_folder],
+      do: {:blocks, true},
+      else: {:state, :block}
   end
 
   @doc """
@@ -477,14 +546,15 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   @spec set_default_booking_calendar(integration(), String.t()) ::
           {:ok, integration()} | {:error, Ecto.Changeset.t() | :not_found | term()}
   def set_default_booking_calendar(integration, calendar_id),
-    do: store_default(integration, calendar_id, fn _fresh -> :ok end)
+    do: store_default(integration, calendar_id, &{:ok, &1})
 
-  # `guard` judges the row as read under the lock, so a selection changed
-  # since the caller read it decides the outcome.
-  defp store_default(%{id: id}, calendar_id, guard) do
+  # `prepare` judges the row as read under the lock, so a selection changed
+  # since the caller read it decides the outcome, and answers the row to write
+  # the default to.
+  defp store_default(%{id: id}, calendar_id, prepare) do
     id
     |> CalendarSelectionQueries.with_locked(fn fresh ->
-      with :ok <- guard.(fresh), do: write_default(fresh, calendar_id)
+      with {:ok, fresh} <- prepare.(fresh), do: write_default(fresh, calendar_id)
     end)
     |> request_needed_sync()
     |> request_new_channel()
@@ -551,7 +621,9 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
 
   The calendar it replaces keeps blocking, as every booking calendar does once
   chosen, and meetings already booked stay in the calendar they were written
-  to.
+  to. Moving the default off the calendar that refused a booking ends that
+  refusal (`WriteRefusal.ended_by_move?/3`), so the integration takes bookings
+  again.
   """
   @spec choose_default_booking_calendar(integration(), String.t()) ::
           {:ok, integration()} | {:error, :not_bookable | Ecto.Changeset.t() | term()}
@@ -562,7 +634,10 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
 
       listed ->
         entry = CalendarEntry.normalize(listed)
-        store_default(integration, entry.id, &bookable(&1, entry.id))
+
+        store_default(integration, entry.id, fn fresh ->
+          with :ok <- bookable(fresh, entry.id), do: lift_when_moved(fresh, :default, entry.id)
+        end)
     end
   end
 
@@ -606,9 +681,11 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
     end)
   end
 
-  defp invalidate_on_success({:ok, %{user_id: user_id}} = ok) do
-    unless CalendarIntegrationLockQueries.in_transaction?(),
-      do: Availability.changed(user_id)
+  defp invalidate_on_success({:ok, %{user_id: user_id} = integration} = ok) do
+    unless CalendarIntegrationLockQueries.in_transaction?() do
+      UncachedCalendars.forget_unused(integration)
+      Availability.changed(user_id)
+    end
 
     ok
   end

@@ -8,6 +8,7 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
 
   The public entry point for the calendar integrations and the calendar grid;
   the work lives in `Tymeslot.Meetings.ExternalCalendarChanges`,
+  `Tymeslot.Meetings.ExternalDeletion`,
   `Tymeslot.Meetings.CalendarEventLink`,
   `Tymeslot.Meetings.MeetingCalendarQueries` and
   `Tymeslot.Meetings.BusyPeriods`.
@@ -16,7 +17,9 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
   alias Tymeslot.Meetings.{
     BusyPeriods,
     CalendarEventLink,
+    CalendarEventStandingQueries,
     ExternalCalendarChanges,
+    ExternalDeletion,
     MeetingCalendarQueries
   }
 
@@ -54,11 +57,27 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
     as: :apply_change_to_meeting
 
   @doc """
+  Records that a meeting's event was deleted, inside the caller's transaction.
+  The booking is cancelled after the commit (`cancel_recorded_deletion/1`), or
+  by a job should that never run.
+  """
+  defdelegate record_deletion(meeting), to: ExternalCalendarChanges
+
+  @doc "Cancels the booking of a deletion `record_deletion/1` recorded, now committed."
+  defdelegate cancel_recorded_deletion(recorded), to: ExternalDeletion, as: :cancel_recorded
+
+  @doc """
   Tells the host, by email, that a meeting's event is gone from their calendar
   while the booking stands, for a sync that could not learn whether the event
-  was deleted or moved. The meeting itself is not changed.
+  was deleted or moved. Told once, for as long as nothing has changed.
   """
   defdelegate notify_event_missing(meeting), to: ExternalCalendarChanges
+
+  @doc """
+  Forgets that notice for a meeting whose event a sync has read from the
+  calendar `provider_calendar_id`, when that is the one the booking is in.
+  """
+  defdelegate withdraw_missing_notice(meeting, provider_calendar_id), to: ExternalCalendarChanges
 
   @doc """
   Moves a meeting's end to the one the host gave its provider event, when the
@@ -98,6 +117,22 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
     as: :put_moved_event
 
   @doc """
+  Records that the event one of `identifiers` names was written to its calendar,
+  so that a meeting whose event was deleted or missing counts it as standing.
+  """
+  defdelegate record_event_standing(calendar_integration_id, identifiers),
+    to: CalendarEventStandingQueries,
+    as: :put_seen_again
+
+  @doc """
+  Records that a read of a calendar found the provider events `event_ids`, so
+  that the meetings that carry them are known to have had one there.
+  """
+  defdelegate record_events_found(calendar_integration_id, event_ids),
+    to: CalendarEventStandingQueries,
+    as: :put_found
+
+  @doc """
   Clears an `"externally_modified"` flag once a sync pass finds the provider event agreeing
   again; detection is stateless, so only such a pass can retire the flag.
   """
@@ -134,6 +169,18 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
   """
   defdelegate list_calendar_links(integration_ids, provider_event_ids, uids),
     to: MeetingCalendarQueries
+
+  @doc """
+  The integration's meetings yet to be over whose event is in another calendar
+  than `calendar_ids`, a bounded number of them.
+  """
+  defdelegate list_upcoming_outside_calendars(
+                calendar_integration_id,
+                calendar_ids,
+                default_calendar_id,
+                now
+              ),
+              to: MeetingCalendarQueries
 
   @doc """
   Returns the subset of `identifiers` carried by any meeting the organiser
@@ -179,4 +226,13 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
   defdelegate merge_busy_periods(calendar_events, organizer_user_id, from, to),
     to: BusyPeriods,
     as: :merge
+
+  @doc """
+  Splits the organiser's time in `[from, to)`, as it is told to others, into
+  `calendar_events` without the copies of their bookings and the times of the
+  bookings. See `Tymeslot.Meetings.BusyPeriods.published/5`.
+  """
+  defdelegate published_busy_periods(calendar_events, organizer_user_id, from, to, opts),
+    to: BusyPeriods,
+    as: :published
 end

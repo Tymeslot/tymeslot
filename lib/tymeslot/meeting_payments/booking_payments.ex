@@ -73,10 +73,12 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
     do: OutstandingRefundQueries.outstanding_refunds_summary_for_host(host_user_id)
 
   @doc """
-  Returns the total count of pending booking payments for a host.
+  Returns how many of the host's checkouts are in progress: opened, and
+  neither paid nor finished. None is counted by
+  `count_settling_payments_for_host/1` too.
 
   Unlike `list_payments_for_host/2`, this is not bounded by any pagination
-  limit and always reflects the true pending count across all rows.
+  limit and always reflects the true count across all rows.
   """
   @spec count_pending_payments_for_host(integer()) :: non_neg_integer()
   def count_pending_payments_for_host(host_user_id),

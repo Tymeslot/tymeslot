@@ -25,6 +25,7 @@ defmodule Tymeslot.BookingSeries.NotificationsTest do
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.CalendarMock
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SeriesAnnouncementWorker
@@ -460,6 +461,62 @@ defmodule Tymeslot.BookingSeries.NotificationsTest do
     data = ics(attendee).data
     assert ics_uids(data) == Enum.map(cancelled, & &1.calendar_uid)
     assert length(Regex.scan(~r/^STATUS:CANCELLED/m, data)) == 2
+  end
+
+  describe "emails held back until sessions are over" do
+    for {kind, attrs} <- [{"single", []}, {"group", [max_participants: 3]}] do
+      test "a #{kind} series is confirmed while a session is ahead, and not after", context do
+        type = series_type(context.host, unquote(attrs))
+        assert {:ok, %{series: series}} = book(context.host, type, weekly(context.today, 2))
+        [first, second] = meetings()
+        args = %{"action" => "send_series_confirmation", "series_id" => series.id}
+
+        end_ago(first, 2)
+        assert :ok = perform_job(EmailWorker, args)
+        {attendee, _organizer} = sent_pair()
+        assert attendee.text_body =~ "Session 1 of 2"
+
+        end_ago(second, 1)
+        assert {:discard, reason} = perform_job(EmailWorker, args)
+        assert EmailHandlers.expected_discard?(reason)
+        refute_received {:email, _any}
+      end
+    end
+
+    test "sessions are cancelled while one of them is ahead, and not after", context do
+      type = series_type(context.host)
+
+      assert {:ok, %{series: series, meetings: [first, second]}} =
+               book(context.host, type, weekly(context.today, 2))
+
+      Repo.update_all(MeetingSchema, set: [status: :cancelled])
+
+      args = %{
+        "action" => "send_series_cancellation",
+        "series_id" => series.id,
+        "occurrence_ids" => [first.id, second.id],
+        "cancelled_by" => "attendee"
+      }
+
+      end_ago(first, 2)
+      assert :ok = perform_job(EmailWorker, args)
+      sent_pair()
+
+      end_ago(second, 1)
+      assert {:discard, reason} = perform_job(EmailWorker, args)
+      assert EmailHandlers.expected_discard?(reason)
+      refute_received {:email, _any}
+    end
+  end
+
+  # Each session at a time of its own, as the host can hold only one at a time.
+  defp end_ago(meeting, hours) do
+    ended_at = DateTime.add(DateTime.utc_now(:second), -hours, :hour)
+
+    MeetingSchema
+    |> Repo.get!(meeting.id)
+    |> Changeset.change(start_time: DateTime.add(ended_at, -30, :minute), end_time: ended_at)
+    |> Repo.update!()
   end
 
   defp weekday(datetime), do: Calendar.strftime(datetime, "%A")

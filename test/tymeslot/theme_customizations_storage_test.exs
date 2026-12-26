@@ -6,6 +6,7 @@ defmodule Tymeslot.ThemeCustomizationsStorageTest do
   alias Tymeslot.Media.Uploads
   alias Tymeslot.Test.MediaFixtures
   alias Tymeslot.Test.UploadRoot
+  alias Tymeslot.Test.VideoBuilder
   alias Tymeslot.ThemeCustomizations.Storage
   alias Tymeslot.ThemeCustomizations.Validation
 
@@ -148,6 +149,28 @@ defmodule Tymeslot.ThemeCustomizationsStorageTest do
       assert byte_size(stored) == byte_size(MediaFixtures.read!("gps.mp4"))
       refute stored =~ <<0xA9, "xyz">>
       refute stored =~ "location.ISO6709"
+    end
+
+    test "store_asset/4 stores a video without the track a camera writes its position to" do
+      assert {:ok, stored_path} =
+               Storage.store_asset(:video, 1, "1", %{
+                 path: MediaFixtures.temp_copy!("gps_track.mp4"),
+                 filename: "drone.mp4"
+               })
+
+      stored = stored_path |> UploadRoot.path() |> File.read!()
+      assert byte_size(stored) == byte_size(MediaFixtures.read!("gps_track.mp4"))
+      refute stored =~ "51.5007"
+    end
+
+    test "store_asset/4 refuses a fragmented video with such a track" do
+      fragmented =
+        temp_file(MediaFixtures.read!("gps_track.mp4") <> VideoBuilder.mp4_box("moof", ""))
+
+      assert Storage.store_asset(:video, 1, "1", %{path: fragmented, filename: "drone.mp4"}) ==
+               {:error, :invalid_video_format}
+
+      assert uploaded_files() == []
     end
 
     test "store_asset/4 refuses a video built of more elements than a video holds" do

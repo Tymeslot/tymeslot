@@ -6,7 +6,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   The booking calendar is read as a delta from the stored sync token, or
   bootstrapped in full when there is none or Google expired it. The
   selected secondary calendars are read in full each run, over the sync
-  window, as is the booking calendar when a sync was requested. The
+  window, as is the booking calendar when a sync was requested and once a
+  week (`Tymeslot.Integrations.Calendar.Google.FullListing`). The
   instances of every series the delta names are read in full too, since a
   delta need not cancel the old instances of a retimed series. Those
   listings carry no deletions, so once a run has read every calendar, the
@@ -22,6 +23,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   full first and takes those it holds. A calendar that is gone is de-selected
   only after that: until the booking calendar could be read, its rows go on
   blocking their time, and the next run finds it gone again.
+
+  None of those reads tells that the event of a booking in another calendar was
+  deleted, so a run ends by asking for such events by their id
+  (`Tymeslot.Integrations.Calendar.Google.BookingsElsewhere`).
   """
 
   require Logger
@@ -32,10 +37,13 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Defaults
+  alias Tymeslot.Integrations.Calendar.Google.BookingsElsewhere
   alias Tymeslot.Integrations.Calendar.Google.CacheSweep
   alias Tymeslot.Integrations.Calendar.Google.CalendarCopies
   alias Tymeslot.Integrations.Calendar.Google.CancelledBookings
+  alias Tymeslot.Integrations.Calendar.Google.FullListing
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
+  alias Tymeslot.Integrations.Calendar.Google.ReadFailure
   alias Tymeslot.Integrations.Calendar.Google.SeriesMaster
   alias Tymeslot.Integrations.Calendar.PushSilence
   alias Tymeslot.Integrations.Calendar.Selection
@@ -44,34 +52,21 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.Shared.FailureLevel
 
-  @failures [:unauthorized, :booking_calendar_missing, :not_a_calendar_user, :circuit_open]
-
-  @typedoc """
-  The failures a caller is expected to interpret: Google rejected the
-  credentials, the booking calendar is gone, the account has no Google
-  Calendar, the breaker is open, or a listing ran past the page limit.
-  """
-  @type failure ::
-          :unauthorized
-          | :booking_calendar_missing
-          | :not_a_calendar_user
-          | :circuit_open
-          | {:too_many_pages, String.t()}
-
   @doc """
   Runs one sync cycle of the Google integration `integration`.
 
   Reads the booking calendar's delta from its sync token, or bootstraps it
   when the token is missing or expired; then, with `list_booking_calendar:
-  true`, reads the booking calendar in full too, and reads each selected
+  true` or when that is due, reads the booking calendar in full too, and
+  reads each selected
   secondary calendar in full. Once every calendar has been read, the rows
   the listings no longer returned are swept.
 
   Returns `:ok`, or `{:error, reason}` where `reason` is one of the
-  `t:failure/0` reasons the caller is expected to interpret, or any other
+  `t:ReadFailure.t/0` reasons the caller is expected to interpret, or any other
   term for a failure worth retrying.
   """
-  @spec run(CalendarIntegrationSchema.t(), keyword()) :: :ok | {:error, failure() | term()}
+  @spec run(CalendarIntegrationSchema.t(), keyword()) :: :ok | {:error, ReadFailure.t() | term()}
   def run(%CalendarIntegrationSchema{} = integration, opts \\ []) do
     # The start is taken before anything is read from Google: every row this
     # run writes is written after it, which is what lets `CacheSweep`
@@ -93,9 +88,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
         PushSilence.observe(integration, Enum.map(events, & &1["updated"]))
 
         relist =
-          if Keyword.get(opts, :list_booking_calendar, false),
-            do: :calendar,
-            else: {:series, events}
+          cond do
+            Keyword.get(opts, :list_booking_calendar, false) -> :calendar
+            FullListing.due?(integration, copies.started_at) -> {:due, events}
+            true -> {:series, events}
+          end
 
         process_incremental_sync(copies, events, next_sync_token, relist)
 
@@ -116,7 +113,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
         bootstrap_integration(copies)
 
       failure ->
-        fetch_failure(integration, :delta, failure)
+        ReadFailure.settle(integration, :delta, failure)
     end
   end
 
@@ -135,54 +132,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
         process_incremental_sync(copies, events, next_sync_token, listed)
 
       failure ->
-        fetch_failure(integration, :bootstrap, failure)
+        ReadFailure.settle(integration, :bootstrap, failure)
     end
   end
-
-  # One classification for a failed read of the booking calendar, whether
-  # the delta or the bootstrap failed: the reasons a caller acts on are
-  # named, the client's three-element errors flattened, anything else kept
-  # to be retried.
-  defp fetch_failure(integration, phase, failure) do
-    case classify(failure) do
-      {:error, reason} = error when reason in @failures ->
-        Logger.warning("Google Calendar read failed",
-          calendar_integration_id: integration.id,
-          phase: phase,
-          reason: reason
-        )
-
-        error
-
-      {:error, {:too_many_pages, message}} = error ->
-        Logger.error("Google Calendar read exceeded pagination limit",
-          calendar_integration_id: integration.id,
-          phase: phase,
-          error: message
-        )
-
-        error
-
-      # The level comes from `failure`: `classify/1` keeps only the message of
-      # a reason nobody acts on.
-      {:error, reason} = error ->
-        Logger.log(FailureLevel.of(failure), "Google Calendar read failed",
-          calendar_integration_id: integration.id,
-          phase: phase,
-          error: LogFormat.reason(reason)
-        )
-
-        error
-    end
-  end
-
-  defp classify({:error, :unauthorized, _message}), do: {:error, :unauthorized}
-  defp classify({:error, :not_found, _message}), do: {:error, :booking_calendar_missing}
-  defp classify({:error, :not_a_calendar_user, _message}), do: {:error, :not_a_calendar_user}
-  defp classify({:error, :circuit_open}), do: {:error, :circuit_open}
-  defp classify({:error, :too_many_pages, message}), do: {:error, {:too_many_pages, message}}
-  defp classify({:error, _type, reason}), do: {:error, reason}
-  defp classify({:error, reason}), do: {:error, reason}
 
   # The sweep runs once every calendar has been read, and only when every
   # one was: a row a calendar's listing no longer returns may be one another
@@ -193,7 +145,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   # The rows of cancelled events go once the other calendars have had the
   # chance to take them, whether or not those could be read, and the sync
   # token is stored only then: a run cut short before reads the same
-  # cancellations again.
+  # cancellations again. A booking whose event could not be looked for holds
+  # nothing back (`CancelledBookings`).
   #
   # `listed` is what the booking calendar's own read covered: the bootstrap's
   # complete listing, or for a delta what is read of it besides
@@ -219,10 +172,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
     copies = CalendarCopies.release(copies, refs)
     booking_id = Defaults.booking_calendar_id(integration)
 
-    # A listing (the bootstrap's) changed nothing; a delta did.
-    with :ok <- CancelledBookings.reconcile(integration, refs),
-         :ok <- cache_events(copies, active, booking_id, not is_list(listed)) do
-      {:ok, if(is_list(listed), do: CalendarCopies.listed(copies, booking_id), else: copies)}
+    # What Google still has is cached first: the lookups of cancelled bookings
+    # can take minutes. A listing (the bootstrap's) changed nothing; a delta did.
+    with :ok <- cache_events(copies, active, booking_id, not is_list(listed)),
+         :ok <- CancelledBookings.reconcile(integration, refs) do
+      {:ok, if(is_list(listed), do: booking_calendar_listed(copies), else: copies)}
     end
   end
 
@@ -257,11 +211,16 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
     CalendarCopies.drop_released(copies)
     :ok = persist_sync_state(copies.integration, token)
 
-    with {:ok, listed} <- read do
-      CacheSweep.sweep(copies.integration, listed, copies.started_at)
-      SyncBroadcast.broadcast_sync_complete(copies.integration.user_id, copies.integration.id)
-      :ok
-    end
+    result =
+      with {:ok, listed} <- read do
+        CacheSweep.sweep(copies.integration, listed, copies.started_at)
+        SyncBroadcast.broadcast_sync_complete(copies.integration.user_id, copies.integration.id)
+        :ok
+      end
+
+    # Last, since it may ask for twenty events one after the other.
+    BookingsElsewhere.check(copies.integration, copies.started_at)
+    result
   end
 
   # Rows of another calendar that a sweep is about to delete, or whose
@@ -282,7 +241,28 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
     end
   end
 
+  defp booking_calendar_listed(%{integration: integration} = copies) do
+    FullListing.record(integration, copies.started_at)
+    CalendarCopies.listed(copies, Defaults.booking_calendar_id(integration))
+  end
+
   defp relist_booking_calendar(copies, listed) when is_list(listed), do: {:ok, copies, listed}
+
+  # Nobody waits for the weekly listing, so one that fails neither fails the
+  # sync nor leaves the series the delta names unread. It stays due.
+  defp relist_booking_calendar(copies, {:due, events}) do
+    case relist_booking_calendar(copies, :calendar) do
+      {:ok, _copies, [_first | _rest]} = listed ->
+        listed
+
+      _refused_or_failed ->
+        Logger.warning("Google booking calendar not listed in full; trying again next sync",
+          calendar_integration_id: copies.integration.id
+        )
+
+        relist_booking_calendar(copies, {:series, events})
+    end
+  end
 
   # A requested sync reads the booking calendar in full, as a secondary
   # calendar is read on every run.
@@ -292,8 +272,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
     case sync_listed_calendar(copies, calendar_id, start_time, end_time) do
       :listed ->
-        {:ok, CalendarCopies.listed(copies, calendar_id),
-         listing(integration, calendar_id, window)}
+        {:ok, booking_calendar_listed(copies), listing(integration, calendar_id, window)}
 
       {:halt, value} ->
         value
@@ -436,6 +415,13 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
         )
 
         :skipped
+
+      {:error, :oauth_client_rejected, _message} ->
+        Logger.warning("Google refused the OAuth app during secondary sync",
+          calendar_integration_id: integration.id
+        )
+
+        {:halt, {:error, :oauth_client_rejected}}
 
       {:error, type, reason} ->
         Logger.log(FailureLevel.of(type), "Google Calendar secondary sync failed",

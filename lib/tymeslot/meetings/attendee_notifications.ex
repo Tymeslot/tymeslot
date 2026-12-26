@@ -71,6 +71,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   @type attendee ::
           Attendee.t() | %{optional(:email) => String.t(), optional(:name) => String.t() | nil}
 
+  # An event no write to its series answered (`:guest_entry`).
+  defguardp unanswered(event)
+            when not is_map_key(event, :guest_entry) or is_nil(event.guest_entry)
+
   @doc """
   Whether the user `user_id` organises `event`, so that its attendees may be
   told about it in their name. See `Recipients.organised_by?/2`.
@@ -172,7 +176,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
   Call it only once the calendar has accepted the write. `original_event` is
   the occurrence the organiser edited, as it was; `updated_event` is that
-  occurrence as the write left it, whose attendees are the recipients, less
+  occurrence as the write answered it, which says which entry its guests hold
+  (`:guest_entry`), and whose attendees are the recipients, less
   anyone who declined and the user `owner_user_id`. `{:ok, :noop}` when
   nobody is left to tell.
   """
@@ -196,7 +201,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   defp notify_series_updated(_original, _updated, [], _owner_user_id, _scope), do: {:ok, :noop}
 
   defp notify_series_updated(original, updated, recipients, owner_user_id, scope) do
-    ical_uid = SeriesIdentity.entry_uid(original)
+    ical_uid = SeriesIdentity.entry_uid(updated)
 
     {method, sequence} =
       IcalMethod.for(:event_updated, current_sequence: sent_sequence(original, ical_uid))
@@ -226,7 +231,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
     case EmailScheduler.schedule_event_update_notification(params) do
       :ok ->
-        record_series_update(scope, original, updated, ical_uid, sequence, others)
+        record_series_update(scope, updated, {ical_uid, sequence, recipients}, others)
         {:ok, :sent}
 
       {:error, reason} ->
@@ -237,54 +242,47 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   # An email about every occurrence changes every entry of the series the
   # guest holds besides the edited occurrence's own: the one the series'
   # invitation made, and each recorded for an occurrence emailed about on
-  # its own (`SeriesIdentity.moved_entries/2`). One about this occurrence
-  # and the following ones leaves them: the series' first is never among
-  # them, and the occurrences it moves are a series of their own once split.
-  defp other_entries(:all, original, updated, sequence),
-    do: original |> SeriesIdentity.moved_entries(updated) |> sequenced(:event_updated, sequence)
+  # its own (`SeriesIdentity.moved_entries/2`), for the guests who hold it.
+  # One about this occurrence and the following ones changes those of the
+  # series they are once split, which only the write's answer names.
+  defp other_entries(:following, _original, updated, _sequence) when unanswered(updated), do: []
 
-  defp other_entries(:following, _original, _updated, _sequence), do: []
-
-  # What an email about every occurrence sent is recorded, so a later one,
-  # or a cancellation, finds it once the series' rows are gone. A split
-  # leaves the edited occurrence in a series of its own, addressed apart
-  # from the one recorded, so nothing is recorded for it.
-  defp record_series_update(:all, original, updated, ical_uid, sequence, others) do
-    own = updated |> SeriesIdentity.timing() |> Map.merge(%{uid: ical_uid, sequence: sequence})
-    SeriesEntries.record(original, [own | others])
+  defp other_entries(_scope, original, updated, sequence) do
+    original
+    |> SeriesIdentity.moved_entries(updated)
+    |> IcalMethod.sequenced(:event_updated, sequence)
   end
 
-  defp record_series_update(:following, _original, _updated, _uid, _sequence, _others), do: :ok
+  # What the email sent is recorded, so a later one, or a cancellation, finds
+  # it once the series' rows are gone. A split leaves the edited occurrence in
+  # a series of its own, which only the write's answer names.
+  defp record_series_update(:following, updated, _sent, _none) when unanswered(updated), do: :ok
+
+  defp record_series_update(_scope, updated, {ical_uid, sequence, recipients}, others) do
+    own = SeriesIdentity.sent_entry(updated, ical_uid, sequence)
+    SeriesEntries.record(updated, [own], {:sent, recipients})
+    SeriesEntries.record(updated, others, :holders)
+  end
 
   # A cancellation of every occurrence removes every entry of the series the
   # guest holds; one of a single occurrence, that occurrence's own.
   defp cancelled_entries(:series, event, sequence),
-    do: event |> SeriesIdentity.cancelled_entries() |> sequenced(:event_deleted, sequence)
+    do:
+      event
+      |> SeriesIdentity.cancelled_entries()
+      |> IcalMethod.sequenced(:event_deleted, sequence)
 
   defp cancelled_entries(_scope, _event, _sequence), do: []
 
-  # The revision the guest holds for `event`'s entry `ical_uid`: the
-  # event's own, or the one an email recorded for it when higher. A write to
-  # the whole series brings the event's row back at revision 0, while the
-  # guest keeps what it was last sent.
+  # The highest revision a guest was sent for `event`'s entry `ical_uid`:
+  # the event's own, or the one an email recorded for it when higher. A
+  # change of who attends advances the record alone, and a write to the whole
+  # series brings the event's row back at revision 0, while the guest keeps
+  # what it was last sent.
   @doc false
   @spec sent_sequence(event, String.t()) :: non_neg_integer()
   def sent_sequence(event, ical_uid),
     do: max(current_sequence(event), SeriesEntries.sent_sequence(event, ical_uid) || 0)
-
-  # A client ignores a VEVENT whose SEQUENCE is below the one it holds for
-  # that UID, and the guest may hold a further entry at a higher revision
-  # than the event's: one for an occurrence emailed about on its own. So
-  # each goes out at the SEQUENCE `action` gives after the one last sent for
-  # it, and never below the email's own `sequence`.
-  defp sequenced(entries, action, sequence) do
-    Enum.map(entries, fn entry ->
-      {_method, own} =
-        IcalMethod.for(action, current_sequence: Map.get(entry, :sent_sequence) || 0)
-
-      Map.put(entry, :sequence, max(own, sequence))
-    end)
-  end
 
   @type membership_result :: Membership.result()
 
@@ -311,7 +309,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
   While the event's cached row holds a change not yet replayed to the
   calendar, the emails wait for that replay (`MembershipWorker`), and each
-  side that has anyone to tell answers `{:ok, :after_sync}`.
+  side that has anyone to tell answers `{:ok, :after_sync}`. A change the
+  calendar accepted while such emails still wait sends them with its own.
 
   With `sent_later: true`, for a job sending what was asked for earlier,
   nothing is charged and only guests already charged for the event are told
@@ -362,7 +361,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   refused only when nobody was (`Charges.for_send/4`).
 
   `event` is the cached row as it was before the delete, whose attendees are
-  the recipients, less anyone who declined and the user `owner_user_id`
+  the recipients, with the guests who hold another entry of a series deleted
+  whole, less anyone who declined and the user `owner_user_id`
   (who made the delete). `scope` is `:series` when the whole series was
   deleted, which the email says, and which also cancels every other entry
   of the series the guests were sent (`SeriesIdentity.cancelled_entries/1`),
@@ -386,6 +386,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
     recipients =
       (Map.get(event, :attendees) || [])
+      |> Enum.concat(holders(scope, event))
       |> Enum.map(&Attendee.normalise/1)
       |> Enum.reject(fn attendee ->
         email = Recipients.email(attendee)
@@ -395,6 +396,16 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
     notify_deleted(event, recipients, owner_user_id, scope)
   end
+
+  # A guest taken off `event` alone still holds the other dates of its series,
+  # which go with it.
+  defp holders(:series, event) do
+    for %{held_by: [_one | _more] = holders} <- SeriesIdentity.cancelled_entries(event),
+        address <- holders,
+        do: %{email: address}
+  end
+
+  defp holders(_scope, _event), do: []
 
   defp notify_deleted(_event, [], _owner_user_id, _scope), do: {:ok, :noop}
 
@@ -407,7 +418,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
     extra = %{
       user_id: owner_user_id,
       series: scope == :series,
-      other_entries: scope |> cancelled_entries(event, sequence) |> SeriesIdentity.to_arg()
+      other_entries: cancelled_entries(scope, event, sequence)
     }
 
     case send_immediate(event, recipients, method, sequence, extra, :charge_or_charged) do
@@ -465,7 +476,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   ## Internal helpers
 
   # `extra` overrides the defaults: the organiser a caller already knows,
-  # whether a cancellation takes the whole series, and a new series' rule.
+  # whether a cancellation takes the whole series, a new series' rule, and the
+  # further entries the email changes (`:other_entries`).
   # `charge` is how the sending budget is met (`Charges.for_send/4`). Answers
   # a refused charge (sending none) or the first failure to enqueue.
   @doc false
@@ -475,6 +487,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
     timing = invitation_timing(event)
     ical_uid = SeriesIdentity.entry_uid(event)
     owner_user_id = extra[:user_id] || user_id_for(event)
+    others = Map.get(extra, :other_entries, [])
+    extra = Map.put(extra, :other_entries, SeriesIdentity.to_arg(others))
 
     case Charges.for_send(charge, attendees, event, owner_user_id) do
       {:ok, []} ->
@@ -484,12 +498,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
         attendees
         |> schedule_each(event, timing, ical_uid, method, sequence, extra)
         |> tap(fn
-          :ok when method == :request ->
-            SeriesEntries.record(event, [
-              event |> SeriesIdentity.timing() |> Map.merge(%{uid: ical_uid, sequence: sequence})
-            ])
+          :ok ->
+            entry = SeriesIdentity.sent_entry(event, ical_uid, sequence)
+            told = if method == :cancel, do: :cancelled, else: :sent
+            addresses = Enum.map(attendees, &Recipients.email/1)
+            SeriesEntries.record(event, [entry | others], {told, addresses})
 
-          _cancel_or_failed ->
+          _failed ->
             :ok
         end)
 

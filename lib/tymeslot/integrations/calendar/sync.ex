@@ -28,7 +28,9 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.FormerUidQueries
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
+  alias Tymeslot.Integrations.Calendar.ListedDateChoiceQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
@@ -242,9 +244,10 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   `CalDAV.OfflineQueue`-style recovery keyed on that flag never applies to it.
 
   `read_at: datetime` in `opts` leaves a row written since the read began
-  (`IntegrationCacheQueries.replace_cached_rows/4`), and
+  (`IntegrationCacheQueries.replace_cached_rows/4`),
   `except_calendars: provider_calendar_ids` the rows of calendars the read
-  could not answer for, which keep their last rows.
+  could not answer for, which keep their last rows, and `unlisted: stretches`
+  those of the stretches of a calendar it could not.
   """
   @spec full_refresh_for_role(
           CalendarIntegrationSchema.t(),
@@ -356,6 +359,8 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   def upsert_cache(%CalendarIntegrationSchema{} = integration, calendar_events, role)
       when is_list(calendar_events) do
     IntegrationCacheQueries.under_lock(integration.id, fn ->
+      :ok = FormerUidQueries.take_over(integration.id, FormerUidQueries.claims(calendar_events))
+
       attrs_list =
         integration
         |> flag_tymeslot_owned(SeriesRules.stamp(integration.id, calendar_events))
@@ -375,6 +380,7 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
           count
         end)
 
+      ListedDateChoiceQueries.hand_on(integration.id, calendar_events)
       drop_replaced_masters(integration.id, calendar_events)
       drop_replaced_series_rows(integration.id, calendar_events)
       count
@@ -427,9 +433,9 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   # caches for a series it has just written, or for an event it has just given
   # a repeat rule: a stand-in for the whole series, drawn on its first date.
   # Once the series' occurrences arrive it would show that date twice, so it
-  # goes. A full fetch would prune it as absent, but a delta sync only reports
-  # what changed, and the debug sync never prunes. Its video goes to the
-  # occurrences first, as a master's does above. Only a row the sync has
+  # goes. The debug sync prunes nothing, and a CalDAV one would drop the row
+  # together with its video, which here goes to the occurrences first, as a
+  # master's does above. Only a row the sync has
   # caught up with goes; one holding a queued edit or delete stays until the
   # queue has sent it.
   #
@@ -444,10 +450,11 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
     batch_uids = MapSet.new(calendar_events, & &1.uid)
 
     replaced =
-      calendar_events
-      |> Enum.flat_map(&series_of_occurrence/1)
-      |> Enum.reject(fn {series_uid, _href} -> MapSet.member?(batch_uids, series_uid) end)
-      |> Map.new()
+      for event <- calendar_events,
+          series_uid = series_uid(event),
+          series_uid not in batch_uids,
+          into: %{},
+          do: {series_uid, event.provider_event_id}
 
     series_uids = Map.keys(replaced)
 
@@ -474,25 +481,25 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   that it keeps for the queue to send.
   """
   @spec series_uids([CalendarEvent.t()]) :: MapSet.t(String.t())
-  def series_uids(calendar_events) do
-    calendar_events
-    |> Enum.flat_map(&series_of_occurrence/1)
-    |> MapSet.new(fn {series_uid, _href} -> series_uid end)
-  end
+  def series_uids(calendar_events),
+    do: for(event <- calendar_events, uid = series_uid(event), into: MapSet.new(), do: uid)
 
-  # `{series_uid, href}` for an expanded occurrence of a CalDAV-family series,
-  # whose uid is the series' UID, an underscore and the slot's key.
-  defp series_of_occurrence(%CalendarEvent{uid: uid, provider_event_id: href} = event)
-       when is_binary(uid) and is_binary(href) do
+  @doc """
+  The UID of the CalDAV-family series `event` is an expanded occurrence of,
+  whose own uid is the series' UID, an underscore and the slot's key; nil for
+  any other event.
+  """
+  @spec series_uid(CalendarEvent.t()) :: String.t() | nil
+  def series_uid(%CalendarEvent{uid: uid, provider_event_id: href} = event)
+      when is_binary(uid) and is_binary(href) do
     series_uid = MapKeys.get_binary(event.provider_metadata, :uid)
 
     if ProviderConfig.resource_series?(event.provider) and is_binary(series_uid) and
          series_uid != "" and String.starts_with?(uid, series_uid <> "_"),
-       do: [{series_uid, href}],
-       else: []
+       do: series_uid
   end
 
-  defp series_of_occurrence(_event), do: []
+  def series_uid(_event), do: nil
 
   @doc """
   Invalidates all cached availability data for a user after any sync mutation.
