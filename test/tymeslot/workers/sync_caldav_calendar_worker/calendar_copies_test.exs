@@ -16,12 +16,16 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.CalendarCopiesTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
+  alias Plug.Conn
+  alias Req.Test, as: ReqTest
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.FreeBusy
   alias Tymeslot.Integrations.Calendar.BookabilityOverrideQueries
   alias Tymeslot.Integrations.Calendar.BookabilityOverrideSchema
+  alias Tymeslot.Integrations.Calendar.CalDAV.Base
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Profiles.ProfileSchema
+  alias Tymeslot.Test.CalDAVAccountStub
 
   @meeting "planning@test"
   @third unselected()
@@ -176,6 +180,40 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.CalendarCopiesTest do
 
       assert :ok = sync(integration)
       assert filed(integration) == nil
+    end
+
+    for {answer, body} <- [
+          {"larger than is read", quote(do: String.duplicate(" ", Base.max_report_bytes() + 1))},
+          {"that cannot be parsed", "<D:multistatus"}
+        ] do
+      test "keeps many events for one more sync while the other's answer is one #{answer}" do
+        integration = integration(1)
+        uids = for n <- 1..25, do: "planning-#{n}@test"
+        insert_confirmed_events(integration, path1(), uids)
+        cached = cached_uids(integration)
+
+        account =
+          account(%{deltas: %{path1() => %{deleted: Enum.map(uids, &"#{path1()}#{&1}.ics")}}})
+
+        path2 = path2()
+
+        ReqTest.stub(:tymeslot_http, fn conn ->
+          {:ok, body, _conn} = Conn.read_body(conn)
+
+          if conn.request_path == path2 and body =~ "calendar-query",
+            do: Conn.send_resp(conn, 207, unquote(body)),
+            else: CalDAVAccountStub.serve(conn, account)
+        end)
+
+        assert {:snooze, wait} = sync(integration)
+        assert cached_uids(integration) == cached
+        assert tokens(integration)[path1()] == "old"
+
+        later(wait)
+        assert :ok = sync(integration)
+        assert cached_uids(integration) == cached -- uids
+        assert tokens(integration)[path1()] == "new"
+      end
     end
 
     test "has the other listed once for many lost events" do

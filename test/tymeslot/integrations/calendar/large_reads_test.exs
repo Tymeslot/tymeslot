@@ -9,6 +9,10 @@ defmodule Tymeslot.Integrations.Calendar.LargeReadsTest do
   @moduletag sync: :global_state
   @moduletag :capture_log
 
+  import Tymeslot.CalDAVMissingBookingHelpers,
+    only: [cached_uids: 1, integration: 1, serve: 1, sync: 1, tokens: 1]
+
+  import Tymeslot.CalDAVSyncTestFixtures, only: [path1: 0, path2: 0, series_ical: 3]
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.ExternalCalendarHelpers
 
@@ -146,6 +150,41 @@ defmodule Tymeslot.Integrations.Calendar.LargeReadsTest do
         assert :ok = sync.()
         assert Repo.reload!(integration).caldav_sync_tokens == %{caldav_path() => "next"}
       end
+    end
+
+    test "asked for many series another one lost keeps them while its turn does not come" do
+      with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+      with_scoped_config(:tymeslot, :req_test_plug, {ReqTest, :tymeslot_http})
+      with_scoped_config(:tymeslot, :ical_large_document_wait_ms, 0)
+
+      integration = integration(1)
+      start_at = DateTime.add(DateTime.utc_now(:second), 30, :day)
+      uids = for n <- 1..21, do: "series-#{n}@test"
+
+      held_by = fn path ->
+        for uid <- uids,
+            do: {"#{path}#{uid}.ics", series_ical(uid, start_at, "FREQ=WEEKLY;COUNT=3")}
+      end
+
+      serve(%{deltas: %{path1() => %{changed: held_by.(path1())}}})
+      assert :ok = sync(integration)
+      cached = cached_uids(integration)
+      assert length(cached) == 2 + 21 * 3
+      tokens = tokens(integration)
+
+      serve(%{
+        resources: %{path2() => held_by.(path2())},
+        deltas: %{path1() => %{deleted: Enum.map(held_by.(path1()), &elem(&1, 0))}},
+        tokens: %{path1() => "newer", path2() => "newer"}
+      })
+
+      assert {:snooze, _wait} = while_slot_is_held(fn -> sync(integration) end)
+      assert cached_uids(integration) == cached
+      assert tokens(integration)[path1()] == tokens[path1()]
+
+      assert :ok = sync(integration)
+      assert cached_uids(integration) == cached
+      assert tokens(integration)[path1()] == "newer"
     end
   end
 

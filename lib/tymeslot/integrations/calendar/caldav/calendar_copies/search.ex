@@ -12,11 +12,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.CalendarCopies.Search do
   request for each and each calendar. For more, every calendar is listed once
   instead, which costs the same however many have gone.
 
-  A calendar that fails for the moment leaves open whether it holds the event.
+  A calendar that gives no answer to go by (it fails, its answer is too large or
+  cannot be read, or this node is busy) leaves open whether it holds the event.
   The row is then kept for a later sync to ask again, but not for ever: once it
-  has been recorded missing for `MissingBookings.settle_seconds/0` it goes.
-  Should the calendar hold the event after all, its next full listing brings it
-  back. One that refuses to be read has no events to show, and counts as
+  has been recorded missing for `MissingBookings.settle_seconds/0` it goes, so
+  a calendar that never answers holds up a deletion for one more sync. Should
+  the calendar hold the event after all, its next full listing brings it back.
+  One the server refuses to have read has no events to show, and counts as
   holding none.
   """
 
@@ -141,9 +143,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.CalendarCopies.Search do
           error: LogFormat.reason(reason)
         )
 
-        if BookedEvent.passing?(reason), do: :unanswered, else: {:ok, %{}}
+        if refused?(reason), do: {:ok, %{}}, else: :unanswered
     end
   end
+
+  # Whether the server refused to have the calendar read, rather than giving
+  # no answer that could be used.
+  defp refused?(reason) when reason in [:forbidden, :not_found, :method_not_allowed], do: true
+  defp refused?({:unexpected_status, status}), do: status in 400..499
+  defp refused?(_reason), do: false
 
   defp read(client, path, documents, deadline)
        when length(documents) > @searched_one_by_one do
