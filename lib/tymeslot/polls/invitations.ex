@@ -57,6 +57,7 @@ defmodule Tymeslot.Polls.Invitations do
           | :sent_recently
           | :recipient_rate_limited
           | :host_rate_limited
+          | :not_scheduled
 
   # One entry is a run of anything but a separator, where a double-quoted
   # stretch (an RFC 5322 display name, `"Hopper, Grace" <grace@example.com>`)

@@ -74,6 +74,9 @@ defmodule Tymeslot.Polls do
   A host already holding their total of drafts and open polls is refused with
   `{:error, {:total_reached, :open_polls}}` (`Tymeslot.AccountLimits.AccountTotals`),
   and one creating polls too fast with `{:error, {:throttled, message}}`.
+
+  A poll whose emails cannot be queued is not saved
+  (`{:error, :not_scheduled}`).
   """
   @spec create_poll(integer(), map()) ::
           {:ok, PollSchema.t()}
@@ -87,6 +90,7 @@ defmodule Tymeslot.Polls do
              | :poll_full
              | :no_username
              | :no_calendar
+             | :not_scheduled
              | {:rate_limited, non_neg_integer()}
              | AccountTotals.refusal()
              | {:throttled, String.t()}
@@ -156,6 +160,7 @@ defmodule Tymeslot.Polls do
              | :poll_full
              | :no_username
              | :no_calendar
+             | :not_scheduled
              | {:rate_limited, non_neg_integer()}
              | Ecto.Changeset.t()}
   defdelegate publish_draft(id, user_id, attrs), to: Creation
