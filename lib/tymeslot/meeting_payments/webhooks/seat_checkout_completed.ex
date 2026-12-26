@@ -6,11 +6,12 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   payment owned by a seat hold here.
 
     * A payment still pending, failed because its hold lapsed first, or
-      disputed the instant it was captured: the hold becomes an ordinary
-      participant (`CreateGroup.complete_paid_hold/1`) with every job a
-      free seat owes, and the payment is recorded paid (a disputed one
-      stays `disputed`) and linked to the participant and its meeting, all
-      in one transaction. The first paid seat on a slot only holds took
+      disputed or refunded in part before its completion: the hold becomes
+      an ordinary participant (`CreateGroup.complete_paid_hold/1`) with
+      every job a free seat owes, and the payment is recorded paid (a
+      disputed one stays `disputed`, a partly refunded one
+      `partially_refunded`) and linked to the participant and its meeting,
+      all in one transaction. The first paid seat on a slot only holds took
       confirms it, and only then are the slot's calendar event, reminders
       and video room scheduled. A hold still held converts on its own
       meeting even once a planned session's registration has closed, as it
@@ -26,7 +27,10 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
       a refund of all of it recorded in the same transaction
       (`Refunds.request_remaining_refund/2`). A disputed payment's refund is
       left to its dispute's close.
-    * A payment this handler settled already (paid, refunded, or disputed
+    * A payment refunded in full before its completion: the seat was paid
+      back, so none is booked. The payment is recorded with its hold
+      released in the same way, and nothing is left to refund.
+    * A payment this handler settled already (paid, or refunded or disputed
       after it was paid): a no-op.
 
   A package's payment belongs to its lead hold (`Tymeslot.Meetings.SeatHolds`)
@@ -129,6 +133,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
       BookingPaymentSchema.refund_on_arrival?(locked) ->
         refund(locked, event_id, checkout, :account_left)
 
+      locked.status == :refunded ->
+        refund(locked, event_id, checkout, :already_refunded)
+
       true ->
         convert_settleable(locked, event_id, checkout)
     end
@@ -174,15 +181,18 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   end
 
   # A payment this handler has not settled yet: pending, failed because its
-  # hold lapsed first, or disputed the instant it was captured, before its
-  # completion landed. A disputed payment this handler did settle carries
-  # its `paid_at` (`PaymentCompletion.mark_paid/3` keeps it `disputed`), so
-  # a completion redelivered after the dispute books and refunds nothing
-  # twice.
+  # hold lapsed first, or disputed or refunded at the provider before its
+  # completion landed. One this handler did settle carries its `paid_at`
+  # (`PaymentCompletion.mark_paid/3` keeps the disputed and refunded
+  # statuses), so a completion redelivered after a dispute or a refund books
+  # and refunds nothing twice.
   defp settleable?(%BookingPaymentSchema{status: status}) when status in [:pending, :failed],
     do: true
 
-  defp settleable?(%BookingPaymentSchema{status: :disputed, paid_at: nil}), do: true
+  defp settleable?(%BookingPaymentSchema{status: status, paid_at: nil})
+       when status in [:disputed, :partially_refunded, :refunded],
+       do: true
+
   defp settleable?(%BookingPaymentSchema{}), do: false
 
   # A hold converts only with its payment, in one transaction, so a
@@ -204,12 +214,12 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   end
 
   # The payment truly was taken, so it is recorded paid with a refund of all
-  # of it (`Refunds.request_remaining_refund/2`, source `:late_payment`),
-  # recorded in this same transaction and made by its own job, which also
-  # backfills the charge id it needs. A hold still held is released as
-  # failed, its meeting locked first. A payment disputed already stays
-  # `disputed`, and its refund is recorded failed for the dispute's close
-  # (`Webhooks.DisputeClosed`).
+  # it has left (`Refunds.request_remaining_refund/2`, source
+  # `:late_payment`; none for one refunded in full already), recorded in this
+  # same transaction and made by its own job, which also backfills the charge
+  # id it needs. A hold still held is released as failed, its meeting locked
+  # first. A payment disputed already stays `disputed`, and its refund is
+  # recorded failed for the dispute's close (`Webhooks.DisputeClosed`).
   defp refund(locked, event_id, checkout, cause) do
     with {:ok, paid} <- PaymentCompletion.mark_paid(locked, event_id, checkout),
          {:ok, released} <- release_hold(locked.seat_hold_id),

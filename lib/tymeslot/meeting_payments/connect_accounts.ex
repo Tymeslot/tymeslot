@@ -16,8 +16,19 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
   alias Tymeslot.MeetingPayments.Provider.Account
   alias Tymeslot.MeetingPayments.ProviderKey
   alias Tymeslot.MeetingPayments.Providers
+  alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Workers.SendConnectAccountRestricted
+
+  # How long after a report whose order is unknown the account is read again.
+  # The read is stamped to the second, so it has to fall in a later one than
+  # the report's to count as newer.
+  @reread_delay_seconds 2
+
+  # How long the restriction email waits when the report's order is unknown:
+  # well past that second read, after which the email is not sent if the
+  # restriction turned out to be the older state.
+  @unordered_email_delay_seconds 60
 
   @typedoc "Where an account is in its connection's lifecycle (`display_state/1`)."
   @type display_state ::
@@ -62,9 +73,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
   @spec resync(ProviderKey.t(), String.t()) :: :ok | {:error, term()}
   def resync(provider, account_id) do
     # Taken before the fetch, so an event emitted while it is in flight is not
-    # dropped as older than a snapshot that may not include it. A webhook
-    # emitted before this moment but delivered later is still treated as
-    # stale.
+    # passed over as older than a snapshot that may not include it.
     read_at = DateTime.utc_now(:second)
 
     with {:ok, account} <- Providers.module_for(provider).fetch_account(account_id),
@@ -75,44 +84,77 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
   Reconciles a local `connect_accounts` row against the `account` its
   provider reports.
 
-  `event_at` is when that report was emitted, used purely for the
-  out-of-order guard against `last_account_event_at`. For a webhook it is
-  when the provider sent the event, never when the account was created, which
-  is the same in every event and would drop every update after the first. A
-  direct fetch (`resync/2`) stamps the time it was made, since it reflects
-  the provider's current truth.
+  `event_at` is when that report was emitted, compared with the last one
+  applied (`last_account_event_at`). For a webhook it is when the provider
+  sent the event, never when the account was created, which is the same in
+  every event. A direct fetch (`resync/2`) stamps the time it was made, since
+  it reflects the provider's current truth.
+
+  A newer report is applied and an older one is not. One of the same second is
+  applied too: providers stamp events to the second, so it may hold the newer
+  state. Neither time says for certain which of the two is current, so in both
+  of those cases the account is read again shortly afterwards.
+
+  Decided and written on the row locked in one transaction, with the jobs the
+  report calls for: a job that cannot be queued rolls the report back, for its
+  sender to deliver again.
   """
-  @spec apply_account_event(Account.t(), DateTime.t()) :: :ok | {:error, Ecto.Changeset.t()}
+  @spec apply_account_event(Account.t(), DateTime.t()) :: :ok | {:error, term()}
   def apply_account_event(%Account{} = account, %DateTime{} = event_at) do
-    case ConnectAccountQueries.by_provider_account(account.provider, account.id) do
-      nil ->
-        :ok
+    result =
+      Repo.transaction(fn ->
+        local = ConnectAccountQueries.lock_by_provider_account(account.provider, account.id)
 
-      %ConnectAccountSchema{} = local ->
-        if stale_or_equal?(event_at, local.last_account_event_at) do
-          :ok
-        else
-          now = DateTime.utc_now(:second)
+        with {:error, reason} <- apply_to_locked(local, account, event_at),
+             do: Repo.rollback(reason)
+      end)
 
-          with {:ok, updated} <-
-                 ConnectAccountQueries.update(local, %{
-                   charges_enabled: account.charges_enabled,
-                   payouts_enabled: account.payouts_enabled,
-                   details_submitted: account.details_submitted,
-                   disabled_reason: account.disabled_reason,
-                   last_synced_at: now,
-                   last_account_event_at: event_at
-                 }) do
-            maybe_notify_restriction(updated, local.disabled_reason)
-          end
-        end
+    with {:ok, :ok} <- result, do: :ok
+  end
+
+  defp apply_to_locked(nil, _account, _event_at), do: :ok
+
+  defp apply_to_locked(%ConnectAccountSchema{} = local, account, event_at) do
+    case compare_to_last(event_at, local.last_account_event_at) do
+      :gt ->
+        record(local, account, event_at)
+
+      :eq ->
+        with :ok <-
+               record(local, account, event_at, schedule_in: @unordered_email_delay_seconds),
+             do: read_again(local)
+
+      :lt ->
+        read_again(local)
     end
+  end
+
+  defp compare_to_last(_event_at, nil), do: :gt
+  defp compare_to_last(event_at, last), do: DateTime.compare(event_at, last)
+
+  defp record(local, account, event_at, email_opts \\ []) do
+    with {:ok, updated} <-
+           ConnectAccountQueries.update(local, %{
+             charges_enabled: account.charges_enabled,
+             payouts_enabled: account.payouts_enabled,
+             details_submitted: account.details_submitted,
+             disabled_reason: account.disabled_reason,
+             last_synced_at: DateTime.utc_now(:second),
+             last_account_event_at: event_at
+           }) do
+      maybe_notify_restriction(updated, local.disabled_reason, email_opts)
+    end
+  end
+
+  defp read_again(%ConnectAccountSchema{provider_account_id: account_id} = local) do
+    with {:ok, _job} <-
+           Providers.module_for(local).schedule_resync(account_id, @reread_delay_seconds),
+         do: :ok
   end
 
   # Fire the restriction email only when the disabled_reason transitions into
   # a different value — nil → non-nil, or between two different non-nil
-  # values. This mirrors the spec's "transition only" rule and keeps repeated
-  # events for the same restriction state silent.
+  # values. Repeated events for the same restriction state stay silent.
   #
   # `details_submitted: true` gates the whole thing: an account still mid-
   # onboarding carries a `disabled_reason` as a matter of course, and
@@ -125,32 +167,28 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
            disabled_reason: new_reason,
            details_submitted: true
          } = account,
-         previous_reason
+         previous_reason,
+         email_opts
        )
        when is_integer(user_id) and is_binary(new_reason) and new_reason != "" and
               new_reason != previous_reason do
-    %{
-      connect_account_id: account.id,
-      user_id: user_id,
-      stripe_account_id: account.provider_account_id,
-      disabled_reason: new_reason,
-      previous_disabled_reason: previous_reason,
-      dashboard_url: Providers.module_for(account).dashboard_url()
-    }
-    |> SendConnectAccountRestricted.new()
-    |> Oban.insert()
+    job =
+      SendConnectAccountRestricted.new(
+        %{
+          connect_account_id: account.id,
+          user_id: user_id,
+          stripe_account_id: account.provider_account_id,
+          disabled_reason: new_reason,
+          previous_disabled_reason: previous_reason,
+          dashboard_url: Providers.module_for(account).dashboard_url()
+        },
+        email_opts
+      )
 
-    :ok
+    with {:ok, _job} <- Oban.insert(job), do: :ok
   end
 
-  defp maybe_notify_restriction(_updated, _previous), do: :ok
-
-  # Drop events whose timestamp is older than OR equal to the last recorded
-  # event. Equal-timestamp replays (a provider may redeliver an event
-  # as it was first sent) would otherwise trigger a second DB write and potentially
-  # enqueue a duplicate SendConnectAccountRestricted job.
-  defp stale_or_equal?(_event_dt, nil), do: false
-  defp stale_or_equal?(event_dt, last), do: DateTime.compare(event_dt, last) in [:lt, :eq]
+  defp maybe_notify_restriction(_updated, _previous, _email_opts), do: :ok
 
   @doc """
   Maps a host's account (or `nil`) to its onboarding display state.

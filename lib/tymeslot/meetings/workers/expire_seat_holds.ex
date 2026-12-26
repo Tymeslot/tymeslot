@@ -16,8 +16,8 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
       opened), or a failed one: the payment, if pending, is failed and the
       hold released as `:failed`, its meeting settled
       (`SeatRelease.release_unpaid_hold/1`);
-    * a payment disputed before its completion reached the hold (no
-      `paid_at`) with a Checkout session: reconciled as a pending one is;
+    * a payment disputed or refunded before its completion reached the hold
+      (no `paid_at`) with a Checkout session: reconciled as a pending one is;
     * a payment paid, disputed or refunded beside a hold still held: a
       hold converts with its payment, so this is a broken invariant. It is
       logged as an error and counted, never released, so a paid seat is
@@ -102,15 +102,15 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
 
   defp settle_payment(hold, %BookingPaymentSchema{status: :failed}), do: release(hold)
 
-  # Disputed before its completion reached the hold: Stripe took the
-  # payment, so its session is replayed as for a pending one, and the
-  # completion handler books the seat or refunds it.
+  # Disputed or refunded before its completion reached the hold: Stripe took
+  # the payment, so its session is replayed as for a pending one, and the
+  # completion handler books the seat, refunds it, or releases the hold of
+  # one refunded in full.
   defp settle_payment(
          _hold,
-         %BookingPaymentSchema{status: :disputed, paid_at: nil, provider_checkout_id: id} =
-           payment
+         %BookingPaymentSchema{status: status, paid_at: nil, provider_checkout_id: id} = payment
        )
-       when is_binary(id),
+       when is_binary(id) and status in [:disputed, :partially_refunded, :refunded],
        do: reconcile_tally(CheckoutReconciliation.reconcile(payment))
 
   # Read unlocked, so the hold may have converted with its payment since it

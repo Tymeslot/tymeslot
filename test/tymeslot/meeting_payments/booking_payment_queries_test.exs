@@ -43,6 +43,33 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueriesTest do
              [payments.single, payments.low, payments.high]
   end
 
+  test "count_pending_for_host counts the checkouts that can still be paid" do
+    host = insert(:user)
+
+    open =
+      insert(:booking_payment,
+        meeting: insert(:meeting),
+        host_user_id: host.id,
+        provider_checkout_id: "cs_counted"
+      )
+
+    # No checkout was opened for it, so there is none to cancel.
+    insert(:booking_payment, meeting: insert(:meeting), host_user_id: host.id)
+
+    settling =
+      insert(:booking_payment,
+        meeting: insert(:meeting),
+        host_user_id: host.id,
+        provider_checkout_id: "cs_finished",
+        settling_since: DateTime.utc_now(:second)
+      )
+
+    listed = BookingPaymentQueries.list_pending_for_host(host.id)
+    assert Enum.sort(Enum.map(listed, & &1.id)) == Enum.sort([open.id, settling.id])
+
+    assert BookingPaymentQueries.count_pending_for_host(host.id) == 1
+  end
+
   describe "a group meeting's seat payments" do
     test "by_meeting_id ignores seat payments" do
       host = insert(:user)

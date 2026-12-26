@@ -14,6 +14,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
 
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.RefundSchema
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Repo
@@ -235,6 +236,61 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
 
       {:ok, confirmed_meeting} = MeetingQueries.get_meeting(meeting.id)
       assert confirmed_meeting.status == :confirmed
+    end
+
+    # A refund made at Stripe can be reported while the payment is still
+    # pending, so the completion finds it refunded already.
+    for {status, refunded} <- [partially_refunded: 2000, refunded: 5000] do
+      test "keeps a payment #{status} before its completion so, and records it" do
+        meeting = insert(:meeting, status: :awaiting_payment)
+
+        bp =
+          insert_payment(
+            meeting: meeting,
+            status: unquote(status),
+            refunded_amount_cents: unquote(refunded),
+            provider_checkout_id: "cs_REFUND_FIRST"
+          )
+
+        event =
+          completed_event("evt_REFUND_FIRST", %{
+            "id" => "cs_REFUND_FIRST",
+            "client_reference_id" => meeting.id,
+            "payment_intent" => "pi_REFUND_FIRST"
+          })
+
+        assert :ok = CheckoutSessionCompleted.handle(event)
+
+        assert %{
+                 status: unquote(status),
+                 refunded_amount_cents: unquote(refunded),
+                 provider_payment_id: "pi_REFUND_FIRST",
+                 paid_at: %DateTime{}
+               } = Repo.reload!(bp)
+
+        assert {:ok, %{status: :confirmed}} = MeetingQueries.get_meeting(meeting.id)
+      end
+    end
+
+    test "returns what is left of a partly refunded payment whose meeting is gone" do
+      bp =
+        insert_payment(
+          meeting: nil,
+          status: :partially_refunded,
+          refunded_amount_cents: 2000,
+          provider_checkout_id: "cs_REFUND_ORPHANED"
+        )
+
+      event =
+        completed_event("evt_REFUND_ORPHANED", %{
+          "id" => "cs_REFUND_ORPHANED",
+          "payment_intent" => "pi_REFUND_ORPHANED"
+        })
+
+      assert :ok = CheckoutSessionCompleted.handle(event)
+
+      assert %{status: :partially_refunded, paid_at: %DateTime{}} = Repo.reload!(bp)
+      assert [%{source: :late_payment, amount_cents: 3000}] = Repo.all(RefundSchema)
     end
 
     test "skips confirmation when payment_status is not yet paid (async payment method)" do
