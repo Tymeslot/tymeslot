@@ -30,6 +30,7 @@ defmodule Tymeslot.Bookings.RescheduleRequestExpiryTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
@@ -349,6 +350,42 @@ defmodule Tymeslot.Bookings.RescheduleRequestExpiryTest do
       # after each deadline.
       drain_emails()
       refute_received {:email, _late}
+    end
+  end
+
+  describe "a request whose expiry cannot queue all it owes" do
+    for {job, worker} <- [
+          {"emails", EmailWorker},
+          {"calendar event's deletion", CalendarEventWorker},
+          {"video room's deletion", VideoSyncWorker}
+        ] do
+      test "stays open without its #{job}, and the next sweep expires it" do
+        %{user: user} = create_user_with_profile()
+
+        meeting =
+          insert_meeting_for_user(user, %{
+            start_offset: -@day,
+            video_room_id: "room-1",
+            reschedule_requested_at: DateTime.add(DateTime.utc_now(:second), -7 * @day - 60)
+          })
+
+        JobRefusal.with_refused_inserts(JobRefusal.worker(unquote(worker)), :unavailable, fn ->
+          assert {:ok, %{expired: 0, failed: 1}} = perform_job(RescheduleRequestSweepWorker, %{})
+        end)
+
+        assert reload(meeting).status == :confirmed
+        assert all_enqueued() == []
+
+        assert {:ok, %{expired: 1, failed: 0}} = perform_job(RescheduleRequestSweepWorker, %{})
+        assert reload(meeting).status == :expired
+
+        assert all_enqueued() |> Enum.map(& &1.worker) |> Enum.uniq() |> Enum.sort() ==
+                 Enum.sort([
+                   inspect(EmailWorker),
+                   inspect(CalendarEventWorker),
+                   inspect(VideoSyncWorker)
+                 ])
+      end
     end
   end
 
