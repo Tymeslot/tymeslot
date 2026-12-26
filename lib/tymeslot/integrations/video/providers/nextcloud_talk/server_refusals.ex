@@ -21,7 +21,7 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.ServerRefusals do
   setting the organiser can change, so it is a configuration error with no code:
   the room job discards it and nothing is recorded against the integration.
 
-  Only a refusal Talk itself worded reaches here: `Client` reports a 400 or 403
+  Only a 400 or 403 Talk itself worded is read as its refusal: `Client` reports one
   that is not the OCS envelope as an HTTP error, since a proxy in front of
   Nextcloud answers with pages of its own and none of them say anything about
   Talk's settings.
@@ -60,7 +60,8 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.ServerRefusals do
 
   def at_creation({:rejected, _status, _error}), do: {:configuration_error, :conversation_refused}
 
-  def at_creation(reason) when reason in [:not_found, :route_missing],
+  # Whoever worded the 404, nothing answers the conversation API there.
+  def at_creation(reason) when reason in [:not_found, {:http_error, 404}],
     do: {:configuration_error, :talk_not_found}
 
   def at_creation({:redirected, _location}), do: {:configuration_error, :redirected}

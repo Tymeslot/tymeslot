@@ -340,6 +340,17 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProviderTest do
       assert message =~ "redirected"
     end
 
+    test "asks for Nextcloud's own address when nothing is found at the one given" do
+      expect(HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 404, body: "<html><body>Not Found</body></html>"}}
+      end)
+
+      assert {:error, {:unreachable, message}} =
+               NextcloudTalkProvider.perform_connection_test(@config)
+
+      assert message =~ "No Nextcloud answered at this address"
+    end
+
     test "tags a server that answers nothing like Nextcloud as unreachable, not as a bad password" do
       expect(HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
         {:ok, %Req.Response{status: 200, body: "<html><body>Sign in</body></html>"}}
@@ -454,6 +465,15 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProviderTest do
                NextcloudTalkProvider.update_meeting_room("abc123xy", rescheduled(@config))
     end
 
+    test "does not report a conversation gone when a proxy answers for the server" do
+      expect(HTTPClientMock, :request, fn :put, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 404, body: "404 page not found\n"}}
+      end)
+
+      assert {:error, {:http_error, 404}} =
+               NextcloudTalkProvider.update_meeting_room("abc123xy", rescheduled(@config))
+    end
+
     test "keeps the moved lobby when the server refuses the rename" do
       expect(HTTPClientMock, :request, fn :put, url, _body, _headers, _opts ->
         assert url == @room_api <> "/abc123xy/webinar/lobby"
@@ -527,6 +547,15 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProviderTest do
     test "does not count it as done while Talk is switched off" do
       expect(HTTPClientMock, :request, fn :delete, _url, _body, _headers, _opts ->
         {:ok, %Req.Response{status: 404, body: failure(998, [])}}
+      end)
+
+      assert {:error, {:http_error, 404}} =
+               NextcloudTalkProvider.delete_meeting_room("abc123xy", @config)
+    end
+
+    test "does not count it as done when a proxy answers for the server" do
+      expect(HTTPClientMock, :request, fn :delete, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 404, body: "404 page not found\n"}}
       end)
 
       assert {:error, {:http_error, 404}} =

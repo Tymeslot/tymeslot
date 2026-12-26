@@ -169,8 +169,13 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.ClientTest do
       assert {:error, :unauthorized} = respond_with(status: 401, body: @unauthorised)
     end
 
-    test "a 404 is not found" do
+    test "a 404 Talk worded is not found" do
       assert {:error, :not_found} = respond_with(status: 404, body: failure(404, []))
+    end
+
+    # As Nextcloud answers while the Talk app is switched off.
+    test "a 404 for an unknown route is an HTTP error" do
+      assert {:error, {:http_error, 404}} = respond_with(status: 404, body: failure(998, []))
     end
 
     test "a redirect is reported with its target and never followed" do
@@ -201,6 +206,11 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.ClientTest do
     test "a 400 whose body is not the OCS envelope is an HTTP error" do
       assert {:error, {:http_error, 400}} =
                respond_with(status: 400, body: "<html><body>Bad Request</body></html>")
+    end
+
+    test "a 404 whose body is not the OCS envelope is an HTTP error" do
+      assert {:error, {:http_error, 404}} =
+               respond_with(status: 404, body: "404 page not found\n")
     end
 
     test "a 403 whose body is not the OCS envelope is an HTTP error" do
