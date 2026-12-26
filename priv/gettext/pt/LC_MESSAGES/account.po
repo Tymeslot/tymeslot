@@ -379,7 +379,7 @@ msgstr "Enviado agora mesmo"
 #: lib/tymeslot/auth/account_deletion/request.ex
 #, elixir-autogen, elixir-format
 msgid "You are the only admin who can sign in, so this account cannot be deleted yet. Make another account an admin first, or ask the server operator to delete it from the release shell."
-msgstr "É o único administrador que consegue iniciar sessão, por isso esta conta ainda não pode ser eliminada. Torne primeiro outra conta administradora, ou peça ao operador do servidor que a elimine a partir da shell de release."
+msgstr "Nenhum outro administrador consegue entrar, por isso esta conta ainda não pode ser excluída. Primeiro, promova outra conta a administrador, ou peça a quem administra o servidor que exclua esta conta pelo console da release."
 
 #: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #, elixir-autogen, elixir-format
