@@ -195,13 +195,21 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   # An event that could be read before keeps the times it had then: they are
   # the best guess at the ones it has now. Not a series of which one changed
   # date alone could not be read, as the rest of it answers for its rows; a
-  # changed date that was read answers for no date but its own.
+  # changed date that was read answers for no date but its own. An event given a
+  # UID of its own answers for the one it was published under.
   defp unread_uids(skipped, raw_events) do
     unread = for %{uid: uid} when is_binary(uid) <- skipped, uniq: true, do: uid
 
     if unread == [],
       do: [],
-      else: unread -- for(raw <- raw_events, not Expansion.override?(raw), do: raw.uid)
+      else: unread -- read_uids(raw_events)
+  end
+
+  defp read_uids(raw_events) do
+    for raw <- raw_events,
+        not Expansion.override?(raw),
+        uid <- [raw.uid, raw[:_former_uid]],
+        do: uid
   end
 
   defp normalise(integration, raw_events) do

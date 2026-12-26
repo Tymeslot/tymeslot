@@ -135,6 +135,19 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
       assert "2:00 PM" in offered(ctx, ctx.date)
     end
 
+    test "does not keep an event alive that others of its UID have taken the place of",
+         %{date: date} = ctx do
+      assert :ok = sync_feed(ctx, document([event(date, "broken")]))
+      refute "2:00 PM" in offered(ctx, date)
+
+      others = for days <- [1, 2], do: event(Date.add(date, days), "broken")
+      assert :ok = sync_feed(ctx, document([@unreadable | others]))
+
+      assert card_notice(ctx) =~ "“Night shift”"
+      assert "2:00 PM" in offered(ctx, date)
+      refute "2:00 PM" in offered(ctx, Date.add(date, 1))
+    end
+
     test "stays on the card while the feed is unchanged, and goes once it is read", ctx do
       document = document([@unreadable, event(ctx.date, "rota")])
 
