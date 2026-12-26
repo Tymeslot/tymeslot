@@ -257,6 +257,24 @@ defmodule TymeslotWeb.Dashboard.FixedDatesRegistrationCloseTest do
       assert Repo.reload!(ctx.session).end_time == ctx.session.end_time
     end
 
+    test "blames the length, not the time, when it runs into another date", ctx do
+      {:ok, _next} =
+        PlannedSessions.add(ctx.meeting_type, ctx.meeting_type.user_id, at(10, ~T[19:30:00]))
+
+      view = edit(ctx.conn, ctx.meeting_type)
+      edit_date(view, ctx.session, %{"length" => "180"})
+
+      assert has_element?(
+               view,
+               "[data-testid='edit-session']",
+               "This date can't last that long at this time."
+             )
+
+      refute has_element?(view, "[data-testid='edit-session']", "no longer available")
+      assert Repo.reload!(ctx.session).end_time == ctx.session.end_time
+      assert notices(ctx.session) == []
+    end
+
     test "keeps it when the field is emptied, and tells nobody", ctx do
       view = edit(ctx.conn, ctx.meeting_type)
 

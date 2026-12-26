@@ -344,11 +344,17 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   defp save_edit(socket), do: socket
 
   defp apply_edit(session, user_id, {starts_at, length}, closes_at) do
-    if DateTime.compare(starts_at, session.start_time) == :eq and
-         length in [nil, length_in_minutes(session)],
-       do: PlannedSessions.set_registration_close(session, user_id, closes_at),
-       else:
-         PlannedSessions.move(session, user_id, starts_at, closes_at, duration_minutes: length)
+    new_length? = length not in [nil, length_in_minutes(session)]
+
+    if new_length? or DateTime.compare(starts_at, session.start_time) != :eq do
+      with {:error, :time_conflict} when new_length? <-
+             PlannedSessions.move(session, user_id, starts_at, closes_at,
+               duration_minutes: length
+             ),
+           do: {:error, :length_conflict}
+    else
+      PlannedSessions.set_registration_close(session, user_id, closes_at)
+    end
   end
 
   defp local_input(datetime, timezone),
@@ -499,6 +505,13 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
       dgettext(
         "dashboard_meeting_fixed_dates",
         "This time is no longer available. Please choose another time."
+      )
+
+  defp error_message(:length_conflict),
+    do:
+      dgettext(
+        "dashboard_meeting_fixed_dates",
+        "This date can't last that long at this time. Please choose a shorter length or another time."
       )
 
   defp error_message(:invalid_duration) do

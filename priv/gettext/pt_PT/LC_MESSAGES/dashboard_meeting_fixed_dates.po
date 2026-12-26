@@ -362,3 +362,8 @@ msgid "Changing the date, time or length emails the %{count} person booked on it
 msgid_plural "Changing the date, time or length emails the %{count} people booked on it."
 msgstr[0] "Ao mudar a data, a hora ou a duração, a %{count} pessoa inscrita recebe um e-mail."
 msgstr[1] "Ao mudar a data, a hora ou a duração, as %{count} pessoas inscritas recebem um e-mail."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This date can't last that long at this time. Please choose a shorter length or another time."
+msgstr "Esta data não pode ter uma duração tão longa a esta hora. Escolha uma duração mais curta ou outra hora."
