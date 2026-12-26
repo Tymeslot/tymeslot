@@ -150,15 +150,7 @@ defmodule Tymeslot.Meetings.SessionMove do
   # of an end the host changed in their own calendar with nothing to say: the
   # emails of this move state the new times.
   defp write(session, times, closes_at) do
-    attrs =
-      times
-      |> Map.merge(%{
-        registration_closes_at: closes_at,
-        reminders_sent: [],
-        reminder_email_sent: false,
-        ical_sequence: session.ical_sequence + 1
-      })
-      |> Map.merge(VideoRoomJoinUrls.refreshed_join_url_attrs(session, times.start_time))
+    attrs = moved_attrs(session, times, closes_at)
 
     Repo.transaction(fn ->
       with {:ok, moved} <-
@@ -184,6 +176,17 @@ defmodule Tymeslot.Meetings.SessionMove do
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
+  end
+
+  defp moved_attrs(session, times, closes_at) do
+    times
+    |> Map.merge(%{
+      registration_closes_at: closes_at,
+      reminders_sent: [],
+      reminder_email_sent: false,
+      ical_sequence: session.ical_sequence + 1
+    })
+    |> Map.merge(VideoRoomJoinUrls.refreshed_join_url_attrs(session, times.start_time))
   end
 
   # The row as it stands under its lock must still be a live planned
