@@ -11,10 +11,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.LengthsHandlers 
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.{Autosave, LengthsField, Validation}
 
-  @doc "The form's events for the further lengths; `MeetingTypeForm` hands each of them here."
-  @spec events() :: [String.t()]
-  def events, do: ~w(add_length remove_length)
-
+  @doc "Applies one of `MeetingTypeForm.Events.lengths/0` to the form's socket."
   @spec handle_event(String.t(), map(), Phoenix.LiveView.Socket.t()) ::
           Phoenix.LiveView.Socket.t()
   def handle_event("add_length", _params, socket) do

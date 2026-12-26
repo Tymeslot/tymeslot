@@ -21,14 +21,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupHandlers do
     Validation
   }
 
-  @events ~w(toggle_group_bookings change_max_participants toggle_seat_availability
-             toggle_last_spots change_last_spots_threshold)
-
-  @doc "The events handled here, for the form to route to `handle_event/3`."
-  @spec events() :: [String.t()]
-  def events, do: @events
-
-  @doc "Applies one of `events/0` to the form's socket."
+  @doc "Applies one of `MeetingTypeForm.Events.groups/0` to the form's socket."
   @spec handle_event(String.t(), map(), Socket.t()) :: Socket.t()
   def handle_event("toggle_group_bookings", _params, socket) do
     # Guard: turning group bookings on is refused while anything stands in

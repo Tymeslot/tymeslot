@@ -58,16 +58,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     |> Component.assign_new(:editing_session, fn -> nil end)
   end
 
-  @doc """
-  The form's events for the fixed dates, by name; `MeetingTypeForm` hands
-  each of them here.
-  """
-  @spec events() :: [String.t()]
-  def events,
-    do: ~w(toggle_fixed_dates choose_dates_booked update_session_input add_session
-           remove_session cancel_session keep_session edit_session update_session_edit save_session_edit
-           discard_session_edit) ++ OfferedTimeHandlers.events()
-
+  @doc "Applies one of `MeetingTypeForm.Events.sessions/0` to the form's socket."
   @spec handle_event(String.t(), map(), Phoenix.LiveView.Socket.t()) ::
           Phoenix.LiveView.Socket.t()
   def handle_event("toggle_fixed_dates", _params, socket), do: toggle_fixed_dates(socket)
@@ -94,7 +85,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   def handle_event("discard_session_edit", _params, socket),
     do: Component.assign(socket, :editing_session, nil)
 
-  # Any other event of `events/0` is an offered time's.
+  # Any other event of `Events.sessions/0` is an offered time's.
   def handle_event(event, params, socket),
     do: OfferedTimeHandlers.handle_event(event, params, socket)
 

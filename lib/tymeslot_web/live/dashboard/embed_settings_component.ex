@@ -27,8 +27,8 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
 
   require Logger
 
-  @valid_embed_types Helpers.valid_embed_types()
-  @valid_tabs Helpers.valid_tabs()
+  @valid_embed_types ~w(inline popup link floating)
+  @valid_tabs ~w(options security preview)
 
   @impl Phoenix.LiveComponent
   def update(assigns, socket) do

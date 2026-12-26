@@ -142,7 +142,7 @@ defmodule Mix.Tasks.Precommit do
     # newly registered provider cannot be missed), the theme registry, built
     # from the catalogue while it compiles, and the onboarding preview's
     # default theme. Lower the ceiling if any of them goes away.
-    {"xref", ~w[xref graph --label compile-connected --fail-above 26], :dev},
+    {"xref", ~w[xref graph --label compile-connected --fail-above 19], :dev},
     # `--warnings-as-errors` covers the test files themselves, which neither
     # compile step reaches: `mix test` compiles them as it loads them. A run
     # it fails can have no failing test, so `mix test --failed` reruns nothing.

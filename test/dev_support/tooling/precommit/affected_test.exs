@@ -21,7 +21,7 @@ defmodule Tymeslot.Precommit.AffectedTest do
     {"migrations", ~w[excellent_migrations.check_safety], :dev},
     {"workflows", ~w[actionlint], :dev},
     {"css tokens", ~w[css.check_tokens], :dev},
-    {"xref", ~w[xref graph --label compile-connected --fail-above 27], :dev},
+    {"xref", ~w[xref graph --label compile-connected --fail-above 19], :dev},
     {"test", ~w[test], :test},
     {"js", ~w[test.js], :dev},
     {"dialyzer", ~w[dialyzer.incremental --list-unused-filters], :dev}
