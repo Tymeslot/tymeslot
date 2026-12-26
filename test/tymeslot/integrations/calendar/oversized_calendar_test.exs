@@ -69,6 +69,46 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
       assert expand.(2_000_000) == {:error, :response_too_large}
     end
 
+    # Neither comes to a single occurrence, and following either takes minutes.
+    test "is refused for rules that take too long to follow, before any is" do
+      every_day = "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;COUNT=9999999"
+      no_day = "RRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30;COUNT=9"
+
+      for {rule, count} <- [{every_day, 30}, {no_day, 1_500}] do
+        document = document(for n <- 1..count, do: event("old-#{n}", [rule], "00010101T090000Z"))
+
+        assert {microseconds, {:error, :response_too_large}} =
+                 :timer.tc(fn -> expand(document, 7) end)
+
+        assert microseconds < 5_000_000
+      end
+    end
+
+    # A calendar kept for ten years, each of whose series ends by a `COUNT` but
+    # for the birthdays in it.
+    test "takes the many series of a calendar kept for years" do
+      ten_years_ago = "20160531T090000Z"
+      workdays = "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT="
+
+      old =
+        for {name, count, rule} <- [
+              {"weekly", 300, "RRULE:FREQ=WEEKLY;COUNT=520"},
+              {"workdays", 100, workdays <> "2600"},
+              {"daily", 1_000, "RRULE:FREQ=DAILY;COUNT=5"},
+              {"monthly", 200, "RRULE:FREQ=MONTHLY;BYDAY=2TU;COUNT=12"},
+              {"birthday", 1_500, "RRULE:FREQ=YEARLY;BYMONTH=5;BYMONTHDAY=31"}
+            ],
+            n <- 1..count,
+            do: event("#{name}-#{n}", [rule], ten_years_ago)
+
+      running = event("running", [workdays <> "2620"], ten_years_ago)
+
+      assert {:ok, occurrences} = [running | old] |> document() |> expand(1_096)
+      assert Enum.count(occurrences, &(&1.uid == "running")) == 11
+      assert Enum.count(occurrences, &(&1.uid == "birthday-1")) == 3
+      assert length(occurrences) == 11 + 3 * 1_500
+    end
+
     test "counts no event that does not repeat, however many there are" do
       one_offs = for n <- 1..5_000, do: event("one-off-#{n}", [])
 
@@ -102,6 +142,15 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
 
     test "that grows past the limit keeps the events it had, and says why", ctx do
       serve_calendar(:feed, document(bulky(3)))
+
+      assert {:discard, _too_large} = sync_feed(ctx.integration)
+      assert_kept(ctx)
+    end
+
+    test "that would take too long to follow keeps the events it had, and says why", ctx do
+      rule = "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;COUNT=9999999"
+      old = for n <- 1..3, do: event("old-#{n}", [rule], "00010101T090000Z")
+      serve_calendar(:feed, document([meeting(ctx.host.date) | old]))
 
       assert {:discard, _too_large} = sync_feed(ctx.integration)
       assert_kept(ctx)

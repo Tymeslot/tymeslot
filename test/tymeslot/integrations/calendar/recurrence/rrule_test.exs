@@ -494,6 +494,20 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRuleTest do
     end
   end
 
+  describe "parse/1 of a list that repeats itself" do
+    test "reads each entry once, in the order first written" do
+      assert {:ok, rule} =
+               RRule.parse(
+                 "FREQ=MONTHLY;BYDAY=2TU,MO,2TU,+2TU,MO;BYMONTHDAY=3,1,3;BYMONTH=5,5;BYSETPOS=-1,1,-1"
+               )
+
+      assert rule.by_day == [{2, 2}, {nil, 1}]
+      assert rule.by_month_day == [3, 1]
+      assert rule.by_month == [5]
+      assert rule.by_set_pos == [-1, 1]
+    end
+  end
+
   describe "format/1" do
     test "writes a parsed rule back with the parts it does not follow unchanged" do
       for rule <- [

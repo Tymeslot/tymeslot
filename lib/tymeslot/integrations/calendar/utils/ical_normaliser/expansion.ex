@@ -8,6 +8,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   # or nine with 100.
   @max_stored_bytes 2_000_000_000
 
+  # Room for 300 series of every working day that began ten years ago and end by a
+  # `COUNT`. Following as many starts as this takes about as long as reading a
+  # calendar of `@max_occurrences`: some ten seconds.
+  @max_stepping_cost 1_000_000
+
   # A date as it is stored, in a row's exceptions and in its metadata.
   @stored_date_bytes 25
 
@@ -44,19 +49,24 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
 
   A series is a few lines however often it repeats, and every occurrence of it
   is an event of its own to hold and to store. A small calendar can so be
-  written to grow to any size, and one batch is bounded in both:
+  written to grow to any size, or to be followed for hours without coming to
+  anything, and one batch is bounded in each:
 
     * its series may come to #{@max_occurrences} occurrences. The occurrences of
       a series share all it says in memory, so each takes about the same;
     * its events may come to #{div(@max_stored_bytes, 1_000_000_000)} GB once stored. Every row is stored with
-      all its event says, and with the whole document of its CalDAV resource.
+      all its event says, and with the whole document of its CalDAV resource;
+    * its rules may take as long to follow as #{@max_stepping_cost} starts do, those before
+      the range included (`Recurrence.SteppingCost`). That is worked out before
+      any is followed.
 
-  A batch past either is refused whole as `:response_too_large`, at the series
-  that crosses it, before the rest are expanded: a shortened one would leave
-  busy hours open for booking.
+  A batch past any of these is refused whole as `:response_too_large`, at the
+  latest at the series that crosses it, before the rest are expanded: a shortened
+  one would leave busy hours open for booking.
   """
 
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock
+  alias Tymeslot.Integrations.Calendar.Recurrence.SteppingCost
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
 
   @expansion_keys [:_occ_start, :_occ_end, :_recurring, :_uid_suffix, :_former_suffixes]
@@ -120,11 +130,26 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   @spec expand_each([map()], DateTime.t(), DateTime.t()) ::
           {:ok, [{map(), [map()]}]} | {:error, :response_too_large}
   def expand_each(raw_events, range_start, range_end) do
-    series = index_series(raw_events)
-    overrides = index_overrides(raw_events, series)
+    if stepping_cost(raw_events, range_start, range_end) > @max_stepping_cost do
+      {:error, :response_too_large}
+    else
+      series = index_series(raw_events)
+      overrides = index_overrides(raw_events, series)
 
-    within_budget(raw_events, &expand_event(&1, range_start, range_end, overrides, series))
+      within_budget(raw_events, &expand_event(&1, range_start, range_end, overrides, series))
+    end
   end
+
+  defp stepping_cost(raw_events, range_start, range_end) do
+    Enum.sum_by(raw_events, fn raw ->
+      if series?(raw) and rule(raw) != nil,
+        do: SteppingCost.starts(rule(raw), times(raw), range_start, range_end),
+        else: 0
+    end)
+  end
+
+  defp times(raw),
+    do: %{start_time: raw[:dtstart] || raw[:start_time], end_time: raw[:dtend] || raw[:end_time]}
 
   defp within_budget(raw_events, expand) do
     expanded =
@@ -304,9 +329,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   defp expand_series(raw, nil, range_start, range_end, overrides) do
     timezone = raw[:timezone]
 
+    %{start_time: first, end_time: finish} = times(raw)
+
     expander_event = %{
-      start_time: in_event_zone(raw[:dtstart] || raw[:start_time], timezone),
-      end_time: in_event_zone(raw[:dtend] || raw[:end_time], timezone),
+      start_time: in_event_zone(first, timezone),
+      end_time: in_event_zone(finish, timezone),
       recurrence_rule: rule(raw)
     }
 

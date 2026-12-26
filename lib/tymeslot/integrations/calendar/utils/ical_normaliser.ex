@@ -64,8 +64,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   could not be read, or whose end comes before its start, is kept with the
   parser's default length, and logged and recorded the same way.
 
-  A batch whose series come to more occurrences than are read at once
-  (`ICalNormaliser.Expansion`) is refused whole as `:response_too_large`.
+  A batch whose series come to more occurrences than are read at once, or take
+  too long to follow (`ICalNormaliser.Expansion`), is refused whole as `:response_too_large`.
   """
   @spec normalise_events([map()], map(), atom()) ::
           {:ok, [CalendarEvent.t()]} | {:error, :response_too_large}

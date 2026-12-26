@@ -117,8 +117,9 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
 
   `:error` for a rule without a known `FREQ` or with an `INTERVAL` below 1,
   which RFC 5545 does not allow and which would never move forward. A value
-  that is not a number, or is out of range, is dropped from a list part
-  (`BYMONTHDAY=1,40` reads as `[1]`); a part left empty is absent.
+  that is not a number, is out of range or repeats an earlier one is dropped
+  from a list part (`BYMONTHDAY=1,40,1` reads as `[1]`); a part left empty is
+  absent.
   """
   @spec parse(String.t()) :: {:ok, t()} | :error
   def parse(rrule) when is_binary(rrule) do
@@ -601,6 +602,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
             []
         end
       end)
+      |> Enum.uniq()
 
     if days == [], do: nil, else: days
   end
@@ -626,6 +628,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
           _invalid -> []
         end
       end)
+      |> Enum.uniq()
 
     if values == [], do: nil, else: values
   end
