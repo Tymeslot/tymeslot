@@ -807,3 +807,8 @@ msgstr "L’événement n’est plus là où Tymeslot l’avait ajouté. Une cop
 #, elixir-autogen, elixir-format
 msgid "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or “Off” in your calendar settings; its events then no longer block any times."
 msgstr "Demandez au propriétaire du calendrier de le partager de nouveau avec vous. Pour proposer des créneaux sans ce calendrier, réglez-le sur « Afficher seulement » ou « Désactivé » dans les paramètres du calendrier ; ses événements ne bloqueront alors plus aucun créneau."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Bookings go into “%{calendar}”. Before you can set it to “Show only” or “Off”, choose another calendar for them."
+msgstr "Les réservations sont ajoutées au calendrier « %{calendar} ». Avant de pouvoir le régler sur « Afficher seulement » ou « Désactivé », choisissez un autre calendrier pour les recevoir."

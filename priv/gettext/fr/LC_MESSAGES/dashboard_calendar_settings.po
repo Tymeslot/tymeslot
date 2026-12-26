@@ -491,3 +491,8 @@ msgid "Tymeslot cannot read the calendar %{calendars}. Until it can, your bookin
 msgid_plural "Tymeslot cannot read the calendars %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves their times out or shows old ones. If someone shares them with you, ask them to share them again. To offer times without them, set them to “Show only” or “Off”."
 msgstr[0] "Tymeslot ne peut pas lire le calendrier %{calendars}. Tant que c’est le cas, votre page de réservation ne propose aucun créneau, et votre flux libre/occupé omet les horaires de ce calendrier ou en affiche d’anciens. Si quelqu’un le partage avec vous, demandez-lui de le partager de nouveau. Pour proposer des créneaux sans ce calendrier, réglez-le sur « Afficher seulement » ou « Désactivé »."
 msgstr[1] "Tymeslot ne peut pas lire les calendriers %{calendars}. Tant que c’est le cas, votre page de réservation ne propose aucun créneau, et votre flux libre/occupé omet les horaires de ces calendriers ou en affiche d’anciens. Si quelqu’un les partage avec vous, demandez-lui de les partager de nouveau. Pour proposer des créneaux sans ces calendriers, réglez-les sur « Afficher seulement » ou « Désactivé »."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Bookings go into “%{calendar}”. Before you can set it to “Show only” or “Off”, choose another calendar for them."
+msgstr "Les réservations sont ajoutées au calendrier « %{calendar} ». Avant de pouvoir le régler sur « Afficher seulement » ou « Désactivé », choisissez un autre calendrier pour les recevoir."
