@@ -75,11 +75,13 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.SummaryCards do
     do: %{visits: nil, unique_visitors: nil, bookings: nil, conversion: nil}
 
   defp trends(%{previous: previous} = assigns) do
+    current = Map.take(assigns, [:converting_visitors, :unique_visitors])
+
     %{
       visits: count_trend(assigns.visits, previous.visits),
       unique_visitors: count_trend(assigns.unique_visitors, previous.unique_visitors),
       bookings: count_trend(assigns.bookings, previous.bookings),
-      conversion: conversion_trend(Analytics.conversion_change(assigns, previous))
+      conversion: conversion_trend(Analytics.conversion_change(current, previous))
     }
   end
 
