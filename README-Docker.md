@@ -506,7 +506,7 @@ Tymeslot's default image bundles PostgreSQL for a one-command start, but nothing
 **With a connection string** (what managed providers hand you):
 
 ```bash
-DATABASE_URL=[secret hidden]
+DATABASE_URL=postgres://user:password@db.example.com:5432/tymeslot
 DATABASE_SSL=true
 ```
 
@@ -569,7 +569,7 @@ docker run -d --name tymeslot \
   --restart unless-stopped \
   -p 4000:4000 \
   -e PHX_HOST=tymeslot.example.com \
-  -e DATABASE_URL=[secret hidden] \
+  -e DATABASE_URL=postgres://user:password@db.example.com:5432/tymeslot \
   -e DATABASE_SSL=true \
   -v tymeslot_data:/app/data \
   luka1thb/tymeslot:slim
