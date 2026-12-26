@@ -71,6 +71,19 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerRefusedCalendarTest do
     assert Calendar.booking_page_health(host.id) == :taking_bookings
   end
 
+  test "is told of when Google's refusal does not say that access is missing", %{
+    integration: integration
+  } do
+    google_answers(%{
+      "team" => {:error, :refused, "You need to have reader access to this calendar."}
+    })
+
+    assert :ok = sync(integration)
+
+    assert [%{args: %{"calendar_id" => "team"}}] = unreadable_emails(integration)
+    assert_received {:listed, "club"}
+  end
+
   test "is told of beside a calendar whose read fails the sync", %{integration: integration} do
     google_answers(%{"team" => @refused, "club" => @failing})
 
@@ -156,6 +169,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerRefusedCalendarTest do
   # A calendar `answers` does not name is read, and empty.
   defp google_answers(answers) do
     stub(GoogleCalendarAPIMock, :list_events, fn _integration, id, _from, _to ->
+      send(self(), {:listed, id})
       Map.get(answers, id, {:ok, []})
     end)
   end

@@ -410,10 +410,13 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
         {:halt, {:error, :circuit_open}}
 
-      {:error, :unauthorized, _message} ->
-        Logger.warning("Google Calendar secondary sync unauthorised; skipping calendar",
+      # `:refused` is a 4xx whose wording does not say that access is missing.
+      # Asked again, it would be refused again.
+      {:error, type, message} when type in [:unauthorized, :refused] ->
+        Logger.warning("Google Calendar secondary sync refused; skipping calendar",
           calendar_integration_id: integration.id,
-          calendar_id: calendar_id
+          calendar_id: calendar_id,
+          error: LogFormat.reason(message)
         )
 
         :skipped
