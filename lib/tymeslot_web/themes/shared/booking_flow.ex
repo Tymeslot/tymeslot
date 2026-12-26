@@ -151,9 +151,9 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
   or the host moved one, and shows them as they stand.
 
   A visitor who has moved past the dates goes back to them when they are not
-  what they saw: other dates, or a package that can no longer be booked. On a
-  page that shows the dates and the details together, a package that can be
-  booked again opens its details here. An outcome (a booking made, a payment
+  what they saw: other dates or lengths, or a package that can no longer be
+  booked. On a page that shows the dates and the details together, a package
+  that can be booked again opens its details here. An outcome (a booking made, a payment
   waited for) is left alone.
   """
   @spec refresh_package(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
@@ -218,7 +218,7 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
 
   defp package_change(before, now) do
     cond do
-      PackageBooking.starts(before) != PackageBooking.starts(now) -> :package_changed
+      PackageBooking.spans(before) != PackageBooking.spans(now) -> :package_changed
       PackageBooking.open?(before) and not PackageBooking.open?(now) -> :package_unavailable
       true -> nil
     end

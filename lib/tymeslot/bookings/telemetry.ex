@@ -40,6 +40,7 @@ defmodule Tymeslot.Bookings.Telemetry do
     :meeting_type_not_found,
     :slot_taken,
     :slot_full,
+    :session_length_changed,
     :booking_limit_reached,
     :host_not_found,
     :custom_field_errors,

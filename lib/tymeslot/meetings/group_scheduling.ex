@@ -118,6 +118,10 @@ defmodule Tymeslot.Meetings.GroupScheduling do
       a meeting the same transaction cancels (a seat move vacating its old
       meeting, see `Tymeslot.Bookings.RescheduleSeat`), whose time is free
       the moment this seat commits.
+    * `:shown_end`: when the live meeting ended as its booker was shown it,
+      or nil. One that ends at another time by now is refused as
+      `:session_length_changed`: the host gave it another length, which the
+      booker has not agreed to.
     * `:in_outer_transaction`: when true, the caller runs this inside a
       transaction of its own (a booking series taking a seat in each of its
       sessions, see `Tymeslot.BookingSeries.Create`). The seat then joins
@@ -141,7 +145,8 @@ defmodule Tymeslot.Meetings.GroupScheduling do
 
   Returns `{:ok, booking}` or `{:error, :slot_full | :slot_taken |
   :time_conflict | :organizer_required | :already_booked | :seat_held |
-  :package_only | :invalid_hold | Ecto.Changeset.t() | term}`; a slot
+  :package_only | :session_length_changed | :invalid_hold |
+  Ecto.Changeset.t() | term}`; a slot
   without an organiser is refused with `:organizer_required`, an email
   already seated on the meeting with `:already_booked`, one holding seats on
   it with `:seat_held`, and a date of a package, which is booked only with
@@ -158,6 +163,7 @@ defmodule Tymeslot.Meetings.GroupScheduling do
              | :already_booked
              | :seat_held
              | :package_only
+             | :session_length_changed
              | :invalid_hold
              | Changeset.t()
              | term()}
@@ -170,6 +176,7 @@ defmodule Tymeslot.Meetings.GroupScheduling do
       join_only: Keyword.get(opts, :join_only, false),
       exclude_from_conflicts: Keyword.get(opts, :exclude_from_conflicts, fn -> nil end),
       in_outer_transaction: Keyword.get(opts, :in_outer_transaction, false),
+      shown_end: Keyword.get(opts, :shown_end),
       hold: Keyword.get(opts, :hold),
       registration_reserved?: false
     }
@@ -289,6 +296,7 @@ defmodule Tymeslot.Meetings.GroupScheduling do
           )
 
         :ok = check_single_seat(live_meeting, hooks)
+        :ok = check_shown_end(live_meeting, hooks.shown_end)
 
         live_meeting
         |> SeatWrites.take_seat(meeting_attrs, seat_request, seats_requested, hooks)
@@ -324,6 +332,14 @@ defmodule Tymeslot.Meetings.GroupScheduling do
   end
 
   defp check_single_seat(_meeting, _hooks), do: :ok
+
+  defp check_shown_end(%Meeting{end_time: end_time}, %DateTime{} = shown_end) do
+    if DateTime.compare(end_time, shown_end) == :eq,
+      do: :ok,
+      else: Repo.rollback(:session_length_changed)
+  end
+
+  defp check_shown_end(_meeting, _shown_end), do: :ok
 
   # Without a second meeting to lock there is nothing to order: the target
   # row is locked by `get_live_for_update/2` as always. With one, both rows

@@ -30,6 +30,7 @@ defmodule Tymeslot.Bookings.Errors do
           :meeting_type_inactive
           | :meeting_type_not_found
           | :slot_taken
+          | :session_length_changed
           | :availability_unverifiable
           | :host_calendar_disconnected
           | :booking_limit_reached
@@ -66,6 +67,8 @@ defmodule Tymeslot.Bookings.Errors do
   # `:host_not_found`/`:host_missing` and `:meeting_type_not_found`/
   # `:meeting_type_missing` are likewise distinct upstream reasons that share
   # one user-facing meaning, so they collapse to a single atom each.
+  # `:session_length_changed` (the host gave a planned date another length than
+  # the page showed) stays its own: the date is still there to be chosen.
   # `:group_bookings_paused` (a group type whose host has lost access to group
   # bookings) reads to the booker exactly as an inactive type does: the page
   # no longer offers it, and a refresh shows as much.
@@ -85,6 +88,7 @@ defmodule Tymeslot.Bookings.Errors do
     meeting_type_missing: :meeting_type_not_found,
     time_conflict: :slot_taken,
     slot_unavailable: :slot_taken,
+    session_length_changed: :session_length_changed,
     availability_unverifiable: :availability_unverifiable,
     some_calendars_unavailable: :availability_unverifiable,
     all_calendars_unavailable: :availability_unverifiable,

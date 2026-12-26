@@ -63,6 +63,37 @@ defmodule Tymeslot.Bookings.RescheduleSeatChecksIntegrationTest do
     end
   end
 
+  describe "a move to a planned date given another length" do
+    setup %{meeting_type: meeting_type} do
+      {:ok, type} = MeetingTypes.update_meeting_type(meeting_type, %{fixed_dates: true})
+      date = plan!(type, new_slot_start())
+      shown_end = date.end_time
+
+      longer =
+        date
+        |> Changeset.change(end_time: DateTime.add(shown_end, 30, :minute))
+        |> Repo.update!()
+
+      %{date: longer, shown_end: shown_end}
+    end
+
+    test "is refused when the page showed the old one", ctx do
+      params = Map.put(new_slot_params(), :shown_end, ctx.shown_end)
+
+      assert {:error, :session_length_changed} = move(ctx.mover, params)
+      assert [%{id: id}] = ParticipantQueries.list_live_for_meeting(ctx.old_meeting.id)
+      assert id == ctx.mover.id
+      assert ParticipantQueries.list_live_for_meeting(ctx.date.id) == []
+    end
+
+    test "is made when the page showed the new one", ctx do
+      params = Map.put(new_slot_params(), :shown_end, ctx.date.end_time)
+
+      assert {:ok, _moved} = move(ctx.mover, params)
+      assert [_seat] = ParticipantQueries.list_live_for_meeting(ctx.date.id)
+    end
+  end
+
   describe "the move is checked like a booking of the new time" do
     test "a move submitted from another organiser's booking page is refused",
          %{old_meeting: old_meeting, mover: mover} do

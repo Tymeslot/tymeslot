@@ -40,10 +40,18 @@ defmodule Tymeslot.BookingSeries.Plan do
 
   @type session :: %{start: DateTime.t(), end: DateTime.t()}
 
-  @typedoc "The series a booking submission asks for (`meeting_params.series`)."
+  @typedoc """
+  The series a booking submission asks for (`meeting_params.series`).
+  `:shown_ends` says when each of `:starts` ended on the booker's page, where
+  it listed the host's planned dates.
+  """
   @type request ::
           %{mode: :recurring, first_start: DateTime.t(), count: pos_integer()}
-          | %{mode: :flexible | :package, starts: [DateTime.t()]}
+          | %{
+              required(:mode) => :flexible | :package,
+              required(:starts) => [DateTime.t()],
+              optional(:shown_ends) => [DateTime.t() | nil]
+            }
 
   @enforce_keys [
     :meeting_type,
@@ -60,7 +68,9 @@ defmodule Tymeslot.BookingSeries.Plan do
   The plan for the series a submission asks for. A request in a mode other
   than the type's, or a malformed one, is `{:error, :series_not_offered}`,
   but one for a package the type is not is `{:error, :package_changed}`: the
-  host changed it under the booker.
+  host changed it under the booker. So is one whose `:shown_ends` are not when
+  the dates end by now, `{:error, :session_length_changed}` where the booker
+  chose them one by one.
 
   Takes the same options as `recurring/4`.
   """
@@ -71,29 +81,65 @@ defmodule Tymeslot.BookingSeries.Plan do
              | :overlapping_starts
              | :invalid_datetime
              | :series_not_offered
-             | :package_changed}
-  def for_request(meeting_type, request, opts \\ [])
+             | :package_changed
+             | :session_length_changed}
+  def for_request(meeting_type, request, opts \\ []) do
+    with {:ok, plan} <- requested(meeting_type, request, opts),
+         :ok <- check_shown_ends(plan, request),
+         do: {:ok, plan}
+  end
 
-  def for_request(
-        %MeetingTypeSchema{series_mode: :recurring} = meeting_type,
-        %{mode: :recurring, first_start: %DateTime{} = first_start, count: count},
-        opts
-      ),
-      do: recurring(meeting_type, first_start, count, opts)
+  defp requested(
+         %MeetingTypeSchema{series_mode: :recurring} = meeting_type,
+         %{mode: :recurring, first_start: %DateTime{} = first_start, count: count},
+         opts
+       ),
+       do: recurring(meeting_type, first_start, count, opts)
 
-  def for_request(
-        %MeetingTypeSchema{series_mode: :flexible} = meeting_type,
-        %{mode: :flexible, starts: starts},
-        opts
-      )
-      when is_list(starts),
-      do: with(:ok <- check_starts(starts), do: flexible(meeting_type, starts, opts))
+  defp requested(
+         %MeetingTypeSchema{series_mode: :flexible} = meeting_type,
+         %{mode: :flexible, starts: starts},
+         opts
+       )
+       when is_list(starts),
+       do: with(:ok <- check_starts(starts), do: flexible(meeting_type, starts, opts))
 
-  def for_request(%MeetingTypeSchema{} = meeting_type, %{mode: :package, starts: starts}, opts)
-      when is_list(starts),
-      do: with(:ok <- check_starts(starts), do: package(meeting_type, starts, opts))
+  defp requested(%MeetingTypeSchema{} = meeting_type, %{mode: :package, starts: starts}, opts)
+       when is_list(starts),
+       do: with(:ok <- check_starts(starts), do: package(meeting_type, starts, opts))
 
-  def for_request(%MeetingTypeSchema{}, _request, _opts), do: {:error, :series_not_offered}
+  defp requested(%MeetingTypeSchema{}, _request, _opts), do: {:error, :series_not_offered}
+
+  defp check_shown_ends(%{meeting_type: meeting_type, mode: mode}, %{
+         starts: starts,
+         shown_ends: [_first | _rest] = ends
+       }) do
+    shown = for {start, %DateTime{} = shown_end} <- Enum.zip(starts, ends), do: {start, shown_end}
+
+    case {check_ends(meeting_type, shown), mode} do
+      {:ok, _mode} -> :ok
+      {_changed, :package} -> {:error, :package_changed}
+      {changed, _mode} -> changed
+    end
+  end
+
+  defp check_shown_ends(_plan, _request), do: :ok
+
+  # A date the host has since cancelled has no end to compare: `Check` refuses
+  # it, naming it to the booker.
+  defp check_ends(_meeting_type, []), do: :ok
+
+  defp check_ends(meeting_type, spans) do
+    ends = planned_ends(meeting_type)
+
+    changed? =
+      Enum.any?(spans, fn {start, shown_end} ->
+        planned_end = Map.get(ends, DateTime.to_unix(start), shown_end)
+        DateTime.compare(planned_end, shown_end) != :eq
+      end)
+
+    if changed?, do: {:error, :session_length_changed}, else: :ok
+  end
 
   defp check_starts(starts) do
     if Enum.all?(starts, &match?(%DateTime{}, &1)), do: :ok, else: {:error, :invalid_datetime}
@@ -196,11 +242,13 @@ defmodule Tymeslot.BookingSeries.Plan do
   stored: for a package, that it is still one and its dates are still the
   plan's, else `{:error, :package_changed}`; for sessions the booker chose
   among fixed dates, that these have not become a package, else
-  `{:error, :series_not_offered}`. Always, for any other plan, which is
+  `{:error, :series_not_offered}`, and last as long as the plan has them, else
+  `{:error, :session_length_changed}`. Always, for any other plan, which is
   answered without a query. Asked under the organiser's schedule lock, which
   every such change takes.
   """
-  @spec check_current(t()) :: :ok | {:error, :package_changed | :series_not_offered}
+  @spec check_current(t()) ::
+          :ok | {:error, :package_changed | :series_not_offered | :session_length_changed}
   def check_current(%__MODULE__{mode: :package} = plan) do
     stored = stored_type(plan)
 
@@ -210,9 +258,11 @@ defmodule Tymeslot.BookingSeries.Plan do
   end
 
   def check_current(%__MODULE__{meeting_type: meeting_type} = plan) do
-    if FixedDates.sessions?(meeting_type) and SeriesSettings.package?(stored_type(plan)),
-      do: {:error, :series_not_offered},
-      else: :ok
+    cond do
+      not FixedDates.sessions?(meeting_type) -> :ok
+      SeriesSettings.package?(stored_type(plan)) -> {:error, :series_not_offered}
+      true -> check_ends(meeting_type, Enum.map(plan.sessions, &{&1.start, &1.end}))
+    end
   end
 
   defp stored_type(%__MODULE__{meeting_type: %{id: id}, organizer_user_id: user_id}),
@@ -242,15 +292,17 @@ defmodule Tymeslot.BookingSeries.Plan do
   # refuses it.
   defp with_planned_ends(sessions, meeting_type) do
     if FixedDates.sessions?(meeting_type) do
-      ends =
-        meeting_type
-        |> PlannedSessions.list()
-        |> Map.new(&{DateTime.to_unix(&1.start_time), &1.end_time})
-
+      ends = planned_ends(meeting_type)
       Enum.map(sessions, &%{&1 | end: Map.get(ends, DateTime.to_unix(&1.start), &1.end)})
     else
       sessions
     end
+  end
+
+  defp planned_ends(meeting_type) do
+    meeting_type
+    |> PlannedSessions.list()
+    |> Map.new(&{DateTime.to_unix(&1.start_time), &1.end_time})
   end
 
   defp sessions(starts, duration),

@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   alias TymeslotWeb.Themes.Shared.BookingFlow
   alias TymeslotWeb.Themes.Shared.BookingLocation
   alias TymeslotWeb.Themes.Shared.BookingSuccess
+  alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.GuestBooking
   alias TymeslotWeb.Themes.Shared.Journey
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
@@ -187,7 +188,9 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   # looking at the times, which show that it went.
   defp flash_closed_details(%{assigns: %{selected_time: time} = assigns} = socket)
        when is_binary(time) do
-    if Progress.collecting_now?(assigns, :attendee), do: flash_slot_taken(socket), else: socket
+    if Progress.collecting_now?(assigns, :attendee),
+      do: flash_refusal(socket, :slot_taken),
+      else: socket
   end
 
   defp flash_closed_details(socket), do: socket
@@ -462,7 +465,8 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
       {:ok, updated_socket} ->
         updated_socket
         |> WeekSlots.refetch()
-        |> apply_refreshed_seats()
+        |> AvailabilityHelpers.assign_planned_sessions()
+        |> apply_refreshed_seats(ChosenLength.shown_end(socket.assigns))
 
       # The booker's selection stands until a successful refresh (or the
       # submit-time check) says otherwise.
@@ -471,30 +475,39 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
     end
   end
 
-  defp apply_refreshed_seats(socket) do
+  # `shown_end` is when the date picked ended before the refresh, nil for any
+  # other slot: a booker shown one length must not be left to book another.
+  defp apply_refreshed_seats(socket, shown_end) do
     selected_time = socket.assigns[:selected_time]
 
     cond do
       is_nil(selected_time) ->
         socket
 
-      slot_still_available?(socket.assigns[:available_slots], selected_time) ->
-        GuestBooking.assign_seat_cap(socket)
+      not slot_still_available?(socket.assigns[:available_slots], selected_time) ->
+        choose_again(socket, :slot_taken)
+
+      shown_end not in [nil, ChosenLength.shown_end(socket.assigns)] ->
+        choose_again(socket, :session_length_changed)
 
       true ->
-        socket
-        |> flash_slot_taken()
-        |> BookingFlow.return_to_schedule_for_new_slot(&Runtime.transition_to/3)
+        GuestBooking.assign_seat_cap(socket)
     end
   end
 
-  defp flash_slot_taken(socket) do
-    put_flash(
-      socket,
-      :error,
-      BookingErrorMessage.voiced(:slot_taken, socket.assigns[:theme_id])
-    )
+  defp choose_again(socket, reason) do
+    socket
+    |> flash_refusal(reason)
+    |> BookingFlow.return_to_schedule_for_new_slot(&Runtime.transition_to/3)
   end
+
+  defp flash_refusal(socket, reason),
+    do:
+      put_flash(
+        socket,
+        :error,
+        BookingErrorMessage.voiced(reason, socket.assigns[:theme_id])
+      )
 
   defp slot_still_available?(slots, time) do
     slots

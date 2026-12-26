@@ -193,6 +193,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
     |> GroupScheduling.book_seat(build_seat_request(meeting_attrs, booking_data, nil),
       hold: %{expires_at: expires_at},
       join_only: FixedDates.sessions?(meeting_type),
+      shown_end: Map.get(booking_data, :shown_end),
       in_outer_transaction: Keyword.get(opts, :in_outer_transaction, false)
     )
   end
@@ -270,6 +271,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
     |> GroupScheduling.book_seat(build_seat_request(meeting_attrs, booking_data, deadline),
       on_booked: &schedule_seat_jobs(&1, deadline, opts),
       join_only: FixedDates.sessions?(meeting_type),
+      shown_end: Map.get(booking_data, :shown_end),
       in_outer_transaction: Keyword.get(opts, :in_outer_transaction, false)
     )
   end

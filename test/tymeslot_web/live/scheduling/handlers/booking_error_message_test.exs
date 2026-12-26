@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessageTest do
     :meeting_type_inactive,
     :meeting_type_not_found,
     :slot_taken,
+    :session_length_changed,
     :organizer_required,
     :booking_failed,
     :payments_unavailable,
