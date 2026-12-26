@@ -389,8 +389,8 @@ defmodule Tymeslot.Meetings.Approval do
           {:ok, Meeting.t(), term()} | {:error, error() | term()}
   defdelegate withdraw_settling(meeting, settle, extra_changes \\ []), to: ApprovalRelease
 
-  @doc "Clears a committed release's jobs, calendar hold and video room. See `ApprovalRelease.clear_released_request/1`."
-  @spec clear_released_request(Meeting.t()) :: :ok
+  @doc "Clears a release's jobs, calendar hold and video room, in its transaction. See `ApprovalRelease.clear_released_request/1`."
+  @spec clear_released_request(Meeting.t()) :: :ok | {:error, term()}
   defdelegate clear_released_request(meeting), to: ApprovalRelease
 
   @doc "Whether releasing this request refunds its payment. See `ApprovalRelease.refunds_on_release?/1`."

@@ -12,12 +12,10 @@ defmodule Tymeslot.Bookings.SeatEffects do
   `book_seat/3` can half-apply the contract.
 
   Calendar-job scheduling is exposed rather than run automatically: each
-  caller enqueues it at the point that matches its own transaction shape
-  (`CreateGroup` inside `book_seat/3`'s `:on_booked` callback, atomically
-  with the seat; `RescheduleSeat` after commit, since its own `:on_booked`
-  is busy cancelling the old seat). The broadcast and cache invalidation are
-  not durable and always run after commit, so nobody is told about a seat
-  that then rolls back.
+  caller enqueues it, atomically with the seat, inside `book_seat/3`'s
+  `:on_booked` callback. The broadcast and cache invalidation are not durable
+  and always run after commit, so nobody is told about a seat that then rolls
+  back.
   """
 
   alias Ecto.UUID

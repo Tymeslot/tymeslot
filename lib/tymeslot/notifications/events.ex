@@ -16,7 +16,7 @@ defmodule Tymeslot.Notifications.Events do
 
   require Logger
 
-  alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Meetings.MeetingDeliveryQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
@@ -67,7 +67,7 @@ defmodule Tymeslot.Notifications.Events do
   """
   @spec meeting_created(term(), keyword()) :: {:ok, term()} | {:error, term()}
   def meeting_created(meeting, opts \\ []) do
-    emails? = Keyword.get(opts, :emails, true)
+    emails? = emails?(opts)
     created = if integrations?(opts), do: :meeting_created
 
     all_or_nothing(fn ->
@@ -127,6 +127,7 @@ defmodule Tymeslot.Notifications.Events do
   def take_over_announcement(%MeetingSchema{}, %DateTime{}), do: :ok
 
   defp integrations?(opts), do: Keyword.get(opts, :integrations, true)
+  defp emails?(opts), do: Keyword.get(opts, :emails, true)
 
   defp already_announced(meeting) do
     Logger.info("Meeting already announced, skipping the created event",
@@ -181,7 +182,7 @@ defmodule Tymeslot.Notifications.Events do
   """
   @spec meeting_requested(term(), keyword()) :: {:ok, term()} | {:error, term()}
   def meeting_requested(meeting, opts \\ []) do
-    if Keyword.get(opts, :emails, true),
+    if emails?(opts),
       do: all_or_nothing(fn -> schedule_request(meeting, opts) end),
       else: {:ok, :requested_with_series}
   end
@@ -235,7 +236,7 @@ defmodule Tymeslot.Notifications.Events do
   @doc """
   Handles a booking request the host refused.
 
-  Distinct from `meeting_cancelled/1` even though the stored status is the
+  Distinct from `meeting_cancelled/2` even though the stored status is the
   same. A cancellation tells the invitee a confirmed meeting is off; a decline
   tells them a request was never accepted, and sending the cancellation email
   here would refer to a booking they were explicitly told was not one.
@@ -258,22 +259,27 @@ defmodule Tymeslot.Notifications.Events do
     do: request_ended(meeting, :meeting_request_expired, :expired, opts)
 
   defp request_ended(meeting, event, variant, opts) do
-    result =
-      if Keyword.get(opts, :emails, true) do
-        Guard.send_notifications(event, meeting, fn ->
-          Orchestrator.send_request_outcome_notifications(meeting, variant)
-        end)
-      else
-        {:ok, :announced_with_series}
-      end
+    all_or_nothing(fn ->
+      result =
+        if emails?(opts) do
+          event
+          |> Guard.send_notifications(meeting, fn ->
+            Orchestrator.send_request_outcome_notifications(meeting, variant)
+          end)
+          |> Guard.retryable_only(event, meeting)
+        else
+          {:ok, :announced_with_series}
+        end
 
-    ChannelFanoutWorker.enqueue(event, meeting)
-
-    result
+      with {:ok, _scheduled} <- result,
+           :ok <- ChannelFanoutWorker.enqueue(event, meeting),
+           do: result
+    end)
   end
 
   @doc """
-  Handles meeting cancellation event.
+  Handles meeting cancellation event: the cancellation emails, the meeting's
+  pending reminders taken off the queue, and the integrations.
 
   For a group meeting, integrations hear one `meeting.cancelled` per seat
   still live when it was cancelled: the host calling the whole slot off
@@ -291,59 +297,47 @@ defmodule Tymeslot.Notifications.Events do
   passed on to the organiser's cancellation email of a group session the
   host cancelled: whether its paid seats are refunded, how many and how
   much.
+
+  `emails_in:` holds the emails back that many seconds, for a caller that
+  first settles what they report and then releases them
+  (`release_cancellation_emails/1`). Should it never get that far, they go
+  out once the time is up.
   """
   @spec meeting_cancelled(term(), keyword()) :: {:ok, term()} | {:error, term()}
   def meeting_cancelled(meeting, opts \\ []) do
-    # Send email notifications
-    result =
-      if Keyword.get(opts, :emails, true),
-        do: cancellation_emails(meeting, opts),
-        else: {:ok, :announced_with_series}
+    event = if integrations?(opts), do: :meeting_cancelled
 
-    # Cancel pending reminders — a cancellation event already tells us the
-    # slot is void, so call the canceller directly. Failures are logged but
-    # never fail the cancellation itself.
-    cancel_reminders(meeting)
+    all_or_nothing(fn ->
+      result =
+        if emails?(opts),
+          do: cancellation_emails(meeting, opts),
+          else: {:ok, :announced_with_series}
 
-    if integrations?(opts),
-      do: tell_integrations(:meeting_cancelled, meeting, opts[:acted_by])
+      with {:ok, _scheduled} <- result,
+           :ok <- Orchestrator.cancel_reminder_notifications(meeting),
+           :ok <- tell_integrations(event, meeting, opts[:acted_by]),
+           do: result
+    end)
+  end
 
-    result
+  # Whoever is still on the meeting is told, though a meeting may lack what a
+  # confirmation needs: `:recipients` asks for addresses alone.
+  defp cancellation_emails(meeting, opts) do
+    schedule_emails(:meeting_cancelled, meeting, :recipients, fn ->
+      Orchestrator.send_cancellation_notifications(
+        meeting,
+        Keyword.take(opts, [:seat_refund, :emails_in])
+      )
+    end)
   end
 
   @doc """
-  The email step of `meeting_cancelled/2` alone, for the transaction that
-  cancels `meeting`: the emails are then owed once the cancellation is, whatever
-  becomes of the process. The rest is owed after the commit, by
-  `meeting_cancelled/2` with `emails: false`.
-
-  An error is one a retry can help, for the caller to roll back. A meeting that
-  can never be emailed answers `{:ok, :not_sendable}`.
+  Sends the cancellation emails `meeting_cancelled/2` held back with
+  `emails_in:`, what they report having been settled.
   """
-  @spec schedule_cancellation_emails(MeetingSchema.t(), keyword()) ::
-          {:ok, term()} | {:error, term()}
-  def schedule_cancellation_emails(meeting, opts \\ []) do
-    case Recipients.validate(meeting, :recipients) do
-      :ok ->
-        meeting
-        |> cancellation_emails(opts)
-        |> Guard.retryable_only(:meeting_cancelled, meeting)
-
-      {:error, reason} ->
-        Logger.error("Cancelled meeting cannot be emailed",
-          meeting_id: meeting.id,
-          reason: reason
-        )
-
-        {:ok, :not_sendable}
-    end
-  end
-
-  defp cancellation_emails(meeting, opts) do
-    Guard.send_notifications(:meeting_cancelled, meeting, fn ->
-      Orchestrator.send_cancellation_notifications(meeting, Keyword.take(opts, [:seat_refund]))
-    end)
-  end
+  @spec release_cancellation_emails(MeetingSchema.t()) :: :ok
+  def release_cancellation_emails(meeting),
+    do: EmailScheduler.release_cancellation_emails(meeting.id)
 
   @doc """
   Handles a group slot held for email verification again, its last counting
@@ -352,8 +346,8 @@ defmodule Tymeslot.Notifications.Events do
   seat's own event tells the organiser and the integrations, as it does for
   a last leaver whose slot is cancelled, and nobody else was on the slot.
   """
-  @spec slot_returned_to_held(term()) :: :ok
-  def slot_returned_to_held(meeting), do: cancel_reminders(meeting)
+  @spec slot_returned_to_held(term()) :: :ok | {:error, term()}
+  def slot_returned_to_held(meeting), do: Orchestrator.cancel_reminder_notifications(meeting)
 
   @doc """
   Handles meeting rescheduling event.
@@ -422,14 +416,9 @@ defmodule Tymeslot.Notifications.Events do
   void, so any pending reminder jobs still pointing at it are cancelled.
   Rebooking (`meeting_rescheduled/2`) recreates them.
 
-  Unlike the other event handlers here, failures are NOT swallowed: voiding
-  the slot is a correctness invariant the caller (`Bookings.RescheduleRequest`)
-  must be able to react to, not a best-effort side notification.
   """
   @spec reschedule_requested(term()) :: :ok | {:error, term()}
-  def reschedule_requested(meeting) do
-    cancel_reminders_strict(meeting)
-  end
+  def reschedule_requested(meeting), do: Orchestrator.cancel_reminder_notifications(meeting)
 
   # Webhooks, Telegram and Slack, told by one job per event. A meeting-level
   # event on a group meeting reaches them once per live seat, each as that
@@ -456,25 +445,6 @@ defmodule Tymeslot.Notifications.Events do
       end)
     else
       ChannelFanoutWorker.enqueue(event, meeting, acted_by)
-    end
-  end
-
-  defp cancel_reminders_strict(meeting) do
-    Orchestrator.cancel_reminder_notifications(meeting)
-  end
-
-  defp cancel_reminders(meeting) do
-    case Orchestrator.cancel_reminder_notifications(meeting) do
-      :ok ->
-        :ok
-
-      {:error, reason} ->
-        Logger.warning("Failed to cancel reminder jobs",
-          meeting_id: meeting.id,
-          reason: LogFormat.reason(reason)
-        )
-
-        :ok
     end
   end
 end

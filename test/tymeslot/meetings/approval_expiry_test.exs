@@ -18,6 +18,7 @@ defmodule Tymeslot.Meetings.ApprovalExpiryTest do
   @moduletag :bookings
   @moduletag :meetings
 
+  alias Ecto.Changeset
   alias Ecto.UUID
   alias Oban.Job
   alias Tymeslot.Emails.EmailScheduler.MeetingScheduler
@@ -27,6 +28,7 @@ defmodule Tymeslot.Meetings.ApprovalExpiryTest do
   alias Tymeslot.Meetings.Workers.ApprovalExpiryWorker
   alias Tymeslot.Meetings.Workers.ApprovalSweepWorker
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
 
@@ -383,6 +385,52 @@ defmodule Tymeslot.Meetings.ApprovalExpiryTest do
       # A stale job means a replacement's delete was lost, which the operator
       # should hear about: recorded, as one error group.
       refute ApprovalExpiryWorker.expected_outcome?(reason)
+    end
+  end
+
+  describe "a release whose outcome email cannot be queued" do
+    test "fails the expiry job, leaving the request for the sweep to release" do
+      meeting = overdue_meeting()
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.action("send_booking_request_outcome"),
+        :queue_not_available,
+        fn ->
+          assert {:error, :not_scheduled} =
+                   perform_job(ApprovalExpiryWorker, %{"meeting_id" => meeting.id})
+        end
+      )
+
+      assert reload(meeting).status == :awaiting_approval
+      refute_enqueued(worker: EmailWorker)
+
+      assert {:ok, %{expired: 1, failed: 0}} = perform_job(ApprovalSweepWorker, %{})
+      assert reload(meeting).status == :expired
+    end
+
+    test "is counted as failed by the sweep, which still releases the others" do
+      stuck =
+        overdue_meeting(%{
+          approval_deadline_at: DateTime.add(DateTime.utc_now(:second), -2, :hour)
+        })
+
+      other = overdue_meeting()
+
+      refused = fn changeset ->
+        args = Changeset.get_field(changeset, :args)
+        Map.get(args, "meeting_id", Map.get(args, :meeting_id)) == stuck.id
+      end
+
+      JobRefusal.with_refused_inserts(refused, :queue_not_available, fn ->
+        assert {:ok, %{expired: 1, skipped: 0, failed: 1}} =
+                 perform_job(ApprovalSweepWorker, %{})
+      end)
+
+      assert reload(stuck).status == :awaiting_approval
+      assert reload(other).status == :expired
+
+      assert {:ok, %{expired: 1, failed: 0}} = perform_job(ApprovalSweepWorker, %{})
+      assert reload(stuck).status == :expired
     end
   end
 

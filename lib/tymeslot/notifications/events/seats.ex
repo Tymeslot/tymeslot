@@ -49,13 +49,9 @@ defmodule Tymeslot.Notifications.Events.Seats do
           {:ok, :deferred_to_video_room}
 
         true ->
-          # As for a solo booking: only a storage failure rolls the seat back;
-          # a fault composing its emails would refuse the seat on every retry.
-          :seat_booked
-          |> Guard.send_notifications(meeting, fn ->
+          schedule_emails(:seat_booked, meeting, fn ->
             Orchestrator.schedule_seat_confirmation(meeting, participant)
           end)
-          |> Guard.retryable_only(:seat_booked, meeting)
       end
 
     with {:ok, _scheduled} <- result,
@@ -114,18 +110,21 @@ defmodule Tymeslot.Notifications.Events.Seats do
   def seat_cancelled(meeting, participant, opts \\ []) do
     result =
       if Keyword.get(opts, :emails, true) do
-        Orchestrator.schedule_seat_cancellation(
-          meeting,
-          participant,
-          Keyword.get(opts, :slot, :goes_ahead)
-        )
+        schedule_emails(:seat_cancelled, meeting, fn ->
+          Orchestrator.schedule_seat_cancellation(
+            meeting,
+            participant,
+            Keyword.get(opts, :slot, :goes_ahead)
+          )
+        end)
       else
         {:ok, :announced_with_series}
       end
 
-    tell_integrations(:meeting_cancelled, SeatView.at_event(meeting, participant), opts)
-
-    result
+    with {:ok, _scheduled} <- result,
+         :ok <-
+           tell_integrations(:meeting_cancelled, SeatView.at_event(meeting, participant), opts),
+         do: result
   end
 
   @doc """
@@ -149,26 +148,34 @@ defmodule Tymeslot.Notifications.Events.Seats do
   @spec seat_rescheduled(term(), term(), term(), term(), keyword()) ::
           {:ok, term()} | {:error, term()}
   def seat_rescheduled(meeting, participant, old_meeting, old_participant, opts \\ []) do
+    moved_from = SeatView.previous(old_meeting, old_participant)
+
     result =
-      Orchestrator.schedule_seat_reschedule(
-        meeting,
-        participant,
-        old_participant,
-        Keyword.get(opts, :old_slot, :goes_ahead)
-      )
+      schedule_emails(:seat_rescheduled, meeting, fn ->
+        Orchestrator.schedule_seat_reschedule(
+          meeting,
+          participant,
+          old_participant,
+          Keyword.get(opts, :old_slot, :goes_ahead)
+        )
+      end)
 
-    tell_integrations(
-      :meeting_rescheduled,
-      SeatView.at_event(
-        meeting,
-        participant,
-        nil,
-        SeatView.previous(old_meeting, old_participant)
-      ),
-      opts
-    )
+    with {:ok, _scheduled} <- result,
+         :ok <-
+           tell_integrations(
+             :meeting_rescheduled,
+             SeatView.at_event(meeting, participant, nil, moved_from),
+             opts
+           ),
+         do: result
+  end
 
-    result
+  # As for a solo booking: only a storage failure rolls the seat's change
+  # back; a fault composing its emails would refuse it on every retry.
+  defp schedule_emails(event, meeting, fun) do
+    event
+    |> Guard.send_notifications(meeting, fun)
+    |> Guard.retryable_only(event, meeting)
   end
 
   # A seat reaches the integrations as its own booking

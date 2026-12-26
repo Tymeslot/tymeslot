@@ -4,9 +4,9 @@ defmodule Tymeslot.Bookings.Cancel.Transition do
   with the seats still awaiting email verification and its open checkout,
   and what follows once that has committed.
 
-  It checks no policy and runs none of a cancellation's other side
-  effects: only `Tymeslot.Bookings.Cancel` calls it, and everything else
-  cancels a meeting through that module.
+  It checks no policy, and what else a cancellation owes is its caller's
+  `on_cancelled`: only `Tymeslot.Bookings.Cancel` calls it, and everything
+  else cancels a meeting through that module.
   """
 
   require Logger
@@ -29,44 +29,33 @@ defmodule Tymeslot.Bookings.Cancel.Transition do
 
   @doc """
   Cancels `meeting`'s row, recording `cancellation_reason` (`nil` for
-  none). Without `on_cancelled` the flip commits on its own. With it, the
-  flip and `on_cancelled` (given the cancelled meeting, returning
-  `{:ok, settled}` or `{:error, reason}`, which rolls both back) commit
-  together.
+  none), in one transaction with `on_cancelled`, which is given the cancelled
+  meeting and returns `{:ok, settled}` or `{:error, reason}`, which rolls
+  both back.
 
   Once committed, the slot is offered again and the bookings ended
   counted as cancelled by `by` (`Telemetry.booking_cancelled/2`); inside a
   caller's transaction, that caller does both once it commits.
 
-  Returns `{:ok, meeting, settled}`, `settled` being `nil` without a
-  callback, or `{:error, reason}`: `:already_cancelled` when a concurrent
-  request cancelled the row first.
+  Returns `{:ok, meeting, settled}` or `{:error, reason}`:
+  `:already_cancelled` when a concurrent request cancelled the row first.
 
   For a session its host planned, that transaction takes the organiser's
   schedule lock before anything else. The session may be a date of a package,
   whose payment books every date under that lock, and whose open holds
   `on_cancelled` releases on the other dates too.
 
-  `guard`, for a cancellation with `on_cancelled`, runs next, before any row
-  is locked. Its `{:error, reason}` cancels nothing and is returned.
+  `guard` runs next, before any row is locked. Its `{:error, reason}`
+  cancels nothing and is returned.
   """
   @spec cancel(
           Meeting.t(),
           String.t() | nil,
-          (Meeting.t() -> {:ok, term()} | {:error, term()}) | nil,
+          (Meeting.t() -> {:ok, term()} | {:error, term()}),
           Telemetry.cancelled_by(),
           (-> :ok | {:error, term()})
         ) :: {:ok, Meeting.t(), term()} | {:error, term()}
   def cancel(meeting, cancellation_reason, on_cancelled, by, guard \\ fn -> :ok end)
-
-  def cancel(meeting, cancellation_reason, nil, by, _guard) do
-    with {:ok, updated_meeting, bookings} <- transition_to_cancelled(meeting, cancellation_reason) do
-      committed(updated_meeting, bookings, by)
-      {:ok, updated_meeting, nil}
-    end
-  end
-
-  def cancel(meeting, cancellation_reason, on_cancelled, by, guard)
       when is_function(on_cancelled, 1) do
     result =
       Repo.transaction(fn ->
@@ -111,7 +100,7 @@ defmodule Tymeslot.Bookings.Cancel.Transition do
   # The status flip is guarded (see `MeetingTransitionQueries.transition_to_cancelled/2`):
   # `meeting` may be a copy read before a concurrent cancellation committed,
   # and only the caller whose write actually cancelled the row goes on to
-  # delete the calendar event and tell everyone. The loser gets
+  # queue the calendar event's deletion and tell everyone. The loser gets
   # `{:error, :already_cancelled}` and does nothing further. `cancel/5`
   # offers the slot again and counts the bookings ended once the flip has
   # committed (`committed/3`).

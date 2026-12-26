@@ -112,15 +112,12 @@ defmodule Tymeslot.Bookings.RescheduleRequest do
 
   # The original slot is void until the attendee books a new time, so the
   # request email tells the attendee the appointment has been cancelled.
-  # The meeting update, reminder cancellation, and the email and expiry job
-  # inserts are all Postgres operations, so they run in one transaction: if
-  # either job can't be durably enqueued, the slot update rolls back too,
-  # rather than leaving the meeting voided with no email on its way, or with
-  # a request that never lapses. Calendar event
-  # deletion is scheduled last, outside the transaction — it's an external
-  # side effect that already never fails the caller (see
-  # `Meetings.cancel_calendar_event/1`), and rebooking recreates both the
-  # calendar event (via the update-404 path) and reminders (via the
+  # The meeting update, the reminder cancellation and the jobs (the email, the
+  # expiry, the calendar event's deletion) commit together: if a job can't be
+  # durably enqueued the slot update rolls back too, rather than leaving the
+  # meeting voided with no email on its way, with a request that never
+  # lapses, or with its event still in the calendar. Rebooking recreates the
+  # calendar event (via the update-404 path) and the reminders (via the
   # meeting_rescheduled event).
   defp update_and_send_reschedule_request(meeting) do
     requested_at = DateTime.truncate(Clock.utc_now(), :second)
@@ -130,7 +127,8 @@ defmodule Tymeslot.Bookings.RescheduleRequest do
         with {:ok, updated_meeting} <- mark_requested(meeting, requested_at),
              :ok <- Events.reschedule_requested(updated_meeting),
              :ok <- schedule_reschedule_email(updated_meeting),
-             :ok <- RescheduleRequestExpiry.schedule(updated_meeting) do
+             :ok <- RescheduleRequestExpiry.schedule(updated_meeting),
+             :ok <- Meetings.cancel_calendar_event(updated_meeting) do
           updated_meeting
         else
           {:error, reason} -> Repo.rollback(reason)
@@ -143,7 +141,6 @@ defmodule Tymeslot.Bookings.RescheduleRequest do
         # offer from the meetings table, so the cached range must go or the
         # freed time stays greyed out until the entry expires.
         Availability.changed(updated_meeting.organizer_user_id)
-        Meetings.cancel_calendar_event(updated_meeting)
         :ok
 
       {:error, {:refused, reason}} ->

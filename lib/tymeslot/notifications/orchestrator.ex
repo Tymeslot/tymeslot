@@ -275,7 +275,8 @@ defmodule Tymeslot.Notifications.Orchestrator do
 
   `seat_refund:` (`Tymeslot.Meetings.Cancellation.seat_refund/0`) tells
   the organiser's email of a group session the host cancelled whether its
-  paid seats are being refunded, how many and how much.
+  paid seats are being refunded, how many and how much. `emails_in:` holds
+  the emails back that many seconds.
   """
   @spec send_cancellation_notifications(%{atom() => term()}, keyword()) ::
           {:ok, atom()} | {:error, term()}
@@ -288,15 +289,11 @@ defmodule Tymeslot.Notifications.Orchestrator do
     end
   end
 
-  defp schedule_cancellation(worker_module, meeting_id, opts) do
-    case Keyword.fetch(opts, :seat_refund) do
-      {:ok, seat_refund} ->
-        worker_module.schedule_cancellation_emails(meeting_id, seat_refund: seat_refund)
+  defp schedule_cancellation(worker_module, meeting_id, []),
+    do: worker_module.schedule_cancellation_emails(meeting_id)
 
-      :error ->
-        worker_module.schedule_cancellation_emails(meeting_id)
-    end
-  end
+  defp schedule_cancellation(worker_module, meeting_id, opts),
+    do: worker_module.schedule_cancellation_emails(meeting_id, opts)
 
   @doc """
   Schedules the confirmation email job for one seat on a group meeting.

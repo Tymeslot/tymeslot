@@ -278,20 +278,22 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
       refute_enqueued(worker: ExternalDeletionWorker)
     end
 
-    test "has its guest told though the process stops as it is cancelled", ctx do
+    test "is cancelled later, its guest told, when the process stops as it is cancelled", ctx do
       cut_short(ctx)
-      assert_cancelled(ctx.meeting)
+      assert %{status: :confirmed} = Repo.reload!(ctx.meeting)
 
       assert :ok = run_queued(ctx.meeting)
+      assert_cancelled(ctx.meeting)
       assert [_told_once] = all_enqueued(worker: EmailWorker)
     end
 
-    test "still awaiting approval has its guest told though the process stops", ctx do
+    test "still awaiting approval is withdrawn later when the process stops", ctx do
       hold(ctx.meeting)
       cut_short(ctx)
-      assert_cancelled(ctx.meeting)
+      assert %{status: :awaiting_approval} = Repo.reload!(ctx.meeting)
 
       assert :ok = run_queued(ctx.meeting)
+      assert_cancelled(ctx.meeting)
       assert [_told_once] = all_enqueued(worker: EmailWorker)
     end
 
@@ -353,14 +355,16 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
       %{integration: integration, series: series, sessions: sessions, meeting: hd(sessions)}
     end
 
-    test "has everyone told of the whole series though the process stops", ctx do
+    test "is withdrawn with it later when the process stops", ctx do
       stop = fn _session -> exit(:stopped) end
 
       replacing(Approval, :clear_released_request, stop, fn ->
         assert catch_exit(report_deleted(ctx)) == :stopped
       end)
 
-      assert_series_cancelled(ctx)
+      assert Enum.all?(ctx.sessions, &(Repo.reload!(&1).status == :awaiting_approval))
+      refute_enqueued(worker: EmailWorker)
+
       assert :ok = run_queued(ctx.meeting)
       assert_series_cancelled(ctx)
     end
@@ -406,7 +410,7 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
   defp report_deleted(%{integration: integration}),
     do: Sync.reconcile(integration.id, "booked", nil, :deleted)
 
-  # The process stops once the cancellation has committed.
+  # The process stops while the cancellation queues what it owes.
   defp cut_short(ctx) do
     replacing(Events, :meeting_cancelled, fn _meeting, _opts -> exit(:stopped) end, fn ->
       assert catch_exit(report_deleted(ctx)) == :stopped

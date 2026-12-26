@@ -260,15 +260,6 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
       "its record is missing (#{reason_text(metadata)})"
   end
 
-  # The last seat of a group meeting was released but the meeting could not
-  # be cancelled, so it may still block the host's time as confirmed.
-  def format_message(:group_meeting_release_failed, metadata) do
-    meeting_id = Map.get(metadata, :meeting_id, "unknown")
-
-    "Group meeting #{meeting_id} lost its last participant but could not be cancelled, " <>
-      "so it may still show as confirmed (#{reason_text(metadata)})"
-  end
-
   # A path outside the upload directory was refused, not attempted: the row
   # that named it is what needs a look, and the file must not be deleted.
   def format_message(:upload_delete_failed, %{reason_code: :path_traversal_attempt} = metadata) do

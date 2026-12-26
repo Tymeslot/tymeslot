@@ -65,6 +65,10 @@ defmodule Tymeslot.Notifications.EventsTest do
     def schedule_reschedule_emails(_meeting, _original, _opts),
       do: raise(DBConnection.ConnectionError, "connection refused")
 
+    @spec schedule_cancellation_emails(term()) :: no_return()
+    def schedule_cancellation_emails(_meeting_id),
+      do: raise(DBConnection.ConnectionError, "connection refused")
+
     @spec cancel_reminder_emails(term()) :: :ok
     def cancel_reminder_emails(_meeting_id), do: :ok
 
@@ -441,12 +445,24 @@ defmodule Tymeslot.Notifications.EventsTest do
       assert waiting() == []
     end
 
-    test "meeting_cancelled/1 still dispatches Telegram and reports the failure", %{
+    test "meeting_cancelled/2 tells no integration when the database fails its emails", %{
+      meeting: meeting
+    } do
+      Application.put_env(:tymeslot, :email_worker_module, DatabaseDownWorker)
+
+      assert {:error, {:notifications_failed, %DBConnection.ConnectionError{}}} =
+               Events.meeting_cancelled(meeting)
+
+      assert waiting() == []
+    end
+
+    # Emails that can never be composed do not keep a meeting from being
+    # cancelled.
+    test "meeting_cancelled/2 still tells Telegram when its emails cannot be composed", %{
       meeting: meeting,
       telegram_integration: telegram_integration
     } do
-      assert {:error, {:notifications_failed, %RuntimeError{}}} =
-               Events.meeting_cancelled(meeting)
+      assert {:ok, :not_sendable} = Events.meeting_cancelled(meeting)
 
       run_channel_fanout()
 
