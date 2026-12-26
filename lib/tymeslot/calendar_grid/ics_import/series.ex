@@ -31,6 +31,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
   """
 
   alias Tymeslot.CalendarGrid.IcsImport.ListedDates
+  alias Tymeslot.CalendarGrid.IcsImport.RuleCost
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
@@ -38,17 +39,52 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
 
   @utc "Etc/UTC"
 
+  # What following the rules of one file may cost, in the starts of
+  # `RuleCost.starts/3`: at worst well under half a minute's work, and
+  # far more than an export comes to. Only rules with a `COUNT` have to be
+  # followed from their first start.
+  @max_cost 200_000
+
   @type slot :: Date.t() | DateTime.t()
   @type write :: {map(), {:series, String.t(), [slot()]} | {:on, [slot()]}}
 
   @doc """
   The writes for the `live` events of a file, given its `cancelled` ones,
   whose overrides only ever exclude.
+
+  `{:error, :too_large}` when the rules of the file together cost too much to
+  follow. That is worked out before any is followed.
   """
-  @spec resolve([map()], [map()]) :: [write()]
+  @spec resolve([map()], [map()]) :: {:ok, [write()]} | {:error, :too_large}
   def resolve(live, cancelled) do
     masters = for raw <- live, Expansion.series?(raw), into: %{}, do: {raw.uid, raw}
-    plans = plans(masters, live, cancelled)
+    overrides = overrides(masters, live, cancelled)
+
+    if cost(live, masters, overrides) > @max_cost,
+      do: {:error, :too_large},
+      else: {:ok, all_writes(live, masters, overrides)}
+  end
+
+  defp cost(live, masters, overrides) do
+    counted = for {uid, of_series} <- overrides, do: count_cost(masters[uid], of_series)
+    Enum.sum_by(live, &ListedDates.cost/1) + Enum.sum(counted)
+  end
+
+  # A split counts the occurrences before one of the slots, at most the last.
+  defp count_cost(master, overrides) do
+    with [_first | _rest] = futures <- Enum.filter(overrides, &future?/1),
+         true <- rule?(master.recurrence_rule),
+         {:ok, %RRule{count: count} = rule} when is_integer(count) <-
+           RRule.parse(master.recurrence_rule) do
+      last = futures |> Enum.map(& &1.slot) |> Enum.max(slot_order(master))
+      RuleCost.starts(rule, master.start_time, last)
+    else
+      _nothing_to_count -> 0
+    end
+  end
+
+  defp all_writes(live, masters, overrides) do
+    plans = Map.new(overrides, fn {uid, of_series} -> {uid, plan(masters[uid], of_series)} end)
     consumed = plans |> Map.values() |> Enum.flat_map(& &1.consumed) |> MapSet.new()
 
     Enum.flat_map(live, fn raw ->
@@ -60,8 +96,8 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
     end)
   end
 
-  # Each series' plan, from the overrides whose slot in it can be read.
-  defp plans(masters, live, cancelled) do
+  # The overrides of each series, those whose slot in it can be read.
+  defp overrides(masters, live, cancelled) do
     tagged = Enum.map(live, &{&1, true}) ++ Enum.map(cancelled, &{&1, false})
 
     for {raw, live?} <- tagged,
@@ -71,7 +107,6 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
       %{raw: raw, live?: live?, slot: slot}
     end
     |> Enum.group_by(& &1.raw.uid)
-    |> Map.new(fn {uid, of_series} -> {uid, plan(masters[uid], of_series)} end)
   end
 
   defp master_writes(master, plans) do

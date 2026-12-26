@@ -35,10 +35,12 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   wrote without them.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.CalendarGrid.IcsImport.Cutoff
   alias Tymeslot.CalendarGrid.IcsImport.OwnZones
   alias Tymeslot.CalendarGrid.IcsImport.Series
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -62,6 +64,9 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   # from a date on (`IcsImport.Cutoff`). Past this many VEVENTs, about as many
   # as `@max_bytes` holds, it is refused unread.
   @max_file_events 20_000
+  # The backstop for a file whose cost no other limit foresees. Well beyond the
+  # half a minute a large file may wait for its turn to be parsed.
+  @max_plan_ms :timer.minutes(2)
   # A timed event is never written without a zone: Google requires one on a
   # series, and a UTC instant is exactly what a zoneless time was read as.
   @utc "Etc/UTC"
@@ -150,6 +155,10 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   would keep; one with more than `max_file_events/0` is refused unread, as
   `{:error, :too_many_events}`.
 
+  A file over `max_bytes/0` is `{:error, :too_large}`, and so is one whose
+  repeat rules cost too much to follow (`IcsImport.Series.resolve/2`) or that
+  takes longer than #{div(@max_plan_ms, 60_000)} minutes to plan.
+
   Options:
 
     * `:from` - a date: only the events still running from its start on, in
@@ -169,22 +178,40 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
     if vevent_count(content) > @max_file_events do
       {:error, :too_many_events}
     else
-      build_plan(content, timezone, Keyword.get(opts, :from))
+      within_time_limit(fn -> build_plan(content, timezone, Keyword.get(opts, :from)) end)
     end
   end
 
+  # The task is linked, so it stops with a caller that is itself stopped, as when
+  # the organiser closes the import while the file is read.
+  defp within_time_limit(plan) do
+    task = Tasks.async(plan)
+
+    case Task.yield(task, max_plan_ms()) || Task.shutdown(task, :brutal_kill) do
+      {:ok, result} ->
+        result
+
+      {:exit, reason} ->
+        exit(reason)
+
+      nil ->
+        Logger.warning("Planning an .ics import stopped at its time limit")
+        {:error, :too_large}
+    end
+  end
+
+  defp max_plan_ms, do: AppEnv.get_env(:tymeslot, :ics_import_max_plan_ms, @max_plan_ms)
+
   defp build_plan(content, timezone, from) do
-    with {:ok, raw_events, unreadable} <- parse(content) do
-      zone = if Timezones.valid?(timezone), do: timezone, else: @utc
+    zone = if Timezones.valid?(timezone), do: timezone, else: @utc
 
-      {raw_events, unplaced} = OwnZones.settle(raw_events, zone)
+    with {:ok, raw_events, unreadable} <- parse(content),
+         {raw_events, unplaced} = OwnZones.settle(raw_events, zone),
+         raw_events =
+           Enum.map(raw_events, &FloatingTimes.place(&1, FloatingTimes.stated_zone(&1, zone))),
+         {cancelled, live} = Enum.split_with(raw_events, &cancelled?/1),
+         {:ok, events} <- build_events(live, cancelled) do
       unreadable = unreadable + unplaced
-
-      raw_events =
-        Enum.map(raw_events, &FloatingTimes.place(&1, FloatingTimes.stated_zone(&1, zone)))
-
-      {cancelled, live} = Enum.split_with(raw_events, &cancelled?/1)
-      events = build_events(live, cancelled)
       {kept, left_out} = Cutoff.narrow(events, from, zone)
 
       cond do
@@ -343,17 +370,16 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
 
   # See `IcsImport.Series` for how overrides change the series they belong to.
   defp build_events(live, cancelled) do
-    live
-    |> Series.resolve(cancelled)
-    |> Enum.flat_map(fn
-      {raw, {:series, rule, exclusions}} ->
-        [event_data(raw, rule, exclusions)]
+    with {:ok, writes} <- Series.resolve(live, cancelled),
+         do: {:ok, Enum.flat_map(writes, &events_of/1)}
+  end
 
-      # What the event says is read once: it may be long, and the dates many.
-      {raw, {:on, starts}} ->
-        event = event_data(raw, nil, [])
-        Enum.map(starts, &on(event, &1))
-    end)
+  defp events_of({raw, {:series, rule, exclusions}}), do: [event_data(raw, rule, exclusions)]
+
+  # What the event says is read once: it may be long, and the dates many.
+  defp events_of({raw, {:on, starts}}) do
+    event = event_data(raw, nil, [])
+    Enum.map(starts, &on(event, &1))
   end
 
   defp on(%{start_time: %Date{} = from, end_time: to} = event, start),

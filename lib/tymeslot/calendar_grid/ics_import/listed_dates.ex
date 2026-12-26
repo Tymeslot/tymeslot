@@ -5,6 +5,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport.ListedDates do
   dates. Part of `Tymeslot.CalendarGrid.IcsImport`.
   """
 
+  alias Tymeslot.CalendarGrid.IcsImport.RuleCost
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
@@ -30,32 +31,87 @@ defmodule Tymeslot.CalendarGrid.IcsImport.ListedDates do
   """
   @spec starts(map(), [start()]) :: [start()]
   def starts(raw, slots) do
+    dates = dates(raw, slots)
+    dates -- made_by_rule(raw, dates)
+  end
+
+  @doc "At most what `starts/2` costs for `raw`, in the starts of `RuleCost.starts/3`."
+  @spec cost(map()) :: non_neg_integer()
+  def cost(raw) do
+    case {dates(raw, []), rule(raw)} do
+      {[_first | _rest] = dates, %RRule{} = rule} ->
+        rule
+        |> stretches(moment(raw).start_time, dates)
+        |> Enum.sum_by(fn {from, to} -> RuleCost.starts(rule, from, to) end)
+
+      _nothing_to_follow ->
+        0
+    end
+  end
+
+  defp dates(raw, slots) do
     case raw[:rdates] || [] do
       [] ->
         []
 
       listed ->
-        event = moment(raw)
         exclusions = (raw[:exdates] || []) ++ slots
-        dates = expand(event, @from, @to, rdates: listed, exdates: exclusions)
-        dates -- made_by_rule(event, raw[:recurrence_rule], dates)
+        expand(moment(raw), @from, @to, rdates: listed, exdates: exclusions)
     end
   end
 
-  defp made_by_rule(_event, rule, dates) when rule in [nil, ""] or dates == [], do: []
+  defp made_by_rule(_raw, []), do: []
 
-  # Of a rule that is not followed in full only the first start is certain: a
-  # date written twice is seen and deleted, one left out is not missed.
-  defp made_by_rule(%{start_time: first} = event, rule, dates) do
-    case RRule.parse(rule) do
-      {:ok, %RRule{other: []}} ->
-        horizon = add_days(first, @followed_days)
-        last = Enum.min([List.last(dates), horizon], first.__struct__)
-        expand(%{event | recurrence_rule: rule}, first, last, [])
+  defp made_by_rule(raw, dates) do
+    event = moment(raw)
 
-      _not_followed ->
+    case rule(raw) do
+      nil ->
+        []
+
+      # Of a rule that is not followed in full only the first start is certain: a
+      # date written twice is seen and deleted, one left out is not missed.
+      :not_followed ->
         expand(event, @from, @to, [])
+
+      rule ->
+        event = %{event | recurrence_rule: raw.recurrence_rule}
+
+        rule
+        |> stretches(event.start_time, dates)
+        |> Enum.flat_map(fn {from, to} -> expand(event, from, to, []) end)
     end
+  end
+
+  defp rule(raw) do
+    case raw[:recurrence_rule] do
+      blank when blank in [nil, ""] -> nil
+      rule -> followed_rule(RRule.parse(rule))
+    end
+  end
+
+  defp followed_rule({:ok, %RRule{other: []} = rule}), do: rule
+  defp followed_rule(_not_followed), do: :not_followed
+
+  # The stretches of time to follow `rule` over to find which of `dates` it
+  # makes. A `COUNT` is only right counted from the first start; any other rule
+  # is followed around the dates alone, however far apart they are.
+  defp stretches(rule, first, dates) do
+    horizon = add_days(first, @followed_days)
+
+    case Enum.reject(dates, &after?(&1, horizon)) do
+      [] -> []
+      near when is_integer(rule.count) -> [{first, List.last(near)}]
+      near -> join(near, RuleCost.worth_joining_days(rule))
+    end
+  end
+
+  defp join([first | dates], within) do
+    Enum.reduce(dates, [{first, first}], fn date, [{from, to} | done] ->
+      if RuleCost.days(to, date) <= within,
+        do: [{from, date} | done],
+        else: [{date, date}, {from, to} | done]
+    end)
   end
 
   # The event as a moment at its start, in its own zone, without its rule.
@@ -71,6 +127,9 @@ defmodule Tymeslot.CalendarGrid.IcsImport.ListedDates do
 
   defp add_days(%Date{} = date, days), do: Date.add(date, days)
   defp add_days(%DateTime{} = at, days), do: DateTime.add(at, days, :day)
+
+  defp after?(%Date{} = a, b), do: Date.after?(a, b)
+  defp after?(%DateTime{} = a, b), do: DateTime.after?(a, b)
 
   defp in_utc(%DateTime{} = at), do: DateTime.shift_zone!(at, "Etc/UTC")
   defp in_utc(date), do: date
