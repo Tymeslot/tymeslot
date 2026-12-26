@@ -16,6 +16,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
   alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreated
   alias Tymeslot.Repo
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.SendChargeDisputeOpened
 
   describe "handle/1" do
@@ -292,6 +293,43 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
       assert reloaded.status == :paid
       assert reloaded.last_event_id == nil
       refute_enqueued(worker: SendChargeDisputeOpened)
+    end
+  end
+
+  describe "handle/1 when the host's email cannot be queued" do
+    test "records nothing and asks for a retry, which marks the payment and emails once" do
+      bp =
+        insert(:booking_payment,
+          provider_account_id: @account,
+          status: :paid,
+          amount_cents: 5000,
+          provider_charge_id: "ch_NO_EMAIL_JOB",
+          last_event_id: "evt_PAID"
+        )
+
+      event = dispute_event("evt_NO_EMAIL_JOB", "ch_NO_EMAIL_JOB")
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.worker(SendChargeDisputeOpened),
+        :queue_not_available,
+        fn ->
+          assert {:error, :retry_later, :queue_not_available} =
+                   ChargeDisputeCreated.handle(event)
+        end
+      )
+
+      reloaded = Repo.reload!(bp)
+      assert reloaded.status == :paid
+      assert reloaded.last_event_id == "evt_PAID"
+      assert reloaded.provider_dispute_id == nil
+      refute_enqueued(worker: SendChargeDisputeOpened)
+
+      assert :ok = ChargeDisputeCreated.handle(event)
+
+      reloaded = Repo.reload!(bp)
+      assert reloaded.status == :disputed
+      assert reloaded.last_event_id == "evt_NO_EMAIL_JOB"
+      assert [_one] = all_enqueued(worker: SendChargeDisputeOpened)
     end
   end
 
