@@ -100,7 +100,8 @@ defmodule TymeslotWeb.Live.Dashboard.Availability.ScheduleSwitcherTest do
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/availability?schedule=#{source.id}")
 
-      # Bounded, so a naming loop fails this test instead of hanging the suite.
+      # Bounded, so a naming loop fails this test instead of hanging the suite,
+      # with room for a machine loaded by parallel test partitions.
       duplicate_source = fn ->
         Task.await(
           Task.async(fn ->
@@ -108,7 +109,7 @@ defmodule TymeslotWeb.Live.Dashboard.Availability.ScheduleSwitcherTest do
             view |> element("[phx-click='toggle_schedule_menu']") |> render_click()
             view |> element("[phx-click='duplicate_schedule']") |> render_click()
           end),
-          5_000
+          25_000
         )
       end
 
