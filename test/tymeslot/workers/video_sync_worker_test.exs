@@ -451,7 +451,8 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
       %{meeting: meeting} = talk_meeting("gone.example.com")
 
       expect(HTTPClientMock, :request, fn :delete, _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 404, body: ""}}
+        body = Jason.encode!(%{"ocs" => %{"meta" => %{"statuscode" => 404}, "data" => []}})
+        {:ok, %Req.Response{status: 404, body: body}}
       end)
 
       assert :ok =
