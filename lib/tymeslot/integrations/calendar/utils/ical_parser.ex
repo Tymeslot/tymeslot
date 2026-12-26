@@ -252,10 +252,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       recurrence_rule: recurrence_rule,
       recurrence_id: recurrence_id,
       recurrence_id_range: extract_recurrence_id_range(lines),
-      # A RECURRENCE-ID carrying its own TZID, resolved to UTC as DTSTART is
-      # (through the file's VTIMEZONE for a zone the database lacks). `nil`
-      # for the UTC, floating and DATE forms, which `recurrence_id` above
-      # already says all there is to say about.
+      # A RECURRENCE-ID carrying its own TZID, as an instant in UTC. `nil` for
+      # the UTC, floating and DATE forms, which `recurrence_id` above already
+      # says all there is to say about.
       recurrence_id_at: zoned_recurrence_id(lines, vtimezones),
       exdates: dates(exdates),
       rdates: dates(rdates),
@@ -567,9 +566,24 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   end
 
   defp zoned_recurrence_id(lines, vtimezones) do
-    case extract_datetime_property(lines, "RECURRENCE-ID") do
-      %{timezone: zone} = rid when is_binary(zone) -> parse_datetime_property(rid, vtimezones)
-      _no_zone -> nil
+    line = Enum.find(lines, &property_line?(&1, "RECURRENCE-ID"))
+    line && zoned_instant(line, vtimezones)
+  end
+
+  @doc """
+  The instant in UTC that the date property `line` names on the clock of its
+  `TZID`: by the time zone database, or for a zone it lacks by `vtimezones`, those
+  the document defines (`VTimezone.parse/1`). `nil` for a line without a `TZID`
+  or with one that neither explains, and for a value that is no date-time.
+  """
+  @spec zoned_instant(String.t(), %{optional(String.t()) => VTimezone.t()}) :: DateTime.t() | nil
+  def zoned_instant(line, vtimezones) do
+    with %{timezone: zone} = property when is_binary(zone) <- datetime_property(line),
+         nil <- zone_unread(property, vtimezones),
+         %DateTime{} = at <- parse_datetime_property(property, vtimezones) do
+      at
+    else
+      _no_instant -> nil
     end
   end
 
@@ -616,17 +630,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   end
 
   defp extract_datetime_property(lines, property_name) do
-    line =
-      Enum.find(lines, &property_line?(&1, property_name))
+    line = Enum.find(lines, &property_line?(&1, property_name))
+    line && datetime_property(line)
+  end
 
-    case line do
-      nil ->
-        nil
-
-      line ->
-        {name_and_params, value} = ContentLines.split_value(line)
-        %{value: String.trim(value), timezone: timezone_param(name_and_params)}
-    end
+  defp datetime_property(line) do
+    {name_and_params, value} = ContentLines.split_value(line)
+    %{value: String.trim(value), timezone: timezone_param(name_and_params)}
   end
 
   # RFC 5545 §3.2.18 permits both quoted (`TZID="Europe/Brussels"`) and

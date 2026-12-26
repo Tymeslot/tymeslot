@@ -31,9 +31,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       `<uid>_<suffix>` to give each occurrence its own cache identity. Set on
       every generated occurrence and on every override (keyed by the slot its
       `RECURRENCE-ID` names); absent on a one-off event, which keeps its UID.
-    * `_former_suffixes`: the stamps an occurrence of a series in a zone that
-      only its calendar knows may be cached under from before
-      (`ICalNormaliser.OwnClock.former_keys/3`). Absent on any other.
+    * `_former_suffixes`: the other stamps an occurrence may be cached under,
+      by which it takes its row over: those of a series in a zone that only its
+      calendar knows (`ICalNormaliser.OwnClock.former_keys/3`), and that of an
+      override's `RECURRENCE-ID` as written (`occurrence_key/2`), where the slot
+      it names has another. Absent where there is none.
 
   The markers are internal, and nothing that is stored or handed on carries
   them.
@@ -118,10 +120,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   @spec expand_each([map()], DateTime.t(), DateTime.t()) ::
           {:ok, [{map(), [map()]}]} | {:error, :response_too_large}
   def expand_each(raw_events, range_start, range_end) do
-    series_zones = index_series_zones(raw_events)
-    overrides = index_overrides(raw_events, series_zones)
+    series = index_series(raw_events)
+    overrides = index_overrides(raw_events, series)
 
-    within_budget(raw_events, &expand_event(&1, range_start, range_end, overrides, series_zones))
+    within_budget(raw_events, &expand_event(&1, range_start, range_end, overrides, series))
   end
 
   defp within_budget(raw_events, expand) do
@@ -163,10 +165,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   # the pair `{uid, occurrence}` is what tells them apart. Indexed here once so
   # that expanding a master can skip the slots its overrides take over, rather
   # than generating an occurrence at the original time beside the edited one.
-  defp index_overrides(raw_events, series_zones) do
+  defp index_overrides(raw_events, series) do
     for raw <- raw_events,
         override?(raw),
-        key = override_key(raw, series_zones),
+        key = override_key(raw, series),
         is_binary(key),
         into: MapSet.new(),
         do: {raw[:uid], key}
@@ -198,29 +200,33 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
     if is_binary(rrule) and rrule != "", do: rrule
   end
 
-  # RFC 5545 §3.8.4.4 names an override's slot in the value type and zone of
-  # the master's DTSTART, and the master's occurrences are keyed in that zone,
-  # so a UTC `RECURRENCE-ID` is read in it too. The override's own DTSTART
-  # zone is used only when the resource carries no master; another client may
-  # have written the override's timing in UTC or in any other zone.
-  defp index_series_zones(raw_events) do
+  # How the slots of each series are named, by its UID.
+  defp index_series(raw_events) do
     for raw <- raw_events,
         series?(raw),
         into: %{},
-        do: {raw[:uid], OwnClock.of(raw) || raw[:timezone]}
+        do: {raw[:uid], OwnClock.of(raw) || slots(raw)}
   end
 
-  defp override_key(raw, series_zones) do
-    case Map.get(series_zones, raw[:uid], raw[:timezone]) do
+  defp slots(%{floating: true} = raw), do: {:as_written, raw[:timezone]}
+  defp slots(raw), do: {:in_zone, raw[:timezone]}
+
+  # The override's own DTSTART zone is used only when the resource carries no
+  # master; another client may have written the override's timing in UTC or in
+  # any other zone.
+  defp slots_of(raw, series), do: Map.get(series, raw[:uid], {:as_written, raw[:timezone]})
+
+  defp override_key(raw, series) do
+    case slots_of(raw, series) do
       %OwnClock{} = clock -> OwnClock.override_key(clock, raw) || written_key(raw)
-      timezone -> occurrence_key(raw[:recurrence_id], timezone)
+      slots -> slot_key(raw[:recurrence_id], raw[:recurrence_id_at], slots)
     end
   end
 
   defp written_key(raw), do: occurrence_key(raw[:recurrence_id], raw[:timezone])
 
   # The markers of each occurrence of `raw` in the range.
-  defp expand_event(raw, range_start, range_end, overrides, series_zones) do
+  defp expand_event(raw, range_start, range_end, overrides, series) do
     cond do
       override?(raw) ->
         # The override replaces the occurrence its `RECURRENCE-ID` names, so it
@@ -231,8 +237,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
         # the rest still come from its own properties.
         [
           put_former(
-            %{_uid_suffix: override_key(raw, series_zones) || own_suffix(raw)},
-            former_override_suffixes(raw, series_zones)
+            %{_uid_suffix: override_key(raw, series) || own_suffix(raw)},
+            former_override_suffixes(raw, series)
           )
         ]
 
@@ -244,19 +250,19 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
     end
   end
 
-  defp former_override_suffixes(raw, series_zones) do
-    case series_zones[raw[:uid]] do
-      %OwnClock{} = clock ->
-        suffixes =
+  defp former_override_suffixes(raw, series) do
+    suffixes =
+      case slots_of(raw, series) do
+        %OwnClock{} = clock ->
           if key = written_key(raw),
             do: [key],
             else: former_start_suffixes(clock, raw[:start_time])
 
-        Enum.map(suffixes, &{&1, nil})
+        {_form, timezone} ->
+          List.wrap(occurrence_key(raw[:recurrence_id], timezone))
+      end
 
-      _known_or_none ->
-        []
-    end
+    Enum.map(suffixes, &{&1, nil})
   end
 
   defp former_start_suffixes(clock, %DateTime{} = start),
@@ -395,9 +401,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   parameter named a zone (the event's own) and taken as written, likewise
   `20260501` for an all-day series, and `20260501T080000Z` for a UTC instant,
   which is shifted into `timezone` (the series' IANA zone, or `nil` to keep it
-  in UTC). Every reader of a `RECURRENCE-ID` goes through this one rule, so an
-  override lines up with the occurrence it replaces whichever of the three
-  forms the server wrote.
+  in UTC). A reader that knows the series, and so whether the value is in its
+  form, asks `slot_key/3`.
 
   Returns `nil` for a value it cannot read.
   """
@@ -412,6 +417,31 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   end
 
   def occurrence_key(_value, _timezone), do: nil
+
+  @typedoc """
+  How the slots of a series are named, with its IANA zone (`nil` for UTC):
+
+    * `:in_zone`: by the wall clock in that zone, whatever zone a
+      `RECURRENCE-ID` is written in;
+    * `:as_written`: by the wall clock written, whatever zone stands with it. So
+      it is for a floating series, which names no zone that one could differ
+      from, and for an override whose series is not there to say.
+  """
+  @type slots :: {:in_zone | :as_written, String.t() | nil}
+
+  @doc """
+  The key (`occurrence_key/2`) of the slot of a series a `RECURRENCE-ID` names,
+  from its raw `value` and, where its `TZID` says it, the instant `at`
+  (`ICalParser.zoned_instant/2`).
+
+  RFC 5545 §3.8.4.4 has it in the value type and zone of the master's DTSTART,
+  but not every program writes it so. Every reader of a `RECURRENCE-ID` goes
+  through this one rule, so an override lines up with the occurrence it
+  replaces whichever form the server wrote.
+  """
+  @spec slot_key(String.t() | nil, DateTime.t() | nil, slots()) :: String.t() | nil
+  def slot_key(_value, %DateTime{} = at, {:in_zone, timezone}), do: listed_key(at, timezone)
+  def slot_key(value, _at, {_form, timezone}), do: occurrence_key(value, timezone)
 
   defp utc_suffix_in_zone([y, m, d, hh, mm, ss], timezone) do
     with {:ok, date} <- Date.new(to_int(y), to_int(m), to_int(d)),

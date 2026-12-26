@@ -134,7 +134,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnZoneBusyTimesTest do
 
     {:ok, events} =
       raws
-      |> Enum.map(&Map.put(&1, :vtimezone, nil))
+      |> Enum.map(&Map.merge(&1, %{vtimezone: nil, recurrence_id_at: nil}))
       |> ICalNormaliser.normalise_events(context, :ics_url)
 
     rows = Enum.map(events, &ProviderCalendarEventSchema.from_calendar_event/1)

@@ -6,9 +6,11 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
   An event names the uids its row may still be cached under
   (`CalendarEvent.former_uids`): those of some dates of a series in a time zone
   only its calendar knows, which were once told apart by another clock
-  (`ICalNormaliser.OwnClock`). Without this such a date would come back as a new
-  event, without its colour, its busy or free choice, its video and what its
-  guests hold.
+  (`ICalNormaliser.OwnClock`), and that of a changed date by its `RECURRENCE-ID`
+  as written, where that is not the form of its series
+  (`ICalNormaliser.Expansion.slot_key/3`). Without this such a date would come
+  back as a new event, without its colour, its busy or free choice, its video and
+  what its guests hold.
 
   A video room recorded for the event under its former uid finds it again by the
   link its row keeps (`Tymeslot.CalendarGrid.EventVideoRooms.hand_to_link_holder/1`).

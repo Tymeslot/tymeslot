@@ -67,7 +67,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
   defp plan_move(components, master, key, %{start_time: start} = changes, zones)
        when is_struct(start) do
     {zone, timezone} = zones
-    own = Enum.find(components, &Document.override_for?(&1, key, zone))
+    slots = Document.slots(components, timezone)
+    own = Enum.find(components, &Document.override_for?(&1, key, slots))
 
     with {:ok, master_duration} <- Shift.duration(Document.properties(master), zone, timezone),
          {:ok, from} <- occurrence_start(own, key, zones),
@@ -111,10 +112,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
 
   # --- Moving every VEVENT ---
 
-  defp move_series(components, move, key, {zone, _timezone} = zones) do
+  defp move_series(components, move, key, {_zone, timezone} = zones) do
+    slots = Document.slots(components, timezone)
+
     Document.map_ok(components, fn
       {:vevent, items} = vevent ->
-        edited? = Document.override_for?(vevent, key, zone)
+        edited? = Document.override_for?(vevent, key, slots)
 
         with {:ok, items} <- move_items(items, move, zones, edited?),
              do: {:ok, {:vevent, items}}

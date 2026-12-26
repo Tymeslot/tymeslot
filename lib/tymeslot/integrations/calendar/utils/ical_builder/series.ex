@@ -24,7 +24,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
   An occurrence is named the way the cache keys it: its original start as a
   wall-clock stamp in the series' own zone, `YYYYMMDDTHHMMSS` for a timed
   series and `YYYYMMDD` for an all-day one (see `ICalNormaliser`). A
-  `RECURRENCE-ID` is reduced to that key by `ICalNormaliser.occurrence_key/2`,
+  `RECURRENCE-ID` is reduced to that key by `ICalNormaliser.slot_key/3`,
   the same rule the sync applies, so an override is recognised here exactly
   when the sync files it over the same occurrence.
 
@@ -82,11 +82,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
   def exclude_occurrence(document, key, timezone)
       when is_binary(document) and is_binary(key) do
     components = Document.components(document)
-    zone = Document.series_zone(components, timezone)
+    slots = Document.slots(components, timezone)
 
     with :ok <- Document.ensure_placeable(components) do
       components
-      |> Enum.reject(&Document.override_for?(&1, key, zone))
+      |> Enum.reject(&Document.override_for?(&1, key, slots))
       |> Enum.map(&exclude_from_master(&1, key))
       |> Document.serialise()
     end
@@ -131,8 +131,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
   def put_override(document, key, changes, timezone, mode \\ :contact)
       when is_binary(document) and is_binary(key) and is_map(changes) do
     components = Document.components(document)
-    zone = Document.series_zone(components, timezone)
-    index = Enum.find_index(components, &Document.override_for?(&1, key, zone))
+    slots = Document.slots(components, timezone)
+    index = Enum.find_index(components, &Document.override_for?(&1, key, slots))
 
     with :ok <- Document.ensure_placeable(components),
          {:ok, reference} <- reference_start(components, index),
