@@ -30,6 +30,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
     * A payment still settling when the host's account left
       (`BookingPaymentSchema.refund_on_arrival?/1`): refused before anything
       else is asked, and refunded in full.
+    * A payment refunded in full before its completion, its sessions still
+      held: refused the same way, with nothing left to refund. One disputed,
+      or refunded in part, still confirms the series.
     * Some sessions released while the rest were held: the series cannot
       go ahead whole, so the held sessions are expired and the payment
       refunded in full, as for a refused booking.
@@ -256,12 +259,17 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
   # money pending for ever: it is refused, the held sessions released and
   # the payment refunded. (Cancelling one held session is refused
   # (`Bookings.Policy`), so this is the defence, not the expected path.)
+  # Nor is a series confirmed whose payment was refunded in full before this
+  # completion: whatever is still held is released.
   defp check_transition(meetings, payment) do
     {held, others} = Enum.split_with(meetings, &MeetingState.awaiting_payment?/1)
 
     cond do
       BookingPaymentSchema.refund_on_arrival?(payment) ->
         {:refuse, :account_left, hd(meetings)}
+
+      held != [] and payment.status == :refunded ->
+        {:refuse, :already_refunded, hd(meetings)}
 
       others == [] ->
         {:proceed, :advanced}
@@ -281,8 +289,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
   defp slot_checked(_transition, _slot), do: :ok
 
   # Recorded paid, as it truly was, every session still held expired (one
-  # already released keeps its status), and a refund of the whole payment
-  # recorded in this transaction.
+  # already released keeps its status), and a refund of all the payment has
+  # left recorded in this transaction.
   defp refuse(payment, meetings, event_id, checkout, reason) do
     with {:ok, paid} <- PaymentCompletion.mark_paid(payment, event_id, checkout),
          {:ok, [first | _rest]} <- expire_all(meetings),
