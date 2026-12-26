@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
   alias Tymeslot.Auth.ErrorFormatter
   alias Tymeslot.EmailSending.AccountConnection
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.ProviderBody
   alias Tymeslot.Integrations.Calendar.OAuth, as: CalendarOAuth
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Security.RateLimiter
@@ -150,8 +151,8 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
 
     Logger.warning("OAuth provider returned an error",
       provider: config.name,
-      error: error,
-      description: description
+      error: ProviderBody.excerpt(error),
+      description: ProviderBody.excerpt(description)
     )
 
     flash_and_redirect(

@@ -534,12 +534,10 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   end
 
   @doc """
-  The booking page a guest goes back to from `meeting`'s pages, as a path:
-  the page the meeting was booked through while it exists and is public,
-  otherwise the host's own page, exactly as the meeting's emails link
+  The booking page `meeting` was booked through, as a path, while it exists
+  and is public, otherwise the host's own page
   (`BookingPages.address_for_meeting/2`). "/" only for a host without a
-  username. Reads the database, so it is resolved once at mount and kept
-  as the `:booking_path` assign.
+  username.
   """
   @spec meeting_booking_path(map() | nil, map()) :: String.t()
   def meeting_booking_path(%{username: username}, meeting)
@@ -549,9 +547,20 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   def meeting_booking_path(_no_profile, _meeting), do: "/"
 
   @doc """
-  A meeting page's booking page path: its `:booking_path` assign
-  (`meeting_booking_path/2`), or, for a page rendered without one, the
-  organiser's public address.
+  Where a guest goes from `meeting`'s pages to book again, as a path, exactly
+  as the meeting's emails link (`BookingPages.rebooking_address/2`):
+  `meeting_booking_path/2`, except for a private type, which the host's own
+  page does not list and which leads to its own address. "/" only for a host
+  without a username.
+  """
+  @spec meeting_rebooking_path(map() | nil, map()) :: String.t()
+  def meeting_rebooking_path(profile, meeting),
+    do: meeting |> BookingPages.rebooking_address(profile) |> address_path()
+
+  @doc """
+  A meeting page's booking page path: its `:booking_path` assign, resolved
+  once at mount since it reads the database, or, for a page rendered without
+  one, the organiser's public address.
   """
   @spec booking_path(map()) :: String.t()
   def booking_path(assigns),

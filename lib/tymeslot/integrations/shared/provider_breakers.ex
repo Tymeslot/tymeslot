@@ -56,7 +56,8 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
     failure_threshold: 3,
     time_window: :timer.minutes(1),
     recovery_timeout: :timer.minutes(2),
-    half_open_requests: 2
+    half_open_requests: 2,
+    success_clears_failures: false
   }
 
   # OAuth providers are more lenient, since every account shares the one
@@ -80,15 +81,35 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
   # that meets one waits or backs off by itself.
   @per_account_limits &BreakerOutcome.classify_per_account_limits/1
 
+  # A customer's own calendar server may be asked for by one booking page
+  # alone, one read after another, and a read of one that hangs takes up to 40
+  # seconds (`CalDAV.Base.read_budget_ms/0`): the window has to hold a
+  # threshold's worth of those. A success clears the count, or a few timeouts
+  # scattered among good reads would open the breaker and leave the booking
+  # page without times.
+  @own_server %{time_window: :timer.minutes(5), success_clears_failures: true}
+
+  # The self-hosted providers, bar those that connect to one service's
+  # fixed address.
+  @own_server_providers Enum.filter(
+                          CalendarProviderConfig.caldav_based_providers() ++
+                            CalendarProviderConfig.ews_providers(),
+                          &is_nil(CalendarProviderConfig.locked_url_for(&1))
+                        )
+
   @kinds %{
     calendar: %{
       label: "Calendar",
       providers: CalendarProviderConfig.providers_with_circuit_breakers(),
-      configs: %{
-        google: @lenient,
-        outlook: @lenient,
-        nextcloud: %{failure_threshold: 4, recovery_timeout: :timer.minutes(3)}
-      },
+      configs:
+        @own_server_providers
+        |> Map.new(&{&1, @own_server})
+        |> Map.merge(%{
+          google: @lenient,
+          outlook: @lenient,
+          nextcloud:
+            Map.merge(@own_server, %{failure_threshold: 4, recovery_timeout: :timer.minutes(3)})
+        }),
       classifiers: %{google: @per_account_limits, outlook: @per_account_limits}
     },
     video: %{

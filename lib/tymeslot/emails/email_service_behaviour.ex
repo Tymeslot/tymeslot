@@ -86,7 +86,8 @@ defmodule Tymeslot.Emails.EmailServiceBehaviour do
   @callback send_email_verification(user_map(), String.t()) :: {:ok, any()} | {:error, any()}
   @callback send_password_reset(user_map(), String.t()) :: {:ok, any()} | {:error, any()}
   @callback send_account_invitation(user_map(), String.t()) :: {:ok, any()} | {:error, any()}
-  @callback send_no_password_to_reset(user_map(), String.t()) :: {:ok, any()} | {:error, any()}
+  @callback send_no_password_to_reset(user_map(), String.t() | nil, String.t()) ::
+              {:ok, any()} | {:error, any()}
   @callback send_signup_attempt_notice(user_map(), String.t(), String.t()) ::
               {:ok, any()} | {:error, any()}
   @callback send_account_deletion_notice(user_map(), DateTime.t(), String.t() | nil) ::

@@ -4,6 +4,8 @@ defmodule Tymeslot.Media.VideoMetadataTest do
   @moduletag :security
   @moduletag :unit
 
+  import Tymeslot.Test.VideoBuilder
+
   alias Tymeslot.Integrations.Shared.Lock
   alias Tymeslot.Media.MediaValidator
   alias Tymeslot.Media.VideoMetadata
@@ -321,23 +323,11 @@ defmodule Tymeslot.Media.VideoMetadataTest do
     path
   end
 
-  defp reader(contents) do
-    fn position, length ->
-      case binary_part(contents, position, min(length, byte_size(contents) - position)) do
-        "" -> :eof
-        bytes -> {:ok, bytes}
-      end
-    end
-  end
-
   # A WebM whose segment, of unknown size, holds `count` copies of `element`.
   defp webm_of(element, count),
     do:
       ebml(0x1A45DFA3, "") <>
         ebml_unknown(0x18538067, String.duplicate(element, count))
-
-  defp mp4(boxes), do: IO.iodata_to_binary([mp4_box("ftyp", "isom") | boxes])
-  defp mp4_box(type, payload), do: <<8 + byte_size(payload)::32, type::binary, payload::binary>>
 
   # The creation and modification times of every mvhd, tkhd and mdhd box.
   defp header_times(mp4) do
@@ -354,19 +344,6 @@ defmodule Tymeslot.Media.VideoMetadataTest do
     <<size::32>> = binary_part(mp4, position - 4, 4)
     binary_part(mp4, position - 4, size)
   end
-
-  # An element with its size in the fewest bytes, as most muxers write it.
-  defp ebml(id, payload) do
-    <<:binary.encode_unsigned(id)::binary, ebml_size(byte_size(payload))::binary,
-      payload::binary>>
-  end
-
-  defp ebml_size(size) when size < 0x7F, do: <<1::1, size::7>>
-  defp ebml_size(size) when size < 0x3FFF, do: <<1::2, size::14>>
-  defp ebml_size(size), do: <<0x01, size::56>>
-
-  defp ebml_unknown(id, payload),
-    do: <<:binary.encode_unsigned(id)::binary, 0x01FFFFFFFFFFFFFF::64, payload::binary>>
 
   describe "extension/1" do
     test "names MP4 and WebM after their bytes, whatever the file is called" do

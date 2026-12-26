@@ -4,6 +4,7 @@ defmodule Tymeslot.Notifications.Email.AuthEmailsTest do
   @moduletag :workers
 
   import Mox
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Emails.Templates.PasswordReset
@@ -64,7 +65,7 @@ defmodule Tymeslot.Notifications.Email.AuthEmailsTest do
       user = insert(:user, provider: "google", password_hash: nil)
       parent = self()
 
-      expect(EmailServiceMock, :send_no_password_to_reset, fn recipient, sign_in_url ->
+      expect(EmailServiceMock, :send_no_password_to_reset, fn recipient, _provider, sign_in_url ->
         send(parent, {:notice, recipient.id, sign_in_url})
         {:ok, "sent"}
       end)
@@ -77,6 +78,44 @@ defmodule Tymeslot.Notifications.Email.AuthEmailsTest do
       assert_receive {:notice, user_id, sign_in_url}
       assert user_id == user.id
       assert sign_in_url == Endpoint.url() <> "/auth/login"
+    end
+
+    # {the account, the providers switched on, the one it is told to use}
+    for {name, attrs, enabled, expected} <- [
+          {"its own provider", [provider: "google", google_user_id: "g-1", github_user_id: "h-1"],
+           [:google_enabled, :github_enabled], "google"},
+          {"another linked one when its own is off",
+           [provider: "google", google_user_id: "g-2", github_user_id: "h-2"], [:github_enabled],
+           "github"},
+          {"none when its only one is off", [provider: "google", google_user_id: "g-3"],
+           [:github_enabled], nil}
+        ] do
+      test "the no-password notice names #{name}" do
+        with_scoped_config(
+          :tymeslot,
+          :social_auth,
+          Keyword.merge(
+            [google_enabled: false, github_enabled: false, oauth_enabled: false],
+            Enum.map(unquote(enabled), &{&1, true})
+          )
+        )
+
+        user = insert(:user, [password_hash: nil] ++ unquote(attrs))
+        parent = self()
+
+        expect(EmailServiceMock, :send_no_password_to_reset, fn _recipient, provider, _url ->
+          send(parent, {:provider, provider})
+          {:ok, "sent"}
+        end)
+
+        assert :ok =
+                 EmailHandlers.execute_email_action("send_no_password_to_reset", %{
+                   "user_id" => user.id
+                 })
+
+        assert_receive {:provider, provider}
+        assert provider == unquote(expected)
+      end
     end
 
     test "the sign-up attempt notice links to sign in and to the reset form" do
@@ -109,7 +148,7 @@ defmodule Tymeslot.Notifications.Email.AuthEmailsTest do
     test "a failed send is retried" do
       user = insert(:user)
 
-      expect(EmailServiceMock, :send_no_password_to_reset, fn _user, _url ->
+      expect(EmailServiceMock, :send_no_password_to_reset, fn _user, _provider, _url ->
         {:error, :timeout}
       end)
 

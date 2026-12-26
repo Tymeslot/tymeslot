@@ -59,7 +59,8 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
     failure_threshold: 5,
     time_window: :timer.minutes(1),
     recovery_timeout: :timer.minutes(5),
-    half_open_requests: 3
+    half_open_requests: 3,
+    success_clears_failures: false
   }
 
   # Only applied when a caller opts in via `:idle_timeout` (see `start_link/1`).
@@ -121,6 +122,11 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   - `:owner` - a process whose exit stops the breaker and drops its persisted
     snapshot, for a breaker that only serves that process (a test's own, see
     `Tymeslot.Integrations.Shared.ProviderBreakers`).
+  - `:config` - overrides of the defaults: `:failure_threshold` failures
+    within `:time_window` ms open the breaker, `:recovery_timeout` ms later it
+    lets `:half_open_requests` probes through. A success leaves the count of
+    failures alone unless `:success_clears_failures` is set, which a long
+    window needs so that failures scattered among good calls do not add up.
   - `:labels` - `kind` and `provider` atoms (both `:other` by default) that
     every `state_change` event of this breaker carries, so a dashboard can say
     what the breaker guards without the breaker's name, which can hold a host.
@@ -387,6 +393,19 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   end
 
   defp record_outcome(:ignore, state), do: state
+
+  # Only failures in a row count: the window starts again with the success.
+  defp record_outcome(
+         :success,
+         %State{status: :closed, config: %{success_clears_failures: true}} = state
+       ) do
+    %{
+      state
+      | success_count: state.success_count + 1,
+        failure_count: 0,
+        window_start: System.monotonic_time(:millisecond)
+    }
+  end
 
   defp record_outcome(:success, %State{status: :closed} = state) do
     %{state | success_count: state.success_count + 1}

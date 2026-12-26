@@ -131,12 +131,13 @@ defmodule Tymeslot.Emails.EmailServiceTest do
     end
   end
 
-  describe "send_no_password_to_reset/2" do
+  describe "send_no_password_to_reset/3" do
     test "tells a social account which provider it signs in with, and links to sign in" do
-      user = build_user_data(%{email: "social@example.com", provider: "github"})
+      user = build_user_data(%{email: "social@example.com"})
       sign_in_url = "https://example.com/auth/login"
 
-      assert {:ok, _response} = EmailService.send_no_password_to_reset(user, sign_in_url)
+      assert {:ok, _response} =
+               EmailService.send_no_password_to_reset(user, "github", sign_in_url)
 
       email = next_email()
       assert email.to == [{"Test User", "social@example.com"}]

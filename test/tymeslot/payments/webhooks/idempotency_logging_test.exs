@@ -23,6 +23,19 @@ defmodule Tymeslot.Payments.Webhooks.IdempotencyLoggingTest do
     assert logged_status({:ok, %{invoice: "in_1"}}) == ~s(%{invoice: "in_1"})
   end
 
+  test "a crash is logged with the address its message quotes masked" do
+    event_id = "evt_crash_#{System.unique_integer([:positive])}"
+
+    assert_raise RuntimeError, fn ->
+      Idempotency.with_idempotency(event_id, "invoice.paid", fn ->
+        raise "Invalid email address: jane.doe@example.com"
+      end)
+    end
+
+    %{meta: meta} = LogCapture.await_log("Stripe webhook handler crashed")
+    assert meta.error == "** (RuntimeError) Invalid email address: j***@example.com"
+  end
+
   defp logged_status(result) do
     event_id = "evt_status_#{System.unique_integer([:positive])}"
 

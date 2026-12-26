@@ -236,7 +236,8 @@ defmodule Tymeslot.Auth.SocialAuthentication do
   end
 
   # The registration broadcast's metadata for a social sign-up by the client
-  # in `opts`. `terms_accepted` is added where the account is created.
+  # in `opts`. `terms_accepted` and its time are added where the account is
+  # created.
   defp signup_metadata(opts),
     do: %{ip: opts[:ip], user_agent: opts[:user_agent], source: "oauth_signup"}
 
@@ -352,7 +353,8 @@ defmodule Tymeslot.Auth.SocialAuthentication do
   end
 
   defp register(provider, oauth_data, params, metadata, opts) do
-    metadata = Map.put(metadata, :terms_accepted, oauth_data.terms_accepted)
+    metadata =
+      Map.merge(metadata, Map.take(oauth_data, [:terms_accepted, :terms_accepted_at]))
 
     profile_params = profile_params(params)
 
@@ -437,7 +439,8 @@ defmodule Tymeslot.Auth.SocialAuthentication do
       terms_accepted:
         Validation.terms_accepted?(
           get_in(params, ["auth", "terms_accepted"]) || params["terms_accepted"]
-        )
+        ),
+      terms_accepted_at: DateTime.to_iso8601(Clock.utc_now())
     }
   end
 

@@ -24,6 +24,7 @@ defmodule Tymeslot.Auth.Registration do
     Verification
   }
 
+  alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -168,7 +169,8 @@ defmodule Tymeslot.Auth.Registration do
           ip: opts[:ip],
           user_agent: opts[:user_agent],
           source: "signup",
-          terms_accepted: terms_accepted
+          terms_accepted: terms_accepted,
+          terms_accepted_at: DateTime.to_iso8601(Clock.utc_now())
         }
 
       :provisioning ->

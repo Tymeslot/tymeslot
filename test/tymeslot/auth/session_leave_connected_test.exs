@@ -26,7 +26,8 @@ defmodule Tymeslot.Auth.SessionLeaveConnectedTest do
     current_topic = topic(current)
     other_topic = topic(other)
 
-    assert Session.revoke_all_sessions(user.id, leave_connected: current) == :ok
+    hashes = Session.delete_session_rows(user.id)
+    assert Session.disconnect_sessions(hashes, leave_connected: current) == :ok
 
     assert UserSessionQueries.get_user_by_session_token(current) == nil
     assert UserSessionQueries.get_user_by_session_token(other) == nil

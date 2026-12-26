@@ -56,14 +56,18 @@ defmodule Tymeslot.Emails.EmailService.AuthEmails do
 
   @doc """
   Tells an account that signs in through a provider that it has no password
-  to reset, with a link to sign in.
+  to reset, with a link to sign in through `provider`, or that its provider is
+  switched off when `provider` is nil.
   """
-  @spec send_no_password_to_reset(Tymeslot.Emails.EmailService.user_map(), String.t()) ::
-          {:ok, any()} | {:error, any()}
-  def send_no_password_to_reset(user, sign_in_url) do
+  @spec send_no_password_to_reset(
+          Tymeslot.Emails.EmailService.user_map(),
+          String.t() | nil,
+          String.t()
+        ) :: {:ok, any()} | {:error, any()}
+  def send_no_password_to_reset(user, provider, sign_in_url) do
     Logger.info("Sending no-password-to-reset notice", user_id: user.id)
 
-    user |> NoPasswordToReset.render(sign_in_url) |> Delivery.deliver()
+    user |> NoPasswordToReset.render(provider, sign_in_url) |> Delivery.deliver()
   end
 
   @doc """

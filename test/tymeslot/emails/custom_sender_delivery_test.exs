@@ -79,7 +79,8 @@ defmodule Tymeslot.Emails.CustomSenderDeliveryTest do
 
     status = CircuitBreaker.status(Breakers.name(context.sender))
     assert status.status == :closed
-    assert status.config == Delivery.email_breaker_config()
+    expected = Delivery.email_breaker_config()
+    assert Map.take(status.config, Map.keys(expected)) == expected
   end
 
   test "one account's failures never open another account or platform breaker", context do

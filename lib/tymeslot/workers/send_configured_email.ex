@@ -30,6 +30,7 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
   alias Tymeslot.AppEnv
   alias Tymeslot.Auth
   alias Tymeslot.Infrastructure.AdminAlerts
+  alias Tymeslot.Infrastructure.ErrorTracking.ReasonScrubber
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Notifications.Telemetry
@@ -101,7 +102,8 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
   end
 
   # A raise (a template bug) on the final attempt loses the email as surely
-  # as an error does, so it alerts too, then re-raises for Oban to record.
+  # as an error does, so it alerts too, then re-raises, masked, for Oban to
+  # record.
   defp deliver(job, template, template_key, template_fun, email_args) do
     DeliveryClaims.once(job, "email", fn ->
       template
@@ -113,7 +115,7 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
   rescue
     exception ->
       if final_attempt?(job), do: alert_exhausted(job, template_key, template_fun, exception)
-      reraise exception, __STACKTRACE__
+      reraise ReasonScrubber.scrub_exception(exception), __STACKTRACE__
   end
 
   defp final_attempt?(job), do: job.attempt >= job.max_attempts
