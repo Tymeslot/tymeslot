@@ -73,7 +73,7 @@ defmodule Tymeslot.Media.VideoMetadata.Mp4.SampleTable do
   defp offsets(_read, _boxes, _walk), do: {:error, :malformed}
 
   defp offsets(read, box, bits, walk) do
-    with {:ok, <<_version_flags::32, count::32>>} <- Box.contents(read, box, 0, 8),
+    with {:ok, count} <- entry_count(read, box),
          {:ok, entries, walk} <- entries(read, box, 8, count, bits, walk) do
       {:ok, bits, entries, walk}
     end
@@ -82,12 +82,19 @@ defmodule Tymeslot.Media.VideoMetadata.Mp4.SampleTable do
   # Each entry: the first chunk of the run, the samples in each of its chunks,
   # and which sample description they use.
   defp runs(read, %{"stsc" => box}, walk) do
-    with {:ok, <<_version_flags::32, count::32>>} <- Box.contents(read, box, 0, 8) do
-      entries(read, box, 8, count, 96, walk)
-    end
+    with {:ok, count} <- entry_count(read, box),
+         do: entries(read, box, 8, count, 96, walk)
   end
 
   defp runs(_read, _boxes, _walk), do: {:error, :malformed}
+
+  # How many entries an `stco`, `co64` or `stsc` box states it has.
+  defp entry_count(read, box) do
+    with {:ok, contents} <- Box.contents(read, box, 0, 8) do
+      <<_version_flags::32, count::32>> = contents
+      {:ok, count}
+    end
+  end
 
   defp sizes(_read, %{"stsz" => _stsz, "stz2" => _stz2}, _walk), do: {:error, :malformed}
 

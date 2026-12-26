@@ -23,14 +23,14 @@ defmodule Tymeslot.CalendarGrid.IcsImport.RuleCost do
   @spec starts(RRule.t(), Date.t() | DateTime.t(), Date.t() | DateTime.t()) :: pos_integer()
   def starts(%RRule{} = rule, from, to) do
     days = max(days(from, to), 0)
-    periods = div(days, @period_days[rule.freq] * rule.interval) + @spare_periods
+    periods = div(days, period_days(rule.freq) * rule.interval) + @spare_periods
 
     at_most(periods * starts_per_period(rule), rule.count) + div(days, @days_per_start) + 1
   end
 
   @doc "The days two listed dates may lie apart and still cost less to follow `rule` across."
   @spec worth_joining_days(RRule.t()) :: pos_integer()
-  def worth_joining_days(%RRule{freq: freq}), do: @spare_periods * @period_days[freq]
+  def worth_joining_days(%RRule{freq: freq}), do: @spare_periods * period_days(freq)
 
   @doc "The whole days from one start to another."
   @spec days(Date.t() | DateTime.t(), Date.t() | DateTime.t()) :: integer()
@@ -38,8 +38,10 @@ defmodule Tymeslot.CalendarGrid.IcsImport.RuleCost do
   def days(%DateTime{} = from, %DateTime{} = to), do: DateTime.diff(to, from, :day)
 
   defp starts_per_period(%RRule{by_day: nil, by_month_day: nil, by_month: nil}), do: 1
-  defp starts_per_period(%RRule{freq: freq}), do: @period_days[freq]
+  defp starts_per_period(%RRule{freq: freq}), do: period_days(freq)
+
+  defp period_days(freq), do: Map.fetch!(@period_days, freq)
 
   defp at_most(starts, nil), do: starts
-  defp at_most(starts, count), do: min(starts, count)
+  defp at_most(starts, count) when is_integer(count), do: min(starts, count)
 end

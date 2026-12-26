@@ -40,9 +40,9 @@ defmodule Tymeslot.CalendarGrid.IcsImport.ListedDates do
   def cost(raw) do
     case {dates(raw, []), rule(raw)} do
       {[_first | _rest] = dates, %RRule{} = rule} ->
-        rule
-        |> stretches(moment(raw).start_time, dates)
-        |> Enum.sum_by(fn {from, to} -> RuleCost.starts(rule, from, to) end)
+        for {from, to} <- stretches(rule, moment(raw).start_time, dates), reduce: 0 do
+          total -> total + RuleCost.starts(rule, from, to)
+        end
 
       _nothing_to_follow ->
         0

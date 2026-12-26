@@ -332,7 +332,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
 
   @impl OAuthProvider
   @spec call_delete_event(CalendarIntegrationSchema.t(), String.t(), keyword()) ::
-          {:ok, term()} | {:error, atom(), String.t()}
+          :ok | {:error, atom(), String.t()}
   def call_delete_event(integration, event_id, opts) do
     # The calendar the event is on, exactly as create and update already read
     # it. Falling straight to the default booking calendar addressed the wrong
