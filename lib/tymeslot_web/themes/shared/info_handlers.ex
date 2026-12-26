@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.SeatView
+  alias Tymeslot.MeetingTypes.BookerChanges
   alias TymeslotWeb.Components.MeetingUtils
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
@@ -526,6 +527,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
           socket
           |> assign(:meeting_uid, meeting.uid)
           |> assign(:seat_token, nil)
+          |> assign(:booker_may_change, BookerChanges.allowed?(meeting))
           |> BookingLocation.assign_booked(meeting)
           |> assign(:name, meeting.attendee_name)
           |> assign(:email, meeting.attendee_email)

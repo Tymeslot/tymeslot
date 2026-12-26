@@ -208,6 +208,38 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
       rendered = render(view)
       refute rendered =~ "Complete your payment in the new tab"
       assert rendered =~ ~s(data-testid="confirmation-heading")
+      assert rendered =~ "Check your confirmation email"
+    end
+
+    @tag :capture_log
+    test "a paid booking only the host may change does not point to links in its email",
+         %{conn: conn, profile: profile, meeting_type: meeting_type} do
+      meeting_type |> Changeset.change(allow_booker_changes: false) |> Repo.update!()
+
+      StripeStub.expect(
+        :create_checkout_session,
+        1,
+        StripeStubResponses.checkout_session(
+          "cs_paid_fixed",
+          "https://checkout.stripe.com/cs_paid_fixed"
+        )
+      )
+
+      view = navigate_to_booking_form_embedded(conn, profile, meeting_type)
+
+      view
+      |> form("form[phx-submit='submit']", %{
+        "booking" => %{"name" => "Pay Pat", "email" => "pat@example.com", "message" => ""}
+      })
+      |> render_submit()
+
+      _drain = :sys.get_state(view.pid)
+      meeting_id = :sys.get_state(view.pid).socket.assigns[:awaiting_payment_meeting].id
+      Phoenix.PubSub.broadcast(Tymeslot.PubSub, "meeting_payment:#{meeting_id}", :paid)
+      _drain = :sys.get_state(view.pid)
+
+      assert has_element?(view, "[data-testid='confirmation-heading']")
+      refute render(view) =~ "Check your confirmation email"
     end
 
     # The webhook can repeat a broadcast; after "Schedule another" the page

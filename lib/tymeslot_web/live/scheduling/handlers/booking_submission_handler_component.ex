@@ -47,6 +47,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Meetings.SeatView
+  alias Tymeslot.MeetingTypes.BookerChanges
   alias Tymeslot.Security.Honeypot
   alias Tymeslot.Security.InputProcessor
   alias Tymeslot.Security.ValidationLog
@@ -195,6 +196,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       |> assign_booked_identity(meeting, orchestrator)
       |> assign(:meeting_status, meeting.status)
       |> assign(:verification_deadline_at, Map.get(meeting, :verification_deadline_at))
+      |> assign(:booker_may_change, BookerChanges.allowed?(meeting))
       |> VerificationResend.remember(meeting)
       |> BookingLocation.assign_booked(meeting)
       |> assign(:name, validated_data["name"])

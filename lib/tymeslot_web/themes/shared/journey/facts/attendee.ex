@@ -138,6 +138,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
         meeting_uid: nil,
         meeting_status: nil,
         verification_deadline_at: nil,
+        booker_may_change: nil,
         seat_token: nil
       )
 
