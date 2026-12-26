@@ -7,8 +7,7 @@ defmodule Tymeslot.Notifications.ChannelFanout do
   automations are resolved once per event here, rather than once per
   channel. Each channel is best-effort: one that raises is reported and the
   remaining channels still run, and nothing escapes into the caller.
-  Scheduling failures are logged uniformly, except a channel's routine
-  `:integration_not_active` answer for an integration that cannot fire.
+  Scheduling failures are logged uniformly.
   """
 
   require Logger
@@ -179,7 +178,6 @@ defmodule Tymeslot.Notifications.ChannelFanout do
   end
 
   defp log_outcome({_id, :ok}, _channel, _event_type), do: :ok
-  defp log_outcome({_id, {:error, :integration_not_active}}, _channel, _event_type), do: :ok
 
   defp log_outcome({id, {:error, reason}}, channel, event_type) do
     Logger.warning("Failed to schedule channel delivery",

@@ -158,8 +158,7 @@ defmodule Tymeslot.SlackChannelTelemetryTest do
   end
 
   test "reaching the failure limit disables it for that reason", %{ref: ref} do
-    # One below the limit of ten.
-    integration = insert(:slack_integration, failure_count: 9)
+    integration = insert(:slack_integration, one_failure_from_switch_off())
 
     assert {:ok, %{is_active: false}} = Slack.record_failure(integration, "internal_error")
 

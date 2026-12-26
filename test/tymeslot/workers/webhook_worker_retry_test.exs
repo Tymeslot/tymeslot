@@ -353,7 +353,7 @@ defmodule Tymeslot.Workers.WebhookWorkerRetryTest do
       webhook: webhook
     } do
       webhook
-      |> Changeset.change(failure_count: WebhookSchema.max_failure_count() - 1)
+      |> Changeset.change(one_failure_from_switch_off())
       |> Repo.update!()
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->

@@ -282,7 +282,10 @@ defmodule Tymeslot.Slack.SlackIntegrationSchemaTest do
 
       # Manually mark as paused via direct DB update to simulate prior pause
       import Ecto.Changeset, only: [change: 2]
-      {:ok, paused} = Repo.update(change(paused, is_active: false))
+
+      {:ok, paused} =
+        Repo.update(change(paused, [is_active: false] ++ one_failure_from_switch_off()))
+
       # is_active: false takes priority in status/1 over the pending_oauth check
       assert SlackIntegrationSchema.status(paused) == :paused
 
@@ -297,6 +300,7 @@ defmodule Tymeslot.Slack.SlackIntegrationSchemaTest do
       assert updated.is_active == true
       assert is_nil(updated.disabled_at)
       assert is_nil(updated.disabled_reason)
+      assert %{failure_count: 0, failing_since: nil} = updated
       assert SlackIntegrationSchema.status(updated) == :active
     end
   end

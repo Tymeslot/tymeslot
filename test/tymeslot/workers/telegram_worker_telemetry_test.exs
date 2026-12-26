@@ -132,7 +132,7 @@ defmodule Tymeslot.Workers.TelegramWorkerTelemetryTest do
 
     test "the failure that reaches the limit on the last attempt disables the channel",
          %{user: user, meeting: meeting, ref: ref} do
-      integration = insert(:telegram_integration, user: user, failure_count: 9)
+      integration = insert(:telegram_integration, [user: user] ++ one_failure_from_switch_off())
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
         {:ok, %{status: 500, body: "Internal Server Error"}}

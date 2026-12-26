@@ -31,6 +31,7 @@ defmodule Tymeslot.Telegram.TelegramIntegrationSchema do
           is_active: boolean(),
           last_triggered_at: DateTime.t() | nil,
           failure_count: integer(),
+          failing_since: DateTime.t() | nil,
           disabled_at: DateTime.t() | nil,
           disabled_reason: String.t() | nil,
           status: status() | nil,
@@ -39,8 +40,6 @@ defmodule Tymeslot.Telegram.TelegramIntegrationSchema do
         }
 
   @valid_events EventTypes.all()
-
-  @max_failure_count 10
 
   schema "telegram_integrations" do
     field(:name, :string)
@@ -58,6 +57,8 @@ defmodule Tymeslot.Telegram.TelegramIntegrationSchema do
     field(:is_active, :boolean, default: true)
     field(:last_triggered_at, :utc_datetime)
     field(:failure_count, :integer, default: 0)
+    # When the first of the `failure_count` failures in a row happened.
+    field(:failing_since, :utc_datetime)
     field(:disabled_at, :utc_datetime)
     field(:disabled_reason, :string)
 
@@ -143,7 +144,8 @@ defmodule Tymeslot.Telegram.TelegramIntegrationSchema do
       :disabled_at,
       :disabled_reason,
       :last_triggered_at,
-      :failure_count
+      :failure_count,
+      :failing_since
     ])
   end
 
@@ -190,14 +192,7 @@ defmodule Tymeslot.Telegram.TelegramIntegrationSchema do
   def should_be_active?(%__MODULE__{is_active: false}), do: false
   def should_be_active?(%__MODULE__{chat_id: nil}), do: false
   def should_be_active?(%__MODULE__{disabled_at: %DateTime{}}), do: false
-
-  def should_be_active?(%__MODULE__{failure_count: count}) when count >= @max_failure_count,
-    do: false
-
   def should_be_active?(_other), do: true
-
-  @spec max_failure_count() :: integer()
-  def max_failure_count, do: @max_failure_count
 
   # The token is virtual, so a loaded row carries nil and casting a nil over
   # it is no change at all. Clearing the token is still a change to its hash

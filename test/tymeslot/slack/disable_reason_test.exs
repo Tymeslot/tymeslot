@@ -33,7 +33,7 @@ defmodule Tymeslot.Slack.DisableReasonTest do
   # stores at the limit is read back as the failure limit, and keeps the
   # English text rows already hold.
   test "the reason record_failure/2 stores at the limit reads back as the failure limit" do
-    integration = insert(:slack_integration, failure_count: 9)
+    integration = insert(:slack_integration, one_failure_from_switch_off())
 
     assert {:ok, disabled} = Slack.record_failure(integration, "HTTP 503")
 

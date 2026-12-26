@@ -28,6 +28,7 @@ defmodule Tymeslot.Webhooks.WebhookSchema do
           last_triggered_at: DateTime.t() | nil,
           last_status: String.t() | nil,
           failure_count: integer(),
+          failing_since: DateTime.t() | nil,
           disabled_at: DateTime.t() | nil,
           disabled_reason: String.t() | nil,
           user: Tymeslot.Auth.UserSchema.t() | Ecto.Association.NotLoaded.t(),
@@ -47,6 +48,8 @@ defmodule Tymeslot.Webhooks.WebhookSchema do
     field(:last_triggered_at, :utc_datetime)
     field(:last_status, :string)
     field(:failure_count, :integer, default: 0)
+    # When the first of the `failure_count` failures in a row happened.
+    field(:failing_since, :utc_datetime)
     field(:disabled_at, :utc_datetime)
     field(:disabled_reason, :string)
 
@@ -76,6 +79,7 @@ defmodule Tymeslot.Webhooks.WebhookSchema do
     :last_triggered_at,
     :last_status,
     :failure_count,
+    :failing_since,
     :disabled_at,
     :disabled_reason
   ]
@@ -156,29 +160,11 @@ defmodule Tymeslot.Webhooks.WebhookSchema do
     %{webhook | webhook_token: Encryption.decrypt(webhook.webhook_token_encrypted)}
   end
 
-  @max_failure_count 10
-
-  @doc """
-  Checks if webhook should be active (not disabled by failures)
-  """
+  @doc "Whether deliveries go out: the webhook is neither paused nor disabled."
   @spec should_be_active?(t()) :: boolean()
   def should_be_active?(%__MODULE__{is_active: false}), do: false
   def should_be_active?(%__MODULE__{disabled_at: %DateTime{}}), do: false
-
-  def should_be_active?(%__MODULE__{failure_count: count}) when count >= @max_failure_count,
-    do: false
-
   def should_be_active?(%__MODULE__{}), do: true
-
-  @doc """
-  Consecutive delivery failures after which a webhook auto-disables.
-
-  Named rather than repeated as a literal at each site, as Slack and Telegram
-  already do: the count is checked here and again where the failure is
-  recorded, and two copies of a threshold drift.
-  """
-  @spec max_failure_count() :: pos_integer()
-  def max_failure_count, do: @max_failure_count
 
   @doc """
   Checks if webhook is subscribed to a specific event

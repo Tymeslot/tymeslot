@@ -28,6 +28,15 @@ defmodule Tymeslot.Factory.IntegrationDeliveryFactories do
         }
       end
 
+      @doc """
+      The attrs of a channel whose next failed delivery reaches
+      `Tymeslot.Notifications.FailureLimit`: nine failures in a row, the first
+      of them two days ago.
+      """
+      @spec one_failure_from_switch_off() :: keyword()
+      def one_failure_from_switch_off,
+        do: [failure_count: 9, failing_since: DateTime.add(DateTime.utc_now(:second), -2, :day)]
+
       # Takes the attrs so a `link_token` given to the factory is stored as the
       # hash the row is looked up by, as the changeset would store it.
       @spec telegram_integration_factory(map()) :: TelegramIntegrationSchema.t()

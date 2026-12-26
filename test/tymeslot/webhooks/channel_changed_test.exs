@@ -13,7 +13,6 @@ defmodule Tymeslot.Webhooks.ChannelChangedTest do
 
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Webhooks
-  alias Tymeslot.Webhooks.WebhookSchema
 
   setup do
     with_scoped_config(:tymeslot, feature_access_checker: Tymeslot.Features.DefaultAccessChecker)
@@ -104,25 +103,10 @@ defmodule Tymeslot.Webhooks.ChannelChangedTest do
     end
 
     test "two deliveries failing for good at the limit disable it once", %{user: user, ref: ref} do
-      webhook = insert(:webhook, user: user, failure_count: WebhookSchema.max_failure_count() - 1)
+      webhook = insert(:webhook, [user: user] ++ one_failure_from_switch_off())
 
       assert {:ok, %{is_active: false}} = Webhooks.record_delivery_failure(webhook, "HTTP 500")
       assert {:ok, %{is_active: false}} = Webhooks.record_delivery_failure(webhook, "HTTP 502")
-
-      assert_received {[:tymeslot, :automation, :channel_changed], ^ref, _,
-                       %{change: :disabled, reason: :failure_limit}}
-
-      refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
-    end
-
-    test "reaching the failure limit disables it for that reason, once", %{user: user, ref: ref} do
-      webhook = new_webhook(user)
-      assert_received {[:tymeslot, :automation, :channel_changed], ^ref, _, %{change: :connected}}
-
-      Enum.reduce(1..WebhookSchema.max_failure_count(), webhook, fn _attempt, acc ->
-        assert {:ok, updated} = Webhooks.record_delivery_failure(acc, "HTTP 500")
-        updated
-      end)
 
       assert_received {[:tymeslot, :automation, :channel_changed], ^ref, %{count: 1},
                        %{channel: :webhook, change: :disabled, reason: :failure_limit}}

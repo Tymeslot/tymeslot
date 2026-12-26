@@ -16,7 +16,6 @@ defmodule Tymeslot.WebhooksTest do
   import Tymeslot.Factory
 
   alias Tymeslot.Webhooks
-  alias Tymeslot.Webhooks.WebhookSchema
   alias Tymeslot.Workers.WebhookWorker
 
   # WebhookSchema.generate_secure_token/0: "ts_" plus 24 random bytes in
@@ -323,20 +322,8 @@ defmodule Tymeslot.WebhooksTest do
     # bookkeeping too, or the very next failed delivery immediately
     # auto-disables it again (one strike instead of a fresh threshold).
     test "re-enabling an auto-disabled webhook resets failure bookkeeping" do
-      user = insert(:user)
-
-      {:ok, webhook} =
-        create_webhook(user.id, %{
-          name: "Auto-disabled",
-          url: "https://example.com/hook",
-          events: ["meeting.created"]
-        })
-
-      disabled =
-        Enum.reduce(1..WebhookSchema.max_failure_count(), webhook, fn _i, acc ->
-          {:ok, updated} = Webhooks.record_delivery_failure(acc, "HTTP 500")
-          updated
-        end)
+      webhook = insert(:webhook, one_failure_from_switch_off())
+      assert {:ok, disabled} = Webhooks.record_delivery_failure(webhook, "HTTP 500")
 
       assert disabled.is_active == false
       assert disabled.disabled_at
@@ -347,6 +334,7 @@ defmodule Tymeslot.WebhooksTest do
       assert reenabled.disabled_at == nil
       assert reenabled.disabled_reason == nil
       assert reenabled.failure_count == 0
+      assert reenabled.failing_since == nil
     end
   end
 
