@@ -15,6 +15,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.MeetingPayments.CheckoutSessions
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
+  alias Tymeslot.MeetingPayments.SeatPaymentQueries
   alias Tymeslot.Profiles
   alias Tymeslot.SignedToken
   alias Tymeslot.StripeFixtures
@@ -289,6 +290,43 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
 
       assert %{status: :failed, provider_checkout_id: nil} =
                BookingPaymentQueries.by_meeting_id(meeting.id)
+    end
+
+    # Stripe is asked to open the checkout outside any transaction, so the
+    # host's account can leave before its id is attached.
+    for {what, function} <- [
+          {"disconnects Stripe", :disconnect},
+          {"asks for their account to be deleted", :cancel_pending_checkouts}
+        ] do
+      test "sends nobody to pay when the host #{what} while the checkout opens", ctx do
+        meeting = held_meeting(ctx, DateTime.add(Clock.utc_now(), 3, :day))
+
+        open_while(fn -> apply(MeetingPayments, unquote(function), [ctx.user]) end)
+
+        assert {:error, :payment_not_pending} =
+                 CheckoutSessions.create_session_for_booking(meeting)
+
+        assert %{status: :failed, provider_checkout_id: nil} =
+                 BookingPaymentQueries.by_meeting_id(meeting.id)
+
+        assert %{status: :expired} = Repo.reload!(meeting)
+        assert_opened_checkout_expired()
+      end
+
+      test "frees a group seat when the host #{what} while its checkout opens", ctx do
+        hold = held_seat(ctx, DateTime.add(Clock.utc_now(), 3, :day))
+
+        open_while(fn -> apply(MeetingPayments, unquote(function), [ctx.user]) end)
+
+        assert {:error, :payment_not_pending} =
+                 CheckoutSessions.create_session_for_seat_hold(hold)
+
+        assert %{status: :failed, provider_checkout_id: nil} =
+                 SeatPaymentQueries.by_seat_hold_id(hold.id)
+
+        assert %{status: :released} = Repo.reload!(hold)
+        assert_opened_checkout_expired()
+      end
     end
 
     test "rejects checkout when the host lacks :meeting_payments access",
@@ -589,7 +627,38 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
     excluded(fn -> CheckoutSessions.create_session_for_series(series) end)
   end
 
+  # Has Stripe open the checkout only once `meanwhile` has run.
+  defp open_while(meanwhile) do
+    StripeStub.expect(:create_checkout_session, fn _request ->
+      assert {:ok, _result} = meanwhile.()
+
+      StripeFixtures.object("checkout_session_payment", %{
+        "id" => "cs_TOO_LATE",
+        "url" => "https://checkout.stripe.com/cs_TOO_LATE"
+      })
+    end)
+
+    StripeStub.expect(
+      :expire_checkout_session,
+      StripeFixtures.object("checkout_session_expired", %{"id" => "cs_TOO_LATE"})
+    )
+  end
+
+  defp assert_opened_checkout_expired do
+    assert [
+             %{
+               path: "/v1/checkout/sessions/cs_TOO_LATE/expire",
+               headers: %{"stripe-account" => "acct_HOST"}
+             }
+           ] = StripeStub.requests(:expire_checkout_session)
+  end
+
   defp excluded_for_seat(ctx, start_time) do
+    hold = held_seat(ctx, start_time)
+    excluded(fn -> CheckoutSessions.create_session_for_seat_hold(hold) end)
+  end
+
+  defp held_seat(ctx, start_time) do
     meeting =
       insert(:group_meeting,
         organizer_user_id: ctx.user.id,
@@ -600,14 +669,11 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
         status: :awaiting_payment
       )
 
-    hold =
-      insert(:seat_hold,
-        meeting: meeting,
-        email: "seat@example.com",
-        expires_at: DateTime.add(Clock.utc_now(), 35, :minute)
-      )
-
-    excluded(fn -> CheckoutSessions.create_session_for_seat_hold(hold) end)
+    insert(:seat_hold,
+      meeting: meeting,
+      email: "seat@example.com",
+      expires_at: DateTime.add(Clock.utc_now(), 35, :minute)
+    )
   end
 
   defp held_meeting(ctx, start_time, attrs \\ []) do

@@ -10,7 +10,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueriesTest do
 
   # Releasing one package after another in any other order than a changed
   # date releases them would have the two wait on each other.
-  test "list_pending_for_host lists single seats, then each package by its series" do
+  test "lock_pending_for_host lists single seats, then each package by its series" do
     host = insert(:user)
     meeting = insert(:group_meeting, organizer_user_id: host.id)
     [low, high] = Enum.sort([UUID.generate(), UUID.generate()])
@@ -39,7 +39,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueriesTest do
         {key, payment.id}
       end
 
-    assert Enum.map(BookingPaymentQueries.list_pending_for_host(host.id), & &1.id) ==
+    assert Enum.map(BookingPaymentQueries.lock_pending_for_host(host.id), & &1.id) ==
              [payments.single, payments.low, payments.high]
   end
 

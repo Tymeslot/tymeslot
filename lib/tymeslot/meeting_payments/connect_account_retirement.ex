@@ -63,19 +63,25 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   Performs three steps in order so attendees cannot complete payment after
   the account is gone:
 
-    1. Collect pending booking_payments for this host (no lock needed).
+    1. Collect the host's pending booking_payments with an open checkout (no
+       lock needed).
     2. Expire each open checkout with its provider, and read back one it
        refuses to expire, which may be finished with its money still on its
        way (HTTP calls, outside any DB transaction to avoid holding the
        connection open).
-    3. Atomic transaction: mark each booking_payment as `failed` (conditional
-       UPDATE — only when `status = 'pending'`, so a concurrent
-       completion webhook that has already moved the row to
-       `paid` is not overwritten), marked to be refunded on arrival when it
+    3. Atomic transaction: lock the live account, then every booking_payment
+       of the host's still pending, and mark each as `failed` (one a
+       concurrent completion webhook has moved to `paid` is not among
+       them), marked to be refunded on arrival when it
        is settling, transition the linked `awaiting_payment`
        meeting to `expired` (a group seat's payment releases its seat hold
        as `:failed` instead, never expiring the meeting other seats share),
        then soft-delete the connect_account row.
+
+  A checkout is recorded under the same account lock
+  (`CheckoutSessions`), so none is missed: one still being opened in step 3
+  is refused when it comes to be attached to its failed payment, and one
+  opened between steps 1 and 3 is expired after the transaction.
 
   The removal also schedules the revocation of Tymeslot's access to the
   host's account, 35 minutes later, or once every payment still settling has
@@ -101,9 +107,9 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
 
   ## Race with a completed checkout
 
-  The conditional `UPDATE … WHERE status = 'pending'` in step 3 means a
+  Step 3 reads the pending rows again under their locks, so a
   completion webhook that has already flipped a row to `paid`
-  will not be overwritten — the update silently skips that row, and
+  will not be overwritten, and
   `cancelled_count` reflects only the rows that were actually cancelled.
 
   If the webhook arrives *after* step 3, a payment marked to be refunded on
@@ -148,14 +154,16 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
 
     closed = close_checkouts(pending, account)
 
-    with {:ok, cancelled_count} <-
+    with {:ok, cancelled} <-
            user.id
            |> retire(closed, &schedule_revocation/1)
            |> announce_after_commit() do
+      close_opened_meanwhile(cancelled, closed, account)
+
       if Keyword.get(opts, :report, true) and connected?(account),
         do: Telemetry.connect(:disconnected)
 
-      {:ok, %{cancelled_count: cancelled_count, outstanding_refunds_count: outstanding.count}}
+      {:ok, %{cancelled_count: length(cancelled), outstanding_refunds_count: outstanding.count}}
     end
   end
 
@@ -200,10 +208,8 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
         if connected_after?(account, event_at) do
           :ok
         else
-          pending = BookingPaymentQueries.list_pending_for_host(user_id)
-
           user_id
-          |> retire(Enum.map(pending, &{&1, false}), fn locked ->
+          |> retire(%{}, fn locked ->
             still_deauthorized!(locked, account_id, event_at)
 
             with {:error, reason} <- access_ended(provider, account_id),
@@ -215,7 +221,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
     end
   end
 
-  defp deauthorized_result({:ok, _cancelled_count}), do: Telemetry.connect(:deauthorized)
+  defp deauthorized_result({:ok, _cancelled}), do: Telemetry.connect(:deauthorized)
   defp deauthorized_result({:error, :superseded}), do: :ok
   defp deauthorized_result({:error, _reason} = error), do: error
 
@@ -259,17 +265,16 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
 
   defp connected_after?(_account, _event_at), do: false
 
-  # Cancels the pending bookings (`pending` pairs each payment with whether
-  # the provider says it is settling) and soft-deletes the live row in one
-  # transaction, then hands the removed row to `after_retire`, which runs in
-  # the same transaction.
-  defp retire(user_id, pending, after_retire) do
+  # Cancels the pending bookings (`closed` is what `close_checkouts/2` said of
+  # them) and soft-deletes the live row in one transaction, then hands the
+  # removed row to `after_retire`, which runs in the same transaction.
+  defp retire(user_id, closed, after_retire) do
     now = DateTime.utc_now(:second)
 
     Repo.transaction(fn ->
-      {cancelled_count, expired} = cancel_pending_bookings(pending, now)
+      cancelled = cancel_pending_bookings(user_id, closed, now)
       after_retire.(retire_connect_account(user_id, now))
-      {cancelled_count, expired}
+      cancelled
     end)
   end
 
@@ -289,12 +294,17 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
           {:ok, non_neg_integer()} | {:error, term()}
   def cancel_pending_checkouts(user) do
     pending = BookingPaymentQueries.list_pending_for_host(user.id)
-    closed = close_checkouts(pending, ConnectAccountQueries.live_for_user(user.id))
+    account = ConnectAccountQueries.live_for_user(user.id)
+    closed = close_checkouts(pending, account)
     now = DateTime.utc_now(:second)
 
-    fn -> cancel_pending_bookings(closed, now) end
-    |> Repo.transaction()
-    |> announce_after_commit()
+    with {:ok, cancelled} <-
+           fn -> cancel_pending_bookings(user.id, closed, now) end
+           |> Repo.transaction()
+           |> announce_after_commit() do
+      close_opened_meanwhile(cancelled, closed, account)
+      {:ok, length(cancelled)}
+    end
   end
 
   # Must run inside a transaction: the row is locked so the currency recorded
@@ -338,15 +348,24 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
 
   def schedule_revocation(_account), do: :ok
 
-  # Returns the number of bookings cancelled and what each released (an
+  # Returns the payments cancelled and what each released (an
   # expired meeting, or a released seat hold), which is announced only once
   # the transaction has committed.
-  defp cancel_pending_bookings(pending, now) do
-    Enum.reduce(pending, {0, []}, fn payment, {count, released} ->
-      case cancel_pending_booking(payment, now) do
-        {:ok, nil} -> {count + 1, released}
-        {:ok, release} -> {count + 1, [release | released]}
-        :skipped -> {count, released}
+  #
+  # The account is locked first, as a new payment is recorded under that lock:
+  # every one recorded before it is read here, and none is added until the
+  # transaction ends. The payments are then locked together, before any of the
+  # meetings they hold.
+  defp cancel_pending_bookings(user_id, closed, now) do
+    ConnectAccountQueries.lock_live_for_user(user_id)
+
+    user_id
+    |> BookingPaymentQueries.lock_pending_for_host()
+    |> Enum.reduce({[], []}, fn payment, {cancelled, released} ->
+      case cancel_pending_booking(payment, Map.get(closed, payment.id, false), now) do
+        {:ok, nil} -> {[payment | cancelled], released}
+        {:ok, release} -> {[payment | cancelled], [release | released]}
+        :skipped -> {cancelled, released}
       end
     end)
   end
@@ -364,19 +383,15 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   # Cancel a pending booking_payment and, if it has a linked awaiting_payment
   # meeting, transition that meeting to expired so the slot is released.
   #
-  # Uses a conditional UPDATE that only writes when status = 'pending', so a
-  # concurrent completion webhook that has already flipped the
-  # row to 'paid' is not overwritten. The meeting is locked only after that
-  # claim, the same order the webhooks take their locks in.
+  # The meeting is locked only after the payment, the same order the webhooks
+  # take their locks in.
   #
   # Returns `{:ok, expired_meeting | {:seat, release} | nil}` when the row
-  # was cancelled, and
-  # :skipped when it was already in a terminal state (a concurrent webhook
-  # beat us to it).
+  # was cancelled, and :skipped when it could not be.
   # A settling payment is marked in the same transaction, whether the
   # provider said so while its checkout was closed (`settling?`) or an event
   # had by the time the row was claimed.
-  defp cancel_pending_booking({payment, settling?}, now) do
+  defp cancel_pending_booking(payment, settling?, now) do
     case BookingPaymentQueries.cancel_if_pending(payment.id, now) do
       {:ok, :cancelled} ->
         SettlingPaymentQueries.mark_refund_on_arrival(payment.id, settling?, now)
@@ -439,16 +454,27 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
     nil
   end
 
-  # Expires each checkout, and pairs its payment with whether the provider
+  # Expires each checkout, and maps its payment's id to whether the provider
   # says its money is still on its way. Isolated per checkout: one that raises
   # is logged like one that fails, so the rest are still expired and every
   # booking is still cancelled locally.
   defp close_checkouts(pending, account) do
     account_id = account && account.provider_account_id
 
-    Enum.map(pending, fn payment ->
-      {payment, expire_checkout(payment, account_id) == :error and settling?(payment)}
+    Map.new(pending, fn payment ->
+      {payment.id, expire_checkout(payment, account_id) == :error and settling?(payment)}
     end)
+  end
+
+  # A checkout opened after the host's were listed was released with the rest
+  # while still open, so it is closed here.
+  defp close_opened_meanwhile(cancelled, closed, account) do
+    opened =
+      Enum.filter(cancelled, &(&1.provider_checkout_id && not is_map_key(closed, &1.id)))
+
+    for {id, settling?} <- close_checkouts(opened, account),
+        do:
+          SettlingPaymentQueries.mark_refund_on_arrival(id, settling?, DateTime.utc_now(:second))
   end
 
   defp expire_checkout(%{provider_checkout_id: checkout_id} = payment, account_id) do

@@ -19,9 +19,11 @@ defmodule Tymeslot.MeetingPayments.DataRetention do
   """
   @spec anonymise_host(integer(), DateTime.t()) :: :ok
   def anonymise_host(user_id, %DateTime{} = now) when is_integer(user_id) do
+    # The account before its payments, the order `ConnectAccountRetirement`
+    # locks them in.
+    account = ConnectAccountQueries.lock_live_for_user(user_id)
     SettlingPaymentQueries.mark_refund_on_arrival_for_host(user_id, now)
     BookingPaymentQueries.anonymise_for_host(user_id, now)
-    account = ConnectAccountQueries.lock_live_for_user(user_id)
     ConnectAccountQueries.soft_delete_for_user(user_id, now)
     ConnectAccountRetirement.schedule_revocation(account)
   end

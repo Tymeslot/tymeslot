@@ -76,11 +76,10 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
     end
 
     test "does not overwrite a payment that was concurrently transitioned to paid" do
-      # Regression for the TOCTOU race: list_pending_for_host runs outside the
-      # transaction and snapshots the payment as "pending". Before the transaction
-      # executes, a concurrent checkout.session.completed webhook flips the same
-      # row to "paid". The conditional UPDATE (status = 'pending') must skip that
-      # row so the paid status is preserved and cancelled_count stays accurate.
+      # The host's open checkouts are listed and closed outside the transaction.
+      # A checkout.session.completed webhook handled before it starts flips the
+      # row to "paid", which the locked read inside it must leave out, so the
+      # paid status is preserved and cancelled_count stays accurate.
       user = insert(:user)
       {:ok, _account} = ConnectAccountQueries.insert_placeholder(user.id)
 
@@ -91,13 +90,12 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
           status: :pending
         )
 
-      # Simulate the concurrent webhook arriving: flip the row to "paid" directly.
-      {:ok, _updated} = BookingPaymentQueries.update(payment, %{status: :paid})
+      # The webhook arrives while the checkout, listed as pending, is closed.
+      StripeStub.stub(:expire_checkout_session, fn _request ->
+        {:ok, _updated} = BookingPaymentQueries.update(payment, %{status: :paid})
+        {:error_fixture, "invalid_request_error"}
+      end)
 
-      # disconnect/1 pre-fetches the payment as "pending" (it was pending when
-      # list_pending_for_host ran), but inside the transaction the conditional
-      # UPDATE finds status = 'paid' and must not overwrite it.
-      StripeStub.stub(:expire_checkout_session, {:error_fixture, "invalid_request_error"})
       StripeStub.stub(:retrieve_checkout_session, StripeFixtures.object("checkout_session_paid"))
 
       assert {:ok, %{cancelled_count: 0}} = ConnectAccountRetirement.disconnect(user)
@@ -105,6 +103,48 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
       # The payment row must still be "paid" — not "failed".
       reloaded = BookingPaymentQueries.get(payment.id)
       assert reloaded.status == :paid
+    end
+
+    # Closing the checkouts takes a request each, long enough for another
+    # attendee to be sent to pay.
+    test "closes a checkout opened while the others are being closed" do
+      user = insert(:user)
+      insert(:connect_account, user: user, provider_account_id: "acct_BUSY")
+
+      [first, late] =
+        for name <- ["first", "late"] do
+          insert(:booking_payment,
+            host_user_id: user.id,
+            meeting: insert(:meeting, status: :awaiting_payment, organizer_user_id: user.id),
+            provider_account_id: "acct_BUSY",
+            provider_checkout_id: if(name == "first", do: "cs_first")
+          )
+        end
+
+      # The late one is paid by a debit at once, so it can no longer be expired.
+      StripeStub.stub(:expire_checkout_session, fn
+        %{path: "/v1/checkout/sessions/cs_first/expire"} ->
+          {:ok, _opened} = BookingPaymentQueries.update(late, %{provider_checkout_id: "cs_late"})
+          StripeFixtures.object("checkout_session_expired")
+
+        %{path: "/v1/checkout/sessions/cs_late/expire"} ->
+          {:error_fixture, "invalid_request_error"}
+      end)
+
+      StripeStub.expect(
+        :retrieve_checkout_session,
+        StripeFixtures.object("checkout_session_payment", %{
+          "id" => "cs_late",
+          "status" => "complete",
+          "payment_status" => "unpaid"
+        })
+      )
+
+      assert {:ok, %{cancelled_count: 2}} = ConnectAccountRetirement.disconnect(user)
+
+      assert %{status: :failed, refund_on_arrival_since: nil} = Repo.reload!(first)
+      assert %{status: :failed, refund_on_arrival_since: %DateTime{}} = Repo.reload!(late)
+      assert {:ok, %{status: :expired}} = MeetingQueries.get_meeting(late.meeting_id)
     end
 
     # A row that no longer passes the full meeting validation (here a solo
