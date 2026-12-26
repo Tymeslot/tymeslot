@@ -204,6 +204,9 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
     |> MeetingState.where_drawn()
   end
 
+  defmacrop booked_calendar(path, default),
+    do: quote(do: fragment("COALESCE(NULLIF(?, ''), ?)", unquote(path), unquote(default)))
+
   # A host's bookings of a year fit; more are taken in turn, run by run.
   @max_outside 500
 
@@ -220,18 +223,44 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
         default_calendar_id,
         %DateTime{} = now
       ) do
+    calendar_integration_id
+    |> upcoming_with_event(now)
+    |> where([m], booked_calendar(m.calendar_path, ^default_calendar_id) not in ^calendar_ids)
+    |> order_by(fragment("RANDOM()"))
+    |> limit(@max_outside)
+    |> Repo.all()
+  end
+
+  @doc """
+  The meetings of `calendar_integration_id` not over at `now`, and starting
+  before `until`, that have an event in one of `calendar_ids`. One that names no
+  calendar is in `default_calendar_id`.
+  """
+  @spec list_upcoming_in_calendars(
+          integer(),
+          [String.t()],
+          String.t(),
+          {now :: DateTime.t(), until :: DateTime.t()}
+        ) :: [Meeting.t()]
+  def list_upcoming_in_calendars(
+        calendar_integration_id,
+        calendar_ids,
+        default_calendar_id,
+        {now, until}
+      ) do
+    calendar_integration_id
+    |> upcoming_with_event(now)
+    |> where([m], m.start_time < ^until)
+    |> where([m], booked_calendar(m.calendar_path, ^default_calendar_id) in ^calendar_ids)
+    |> Repo.all()
+  end
+
+  defp upcoming_with_event(calendar_integration_id, now) do
     Meeting
     |> where([m], m.calendar_integration_id == ^calendar_integration_id)
     |> where([m], m.end_time > ^now)
     |> where([m], not is_nil(m.provider_event_id) and m.provider_event_id != "")
-    |> where(
-      [m],
-      fragment("COALESCE(NULLIF(?, ''), ?)", m.calendar_path, ^default_calendar_id) not in ^calendar_ids
-    )
     |> MeetingState.where_expects_calendar_event()
-    |> order_by(fragment("RANDOM()"))
-    |> limit(@max_outside)
-    |> Repo.all()
   end
 
   @doc """

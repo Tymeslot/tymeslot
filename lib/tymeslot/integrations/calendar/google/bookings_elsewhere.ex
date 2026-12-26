@@ -44,11 +44,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
   alias Tymeslot.Integrations.Calendar.Google.BookedEvent
   alias Tymeslot.Integrations.Calendar.Google.CalendarCopies
   alias Tymeslot.Integrations.Calendar.Google.MissingBookings
-  alias Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries
+  alias Tymeslot.Integrations.Calendar.Google.UnlistedBookings
   alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
   alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.ExternalCalendar
-  alias Tymeslot.Workers.CheckGoogleBookingWorker
 
   @max_lookups 20
   @lookup_budget_ms :timer.seconds(30)
@@ -97,23 +96,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
     |> Enum.filter(&CancellationCheck.cancellable?/1)
   end
 
-  defp reject_listed([], _integration, _run_started_at), do: []
-
   defp reject_listed(meetings, integration, run_started_at) do
-    event_ids = Enum.map(meetings, & &1.provider_event_id)
-
-    listed =
-      ProviderCalendarLabelQueries.written_since(integration.id, event_ids, run_started_at)
-
-    {standing, others} =
-      Enum.split_with(meetings, fn meeting ->
-        own_calendar = MissingBookings.calendar_of(meeting)
-
-        Enum.any?(
-          CalendarCopies.labels(integration, own_calendar),
-          &MapSet.member?(listed, {meeting.provider_event_id, &1})
-        )
-      end)
+    {standing, others} = UnlistedBookings.split_listed(meetings, integration, run_started_at)
 
     # The listing has reconciled their times.
     Enum.each(standing, &CalendarEventMapping.record_found/1)
@@ -146,21 +130,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
   # Its host knows, and a check could do no more.
   defp queue_check(integration, meeting) do
     if CalendarEventMapping.seen?(meeting) or not CalendarEventMapping.missing_told?(meeting),
-      do: insert_check(integration, meeting),
+      do: UnlistedBookings.queue_check(integration, meeting),
       else: :ok
-  end
-
-  defp insert_check(integration, meeting) do
-    case CheckGoogleBookingWorker.enqueue_unless_recent(integration.id, meeting) do
-      :ok ->
-        :ok
-
-      {:error, reason} ->
-        Logger.warning("Could not queue a check of a booking's missing Google event",
-          calendar_integration_id: integration.id,
-          meeting_id: meeting.id,
-          error: LogFormat.reason(reason)
-        )
-    end
   end
 end

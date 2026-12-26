@@ -47,6 +47,7 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
           events: %{},
           failing: %{},
           after_lookup: %{},
+          token_expired?: false,
           requests: []
         }
       end)
@@ -111,6 +112,10 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
       %{state | events: Map.reject(state.events, reported?)}
     end)
   end
+
+  @doc "Has Google refuse the next delta, as it does one from a sync token it has expired."
+  @spec expire_sync_token(google()) :: :ok
+  def expire_sync_token(google), do: Agent.update(google, &%{&1 | token_expired?: true})
 
   @doc "Ends the account's access to `calendar`, whose events it then cannot find."
   @spec lose_calendar(google(), String.t()) :: :ok
@@ -205,6 +210,14 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
 
     {json(200, %{"items" => items}), state}
   end
+
+  defp answer(
+         %{token_expired?: true} = state,
+         :get,
+         ["calendars", _calendar, "events"],
+         %{"syncToken" => _token}
+       ),
+       do: {json(410, %{"error" => %{"message" => "Gone"}}), %{state | token_expired?: false}}
 
   # A delta names every event of the calendar, cancelled or not; a listing over
   # a window only those that stand.
