@@ -13,6 +13,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LateGuestsTest do
 
   alias Ecto.Changeset
   alias Tymeslot.Meetings.AttendeeNotifications
+  alias Tymeslot.Meetings.AttendeeNotifications.ChangeNotice
   alias Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Test.JobRefusal
@@ -123,6 +124,24 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LateGuestsTest do
 
     assert tell(event) == [ann]
     assert tell(edited(event, description: "New agenda")) == [ann, ben]
+  end
+
+  test "is told by an update that read the event before the invitation went out", ctx do
+    %{user: user, event: event, ann: ann, ben: ben} = ctx
+    before = event.last_notified_state
+
+    event = event |> change_guests([ann, ben], user) |> edited(location: "Room 4")
+    invited_guests!(event)
+    Repo.delete_all(Oban.Job)
+
+    read_before = %{Repo.preload(event, :calendar_integration) | last_notified_state: before}
+
+    assert {:ok, :ok} =
+             Repo.transaction(fn -> ChangeNotice.send(read_before, nil, :cached_row) end)
+
+    assert [%{args: %{"attendee_emails" => told}}] = all_enqueued(worker: EmailWorker)
+    assert Enum.sort(told) == [ann, ben]
+    assert Repo.reload!(event).last_notified_state["attendees"] == [ann, ben]
   end
 
   defp guests(addresses), do: Enum.map(addresses, &%{"email" => &1})

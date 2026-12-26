@@ -414,6 +414,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   @spec send_immediate(event, [attendee], atom(), non_neg_integer(), map(), atom()) ::
           :ok | {:error, term()}
   def send_immediate(event, attendees, method, sequence, extra, charge \\ :charge) do
+    # Held on to where the caller has a transaction open.
+    :ok = ChangeNotice.lock(event)
     timing = invitation_timing(event)
     ical_uid = SeriesIdentity.entry_uid(event)
     owner_user_id = extra[:user_id] || user_id_for(event)

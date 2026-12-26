@@ -39,6 +39,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   alias Tymeslot.Meetings.AttendeeNotifications.Recipients
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
+  alias Tymeslot.Repo
 
   require Logger
 
@@ -65,7 +66,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   @spec send(ProviderCalendarEventSchema.t(), String.t() | nil, :cached_row | :snapshot) ::
           :ok | {:error, term()}
   def send(event, notes, source) do
-    event = ExchangeNotes.put(event, notes)
+    :ok = lock(event)
+    stored = ProviderCalendarEventQueries.notification_baseline(event.id) || %{}
+    event = event |> Map.merge(stored) |> ExchangeNotes.put(notes)
     current = current_event_map(event)
     baseline = LastNotifiedState.to_event(event.last_notified_state, current)
     summary = ChangeDetector.diff(baseline, current, current_sequence: event.ical_sequence)
@@ -96,12 +99,19 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   they have changed since, the next notice reaches the new guest as well.
   """
   @spec guests_told(map(), {:sent | :cancelled, [String.t()]}) :: :ok
-  def guests_told(%{calendar_integration_id: integration_id, uid: uid}, told)
+  def guests_told(%{calendar_integration_id: integration_id, uid: uid} = event, told)
       when is_integer(integration_id) and is_binary(uid) do
-    case ProviderCalendarEventQueries.get_by_uid(integration_id, uid) do
-      {:ok, row} -> record_told(row, told)
-      {:error, :not_found} -> :ok
-    end
+    {:ok, :ok} =
+      Repo.transaction(fn ->
+        :ok = lock(event)
+
+        case ProviderCalendarEventQueries.get_by_uid(integration_id, uid) do
+          {:ok, row} -> record_told(row, told)
+          {:error, :not_found} -> :ok
+        end
+      end)
+
+    :ok
   end
 
   def guests_told(_not_cached, _told), do: :ok
@@ -114,6 +124,19 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
       LastNotifiedState.guests_told(state, said, told)
     )
   end
+
+  @doc """
+  Has any other notice about `event` wait until the caller's transaction ends.
+  Each writes the baseline back whole, so the second has to start from what the
+  first one left. Called before anything else a notice locks, so that two of
+  them cannot wait for each other.
+  """
+  @spec lock(map()) :: :ok
+  def lock(%{calendar_integration_id: integration_id, uid: uid})
+      when is_integer(integration_id) and is_binary(uid),
+      do: ProviderCalendarEventQueries.lock_guest_notices(integration_id, uid)
+
+  def lock(_not_cached), do: :ok
 
   # Normalises both single-attendee meetings and multi-attendee provider events
   # into the shape ChangeDetector expects: `:title`, `:starts_at`, `:ends_at`,
