@@ -44,6 +44,8 @@ defmodule Tymeslot.Precommit.FailedTests do
   # Kept equal to the default `:failures_manifest_path` in `config/test.exs`.
   @default_manifest "_build/test/.mix_test_failures"
   @manifest_vsn 1
+  # What `mix test` exits with when tests failed and nothing else did.
+  @tests_failed 2
 
   @type test_id :: {module(), atom()}
   @type failures :: %{test_id() => Path.t()} | :all
@@ -100,6 +102,38 @@ defmodule Tymeslot.Precommit.FailedTests do
     write!(manifest, failures)
     failures
   end
+
+  @doc """
+  The test files with a failed test, relative to the current directory, given
+  each partition's exit code in partition order; `:unknown` when running them
+  again would not be enough to clear the suite's failure. That is so when a
+  partition failed for any reason beyond its tests: it died, it stopped early,
+  or `--warnings-as-errors` found a warning, which `mix test` reports through an
+  exit code of its own. A failed test defined outside the test files, by a
+  shared case template, cannot be run again by its path either.
+  """
+  @spec failed_files(Path.t(), [non_neg_integer()]) :: [String.t()] | :unknown
+  def failed_files(manifest, exit_codes) do
+    files =
+      for {code, index} <- Enum.with_index(exit_codes, 1), code != 0 do
+        with @tests_failed <- code,
+             failures when is_map(failures) and failures != %{} <-
+               read_partition(partition_manifest(manifest, index), code) do
+          failures |> Map.values() |> Enum.map(&Path.relative_to_cwd/1)
+        else
+          _other_reason -> [:unknown]
+        end
+      end
+
+    files = files |> List.flatten() |> Enum.uniq()
+
+    if files != [] and Enum.all?(files, &test_file?/1), do: Enum.sort(files), else: :unknown
+  end
+
+  defp test_file?(:unknown), do: false
+
+  defp test_file?(path),
+    do: Path.type(path) == :relative and String.ends_with?(path, "_test.exs")
 
   @doc """
   Reruns `failures` alone and returns the summary's lines about them along with

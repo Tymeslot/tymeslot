@@ -48,7 +48,8 @@ defmodule Tymeslot.Precommit.Suite do
           output: String.t(),
           code: non_neg_integer(),
           notes: [String.t()],
-          failures: FailedTests.failures() | nil
+          failures: FailedTests.failures() | nil,
+          failed_files: [String.t()] | :unknown
         }
 
   @doc """
@@ -67,7 +68,7 @@ defmodule Tymeslot.Precommit.Suite do
   def run([command | _rest] = args, env, plan, opts) do
     sample = Keyword.fetch!(opts, :cpu_sample)
     before = sample.()
-    {output, code, failures} = capture(args, env, plan, opts)
+    {output, code, failures, failed_files} = capture(args, env, plan, opts)
 
     %{
       command: command,
@@ -76,7 +77,8 @@ defmodule Tymeslot.Precommit.Suite do
       output: output,
       code: code,
       notes: List.wrap(Throttle.note(before, sample.())),
-      failures: failures
+      failures: failures,
+      failed_files: failed_files
     }
   end
 
@@ -127,7 +129,7 @@ defmodule Tymeslot.Precommit.Suite do
 
   defp capture(args, env, nil, opts) do
     {output, code} = Keyword.fetch!(opts, :capture).(args, env, [])
-    {output, code, nil}
+    {output, code, nil, :unknown}
   end
 
   defp capture(args, env, %{partitions: count} = plan, opts) do
@@ -154,7 +156,9 @@ defmodule Tymeslot.Precommit.Suite do
       |> merge_partitions(count)
 
     TestDurations.record(count, dir)
-    {output, code, FailedTests.gather(manifest, exit_codes)}
+
+    {output, code, FailedTests.gather(manifest, exit_codes),
+     FailedTests.failed_files(manifest, exit_codes)}
   end
 
   defp run_partition({{partition_args, durations_env}, index}, run) do

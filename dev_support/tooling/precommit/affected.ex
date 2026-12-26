@@ -31,6 +31,14 @@ defmodule Tymeslot.Precommit.Affected do
       behind `mix test.affected`, and inherits its rule of widening to the full
       suite rather than guessing.
 
+  ## What the diff is measured from
+
+  The base the run was given, unless a step already ran on a tree in between and
+  covered the same diff: then only what changed since is checked, plus the test
+  files that failed in that run. So after a failed gate and a small fix, the
+  same command repeats only what the fix can reach.
+  `Tymeslot.Precommit.StartingPoint` decides this for each step.
+
   ## Changes upstream
 
   The repository that consumes Core as a path dependency cannot see a Core
@@ -64,20 +72,41 @@ defmodule Tymeslot.Precommit.Affected do
   not covered: `DuplicatedCode` compares the files it is given, so a new
   duplicate of an unchanged file is caught by the full gate and CI only.
 
-  `select/4` is pure; `narrow/2` reads git and the disk through
-  `Tymeslot.TestAffected.Workspace` and prints the plan it arrived at.
+  `select/4` is pure and takes one diff; `narrow/2` reads git and the disk
+  through `Tymeslot.TestAffected.Workspace`, calls it once for each starting
+  point, and prints the plan it arrived at.
   """
 
+  alias Tymeslot.Precommit.PassRecord
   alias Tymeslot.Precommit.Runner
+  alias Tymeslot.Precommit.StartingPoint
   alias Tymeslot.TestAffected.Selection
   alias Tymeslot.TestAffected.Workspace
 
-  @typedoc "The narrowed gate, and why each dropped step was dropped."
+  @typedoc """
+  The narrowed gate, and why each dropped step was dropped. `suite` is nil when
+  the steps include no suite.
+  """
   @type t :: %{
           steps: [Runner.step()],
           skipped: [{name :: String.t(), reason :: String.t()}],
-          suite: Selection.plan()
+          suite: Selection.plan() | nil
         }
+
+  @typedoc """
+  The gate as `narrow/2` returns it: `claims` says what each step's result will
+  vouch for (see `Tymeslot.Precommit.PassRecord`), and `details` what a step
+  narrowed since its last run was given to check, for the summary.
+  """
+  @type narrowed :: %{
+          steps: [Runner.step()],
+          skipped: [{name :: String.t(), reason :: String.t()}],
+          suite: Selection.plan() | nil,
+          claims: %{String.t() => PassRecord.claim()},
+          details: %{String.t() => String.t()}
+        }
+
+  @migration_flags ~w[--include migrations]
 
   @dep_files ~w[mix.exs mix.lock]
   @workflow_prefixes ~w[.github/workflows/ .gitea/workflows/]
@@ -146,36 +175,124 @@ defmodule Tymeslot.Precommit.Affected do
   `mix test.affected --base`. `:upstream_dir` is the checkout of the path
   dependency whose changes this repository builds against, if any, and
   `:upstream_tests` the directory of this repository's tests that check the
-  two against each other.
+  two against each other. `:record` is the `Tymeslot.Precommit.PassRecord` of
+  earlier runs, opened with the same base; without it every step is measured
+  from the base.
   """
-  @spec narrow([Runner.step()], keyword()) :: t()
+  @spec narrow([Runner.step()], keyword()) :: narrowed()
   def narrow(steps, opts) do
     base = Keyword.get(opts, :base)
+    upstream_dir = Keyword.get(opts, :upstream_dir)
     changed = Workspace.changed_files(base)
-    {upstream, upstream_index} = upstream(Keyword.get(opts, :upstream_dir), base)
+    upstream = if upstream_dir, do: Workspace.changed_files(base, upstream_dir), else: []
+    starts = StartingPoint.all(Keyword.get(opts, :record), steps, {changed, upstream})
 
     narrowed =
-      select(steps, changed, Workspace.index(),
-        upstream: upstream,
-        upstream_index: upstream_index,
+      select_from(steps, starts, Workspace.index(),
+        upstream_index: upstream_index(upstream_dir, starts),
         upstream_tests: Keyword.get(opts, :upstream_tests),
         lint_inputs: Workspace.lint_inputs()
       )
 
-    report(changed, upstream, narrowed.suite)
+    report(steps, changed, upstream, narrowed)
     narrowed
   end
 
-  defp upstream(nil, _base), do: {[], nil}
+  defp upstream_index(dir, starts) do
+    if Enum.any?(starts, fn {_name, start} -> start.upstream != [] end), do: Workspace.index(dir)
+  end
 
-  defp upstream(dir, base) do
-    case Workspace.changed_files(base, dir) do
-      [] -> {[], nil}
-      changed -> {changed, Workspace.index(dir)}
+  @doc """
+  Narrows each of `steps` to the diff of its own starting point in `starts`
+  (see `Tymeslot.Precommit.StartingPoint`). `opts` are those of `select/4` that
+  do not depend on the diff.
+  """
+  @spec select_from(
+          [Runner.step()],
+          %{String.t() => StartingPoint.t()},
+          Selection.index(),
+          keyword()
+        ) :: narrowed()
+  def select_from(steps, starts, index, opts) do
+    selections =
+      steps
+      |> Enum.group_by(fn step -> Map.take(starts[step_name(step)], [:changed, :upstream]) end)
+      |> Enum.map(fn {diff, group} ->
+        select(
+          group,
+          diff.changed,
+          index,
+          [upstream: diff.upstream, owed: owed(group, starts)] ++ opts
+        )
+      end)
+
+    run = for %{steps: kept} <- selections, step <- kept, into: %{}, do: {step_name(step), step}
+    reasons = selections |> Enum.flat_map(& &1.skipped) |> Map.new()
+
+    %{
+      steps: for(step <- steps, kept = run[step_name(step)], do: kept),
+      skipped: skipped(steps, reasons, starts),
+      suite: Enum.find_value(selections, & &1.suite),
+      claims: by_name(steps, run, starts, &claim/3),
+      details: by_name(steps, run, starts, &detail/3)
+    }
+  end
+
+  # What `fun` says of each step that runs, given the step as declared, as
+  # narrowed, and its starting point.
+  defp by_name(steps, run, starts, fun) do
+    for step <- steps,
+        name = step_name(step),
+        kept = run[name],
+        value = fun.(step, kept, starts[name]),
+        into: %{},
+        do: {name, value}
+  end
+
+  defp owed(steps, starts) do
+    Enum.find_value(steps, fn step ->
+      if Runner.suite?(step), do: Map.take(starts[step_name(step)], [:failed, :migrations?])
+    end)
+  end
+
+  defp skipped(steps, reasons, starts) do
+    for {name, [command | _args], _env} <- steps, reason = reasons[name] do
+      start = starts[name]
+
+      # A step left to the full gate was not measured against anything, unless
+      # it passed on this very tree.
+      if match?({:never, _reason}, @conditions[command]) and start.changed ++ start.upstream != [],
+        do: {name, reason},
+        else: {name, StartingPoint.skip_reason(start, reason)}
     end
   end
 
-  defp report(changed, upstream, suite) do
+  # A step run with nothing but its declared arguments checked the whole
+  # repository, whatever diff called for it.
+  defp claim({_name, declared, _env} = step, {_kept_name, args, _kept_env}, start) do
+    covers = if args -- @migration_flags == declared, do: :all, else: start.covers
+
+    PassRecord.claim(
+      step,
+      covers,
+      Runner.suite?(step) and (start.migrations? or "--include" in args)
+    )
+  end
+
+  defp detail({_name, declared, _env} = step, {_kept_name, args, _kept_env}, start) do
+    count = length((args -- @migration_flags) -- declared)
+
+    with from when is_binary(from) <- StartingPoint.describe(start) do
+      cond do
+        Runner.suite?(step) and count == 0 -> "full suite (#{from})"
+        Runner.suite?(step) -> "#{count} test #{pluralise(count, "file")} (#{from})"
+        count == 0 -> nil
+        true -> "#{count} #{pluralise(count, "file")} (#{from})"
+      end
+    end
+  end
+
+  defp report(steps, changed, upstream, narrowed) do
     upstream_note = if upstream == [], do: "", else: ", #{length(upstream)} in Core"
 
     Mix.shell().info([
@@ -185,15 +302,20 @@ defmodule Tymeslot.Precommit.Affected do
       ": #{length(changed)} changed #{pluralise(length(changed), "file")}#{upstream_note}"
     ])
 
-    Mix.shell().info("  suite: #{describe_suite(suite)}")
+    if narrowed.suite, do: Mix.shell().info("  suite: #{describe_suite(steps, narrowed)}")
   end
 
-  defp describe_suite(%{scope: :nothing}), do: "not run, no change reaches it"
+  defp describe_suite(steps, %{suite: suite, details: details}) do
+    {name, _args, _env} = Enum.find(steps, &Runner.suite?/1)
+    details[name] || describe_plan(suite)
+  end
 
-  defp describe_suite(%{scope: :full_suite, reasons: reasons}),
+  defp describe_plan(%{scope: :nothing}), do: "not run, no change reaches it"
+
+  defp describe_plan(%{scope: :full_suite, reasons: reasons}),
     do: "full (#{Enum.join(reasons, "; ")})"
 
-  defp describe_suite(%{scope: :selection, files: files}),
+  defp describe_plan(%{scope: :selection, files: files}),
     do:
       "#{length(files)} test #{pluralise(length(files), "file")} (`mix test.affected --explain` for why)"
 
@@ -207,7 +329,8 @@ defmodule Tymeslot.Precommit.Affected do
   `Tymeslot.TestAffected.Workspace`). `:upstream` lists the path dependency's
   changed paths and defaults to none; `:upstream_index` is that dependency's
   index, required when `:upstream` is not empty, and `:upstream_tests` is
-  passed through to `Tymeslot.TestAffected.Selection.plan/3`.
+  passed through to `Tymeslot.TestAffected.Selection.plan/3`. `:owed` names the
+  test files to run whatever changed, as `%{failed: files, migrations?: bool}`.
   """
   @spec select([Runner.step()], [String.t()], Selection.index(), keyword()) :: t()
   def select(steps, changed, index, opts \\ []) do
@@ -220,7 +343,7 @@ defmodule Tymeslot.Precommit.Affected do
       upstream_index: Keyword.get(opts, :upstream_index),
       lint_inputs: Keyword.get(opts, :lint_inputs),
       build_changed?: Enum.any?(changed ++ upstream, &reaches_build?/1),
-      suite: suite(changed, index, opts)
+      suite: if(Enum.any?(steps, &Runner.suite?/1), do: suite(changed, index, opts))
     }
 
     {kept, skipped} =
@@ -288,12 +411,14 @@ defmodule Tymeslot.Precommit.Affected do
     do: {:skip, "no change reaches the Elixir suite"}
 
   defp test_step({name, args, env}, %{scope: :full_suite, include_migrations?: true}),
-    do: {:run, {name, args ++ ["--include", "migrations"], env}}
+    do: {:run, {name, args ++ @migration_flags, env}}
 
   defp test_step(step, %{scope: :full_suite}), do: {:run, step}
 
-  defp test_step({name, args, env}, %{scope: :selection, files: files}),
-    do: {:run, {name, args ++ files, env}}
+  defp test_step({name, args, env}, %{scope: :selection, files: files} = suite) do
+    flags = if suite.include_migrations?, do: @migration_flags, else: []
+    {:run, {name, args ++ flags ++ files, env}}
+  end
 
   defp suite(changed, index, opts) do
     upstream =
@@ -302,10 +427,31 @@ defmodule Tymeslot.Precommit.Affected do
         paths -> {paths, Keyword.fetch!(opts, :upstream_index)}
       end
 
-    Selection.plan(changed, index,
+    changed
+    |> Selection.plan(index,
       upstream: upstream,
       upstream_tests: Keyword.get(opts, :upstream_tests)
     )
+    |> add_owed(Keyword.get(opts, :owed))
+  end
+
+  # The full suite takes in every test file, but not the migration tests that
+  # may be among the owed ones.
+  defp add_owed(plan, owed) when owed == nil or owed.failed == [], do: plan
+
+  defp add_owed(%{scope: :full_suite} = plan, owed),
+    do: %{plan | include_migrations?: plan.include_migrations? or owed.migrations?}
+
+  defp add_owed(plan, owed) do
+    count = length(owed.failed)
+
+    %{
+      plan
+      | scope: :selection,
+        files: Enum.sort(Enum.uniq(plan.files ++ owed.failed)),
+        include_migrations?: owed.migrations?,
+        reasons: plan.reasons ++ ["#{count} #{pluralise(count, "file")} that failed last time"]
+    }
   end
 
   defp reaches_build?(path), do: Selection.classify(path) != :ignore
