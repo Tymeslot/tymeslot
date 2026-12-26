@@ -1,7 +1,8 @@
 defmodule TymeslotWeb.SeatHTML do
   @moduledoc """
   Renders the public seat-management pages for group-booking participants:
-  the cancel confirmation landing, the cancelled page, and the pages for a
+  the cancel confirmation landing, the cancelled page, the page for a
+  cancellation that failed and can be made again, and the pages for a
   link that can no longer be used (seat already given up, meeting cancelled
   by the host, meeting under way or over, spot that cannot be moved, unknown
   link).
@@ -183,6 +184,37 @@ defmodule TymeslotWeb.SeatHTML do
       title={dgettext("booking_manage", "This spot can no longer be cancelled online")}
       body={dgettext("booking_manage", "Please contact the host directly.")}
     />
+    """
+  end
+
+  @doc """
+  Shown when the cancellation could not be made and the seat is still booked,
+  with the way to try again.
+  """
+  attr :token, :string, required: true
+
+  @spec not_cancelled(map()) :: Phoenix.LiveView.Rendered.t()
+  def not_cancelled(assigns) do
+    ~H"""
+    <.notice
+      legal_links={assigns[:legal_links]}
+      icon="hero-exclamation-triangle"
+      tone={:warning}
+      title={dgettext("booking_manage", "Your spot has not been cancelled")}
+      body={
+        dgettext(
+          "booking_manage",
+          "Something went wrong on our side, so you still have your spot. Please try again in a moment."
+        )
+      }
+    >
+      <.link
+        href={~p"/seat/#{@token}/cancel"}
+        class="mt-6 inline-block text-token-sm font-medium text-turquoise-600 underline"
+      >
+        {dgettext("booking_manage", "Try again")}
+      </.link>
+    </.notice>
     """
   end
 

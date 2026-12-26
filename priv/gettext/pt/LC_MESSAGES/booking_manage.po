@@ -719,3 +719,23 @@ msgstr "Não foi possível enviar sua denúncia. Tente novamente mais tarde."
 #, elixir-autogen, elixir-format
 msgid "To cancel or change this booking, please contact the host. You can reply to your confirmation email."
 msgstr "Para cancelar ou alterar este agendamento, entre em contato com o anfitrião. Você pode responder ao seu e-mail de confirmação."
+
+#: lib/tymeslot_web/controllers/seat_html.ex
+#, elixir-autogen, elixir-format
+msgid "Something went wrong on our side, so you still have your spot. Please try again in a moment."
+msgstr "Algo deu errado do nosso lado, então você continua com a sua vaga. Tente novamente em instantes."
+
+#: lib/tymeslot_web/controllers/seat_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Spot not cancelled"
+msgstr "Vaga não cancelada"
+
+#: lib/tymeslot_web/controllers/seat_html.ex
+#, elixir-autogen, elixir-format
+msgid "Try again"
+msgstr "Tentar novamente"
+
+#: lib/tymeslot_web/controllers/seat_html.ex
+#, elixir-autogen, elixir-format
+msgid "Your spot has not been cancelled"
+msgstr "Sua vaga não foi cancelada"

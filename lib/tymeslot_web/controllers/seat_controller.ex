@@ -284,10 +284,19 @@ defmodule TymeslotWeb.SeatController do
     |> render(:not_allowed, reason: reason)
   end
 
-  defp render_error(conn, _not_found) do
+  defp render_error(conn, {:error, :not_found}) do
     conn
     |> put_status(:not_found)
     |> seat_page(dgettext("booking_manage", "Link no longer valid"))
     |> render(:invalid)
+  end
+
+  # The cancellation was undone, because an email it owes could not be queued,
+  # say: the seat is as it was, and the link still works.
+  defp render_error(conn, _not_cancelled) do
+    conn
+    |> put_status(:service_unavailable)
+    |> seat_page(dgettext("booking_manage", "Spot not cancelled"))
+    |> render(:not_cancelled, token: conn.path_params["token"])
   end
 end
