@@ -439,23 +439,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
     end
   end
 
-  defp end_datetime(%DateTime{} = dt, _timezone), do: DateTime.shift_zone!(dt, "Etc/UTC")
-
-  # A DATE-valued DTEND carries no zone, so it means midnight local to the event
-  # and is resolved in DTSTART's zone. Reading it as UTC instead would end the
-  # event early anywhere east of Greenwich, freeing time the user is still busy.
-  # A DST transition can leave that midnight ambiguous or missing; both take the
-  # later instant, which keeps the longer of the two readings blocked.
-  defp end_datetime(%Date{} = date, timezone) do
-    case DateTime.new(date, ~T[00:00:00], timezone) do
-      {:ok, dt} -> DateTime.shift_zone!(dt, "Etc/UTC")
-      {:ambiguous, _first, second} -> DateTime.shift_zone!(second, "Etc/UTC")
-      {:gap, _just_before, just_after} -> DateTime.shift_zone!(just_after, "Etc/UTC")
-      {:error, _reason} -> DateTime.new!(date, ~T[00:00:00], "Etc/UTC")
-    end
+  defp end_datetime(end_val, timezone) do
+    with %DateTime{} = ends <- Expansion.timed_end(end_val, timezone),
+         do: DateTime.shift_zone!(ends, "Etc/UTC")
   end
-
-  defp end_datetime(other, _timezone), do: other
 
   # A moment at midnight (DTSTART with no end) is not a whole day.
   defp radicale_all_day?(same, same), do: false
