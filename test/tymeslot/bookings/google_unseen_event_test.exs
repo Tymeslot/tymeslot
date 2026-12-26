@@ -24,6 +24,7 @@ defmodule Tymeslot.Bookings.GoogleUnseenEventTest do
   alias Tymeslot.Integrations.Calendar.Google.SyncCycle
   alias Tymeslot.Repo
   alias Tymeslot.Test.FakeGoogleCalendar
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.CheckGoogleBookingWorker
@@ -125,6 +126,22 @@ defmodule Tymeslot.Bookings.GoogleUnseenEventTest do
       assert :ok = sync(ctx.integration)
 
       assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
+      assert_only_host_told(ctx.meeting)
+    end
+
+    test "is checked again when the host's notice cannot be queued", ctx do
+      FakeGoogleCalendar.delete(ctx.google, ctx.other_calendar, ctx.meeting.provider_event_id)
+      assert :ok = sync(ctx.integration)
+      assert [job] = all_enqueued(worker: CheckGoogleBookingWorker)
+
+      JobRefusal.with_refused_inserts(JobRefusal.worker(EmailWorker), :refused, fn ->
+        assert {:snooze, _seconds} = perform_job(CheckGoogleBookingWorker, job.args)
+      end)
+
+      assert Repo.reload!(ctx.meeting).missing_event_notice == nil
+      refute_enqueued(worker: EmailWorker)
+
+      assert :ok = check()
       assert_only_host_told(ctx.meeting)
     end
 

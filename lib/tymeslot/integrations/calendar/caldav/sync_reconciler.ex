@@ -468,7 +468,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
         # A booking before the cached row of its event, the order in which
         # moving it takes the two (`Bookings.CalendarJobs.schedule_move/1`).
-        gone = MissingBookings.record_gone(integration, settled, answers)
+        gone = MissingBookings.record_settled(integration, settled, answers)
         outstanding = outstanding ++ take_away!(copies, settled, found)
 
         ProviderCalendarEventQueries.mark_missing(

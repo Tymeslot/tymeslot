@@ -252,6 +252,29 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
       assert reload(ctx.integration).google_sync_token == "valid-token"
     end
 
+    test "looks again when the host's notice cannot be queued, and tells them once", ctx do
+      FakeGoogleCalendar.delete(ctx.google, ctx.booking_calendar, ctx.meeting.provider_event_id)
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 403)
+
+      JobRefusal.with_refused_inserts(JobRefusal.worker(EmailWorker), :refused, fn ->
+        assert :ok = sync(ctx.integration)
+        assert {:snooze, _seconds} = check()
+      end)
+
+      assert Repo.reload!(ctx.meeting).missing_event_notice == nil
+      refute_enqueued(worker: EmailWorker, args: %{"action" => "send_external_booking_change"})
+
+      assert :ok = check()
+
+      assert [_notice] =
+               all_enqueued(
+                 worker: EmailWorker,
+                 args: %{"action" => "send_external_booking_change"}
+               )
+
+      assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
+    end
+
     test "keeps the booking and asks its host to look when a calendar refuses to say", ctx do
       FakeGoogleCalendar.delete(ctx.google, ctx.booking_calendar, ctx.meeting.provider_event_id)
       FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 403)
