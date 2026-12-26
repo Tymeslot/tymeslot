@@ -526,6 +526,32 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
     end
   end
 
+  # A guest picks a new time after the host has deleted the calendar, and before
+  # Tymeslot has taken it off its list.
+  describe "perform/1 - update of an event whose calendar was deleted" do
+    test "ends the job as a failure and tells the host once" do
+      %{meeting: meeting} = setup_calendar_scenario()
+
+      stub(Tymeslot.CalendarMock, :update_event, fn _id, _data, _ctx -> {:error, :not_found} end)
+      stub(Tymeslot.CalendarMock, :create_event, fn _data, _ctx -> {:error, :not_found} end)
+
+      args = %{"action" => "update", "meeting_id" => meeting.id}
+
+      for _run <- 1..2 do
+        assert {:discard, reason} = perform_job(CalendarEventWorker, args)
+        assert CalendarEventWorker.expected_outcome?(reason)
+      end
+
+      assert [%{args: notice}] = all_enqueued(worker: EmailWorker)
+
+      assert %{
+               "action" => "send_calendar_sync_error",
+               "change" => "update",
+               "error_reason" => "booking_calendar_unavailable"
+             } = notice
+    end
+  end
+
   describe "perform/1 - delete action" do
     # Deletion is only ever scheduled once the meeting's slot has already
     # been voided (cancellation, or a pending reschedule request) — mirror

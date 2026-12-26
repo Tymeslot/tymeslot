@@ -317,6 +317,16 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
         retry_update_after_recovery(meeting, event_data)
 
+      # No calendar is there to take an event, one its integration still lists.
+      # As `:not_found` it would pass for an event already gone, which the
+      # worker counts as done, over a booking that is in no calendar.
+      {:error, :not_found} ->
+        Logger.error("Booking calendar is gone, calendar event not written",
+          meeting_id: meeting_id
+        )
+
+        {:error, :booking_calendar_unavailable}
+
       error ->
         error
     end
