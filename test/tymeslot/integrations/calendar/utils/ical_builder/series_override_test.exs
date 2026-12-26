@@ -362,6 +362,38 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesOverrideTest do
     end
   end
 
+  describe "an override that names a date of an all-day series with a time" do
+    defp days_with_timed_override do
+      calendar(
+        master("DTSTART;VALUE=DATE:20260504") <>
+          """
+          BEGIN:VEVENT
+          UID:weekly-sync@example.com
+          DTSTAMP:20260401T090000Z
+          RECURRENCE-ID:20260511T000000Z
+          DTSTART;VALUE=DATE:20260513
+          SUMMARY:Moved
+          END:VEVENT
+          """
+      )
+    end
+
+    test "is edited in place" do
+      result = put!(days_with_timed_override(), "20260511", %{summary: "Renamed"}, nil)
+
+      assert [_master, override] = vevents(result)
+      assert "RECURRENCE-ID:20260511T000000Z" in override
+      assert "SUMMARY:Renamed" in override
+    end
+
+    test "goes with its occurrence" do
+      result = exclude!(days_with_timed_override(), "20260511", nil)
+
+      assert [_master] = vevents(result)
+      assert "EXDATE;VALUE=DATE:20260511" in lines(result)
+    end
+  end
+
   describe "round trip through the sync's parser and normaliser" do
     defp berlin_instant(%Date{} = date, %Time{} = time),
       do: date |> DateTime.new!(time, "Europe/Berlin") |> DateTime.shift_zone!("Etc/UTC")

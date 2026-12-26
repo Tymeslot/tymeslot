@@ -83,7 +83,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document do
       with {:vevent, items} <- Enum.find(components, &master?/1),
            do: ContentLines.find("DTSTART", properties(items))
 
-    form = if is_nil(dtstart) or Timing.floating?(dtstart), do: :as_written, else: :in_zone
+    form =
+      cond do
+        is_nil(dtstart) -> :as_written
+        Timing.date?(dtstart) -> :dates
+        Timing.floating?(dtstart) -> :as_written
+        true -> :in_zone
+      end
+
     lines = components |> Enum.filter(&is_binary/1) |> Enum.join("\n")
 
     {{form, series_zone(components, timezone)}, VTimezone.parse(lines)}

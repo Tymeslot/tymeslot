@@ -97,6 +97,41 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliserChangedDateTest do
     assert [%{summary: "Changed", former_uids: []}] = on(document, summer)
   end
 
+  describe "a date of an all-day series" do
+    for {form, name, time} <- [
+          {"its date", "RECURRENCE-ID;VALUE=DATE:", ""},
+          {"local midnight", "RECURRENCE-ID:", "T000000"},
+          {"midnight east of Greenwich", "RECURRENCE-ID;TZID=Europe/Berlin:", "T000000"},
+          {"midnight west of it", "RECURRENCE-ID;TZID=America/New_York:", "T000000"},
+          {"midnight in UTC", "RECURRENCE-ID:", "T000000Z"}
+        ] do
+      test "is the date written when it is named by #{form}" do
+        {winter, summer} = winter_and_summer_mondays()
+        key = &"#{@uid}_#{stamp(&1)}"
+        named = "#{unquote(name)}#{stamp(summer)}#{unquote(time)}"
+
+        events =
+          [master("DTSTART;VALUE=DATE:#{stamp(winter)}"), changed_day(named, Date.add(summer, 2))]
+          |> Enum.join()
+          |> calendar()
+          |> normalised_events()
+
+        assert [changed] = Enum.filter(events, &(&1.uid == key.(summer)))
+        assert {changed.summary, changed.start_date} == {"Changed", Date.add(summer, 2)}
+
+        former = if unquote(time) == "", do: [], else: [{key.(summer) <> "T000000", nil}]
+        assert changed.former_uids == former
+
+        # No other date gave way to it.
+        for neighbour <- [Date.add(summer, -7), Date.add(summer, 7)],
+            do:
+              assert(
+                [%{summary: "Weekly sync"}] = Enum.filter(events, &(&1.uid == key.(neighbour)))
+              )
+      end
+    end
+  end
+
   # The date, moved to 17:00 in Berlin.
   defp changed(recurrence_id, date) do
     """
@@ -106,6 +141,18 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliserChangedDateTest do
     #{recurrence_id}
     DTSTART;TZID=#{@berlin}:#{stamp(date)}T170000
     DURATION:PT30M
+    SUMMARY:Changed
+    END:VEVENT
+    """
+  end
+
+  defp changed_day(recurrence_id, moved_to) do
+    """
+    BEGIN:VEVENT
+    UID:#{@uid}
+    DTSTAMP:20260401T090000Z
+    #{recurrence_id}
+    DTSTART;VALUE=DATE:#{stamp(moved_to)}
     SUMMARY:Changed
     END:VEVENT
     """

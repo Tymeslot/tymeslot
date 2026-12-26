@@ -208,8 +208,16 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
         do: {raw[:uid], OwnClock.of(raw) || slots(raw)}
   end
 
-  defp slots(%{floating: true} = raw), do: {:as_written, raw[:timezone]}
-  defp slots(raw), do: {:in_zone, raw[:timezone]}
+  defp slots(raw) do
+    form =
+      cond do
+        is_struct(raw[:dtstart] || raw[:start_time], Date) -> :dates
+        raw[:floating] -> :as_written
+        true -> :in_zone
+      end
+
+    {form, raw[:timezone]}
+  end
 
   # The override's own DTSTART zone is used only when the resource carries no
   # master; another client may have written the override's timing in UTC or in
@@ -425,9 +433,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       `RECURRENCE-ID` is written in;
     * `:as_written`: by the wall clock written, whatever zone stands with it. So
       it is for a floating series, which names no zone that one could differ
-      from, and for an override whose series is not there to say.
+      from, and for an override whose series is not there to say;
+    * `:dates`: by the date alone, for an all-day series. One written with a time
+      is the date written: the time is midnight in whatever zone the program
+      that wrote it had in mind, and shifting it can land on the day before.
   """
-  @type slots :: {:in_zone | :as_written, String.t() | nil}
+  @type slots :: {:in_zone | :as_written | :dates, String.t() | nil}
 
   @doc """
   The key (`occurrence_key/2`) of the slot of a series a `RECURRENCE-ID` names,
@@ -440,6 +451,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   replaces whichever form the server wrote.
   """
   @spec slot_key(String.t() | nil, DateTime.t() | nil, slots()) :: String.t() | nil
+  def slot_key(value, _at, {:dates, _timezone}) do
+    with <<date::binary-size(8), _time::binary>> <- occurrence_key(value, nil), do: date
+  end
+
   def slot_key(_value, %DateTime{} = at, {:in_zone, timezone}), do: listed_key(at, timezone)
   def slot_key(value, _at, {_form, timezone}), do: occurrence_key(value, timezone)
 
