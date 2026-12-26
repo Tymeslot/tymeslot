@@ -7,6 +7,7 @@ defmodule Tymeslot.Telegram.ChannelReport do
   """
 
   alias Tymeslot.Notifications.Telemetry
+  alias Tymeslot.Telegram.DisableReason
   alias Tymeslot.Telegram.TelegramIntegrationSchema
 
   @type result :: {:ok, TelegramIntegrationSchema.t()} | {:error, term()}
@@ -71,29 +72,18 @@ defmodule Tymeslot.Telegram.ChannelReport do
   The integration was switched off by the system for `reason`, which counts
   when `previous`, the integration before the write, was sending; it is `nil`
   for one auto-disabled already.
-
-  Only the failure limit is a reason the other channels share; a revoked token
-  and an unreachable chat (kicked, or gone) are counted as Slack's equivalents,
-  and a user who blocked the bot is Telegram's own.
   """
   @spec auto_disabled(TelegramIntegrationSchema.t() | nil, String.t()) :: :ok
   def auto_disabled(previous, reason) do
     if sending?(previous),
-      do: Telemetry.channel_changed(:telegram, :disabled, disable_reason(reason)),
+      do: Telemetry.channel_changed(:telegram, :disabled, DisableReason.kind(reason)),
       else: :ok
   end
 
-  defp sending?(nil), do: false
+  @doc "Whether the integration has a chat and is switched on; `nil` stands for none."
+  @spec sending?(TelegramIntegrationSchema.t() | nil) :: boolean()
+  def sending?(nil), do: false
 
-  defp sending?(integration),
+  def sending?(integration),
     do: TelegramIntegrationSchema.derive_status(integration).status == :active
-
-  defp disable_reason("too_many_failures"), do: :failure_limit
-  defp disable_reason("invalid_token"), do: :token_revoked
-
-  defp disable_reason(reason) when reason in ["chat_unreachable", "bot_kicked"],
-    do: :channel_not_found
-
-  defp disable_reason("bot_blocked"), do: :bot_blocked
-  defp disable_reason(_reason), do: :other
 end

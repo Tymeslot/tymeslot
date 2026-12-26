@@ -27,6 +27,7 @@ defmodule Tymeslot.Webhooks do
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
+  alias Tymeslot.Notifications.ChannelSwitchOff
   alias Tymeslot.Notifications.EventOptions
   alias Tymeslot.Notifications.FailureLimit
   alias Tymeslot.Notifications.Telemetry
@@ -190,7 +191,7 @@ defmodule Tymeslot.Webhooks do
   its last attempt.
 
   Counts it and, once the run of failures reaches `FailureLimit`, switches the
-  webhook off.
+  webhook off and tells its owner (`ChannelSwitchOff`).
   """
   @spec record_delivery_failure(WebhookSchema.t(), String.t()) ::
           {:ok, WebhookSchema.t()} | {:error, term()}
@@ -207,7 +208,9 @@ defmodule Tymeslot.Webhooks do
   # Counted only when it was the failure that stopped the webhook, not when
   # its owner had paused it or a concurrent failure got there first.
   defp auto_disable(webhook, reason) do
-    with {:ok, disabled, previous} <- WebhookQueries.disable_webhook(webhook, reason) do
+    switch_off = fn -> WebhookQueries.disable_webhook(webhook, reason) end
+
+    with {:ok, disabled, previous} <- ChannelSwitchOff.run(:webhook, switch_off, &sending?/1) do
       if sending?(previous),
         do: Telemetry.channel_changed(:webhook, :disabled, DisableReason.kind(reason))
 

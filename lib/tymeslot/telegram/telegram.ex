@@ -26,6 +26,7 @@ defmodule Tymeslot.Telegram do
   alias Tymeslot.Features
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
+  alias Tymeslot.Notifications.ChannelSwitchOff
   alias Tymeslot.Notifications.EventOptions
   alias Tymeslot.Notifications.FailureLimit
   alias Tymeslot.Security.SharedSecret
@@ -357,10 +358,14 @@ defmodule Tymeslot.Telegram do
     end
   end
 
+  @doc "Switches the integration off for `reason`, telling its owner (`ChannelSwitchOff`)."
   @spec auto_disable(TelegramIntegrationSchema.t(), String.t()) ::
           {:ok, TelegramIntegrationSchema.t()} | {:error, term()}
   def auto_disable(%TelegramIntegrationSchema{} = integration, reason) do
-    with {:ok, disabled, previous} <- TelegramQueries.auto_disable(integration, reason) do
+    switch_off = fn -> TelegramQueries.auto_disable(integration, reason) end
+
+    with {:ok, disabled, previous} <-
+           ChannelSwitchOff.run(:telegram, switch_off, &ChannelReport.sending?/1) do
       ChannelReport.auto_disabled(previous, reason)
       {:ok, disabled}
     end

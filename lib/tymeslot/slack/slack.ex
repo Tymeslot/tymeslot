@@ -28,6 +28,7 @@ defmodule Tymeslot.Slack do
   alias Tymeslot.Features
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
+  alias Tymeslot.Notifications.ChannelSwitchOff
   alias Tymeslot.Notifications.EventOptions
   alias Tymeslot.Notifications.FailureLimit
   alias Tymeslot.Notifications.Telemetry
@@ -457,10 +458,13 @@ defmodule Tymeslot.Slack do
     end
   end
 
+  @doc "Switches the integration off for `reason`, telling its owner (`ChannelSwitchOff`)."
   @spec auto_disable(SlackIntegrationSchema.t(), String.t()) ::
           {:ok, SlackIntegrationSchema.t()} | {:error, term()}
   def auto_disable(%SlackIntegrationSchema{} = integration, reason) do
-    with {:ok, disabled, previous} <- SlackQueries.auto_disable(integration, reason) do
+    switch_off = fn -> SlackQueries.auto_disable(integration, reason) end
+
+    with {:ok, disabled, previous} <- ChannelSwitchOff.run(:slack, switch_off, &sending?/1) do
       if sending?(previous),
         do: Telemetry.channel_changed(:slack, :disabled, DisableReason.kind(reason))
 

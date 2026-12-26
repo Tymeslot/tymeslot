@@ -308,6 +308,9 @@ defmodule Tymeslot.Emails.EmailService do
     to: IntegrationEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_channel_switched_off(user, channel, name, reason), to: IntegrationEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_video_room_creation_error_notification(user, integration),
     to: IntegrationEmails
 

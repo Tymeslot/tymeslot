@@ -46,6 +46,38 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   end
 
   @doc """
+  Schedules the email telling an owner that the system switched `integration`,
+  one of their automation channels, off.
+
+  Carries the time of the switch-off, by which its handler tells that the
+  channel was switched on again in between. It has no uniqueness of its own:
+  it is inserted in the transaction that switches the channel off, which only
+  the first of several failures does.
+  """
+  @spec schedule_channel_switched_off(:webhook | :slack | :telegram, %{
+          required(:id) => pos_integer(),
+          required(:user_id) => pos_integer(),
+          required(:disabled_at) => DateTime.t(),
+          optional(atom()) => term()
+        }) :: :ok | {:error, term()}
+  def schedule_channel_switched_off(channel, integration) do
+    %{
+      "action" => "send_channel_switched_off",
+      "user_id" => integration.user_id,
+      "channel" => Atom.to_string(channel),
+      "integration_id" => integration.id,
+      "disabled_at" => DateTime.to_iso8601(integration.disabled_at)
+    }
+    |> EmailWorker.new(queue: :emails, priority: 2)
+    |> Helpers.insert(
+      user_id: integration.user_id,
+      integration_id: integration.id,
+      channel: channel
+    )
+    |> Helpers.ok()
+  end
+
+  @doc """
   Schedules a "reconnect required" notification email.
 
   Sent when an integration is flagged `needs_reauth`. The 30-day uniqueness

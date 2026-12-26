@@ -131,6 +131,12 @@ defmodule Tymeslot.Emails.EmailServiceBehaviour do
               pos_integer()
             ) ::
               {:ok, any()} | {:error, any()}
+  @callback send_channel_switched_off(
+              user_map(),
+              channel :: :webhook | :slack | :telegram,
+              name :: String.t(),
+              reason :: atom()
+            ) :: {:ok, any()} | {:error, any()}
   @callback send_video_room_creation_error_notification(user_map(), map()) ::
               {:ok, any()} | {:error, any()}
   @callback send_calendars_removed_notification(user_map(), map(), [String.t()]) ::

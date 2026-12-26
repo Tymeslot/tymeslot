@@ -26,6 +26,10 @@ defmodule Tymeslot.Emails.Shared.Urls do
   @spec dashboard_url() :: String.t()
   def dashboard_url, do: UrlBuilder.build_url("/dashboard")
 
+  @doc "Automation, where an owner manages their webhooks, Slack and Telegram."
+  @spec automation_url() :: String.t()
+  def automation_url, do: UrlBuilder.build_url("/dashboard/automation")
+
   @doc "Profile > Email sending, where an owner fixes or removes their custom sender."
   @spec email_sending_settings_url() :: String.t()
   def email_sending_settings_url,

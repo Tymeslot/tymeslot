@@ -52,6 +52,7 @@ defmodule Tymeslot.Notifications.EmailActions do
   alias Tymeslot.Notifications.Email.BookingVerificationEmails
   alias Tymeslot.Notifications.Email.CalendarSyncEmails
   alias Tymeslot.Notifications.Email.CancellationEmails
+  alias Tymeslot.Notifications.Email.ChannelEmails
   alias Tymeslot.Notifications.Email.EmailSendingEmails
   alias Tymeslot.Notifications.Email.EndChangeEmails
   alias Tymeslot.Notifications.Email.GroupMeetingEmails
@@ -207,6 +208,9 @@ defmodule Tymeslot.Notifications.EmailActions do
     "send_integration_paused_notification" =>
       {["user_id", "integration_id", "integration_type"],
        {IntegrationEmails, :handle_integration_paused_notification}},
+    "send_channel_switched_off" =>
+      {["user_id", "channel", "integration_id", "disabled_at"],
+       {ChannelEmails, :handle_channel_switched_off}},
     "send_video_room_creation_error_notification" =>
       {["user_id", "integration_id", "error_code"],
        {IntegrationEmails, :handle_video_room_creation_error_notification}},
