@@ -1,54 +1,99 @@
 defmodule Tymeslot.Precommit.PassRecord do
   @moduledoc """
-  Remembers which gate steps passed on which tree, so `mix precommit
-  --affected` does not run a step again on content it already passed.
+  Remembers what each gate step passed on, so that `mix precommit --affected`
+  can check what changed since rather than the whole diff again.
 
-  The same commits are gated before the commit, before the push (`--base
-  @{u}`) and before the merge (`--base main`). When nothing changed in
-  between, the second and third runs repeat the first. Each run records its
-  passing steps under a key for the content it ran against, and a later
-  `--affected` run over the same content lists those steps as `not run`
-  instead of running them.
+  The same work is gated several times: again after each fix of a failed run,
+  then before the push (`--base @{u}`) and before the merge (`--base main`).
+  Each run records, for every step that passed:
 
-  ## The key
+    * **the tree** it ran against. The content of the working tree, not
+      `HEAD`: uncommitted and untracked files count, ignored ones do not. It is
+      the tree object `git write-tree` would produce if everything were staged,
+      built from a copy of the index so the real one is never touched. A
+      repository that builds against a path dependency (SaaS against Core)
+      records the dependency's tree beside its own.
+    * **what the pass covered**: `:all` for a step that ran on the whole
+      repository, or the base commits it was diffed from for one narrowed to a
+      diff, one commit per tree.
 
-  The content of the working tree, not `HEAD`: uncommitted and untracked
-  files count, ignored ones do not. It is the tree object `git write-tree`
-  would produce if everything were staged, built from a copy of the index so
-  the real one is never touched. A repository that builds against a path
-  dependency (SaaS against Core) adds the dependency's tree, and the Elixir and
-  OTP versions are part of it too.
+  A failed suite is recorded too, when it is known which test files failed:
+  they are listed as owed, and the rest of what the run covered passed.
+  `Tymeslot.Precommit.StartingPoint` decides what a later run makes of this.
 
-  A step counts as passed when the same command passed under the same key.
-  A suite step run on selected files also counts as passed when the whole
-  suite passed, which covers every selection.
+  ## When a record counts
 
-  The full gate records what passes but never skips on the record: asking for
-  it means asking for everything to run. `hex.audit` and `npm.audit` are never
-  recorded, since their answers come from the live registries, not the tree. A run whose tree
-  moved while it ran records nothing, since its passes may describe neither
-  tree.
+  A pass covers a diff when the commits it was diffed from are the ones asked
+  about, or ancestors of them. `--affected` without a base therefore vouches
+  for uncommitted work alone, and never satisfies a later `--base main`. A step
+  whose own command changed has another identity, and one recorded under other
+  Elixir and OTP versions is ignored.
 
-  The record lives in `_build/precommit_passes`, per checkout, and keeps the
-  last 500 entries.
+  The full gate records what passes but never reads the record: asking for it
+  means asking for everything to run. `hex.audit` and `npm.audit` are never
+  recorded, since their answers come from the live registries, not the tree. A
+  run whose tree moved while it ran records nothing, since its results may
+  describe neither tree. A suite that failed for a reason other than failing
+  tests (a warning, a killed partition) discards what was recorded of it, since
+  nothing says which part of it to run again.
+
+  The record lives in `_build/precommit_passes`, per checkout, one JSON object
+  per line, and keeps the last 500. The trees are unreferenced objects, which
+  git prunes in time; `changed_since/2` says so when one is gone.
   """
 
   alias Mix.Project
   alias Tymeslot.Precommit.Runner
+  alias Tymeslot.TestAffected.Workspace
 
-  @type t :: %{path: Path.t(), key: String.t() | nil, dirs: [Path.t()], passed: MapSet.t()}
+  @typedoc "The whole repository, the base commits of a diff, or unknown."
+  @type coverage :: :all | [String.t()] | nil
+
+  @type entry :: %{
+          step: String.t(),
+          trees: [String.t()],
+          covers: coverage(),
+          failed: [String.t()],
+          migrations?: boolean(),
+          at: DateTime.t()
+        }
+
+  @typedoc """
+  What a step's result will vouch for: `migrations?` says whether the suite
+  included the tests tagged `migrations`.
+  """
+  @type claim :: %{
+          step: String.t(),
+          command: String.t(),
+          suite?: boolean(),
+          covers: coverage(),
+          migrations?: boolean()
+        }
+
+  @type t :: %{
+          path: Path.t(),
+          toolchain: String.t(),
+          dirs: [Path.t()],
+          trees: [String.t()] | nil,
+          bases: [String.t()] | nil,
+          entries: [entry()]
+        }
 
   @limit 500
+  @fields ~w[step toolchain trees covers failed migrations at]
   @never_recorded ~w[hex.audit npm.audit]
 
   @doc """
   Opens the record for the repository in the current directory. A tree that
-  cannot be hashed (no git, say) yields a record that skips and saves nothing.
+  cannot be hashed (no git, say) yields a record that is empty and saves
+  nothing.
 
   ## Options
 
+    * `:base` - the base this run's diff is taken from, as for
+      `Tymeslot.TestAffected.Workspace.changed_files/2`.
     * `:upstream_dir` - the checkout of the path dependency this repository
-      builds against, whose tree is part of the key.
+      builds against, whose tree is recorded beside its own.
     * `:dir` - the repository, by default the current directory.
     * `:path` - the record file, by default `_build/precommit_passes`.
   """
@@ -56,93 +101,195 @@ defmodule Tymeslot.Precommit.PassRecord do
   def open(opts \\ []) do
     dirs = Enum.reject([Keyword.get(opts, :dir, "."), opts[:upstream_dir]], &is_nil/1)
     path = Keyword.get_lazy(opts, :path, &default_path/0)
-    key = key(dirs)
+    trees = all_or_nil(dirs, &tree/1)
+    toolchain = "#{System.version()}:#{System.otp_release()}"
 
-    %{path: path, key: key, dirs: dirs, passed: if(key, do: read(path, key), else: MapSet.new())}
+    %{
+      path: path,
+      toolchain: toolchain,
+      dirs: dirs,
+      trees: trees,
+      bases: all_or_nil(dirs, &Workspace.base_commit(opts[:base], &1)),
+      entries: if(trees, do: entries(path, toolchain, length(dirs)), else: [])
+    }
   end
 
   defp default_path, do: Path.join(Path.dirname(Project.build_path()), "precommit_passes")
 
-  @doc """
-  Splits `steps` into those still to run and those already passed on this
-  tree, the latter as `{name, reason}` pairs for the summary.
-  """
-  @spec split(t(), [Runner.step()]) :: {[Runner.step()], [{String.t(), String.t()}]}
-  def split(record, steps) do
-    {passed, to_run} = Enum.split_with(steps, &passed?(record, &1))
+  @doc "The commits this run's diff is taken from, which is what a step narrowed to it covers."
+  @spec bases(t()) :: coverage()
+  def bases(record), do: record.bases
 
-    {to_run,
-     Enum.map(passed, fn {name, _args, _env} -> {name, "passed on this tree already"} end)}
+  @doc """
+  The entries, newest first, whose coverage takes in the diff this run was
+  asked about.
+  """
+  @spec covering(t()) :: [entry()]
+  def covering(record) do
+    covering =
+      record.entries
+      |> Enum.map(& &1.covers)
+      |> Enum.uniq()
+      |> Enum.filter(&covers?(&1, record))
+      |> MapSet.new()
+
+    Enum.filter(record.entries, &MapSet.member?(covering, &1.covers))
+  end
+
+  defp covers?(:all, _record), do: true
+  defp covers?(_commits, %{bases: nil}), do: false
+
+  defp covers?(commits, %{bases: bases, dirs: dirs}) do
+    [commits, bases, dirs]
+    |> Enum.zip()
+    |> Enum.all?(fn {commit, base, dir} -> Workspace.ancestor?(commit, base, dir) end)
+  end
+
+  @doc "The newest entry of `step`, whatever it covered, or nil."
+  @spec latest(t(), Runner.step()) :: entry() | nil
+  def latest(record, step), do: Enum.find(record.entries, &entry_of?(&1, step))
+
+  @doc "Whether `entry` is a run of `step`, as the gate declares it."
+  @spec entry_of?(entry(), Runner.step()) :: boolean()
+  def entry_of?(entry, step), do: entry.step == step_id(step)
+
+  @doc """
+  The paths that changed between `entry`'s trees and this run's, for each
+  directory of the record, or `:error` when one of the trees is gone.
+  """
+  @spec changed_since(t(), entry()) :: {:ok, [[String.t()]]} | :error
+  def changed_since(record, entry) do
+    changed =
+      [entry.trees, record.trees, record.dirs]
+      |> Enum.zip()
+      |> all_or_nil(fn {old, new, dir} -> Workspace.changed_between(old, new, dir) end)
+
+    if changed, do: {:ok, changed}, else: :error
   end
 
   @doc """
-  Records the steps among `steps` that `results` reports as passed, unless the
-  tree moved since `open/1`.
+  What a result of `step`, as the gate declares it, vouches for, given what the
+  run covers. `migrations?` is whether the suite includes the migration tests.
   """
-  @spec save(t(), [Runner.step()], [Runner.result()]) :: :ok
-  def save(%{key: nil}, _steps, _results), do: :ok
+  @spec claim(Runner.step(), coverage(), boolean()) :: claim()
+  def claim({_name, [command | _args], _env} = step, covers, migrations? \\ false) do
+    %{
+      step: step_id(step),
+      command: command,
+      suite?: Runner.suite?(step),
+      covers: covers,
+      migrations?: migrations?
+    }
+  end
 
-  def save(record, steps, results) do
-    passed = for {name, :passed, _code} <- results, into: MapSet.new(), do: name
+  @doc "The claims of a run of `steps` that is not narrowed, by step name."
+  @spec full_claims([Runner.step()]) :: %{String.t() => claim()}
+  def full_claims(steps),
+    do: Map.new(steps, fn {name, _args, _env} = step -> {name, claim(step, :all)} end)
 
-    lines =
-      for {name, [command | _rest], _env} = step <- steps,
-          name in passed,
-          command not in @never_recorded,
-          do: "#{record.key} #{step_id(step)}\n"
+  @doc """
+  Records what `results` say of the steps in `claims`, unless the tree moved
+  since `open/1`. `failed_files` maps a failed suite to its failed test files,
+  or to `:unknown`, as `Tymeslot.Precommit.Runner` reports them.
+  """
+  @spec save(t(), %{String.t() => claim()}, [Runner.result()], %{
+          String.t() => [String.t()] | :unknown
+        }) :: :ok
+  def save(record, claims, results, failed_files \\ %{})
 
-    if lines != [] and key(record.dirs) == record.key do
-      File.mkdir_p!(Path.dirname(record.path))
-      kept = record.path |> existing_lines() |> Enum.take(-(@limit - length(lines)))
-      File.write!(record.path, [Enum.map(kept, &[&1, "\n"]), lines])
+  def save(%{trees: nil}, _claims, _results, _failed_files), do: :ok
+
+  def save(record, claims, results, failed_files) do
+    outcomes =
+      for {name, status, _code} <- results,
+          claim = claims[name],
+          outcome = outcome(status, claim, Map.get(failed_files, name, :unknown)),
+          do: outcome
+
+    if outcomes != [] and all_or_nil(record.dirs, &tree/1) == record.trees do
+      write(record, outcomes)
     end
 
     :ok
   end
 
-  @doc false
-  @spec passed?(t(), Runner.step()) :: boolean()
-  def passed?(%{key: nil}, _step), do: false
+  defp outcome(:failed, %{suite?: true} = claim, :unknown), do: {:forget, claim.step}
+  defp outcome(_status, %{covers: nil}, _failed), do: nil
 
-  # A selection is the suite step with test files appended to its own flags,
-  # so the whole suite it narrows is the step with the files taken off again.
-  def passed?(record, {name, [command | args], env} = step) do
-    {flags, files} = Enum.split_with(args, &String.starts_with?(&1, "-"))
+  defp outcome(:passed, %{command: command} = claim, _failed)
+       when command not in @never_recorded,
+       do: {:record, claim, []}
 
-    MapSet.member?(record.passed, step_id(step)) or
-      (Runner.suite?(step) and files != [] and "--include" not in args and
-         MapSet.member?(record.passed, step_id({name, [command | flags], env})))
+  defp outcome(:failed, %{suite?: true} = claim, [_file | _rest] = files),
+    do: {:record, claim, files}
+
+  defp outcome(_status, _claim, _failed), do: nil
+
+  defp write(record, outcomes) do
+    forgotten = for {:forget, step} <- outcomes, do: step
+    at = DateTime.to_iso8601(DateTime.utc_now())
+
+    added =
+      for {:record, claim, failed} <- outcomes do
+        %{
+          "step" => claim.step,
+          "toolchain" => record.toolchain,
+          "trees" => record.trees,
+          "covers" => if(claim.covers == :all, do: "all", else: claim.covers),
+          "failed" => failed,
+          "migrations" => claim.migrations?,
+          "at" => at
+        }
+      end
+
+    kept = Enum.reject(read(record.path), &(&1["step"] in forgotten))
+    lines = Enum.map(Enum.take(kept ++ added, -@limit), &[JSON.encode!(&1), "\n"])
+
+    File.mkdir_p!(Path.dirname(record.path))
+    File.write!(record.path, lines)
   end
 
   defp step_id(step),
     do:
       :crypto.hash(:sha256, :erlang.term_to_binary(step)) |> Base.encode16() |> binary_part(0, 16)
 
-  defp read(path, key) do
-    prefix = key <> " "
-
-    for line <- existing_lines(path),
-        String.starts_with?(line, prefix),
-        into: MapSet.new(),
-        do: String.replace_prefix(line, prefix, "")
+  defp entries(path, toolchain, count) do
+    for %{"toolchain" => ^toolchain, "trees" => trees} = line <- Enum.reverse(read(path)),
+        length(trees) == count,
+        {:ok, at, _offset} <- [DateTime.from_iso8601(line["at"])] do
+      %{
+        step: line["step"],
+        trees: trees,
+        covers: if(line["covers"] == "all", do: :all, else: line["covers"]),
+        failed: line["failed"],
+        migrations?: line["migrations"],
+        at: at
+      }
+    end
   end
 
-  defp existing_lines(path) do
+  # A line that is not one of this module's entries is dropped.
+  defp read(path) do
     case File.read(path) do
-      {:ok, content} -> String.split(content, "\n", trim: true)
+      {:ok, content} -> content |> String.split("\n", trim: true) |> Enum.flat_map(&decode/1)
       {:error, _reason} -> []
     end
   end
 
-  defp key(dirs) do
-    trees = Enum.map(dirs, &tree/1)
+  defp decode(line) do
+    case JSON.decode(line) do
+      {:ok, entry} when is_map(entry) ->
+        if Enum.all?(@fields, &is_map_key(entry, &1)), do: [entry], else: []
 
-    if Enum.all?(trees, & &1) do
-      [System.version(), System.otp_release() | trees] |> Enum.join(":") |> hash()
+      _not_an_entry ->
+        []
     end
   end
 
-  defp hash(text), do: :crypto.hash(:sha256, text) |> Base.encode16() |> binary_part(0, 24)
+  defp all_or_nil(items, fun) do
+    results = Enum.map(items, fun)
+    if Enum.all?(results), do: results
+  end
 
   # The tree `git write-tree` would give with every change staged, built in a
   # copy of the index so the real one and the staging area are left alone.

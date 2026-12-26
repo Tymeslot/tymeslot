@@ -63,7 +63,10 @@ defmodule Tymeslot.Precommit.TimingsTest do
     path = Path.join(dir, "timings.jsonl")
     opts = [cmd: fn ["compile"], :dev -> 0 end, suite_plan: fn -> nil end]
 
-    run(path, [capture: stub_capture(%{}), on_results: fn _results -> :ok end] ++ opts)
+    run(
+      path,
+      [capture: stub_capture(%{}), on_results: fn _results, _failed_files -> :ok end] ++ opts
+    )
 
     lines =
       try do
@@ -82,10 +85,12 @@ defmodule Tymeslot.Precommit.TimingsTest do
     run(Path.join(dir, "timings.jsonl"),
       cmd: fn ["compile"], :dev -> 0 end,
       capture: stub_capture(%{}),
-      on_results: fn results -> send(test_pid, {:results, results}) end
+      on_results: fn results, failed_files ->
+        send(test_pid, {:results, results, failed_files})
+      end
     )
 
-    assert_received {:results, [_ | _]}
+    assert_received {:results, [_ | _], %{}}
   end
 
   test "starts a new file once the old one is past its size limit", %{tmp_dir: dir} do

@@ -27,10 +27,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.OfferedTimeHandl
     |> Component.assign_new(:offered_time_notice, fn -> nil end)
   end
 
-  @doc "The form's events for offered times, by name; `MeetingTypeForm` hands each here."
-  @spec events() :: [String.t()]
-  def events, do: ~w(update_offered_time_input add_offered_time remove_offered_time)
-
+  @doc "Applies an offered time's event, one of `MeetingTypeForm.Events.sessions/0`."
   @spec handle_event(String.t(), map(), Phoenix.LiveView.Socket.t()) ::
           Phoenix.LiveView.Socket.t()
   def handle_event("update_offered_time_input", %{"offered_time" => params}, socket)

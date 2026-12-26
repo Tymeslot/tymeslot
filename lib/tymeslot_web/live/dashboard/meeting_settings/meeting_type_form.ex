@@ -20,6 +20,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.{
     Autosave,
     Creation,
+    Events,
     FormView,
     GroupHandlers,
     GuestLimit,
@@ -38,10 +39,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
 
   # The fixed dates' events, all handled by `SessionHandlers` (which hands a
   # one-to-one type's offered times on to `OfferedTimeHandlers`).
-  @session_events SessionHandlers.events()
+  @session_events Events.sessions()
 
   # The group bookings section's events, all handled by `GroupHandlers`.
-  @group_events GroupHandlers.events()
+  @group_events Events.groups()
 
   # Public assigns passed from parent
   # - type: existing meeting type or nil
@@ -59,7 +60,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
   #   shows (`Languages.TranslationStatus`)
 
   # The further lengths' events, all handled by `LengthsHandlers`.
-  @lengths_events LengthsHandlers.events()
+  @lengths_events Events.lengths()
 
   @impl Phoenix.LiveComponent
   def mount(socket) do
@@ -500,7 +501,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
     do: {:noreply, GuestLimit.change(params, socket)}
 
   # The reminder picker's events, all handled by `ReminderHandlers`.
-  @reminder_events ReminderHandlers.events()
+  @reminder_events Events.reminders()
 
   @impl Phoenix.LiveComponent
   def handle_event(event, params, socket) when event in @reminder_events,

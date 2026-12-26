@@ -109,6 +109,48 @@ defmodule Tymeslot.Precommit.FailedTestsTest do
     end
   end
 
+  describe "failed_files/2" do
+    setup %{tmp_dir: tmp} do
+      manifest = Path.join(tmp, ".mix_test_failures")
+      a = test_file(tmp, "a_test.exs")
+
+      write_failures(FailedTests.partition_manifest(manifest, 1), [
+        {A.Test, :"test a", a},
+        {A.Test, :"test b", a}
+      ])
+
+      %{manifest: manifest, a: Path.relative_to_cwd(a)}
+    end
+
+    test "names each file with a failed test once", %{tmp_dir: tmp, manifest: manifest, a: a} do
+      b = test_file(tmp, "b_test.exs")
+      write_failures(FailedTests.partition_manifest(manifest, 3), [{B.Test, :"test b", b}])
+
+      assert FailedTests.failed_files(manifest, [2, 0, 2]) == [a, Path.relative_to_cwd(b)]
+    end
+
+    # `mix test --warnings-as-errors` exits 3 for failures and warnings together.
+    test "is unknown when a partition failed for more than its tests", %{manifest: manifest} do
+      assert FailedTests.failed_files(manifest, [3]) == :unknown
+      assert FailedTests.failed_files(manifest, [2, 137]) == :unknown
+    end
+
+    test "is unknown when a partition failed without a failed test", %{manifest: manifest} do
+      write_failures(FailedTests.partition_manifest(manifest, 2), [])
+
+      assert FailedTests.failed_files(manifest, [2, 1]) == :unknown
+      assert FailedTests.failed_files(manifest, [2, 2]) == :unknown
+    end
+
+    test "is unknown for a failed test that no test file defines",
+         %{tmp_dir: tmp, manifest: manifest} do
+      shared = test_file(tmp, "shared_case.ex")
+      write_failures(FailedTests.partition_manifest(manifest, 2), [{C.Test, :"test c", shared}])
+
+      assert FailedTests.failed_files(manifest, [2, 2]) == :unknown
+    end
+  end
+
   describe "rerun/2" do
     setup %{tmp_dir: tmp} do
       a = test_file(tmp, "a_test.exs")

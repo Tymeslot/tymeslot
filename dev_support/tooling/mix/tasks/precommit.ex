@@ -17,6 +17,11 @@ defmodule Mix.Tasks.Precommit do
   wide-reaching changes, on main and before a release, because the narrowed
   suite misses cross-domain coupling that only the whole suite catches.
 
+  After a failed `--affected` run and a fix, run the same command again: it
+  checks what changed since each step's last run rather than the whole diff, and
+  the test files that failed. `Tymeslot.Precommit.StartingPoint` has the rules.
+  The full gate always runs everything.
+
   `--only` and `--skip` pick steps by name, for a quick look at a few checks;
   `Tymeslot.Precommit.StepFilter` has the rules. A run with either is not the
   gate, since the steps it leaves out are exactly the ones it cannot vouch for.
@@ -142,7 +147,7 @@ defmodule Mix.Tasks.Precommit do
     # newly registered provider cannot be missed), the theme registry, built
     # from the catalogue while it compiles, and the onboarding preview's
     # default theme. Lower the ceiling if any of them goes away.
-    {"xref", ~w[xref graph --label compile-connected --fail-above 26], :dev},
+    {"xref", ~w[xref graph --label compile-connected --fail-above 19], :dev},
     # `--warnings-as-errors` covers the test files themselves, which neither
     # compile step reaches: `mix test` compiles them as it loads them. A run
     # it fails can have no failing test, so `mix test --failed` reruns nothing.
@@ -166,20 +171,20 @@ defmodule Mix.Tasks.Precommit do
     {selected, left_out} = StepFilter.filter(@steps, opts)
 
     timings = Timings.start(argv)
-    record = PassRecord.open()
+    record = PassRecord.open(base: opts[:base])
 
     if opts[:affected] do
-      narrowed = Affected.narrow(selected, base: opts[:base])
-      {steps, passed} = PassRecord.split(record, narrowed.steps)
+      narrowed = Affected.narrow(selected, base: opts[:base], record: record)
 
       Runner.run(
-        steps,
+        narrowed.steps,
         fail_fast?,
-        Timings.instrument(timings, steps,
-          skipped: left_out ++ passed ++ narrowed.skipped,
+        Timings.instrument(timings, narrowed.steps,
+          skipped: left_out ++ narrowed.skipped,
+          details: narrowed.details,
           suite_plan: CpuBudget.planner(narrowed.suite),
           rerun_switch: System.get_env(FailedTests.rerun_switch()),
-          on_results: &PassRecord.save(record, steps, &1)
+          on_results: &PassRecord.save(record, narrowed.claims, &1, &2)
         )
       )
     else
@@ -192,7 +197,7 @@ defmodule Mix.Tasks.Precommit do
           skipped: left_out,
           suite_plan: CpuBudget.planner(nil),
           rerun_switch: System.get_env(FailedTests.rerun_switch()),
-          on_results: &PassRecord.save(record, selected, &1)
+          on_results: &PassRecord.save(record, PassRecord.full_claims(selected), &1, &2)
         )
       )
     end
