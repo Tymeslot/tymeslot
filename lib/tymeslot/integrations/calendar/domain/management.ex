@@ -417,7 +417,9 @@ defmodule Tymeslot.Integrations.Calendar.Management do
 
   One that never recorded its account may be reconnected to another, which has
   none of the events of its bookings, so they are no longer taken as seen
-  (`ExternalCalendar.forget_events_seen/1`).
+  (`ExternalCalendar.forget_events_seen/1`). The changeset forgets the sync
+  position and push channel of the old account, and the jobs queued for it are
+  discarded (`Tymeslot.Workers.CalendarSyncJob.other_account?/2`).
   """
   @spec reconnect_integration(CalendarIntegrationSchema.t(), integration_attrs()) ::
           {:ok, CalendarIntegrationSchema.t()}

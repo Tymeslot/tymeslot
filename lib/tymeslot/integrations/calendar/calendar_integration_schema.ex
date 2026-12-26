@@ -372,6 +372,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     |> update_change(:base_url, &PathUtils.normalize_base_url/1)
     |> prune_unsynced_caldav_paths()
     |> restart_google_sync()
+    |> restart_outlook_sync()
     |> validate_required([:name, :provider, :user_id])
     # The column is a varchar(255); provider-supplied names (an Outlook mailbox,
     # a CalDAV collection title) are not length-checked anywhere upstream, so
@@ -441,6 +442,31 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
       do: put_change(changeset, :google_channel_expires_at, DateTime.utc_now(:second)),
       else: changeset
   end
+
+  # The first record of the account may be another than the one Graph issued the
+  # subscription and the delta links for. Without its id the notifications the
+  # subscription goes on sending, until it expires within two days, match no
+  # integration, and the next sync reads the account in full and registers a
+  # subscription there. Forced, because one may have been stored since the
+  # integration was read. No other provider's integration has any of them.
+  defp restart_outlook_sync(
+         %{data: %{provider_account_id: nil}, changes: %{provider_account_id: _recorded}} =
+           changeset
+       ) do
+    Enum.reduce(
+      [
+        graph_subscription_id: nil,
+        graph_client_state: nil,
+        graph_subscription_expires_at: nil,
+        graph_delta_link: nil,
+        graph_calendar_feeds: %{}
+      ],
+      changeset,
+      fn {field, value}, changeset -> force_change(changeset, field, value) end
+    )
+  end
+
+  defp restart_outlook_sync(changeset), do: changeset
 
   # Checked whenever the list, the provider or the account address changes, so
   # moving either of the latter cannot leave a list that now breaks a rule.

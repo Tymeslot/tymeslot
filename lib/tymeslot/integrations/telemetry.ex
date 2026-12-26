@@ -68,6 +68,7 @@ defmodule Tymeslot.Integrations.Telemetry do
           | :integration_gone
           | :needs_reencryption
           | :provider_mismatch
+          | :account_changed
           | :other
 
   @kinds [:calendar, :video]
@@ -95,6 +96,7 @@ defmodule Tymeslot.Integrations.Telemetry do
     :integration_gone,
     :needs_reencryption,
     :provider_mismatch,
+    :account_changed,
     :other
   ]
   @push_providers [:google, :outlook]

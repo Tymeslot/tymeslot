@@ -24,7 +24,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
     priority: 4,
     unique: [
       period: 60,
-      keys: [:calendar_integration_id, :graph_resource_id],
+      keys: [:calendar_integration_id, :graph_resource_id, :account_id],
       # Only a job still waiting to run absorbs a second notification for the
       # same event: it fetches the event when it runs, so it reads the later
       # change too. One that has fetched already (running or finished) must
@@ -66,7 +66,8 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   # Discard these jobs gracefully rather than crashing.
   @behaviour ExpectedJobOutcome
 
-  # The integration is gone, or only its owner can fix it by reconnecting.
+  # The integration is gone or connected to another account, or only its owner
+  # can fix it by reconnecting.
   # A sync without a Graph resource id is a bug, and is recorded.
   @integration_gone "Integration not found"
   @credentials_rejected "Microsoft Graph rejected credentials — reauthentication required"
@@ -74,7 +75,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
     do:
-      reason in [@integration_gone, @credentials_rejected] or
+      reason in [@integration_gone, @credentials_rejected, CalendarSyncJob.account_changed()] or
         reason == ReauthHandling.discard_reason()
 
   @impl Oban.Worker

@@ -8,6 +8,8 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
     * loads the integration named by the job's `calendar_integration_id`,
       discarding the job when it is gone and handing a row that no longer
       decrypts to `Tymeslot.Workers.ReauthOutcome.handle_reauth_required/2`;
+    * discards a job queued for another account than the integration is now
+      connected to (`other_account?/2`), recording nothing against its health;
     * collects the events the cycle skipped as invalid into one report
       (`Tymeslot.Integrations.Calendar.InvalidEventReport`);
     * bounds the snoozes a cycle uses to wait out an open breaker or a rate
@@ -49,6 +51,7 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
   alias Tymeslot.Workers.SyncRequest
 
   @integration_gone "Integration not found"
+  @account_changed "Integration connected to another account"
 
   @typedoc "A sync cycle: takes the integration, returns the job's verdict."
   @type cycle :: (CalendarIntegrationSchema.t() -> SyncHealth.verdict())
@@ -56,6 +59,25 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
   @doc "The discard reason of a job whose integration no longer exists."
   @spec integration_gone() :: String.t()
   def integration_gone, do: @integration_gone
+
+  @doc "The discard reason of a job queued for another account (`other_account?/2`)."
+  @spec account_changed() :: String.t()
+  def account_changed, do: @account_changed
+
+  @doc """
+  Whether a job with `args` was queued for another account than `integration`
+  is connected to. An event the old account had is not in the new one, which
+  must not be taken for its deletion.
+
+  The account is the integration's `provider_account_id` when the job was
+  queued, nil included, under `"account_id"`. A job that names none is taken
+  to be for whichever account is connected.
+  """
+  @spec other_account?(map(), CalendarIntegrationSchema.t()) :: boolean()
+  def other_account?(%{"account_id" => account_id}, integration),
+    do: account_id != integration.provider_account_id
+
+  def other_account?(_args, _integration), do: false
 
   @doc """
   Runs `cycle` for the integration `job` names and returns the job's verdict.
@@ -81,7 +103,11 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
     Telemetry.calendar_sync(fn ->
       case CalendarIntegrationQueries.get(integration_id) do
         {:ok, integration} ->
-          {result, outcome} = run_cycle(integration, job, cycle, opts)
+          {result, outcome} =
+            if other_account?(job.args, integration),
+              do: {{:discard, @account_changed}, :account_changed},
+              else: run_cycle(integration, job, cycle, opts)
+
           {result, integration.provider, outcome}
 
         {:error, :not_found} ->

@@ -209,7 +209,8 @@ defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
 
       assert job.args == %{
                "calendar_integration_id" => integration.id,
-               "graph_resource_id" => "event-1"
+               "graph_resource_id" => "event-1",
+               "account_id" => integration.provider_account_id
              }
 
       assert %DateTime{} = reload(integration).last_outlook_notification_at

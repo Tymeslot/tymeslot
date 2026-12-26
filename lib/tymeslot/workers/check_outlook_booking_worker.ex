@@ -9,6 +9,9 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorker do
   failed job nor recorded against the integration's health. Once the check is
   `@give_up_after_hours` old the next failed lookup is its last, and the
   booking stands, its host told that the event is gone.
+
+  A check queued before the integration was connected to another account is
+  discarded: that account not having the event says nothing about it.
   """
 
   use Oban.Worker,
@@ -16,7 +19,7 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorker do
     max_attempts: 5,
     unique: [
       period: :infinity,
-      keys: [:calendar_integration_id, :event_id, :cause, :calendar_id],
+      keys: [:calendar_integration_id, :event_id, :cause, :calendar_id, :account_id],
       # A check already running may have looked before this report.
       states: [:available, :scheduled, :retryable]
     ]
@@ -24,8 +27,10 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorker do
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.MissingBookings
   alias Tymeslot.Workers.Backoff
+  alias Tymeslot.Workers.CalendarSyncJob
   alias Tymeslot.Workers.SnoozePolicy
 
   @behaviour ExpectedJobOutcome
@@ -40,13 +45,14 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorker do
   @retry_seconds [120, 300, 900, 1800, 3600]
 
   @impl ExpectedJobOutcome
-  def expected_outcome?(reason), do: reason == @integration_gone
+  def expected_outcome?(reason),
+    do: reason in [@integration_gone, CalendarSyncJob.account_changed()]
 
   # A check that knows the event's UID settles what one without it can only
   # report, so one without stands back for any other of the same event.
   @unique_without_uid [
     period: :infinity,
-    keys: [:calendar_integration_id, :event_id],
+    keys: [:calendar_integration_id, :event_id, :account_id],
     states: [:available, :scheduled, :executing, :retryable]
   ]
 
@@ -54,13 +60,14 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorker do
   Queues a check of the event `missing` names, unless one is waiting to run.
   Without a UID, any check of the event still to finish is enough.
   """
-  @spec enqueue(pos_integer(), MissingBookings.missing()) ::
+  @spec enqueue(CalendarIntegrationSchema.t(), MissingBookings.missing()) ::
           {:ok, Oban.Job.t()} | {:error, term()}
-  def enqueue(integration_id, %{event_id: event_id, uid: uid, cause: cause}) do
+  def enqueue(integration, %{event_id: event_id, uid: uid, cause: cause}) do
     {cause, calendar_id} = dump_cause(cause)
 
     %{
-      "calendar_integration_id" => integration_id,
+      "calendar_integration_id" => integration.id,
+      "account_id" => integration.provider_account_id,
       "event_id" => event_id,
       "uid" => uid,
       "cause" => cause,
@@ -79,7 +86,10 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorker do
 
     case CalendarIntegrationQueries.get(integration_id) do
       {:ok, integration} ->
-        integration |> MissingBookings.check(missing, last?: overdue?(job)) |> verdict(job)
+        if CalendarSyncJob.other_account?(args, integration),
+          do: {:discard, CalendarSyncJob.account_changed()},
+          else:
+            integration |> MissingBookings.check(missing, last?: overdue?(job)) |> verdict(job)
 
       {:error, :not_found} ->
         {:discard, @integration_gone}

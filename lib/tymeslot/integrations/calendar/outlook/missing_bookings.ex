@@ -99,7 +99,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
 
   defp queue(integration, checks, cause) do
     Enum.reduce_while(checks, :ok, fn {event_id, uid}, :ok ->
-      case CheckOutlookBookingWorker.enqueue(integration.id, %{
+      case CheckOutlookBookingWorker.enqueue(integration, %{
              event_id: event_id,
              uid: uid,
              cause: cause

@@ -9,6 +9,9 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
   `transactionId` is for. An event moved to the other calendar (`move/2`) gets
   another id and keeps its iCalendar UID.
 
+  A delta read of the mailbox lists the events that stand and then no change, and
+  every subscription created gets an id of its own.
+
   `lose_next_create_answer/1` has the next create store its event and then
   answer with the `Req.TransportError` a receive timeout produces.
   """
@@ -47,6 +50,7 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
           fail_searches: false,
           refuse_shared: false,
           refuse_mark_filter: [],
+          subscriptions: 0,
           written: []
         }
       end)
@@ -55,8 +59,10 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
       uri = URI.parse(url)
       sent = if is_binary(body) and body != "", do: Jason.decode!(body), else: %{}
       query = URI.decode_query(uri.query || "")
-      "/v1.0/me/" <> path = uri.path
-      path = path |> String.split("/") |> Enum.map(&URI.decode/1)
+      "/v1.0/" <> path = uri.path
+
+      path =
+        path |> String.replace_prefix("me/", "") |> String.split("/") |> Enum.map(&URI.decode/1)
 
       Agent.get_and_update(graph, fn state ->
         state =
@@ -104,6 +110,13 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
     end)
   end
 
+  @doc """
+  Puts another account behind the integration's tokens, which has none of the
+  events of the first.
+  """
+  @spec switch_account(graph()) :: :ok
+  def switch_account(graph), do: Agent.update(graph, &%{&1 | events: %{}})
+
   @doc "Puts `event` into the calendar for bookings, as somebody else's program would."
   @spec put(graph(), map()) :: :ok
   def put(graph, event) do
@@ -123,6 +136,12 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
   @spec written(graph()) :: [{atom(), [String.t()]}]
   def written(graph), do: Agent.get(graph, & &1.written)
 
+  defp answer(state, :post, ["subscriptions"], sent) do
+    count = state.subscriptions + 1
+    subscription = Map.put(sent, "id", "subscription-#{count}")
+    {json(201, subscription), %{state | subscriptions: count}}
+  end
+
   defp answer(state, :post, path, sent) do
     event = replayed(state, sent["transactionId"]) || new_event(state, calendar(path), sent)
 
@@ -132,6 +151,17 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
         else: json(201, event)
 
     {reply, %{put_in(state.events[event["id"]], event) | lose_next: false}}
+  end
+
+  defp answer(state, :get, ["calendarView", "delta"], query) do
+    events =
+      if query["$deltatoken"],
+        do: [],
+        else:
+          for(%{"calendar" => @booking_calendar} = event <- standing(state), do: in_utc(event))
+
+    link = "https://graph.microsoft.com/v1.0/me/calendarView/delta?$deltatoken=latest"
+    {json(200, %{"value" => events, "@odata.deltaLink" => link}), state}
   end
 
   defp answer(state, :get, ["calendars"], _query) do

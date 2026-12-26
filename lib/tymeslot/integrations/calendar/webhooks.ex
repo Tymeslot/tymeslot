@@ -192,7 +192,11 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
   end
 
   defp enqueue_outlook_sync(integration, graph_resource_id) do
-    %{"calendar_integration_id" => integration.id, "graph_resource_id" => graph_resource_id}
+    %{
+      "calendar_integration_id" => integration.id,
+      "graph_resource_id" => graph_resource_id,
+      "account_id" => integration.provider_account_id
+    }
     |> SyncOutlookCalendarWorker.new()
     |> insert_job(integration, "Failed to enqueue SyncOutlookCalendarWorker")
   end

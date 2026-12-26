@@ -127,7 +127,8 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
     {Workers.CheckGoogleBookingWorker,
      expected: ["Integration not found"], recorded: ["Something else"]},
     {Workers.CheckOutlookBookingWorker,
-     expected: ["Integration not found"], recorded: ["Something else"]},
+     expected: ["Integration not found", "Integration connected to another account"],
+     recorded: ["Something else"]},
     {Workers.ColourWriteBackWorker,
      expected: [:event_not_cached, :raw_ical_never_synced, :provider_has_no_event_colour],
      recorded: []},
@@ -187,6 +188,7 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
     {Workers.SyncOutlookCalendarWorker,
      expected: [
        "Integration not found",
+       "Integration connected to another account",
        "Credentials require reauthentication",
        "Microsoft Graph rejected credentials — reauthentication required"
      ],

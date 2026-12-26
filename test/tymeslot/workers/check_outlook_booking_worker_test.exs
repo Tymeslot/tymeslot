@@ -523,10 +523,10 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
     test "a check waiting for days takes in a new report, #{if uid, do: "UID known", else: "no UID"}",
          ctx do
       missing = %{event_id: "old", uid: unquote(uid), cause: :default}
-      assert {:ok, job} = CheckOutlookBookingWorker.enqueue(ctx.integration.id, missing)
+      assert {:ok, job} = CheckOutlookBookingWorker.enqueue(ctx.integration, missing)
       job |> Changeset.change(inserted_at: hours_ago(50)) |> Repo.update!()
 
-      assert {:ok, _job} = CheckOutlookBookingWorker.enqueue(ctx.integration.id, missing)
+      assert {:ok, _job} = CheckOutlookBookingWorker.enqueue(ctx.integration, missing)
       assert [%{id: id}] = pending()
       assert id == job.id
     end
@@ -661,7 +661,7 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
   # A check a feed of Pat's calendar asked for.
   defp feed_check(integration, event_id, uid) do
     {:ok, job} =
-      CheckOutlookBookingWorker.enqueue(integration.id, %{
+      CheckOutlookBookingWorker.enqueue(integration, %{
         event_id: event_id,
         uid: uid,
         cause: {:calendar, "pat-cal"}
