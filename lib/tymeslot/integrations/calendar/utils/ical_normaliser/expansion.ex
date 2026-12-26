@@ -81,7 +81,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   so the live check and the cache agree on when a recurring event takes place.
   Each occurrence keeps the master's fields with `start_time` and `end_time`
   set to its own times (in UTC when timed); overrides and one-off events pass
-  through as they are. A batch over the budget is refused as by
+  through as they are, but for a date a timed one ends on (`timed_end/2`). A batch over the budget is refused as by
   `expand_all/3`.
   """
   @spec expand_occurrences([map()], DateTime.t(), DateTime.t()) ::
@@ -96,6 +96,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
     |> Map.merge(%{start_time: in_utc(raw._occ_start), end_time: in_utc(raw._occ_end)})
     |> Map.drop([:vtimezone | @expansion_keys])
   end
+
+  defp with_occurrence_times(%{start_time: %DateTime{}, end_time: %Date{} = date} = raw),
+    do: with_occurrence_times(%{raw | end_time: in_utc(timed_end(raw, date))})
 
   defp with_occurrence_times(raw), do: Map.drop(raw, [:vtimezone | @expansion_keys])
 
@@ -334,7 +337,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
 
     expander_event = %{
       start_time: first,
-      end_time: finish |> in_event_zone(timezone) |> end_like(first),
+      end_time: raw |> end_like(finish, first) |> in_event_zone(timezone),
       recurrence_rule: rule(raw)
     }
 
@@ -357,20 +360,29 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
     end)
   end
 
-  defp end_like(finish, %DateTime{time_zone: zone}), do: timed_end(finish, zone)
-  defp end_like(finish, _all_day), do: finish
+  defp end_like(raw, finish, %DateTime{}), do: timed_end(raw, finish)
+  defp end_like(_raw, finish, _all_day), do: finish
 
   @doc """
-  The end of an event that starts at a time in `timezone`: a `Date` is midnight
-  there, and anything else is returned as it is.
+  `finish` as the end of `raw`, an event that starts at a time: a `Date` is
+  midnight on the event's own clock, and anything else is returned as it is.
 
   A DATE-valued DTEND carries no zone. Reading it as UTC would end the event
   early anywhere west of Greenwich, freeing time the owner is still busy. A DST
   transition can leave that midnight ambiguous or missing; both take the later
   instant, which keeps the longer of the two readings blocked.
   """
-  @spec timed_end(term(), String.t()) :: term()
-  def timed_end(%Date{} = date, timezone) do
+  @spec timed_end(map(), term()) :: term()
+  def timed_end(raw, %Date{} = date) do
+    case OwnClock.of(raw) do
+      nil -> midnight(date, in_event_zone(times(raw).start_time, raw[:timezone]).time_zone)
+      clock -> OwnClock.midnight(clock, date)
+    end
+  end
+
+  def timed_end(_raw, finish), do: finish
+
+  defp midnight(date, timezone) do
     case DateTime.new(date, ~T[00:00:00], timezone) do
       {:ok, midnight} -> midnight
       {:ambiguous, _first, second} -> second
@@ -378,8 +390,6 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       {:error, _reason} -> DateTime.new!(date, ~T[00:00:00], "Etc/UTC")
     end
   end
-
-  def timed_end(finish, _timezone), do: finish
 
   @doc """
   The key a date an event lists (`RDATE`) is filed under, in the event's

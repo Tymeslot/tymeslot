@@ -1,8 +1,8 @@
-defmodule Tymeslot.Integrations.Calendar.ICalNormaliserSeriesEndTest do
+defmodule Tymeslot.Integrations.Calendar.ICalNormaliserDateEndTest do
   @moduledoc """
-  A repeating event with a start time whose end is a date alone, as the event
-  cache and the live busy-time check read it: each of its dates ends as the
-  event would without its rule, at midnight in its own zone.
+  An event with a start time whose end is a date alone, as the event cache and
+  the live busy-time check read it: it ends at midnight in its own zone, and so
+  does each date of one that repeats.
   """
 
   use ExUnit.Case, async: true
@@ -11,23 +11,24 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliserSeriesEndTest do
 
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
   alias Tymeslot.Integrations.Calendar.ICalParser
+  alias Tymeslot.Test.ICalSeriesFixtures
 
   @range {~U[2026-01-01 00:00:00Z], ~U[2027-01-01 00:00:00Z]}
 
-  defp series(zone, start, end_date) do
-    """
-    BEGIN:VCALENDAR
-    VERSION:2.0
-    PRODID:-//Test//EN
-    BEGIN:VEVENT
+  defp single(zone, start, end_date), do: document(zone, start, end_date, "")
+
+  defp series(zone, start, end_date),
+    do: document(zone, start, end_date, "RRULE:FREQ=WEEKLY;COUNT=2\n")
+
+  defp document(zone, start, end_date, rule) do
+    ICalSeriesFixtures.calendar("""
+    #{ICalSeriesFixtures.custom_vtimezone()}BEGIN:VEVENT
     UID:shift@example.com
     DTSTART;TZID=#{zone}:#{start}
     DTEND;VALUE=DATE:#{end_date}
-    RRULE:FREQ=WEEKLY;COUNT=2
-    SUMMARY:Shift
+    #{rule}SUMMARY:Shift
     END:VEVENT
-    END:VCALENDAR
-    """
+    """)
   end
 
   defp cached(ics) do
@@ -73,14 +74,23 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliserSeriesEndTest do
          [
            {~U[2026-04-23 13:00:00Z], ~U[2026-04-23 22:00:00Z]},
            {~U[2026-04-30 12:00:00Z], ~U[2026-04-30 21:00:00Z]}
+         ]},
+        {"known to its calendar alone", "Customized Time Zone", "20260914T150000", "20260915",
+         [
+           {~U[2026-09-14 13:00:00Z], ~U[2026-09-14 22:00:00Z]},
+           {~U[2026-09-21 13:00:00Z], ~U[2026-09-21 22:00:00Z]}
          ]}
       ] do
     test "ends at midnight in its own zone, #{name}" do
       ics = series(unquote(zone), unquote(start), unquote(end_date))
-      expected = unquote(Macro.escape(expected))
+      [first | _later] = expected = unquote(Macro.escape(expected))
 
       assert cached(ics) == expected
       assert live(ics) == expected
+
+      ics = single(unquote(zone), unquote(start), unquote(end_date))
+      assert cached(ics) == [first]
+      assert live(ics) == [first]
     end
   end
 end

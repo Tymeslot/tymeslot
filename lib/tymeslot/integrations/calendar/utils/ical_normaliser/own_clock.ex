@@ -81,6 +81,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock do
   @spec first(t()) :: DateTime.t()
   def first(%__MODULE__{} = clock), do: on_wall(clock, clock.first)
 
+  @doc "Midnight at the start of `date` on the clock, in UTC."
+  @spec midnight(t(), Date.t()) :: DateTime.t()
+  def midnight(%__MODULE__{zone: zone}, date),
+    do: VTimezone.to_utc(zone, NaiveDateTime.new!(date, ~T[00:00:00]))
+
   @doc "The key of the occurrence at `wall` on the clock."
   @spec key(t(), NaiveDateTime.t()) :: String.t()
   def key(%__MODULE__{offset: offset}, wall), do: wall |> NaiveDateTime.add(-offset) |> stamp()
@@ -177,8 +182,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock do
 
   defp finish(_clock, %DateTime{} = finish), do: finish
 
-  defp finish(clock, %Date{} = date),
-    do: VTimezone.to_utc(clock.zone, NaiveDateTime.new!(date, ~T[00:00:00]))
+  defp finish(clock, %Date{} = date), do: midnight(clock, date)
 
   defp finish(clock, nil), do: clock.first
 

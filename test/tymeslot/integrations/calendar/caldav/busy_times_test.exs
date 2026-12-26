@@ -38,6 +38,18 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.BusyTimesTest do
     assert {:ok, _meeting} = book(ctx, date, "12:00")
   end
 
+  # Midnight in this zone is noon where the host is.
+  test "an event that ends on a date alone blocks until midnight in its own zone",
+       %{date: date} = ctx do
+    event = date_ended_event(Date.add(date, -1), "Etc/GMT+12", end_date: date)
+    serve_calendar([document([event])])
+
+    slots = offered(ctx, date)
+    refute "11:00 AM" in slots
+    assert "12:30 PM" in slots
+    assert {:error, :slot_taken} = book(ctx, date, "11:00")
+  end
+
   describe "a meeting on two calendars, lengthened on one of them" do
     @other_path "/calendars/host/work/"
 
