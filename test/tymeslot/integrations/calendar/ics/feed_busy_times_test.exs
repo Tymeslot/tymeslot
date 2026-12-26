@@ -189,6 +189,77 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
     end
   end
 
+  describe "different events under one UID" do
+    defp rows_by_start do
+      ProviderCalendarEventSchema |> Repo.all() |> Map.new(&{&1.start_at, &1.uid})
+    end
+
+    test "each block their time, whichever comes last", %{date: date} = ctx do
+      next = Date.add(date, 1)
+      cancelled = event(Date.add(date, 2), "shift", ["STATUS:CANCELLED"])
+      shifts = [event(date, "shift"), event(next, "shift"), cancelled]
+
+      assert :ok = sync_feed(ctx, document(shifts))
+
+      for day <- [date, next] do
+        refute "2:00 PM" in offered(ctx, day)
+        assert {:error, :slot_taken} = book(ctx, day, "14:00")
+      end
+
+      assert "2:00 PM" in offered(ctx, Date.add(date, 2))
+    end
+
+    test "keep the UIDs made for them when the feed is reordered or one is renamed",
+         %{date: date} = ctx do
+      next = Date.add(date, 1)
+      assert :ok = sync_feed(ctx, document([event(date, "shift"), event(next, "shift")]))
+      uids = rows_by_start()
+      assert map_size(uids) == 2
+
+      renamed =
+        Enum.map(event(next, "shift"), &String.replace(&1, "SUMMARY:shift", "SUMMARY:On call"))
+
+      assert :ok = sync_feed(ctx, document([renamed, event(date, "shift")]))
+
+      assert Repo.get_by(ProviderCalendarEventSchema, summary: "On call")
+      assert rows_by_start() == uids
+    end
+
+    test "are one event when they start at the same time", %{date: date} = ctx do
+      assert :ok = sync_feed(ctx, document([event(date, "shift"), event(date, "shift")]))
+
+      assert [%{uid: "shift"}] = Repo.all(ProviderCalendarEventSchema)
+    end
+
+    test "leave a series, its changed dates and an event of its UID as they are",
+         %{date: date} = ctx do
+      changed_date = [
+        "UID:shift",
+        "RECURRENCE-ID:#{stamp(Date.add(date, 1), ~T[14:00:00])}",
+        "DTSTART:#{stamp(Date.add(date, 1), ~T[16:00:00])}",
+        "DTEND:#{stamp(Date.add(date, 1), ~T[17:00:00])}",
+        "SUMMARY:Later"
+      ]
+
+      daily = event(date, "shift", ["RRULE:FREQ=DAILY;COUNT=2"])
+      extra = event(Date.add(date, 5), "shift")
+      assert :ok = sync_feed(ctx, document([changed_date, daily, extra]))
+
+      day = &Date.to_iso8601(&1, :basic)
+
+      assert ProviderCalendarEventSchema |> Repo.all() |> Enum.map(& &1.uid) |> Enum.sort() ==
+               [
+                 "shift",
+                 "shift_#{day.(date)}T140000",
+                 "shift_#{day.(Date.add(date, 1))}T140000"
+               ]
+
+      next = Date.add(date, 1)
+      assert "2:00 PM" in offered(ctx, next)
+      refute "4:00 PM" in offered(ctx, next)
+    end
+  end
+
   describe "an event that lists the dates it repeats on" do
     test "blocks each of them, and none it excludes", %{date: date} = ctx do
       next = Date.add(date, 7)

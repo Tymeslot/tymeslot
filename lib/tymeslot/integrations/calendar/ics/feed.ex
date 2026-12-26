@@ -31,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   alias Tymeslot.Infrastructure.RedirectLocation
   alias Tymeslot.Infrastructure.RequestDeadline
   alias Tymeslot.Infrastructure.ResponseTooLargeError
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.Ics.FeedText
   alias Tymeslot.Security.SsrfBlockedError
@@ -425,6 +426,13 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   §3.8.4.7 requires one, but a feed is only read, so all a UID does here is tell
   its events apart from one refresh to the next, and one made from the event
   itself does that.
+
+  So does one made for each of several events published under one UID, which
+  would otherwise be taken for one event and leave the times of the others open
+  for booking. Those are the events that neither repeat nor replace a date of a
+  series, and start at different times; none of them keeps the UID, as it names
+  no single one. A series does: its dates are told apart by their own starts,
+  and its changed dates are found by it.
   """
   @spec parse(Response.t()) :: {:ok, [map()], [map()]} | {:error, error()}
   def parse(%Response{body: body} = response) do
@@ -433,7 +441,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
          |> ICalParser.parse_document() do
       {:ok, events, skipped} ->
         {nameless, unreadable} = Enum.split_with(skipped, & &1.start_time)
-        {:ok, events ++ Enum.map(nameless, &put_uid/1), unreadable}
+        {:ok, tell_apart(events) ++ Enum.map(nameless, &put_uid/1), unreadable}
 
       {:error, reason} when reason in [:too_large, :busy] ->
         {:error, reason}
@@ -446,6 +454,26 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
         {:error, :invalid_ics}
     end
   end
+
+  defp tell_apart(events) do
+    starts =
+      for event <- events, single?(event), reduce: %{} do
+        starts ->
+          Map.update(starts, event.uid, event.start_time, fn start ->
+            if start == event.start_time, do: start, else: :several
+          end)
+      end
+
+    # The start alone is added to the UID, so that an event keeps its own when
+    # its title changes, and two copies of it stay one.
+    for event <- events do
+      if single?(event) and starts[event.uid] == :several,
+        do: %{event | uid: made_uid({event.uid, event.start_time})},
+        else: event
+    end
+  end
+
+  defp single?(event), do: not (Expansion.override?(event) or Expansion.series?(event))
 
   # Two events alike in all of these take the same time in the same way, so
   # they may share a UID and become one. One written for a date of a series has
@@ -462,10 +490,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
     :transparency
   ]
 
-  defp put_uid(event) do
-    content = :erlang.term_to_binary(Map.take(event, @identifying), [:deterministic])
+  defp put_uid(event), do: %{event | uid: made_uid(Map.take(event, @identifying))}
+
+  defp made_uid(identity) do
+    content = :erlang.term_to_binary(identity, [:deterministic])
     digest = Base.encode16(:crypto.hash(:sha256, content), case: :lower)
 
-    %{event | uid: "tymeslot-feed-event-#{digest}"}
+    "tymeslot-feed-event-#{digest}"
   end
 end
