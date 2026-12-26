@@ -75,9 +75,11 @@ defmodule Tymeslot.MeetingPayments.Webhooks.DisputeOpened do
   defp classify(:ok), do: {:ok, :ok}
   defp classify({:error, reason}), do: {{:error, :retry_later, reason}, :error}
 
-  # Written to the locked row (`LockedPayment`); the email is enqueued only
-  # once the dispute status has committed, and not at all for a replay or
-  # for a dispute the row already records as closed.
+  # Written to the locked row (`LockedPayment`). The email is queued in the
+  # same transaction: a payment marked `disputed` makes the provider's next
+  # delivery of the event a replay, which queues nothing. So an email that
+  # cannot be queued undoes the marking and leaves the event to be retried. A
+  # replay, or a dispute the row already records as closed, sends none.
   defp mark_disputed(payment, event_id, %Dispute{id: dispute_id} = dispute) do
     result =
       LockedPayment.run(payment, event_id, fn
@@ -93,10 +95,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.DisputeOpened do
             dispute_closed_at: nil
           }
 
-          case BookingPaymentQueries.update(locked, attrs) do
-            {:ok, updated} -> {:ok, {locked.status, updated}}
-            {:error, _changeset} = error -> error
-          end
+          with {:ok, updated} <- BookingPaymentQueries.update(locked, attrs),
+               {:ok, _job} <- enqueue_dispute_email(updated, dispute),
+               do: {:ok, {locked.status, updated}}
       end)
 
     case result do
@@ -113,31 +114,21 @@ defmodule Tymeslot.MeetingPayments.Webhooks.DisputeOpened do
 
       {:ok, {old_status, updated}} ->
         Telemetry.emit_status_changed(old_status, updated.status, :webhook_dispute_created)
-        enqueue_dispute_email(updated, dispute)
         :ok
 
       {:error, reason} ->
+        Logger.warning("charge.dispute.created: not recorded, left to be retried",
+          booking_payment_id: payment.id,
+          reason: LogFormat.reason(reason)
+        )
+
         {:error, reason}
     end
   end
 
   defp enqueue_dispute_email(payment, dispute) do
-    case %{
-           booking_payment_id: payment.id,
-           reason: dispute.reason
-         }
-         |> SendChargeDisputeOpened.new()
-         |> Oban.insert() do
-      {:ok, _job} ->
-        :ok
-
-      {:error, reason} ->
-        Logger.warning("Failed to enqueue dispute email",
-          booking_payment_id: payment.id,
-          reason: LogFormat.reason(reason)
-        )
-
-        :ok
-    end
+    %{booking_payment_id: payment.id, reason: dispute.reason}
+    |> SendChargeDisputeOpened.new()
+    |> Oban.insert()
   end
 end

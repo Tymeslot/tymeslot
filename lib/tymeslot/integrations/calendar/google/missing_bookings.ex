@@ -111,7 +111,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
 
       # Its event may well stand there, so there is nothing to tell the host.
       failure ->
-        unsettled(integration, meeting, failure, calendars, opts, fn -> :ok end)
+        unsettled(integration, meeting, failure, calendars, opts, fn -> :stands end)
     end
   end
 
@@ -173,9 +173,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
       unproven ->
         failure = if unproven, do: unproven, else: {:error, :calendar_out_of_reach}
 
-        unsettled(integration, meeting, failure, calendars, opts, fn ->
-          ExternalCalendar.notify_event_missing(meeting)
-        end)
+        unsettled(integration, meeting, failure, calendars, opts, fn -> tell_host(meeting) end)
     end
   end
 
@@ -185,8 +183,15 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
       meeting_id: meeting.id
     )
 
-    ExternalCalendar.notify_event_missing(meeting)
-    :stands
+    tell_host(meeting)
+  end
+
+  # A notice that cannot be queued leaves the check to be made again.
+  defp tell_host(meeting) do
+    case ExternalCalendar.notify_event_missing(meeting) do
+      :ok -> :stands
+      {:error, reason} -> {:unanswered, reason}
+    end
   end
 
   # The calendar moved into may not be synced, so a change of time made along
@@ -256,7 +261,6 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
       )
 
       tell_host.()
-      :stands
     end
   end
 

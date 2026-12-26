@@ -12,6 +12,7 @@ defmodule Tymeslot.Meetings.EmailVerificationRecheckTest do
 
   import Ecto.Query, only: [where: 2]
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   @moduletag :bookings
   @moduletag :meetings
@@ -55,6 +56,7 @@ defmodule Tymeslot.Meetings.EmailVerificationRecheckTest do
       refute_enqueued(worker: CalendarEventWorker)
       refute_enqueued(worker: VideoRoomWorker)
       refute_enqueued(worker: EmailWorker)
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
     end
 
@@ -100,6 +102,7 @@ defmodule Tymeslot.Meetings.EmailVerificationRecheckTest do
         refute_enqueued(worker: EmailVerificationExpiryWorker)
         refute_enqueued(worker: CalendarEventWorker)
         refute_enqueued(worker: EmailWorker)
+        run_channel_fanout()
         refute_enqueued(worker: WebhookWorker)
       end
     end
@@ -145,6 +148,7 @@ defmodule Tymeslot.Meetings.EmailVerificationRecheckTest do
         refute_enqueued(worker: EmailVerificationExpiryWorker)
         refute_enqueued(worker: CalendarEventWorker)
         refute_enqueued(worker: EmailWorker)
+        run_channel_fanout()
         refute_enqueued(worker: WebhookWorker)
       end
     end
@@ -164,6 +168,7 @@ defmodule Tymeslot.Meetings.EmailVerificationRecheckTest do
       refute_enqueued(worker: EmailVerificationExpiryWorker)
       refute_enqueued(worker: CalendarEventWorker)
       refute_enqueued(worker: EmailWorker)
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
     end
 

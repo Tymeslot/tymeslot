@@ -21,6 +21,7 @@ defmodule Tymeslot.Bookings.VerifiedSeatOnPaidSlotIntegrationTest do
   import Mox
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   @moduletag :bookings
   @moduletag :payments
@@ -116,6 +117,7 @@ defmodule Tymeslot.Bookings.VerifiedSeatOnPaidSlotIntegrationTest do
     assert deadline == ctx.seat.verification_deadline_at
 
     refute_enqueued(worker: CalendarEventWorker)
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
 
     assert ["send_seat_email_verification"] = email_actions()
@@ -131,6 +133,7 @@ defmodule Tymeslot.Bookings.VerifiedSeatOnPaidSlotIntegrationTest do
     )
 
     assert "send_reminder_emails" in email_actions()
+    run_channel_fanout()
     assert_enqueued(worker: WebhookWorker, args: %{"event_type" => "meeting.created"})
   end
 
@@ -140,6 +143,7 @@ defmodule Tymeslot.Bookings.VerifiedSeatOnPaidSlotIntegrationTest do
     assert reload(ctx.slot).status == :awaiting_verification
     assert email_actions() == ["send_seat_email_verification"]
     refute_enqueued(worker: CalendarEventWorker)
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
 
     assert {:ok, :verified, %MeetingSchema{status: :confirmed}} =
@@ -283,6 +287,7 @@ defmodule Tymeslot.Bookings.VerifiedSeatOnPaidSlotIntegrationTest do
       assert %{status: :cancelled, cancelled_at: %DateTime{}} = reload(ctx.slot)
       assert email_actions() == ctx.emails_before
       refute_enqueued(worker: CalendarEventWorker)
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
     end
 

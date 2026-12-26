@@ -44,7 +44,6 @@ defmodule Tymeslot.Bookings.SlotActivation do
   alias Tymeslot.Meetings.MeetingTransitionQueries
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.ParticipantSchema, as: Participant
-  alias Tymeslot.Notifications.Events
   alias Tymeslot.Notifications.Events.Seats
 
   # As the booking page books a seat: a slot's first seat makes its room for
@@ -53,8 +52,7 @@ defmodule Tymeslot.Bookings.SlotActivation do
 
   @doc """
   Schedules the effects of a seat that now counts on an existing slot, inside
-  the caller's transaction, and returns the integration fan-out to hand to
-  `Tymeslot.Bookings.Activation.after_commit/1` once it has committed.
+  the caller's transaction.
 
   The slot is re-read under its row lock, whatever the caller's copy says, so
   that two seats counting at once cannot both run the first-seat effects. A
@@ -66,7 +64,7 @@ defmodule Tymeslot.Bookings.SlotActivation do
   page's (a first seat makes the slot's video room).
   """
   @spec activate_seat_in_transaction(Meeting.t(), Participant.t(), keyword()) ::
-          {:ok, Events.pending()} | {:error, term()}
+          :ok | {:error, term()}
   def activate_seat_in_transaction(
         %Meeting{id: slot_id},
         %Participant{} = participant,
@@ -124,13 +122,13 @@ defmodule Tymeslot.Bookings.SlotActivation do
   Schedules a counting seat's jobs inside the caller's transaction: the
   calendar job (`"create"` for the seat that brings the slot to life,
   `"update"` otherwise), the slot's reminders and video room for that first
-  seat, and the seat's confirmation emails, unless the room's job is to
-  release them. Returns the seat's integration fan-out, to be dispatched once
-  the transaction has committed; any error is the caller's cue to roll back.
+  seat, the seat's integration fan-out, and its confirmation emails, unless
+  the room's job is to release them. Any error is the caller's cue to roll
+  back.
 
   `opts` are passed to `SeatEffects.schedule_new_slot_effects/2`
   (`:with_video_room`), besides `:emails`: `false` sends no confirmation for
-  the seat, to the booker or the host, and returns no fan-out, as for a seat
+  the seat, to the booker or the host, and tells no integration, as for a seat
   of a booking series, which is announced whole
   (`Tymeslot.BookingSeries.Automation`). A slot such a seat brings to life
   still gets its reminders and video room, the room holding nothing back.
@@ -140,7 +138,7 @@ defmodule Tymeslot.Bookings.SlotActivation do
   (`announce_revival/3`).
   """
   @spec schedule_seat_effects(Meeting.t(), Participant.t(), boolean(), keyword()) ::
-          {:ok, Events.pending()} | {:error, term()}
+          :ok | {:error, term()}
   def schedule_seat_effects(meeting, participant, true, opts) do
     with :ok <- announce_revival(meeting, participant, opts),
          do: schedule_effects(meeting, participant, true, opts)
@@ -154,17 +152,13 @@ defmodule Tymeslot.Bookings.SlotActivation do
 
     with {:ok, _job} <- SeatEffects.schedule_calendar_job(meeting, first_seat?),
          {:ok, defer_emails?} <- schedule_new_slot_effects(first_seat?, meeting, emails?, opts),
-         {{:ok, _scheduled}, pending} <-
-           Seats.seat_booked_deferred(meeting, participant,
+         {:ok, _scheduled} <-
+           Seats.seat_booked(meeting, participant,
              defer_emails?: defer_emails?,
              emails: emails?,
              integrations: emails?
-           ) do
-      {:ok, pending}
-    else
-      {{:error, reason}, _pending} -> {:error, reason}
-      {:error, reason} -> {:error, reason}
-    end
+           ),
+         do: :ok
   end
 
   defp schedule_new_slot_effects(false, _meeting, _emails?, _opts), do: {:ok, false}

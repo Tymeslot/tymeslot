@@ -57,7 +57,6 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   require Logger
 
   alias Ecto.Changeset
-  alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.CreateGroup
   alias Tymeslot.Bookings.GuestBudget
   alias Tymeslot.Bookings.SeatEffects
@@ -276,7 +275,6 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
     PaymentCompletion.backfill_charge_id(paid, checkout)
     PaymentCompletion.emit_payment_succeeded(paid, booking.meeting)
     count_booked(booking)
-    :ok = Activation.after_commit(booking.on_booked_result)
     SeatEffects.broadcast_and_invalidate(booking.meeting)
     SeatHolds.broadcast(paid.seat_hold_id, {:paid, booking.participant.id})
     :ok

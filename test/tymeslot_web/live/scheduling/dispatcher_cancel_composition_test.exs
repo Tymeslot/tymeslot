@@ -36,6 +36,7 @@ defmodule TymeslotWeb.Live.Scheduling.DispatcherCancelCompositionTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.RateLimiterTestHelpers, only: [exhaust_limit!: 2]
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Ecto.UUID
@@ -151,6 +152,7 @@ defmodule TymeslotWeb.Live.Scheduling.DispatcherCancelCompositionTest do
       {:ok, view, _html} = live(conn, path)
       view |> element("[data-testid='cancel-meeting']") |> render_click()
 
+      run_channel_fanout()
       assert [%{args: args}] = all_enqueued(worker: TelegramWorker)
       args["acted_by"]
     end

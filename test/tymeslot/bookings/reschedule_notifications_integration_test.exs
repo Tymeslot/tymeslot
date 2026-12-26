@@ -26,6 +26,7 @@ defmodule Tymeslot.Bookings.RescheduleNotificationsIntegrationTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.UUID
   alias Oban.Job
@@ -244,6 +245,8 @@ defmodule Tymeslot.Bookings.RescheduleNotificationsIntegrationTest do
 
       assert {:ok, _updated} = Reschedule.execute(meeting.uid, new_params, user.id)
 
+      run_channel_fanout()
+
       assert [%{args: %{"event_type" => "meeting.rescheduled", "meeting_id" => meeting_id}}] =
                all_enqueued(worker: WebhookWorker)
 
@@ -387,6 +390,8 @@ defmodule Tymeslot.Bookings.RescheduleNotificationsIntegrationTest do
       new_params = reschedule_params_for(future_datetime(8, :day))
 
       assert {:ok, _updated} = Reschedule.execute(meeting.uid, new_params, user.id)
+
+      run_channel_fanout()
 
       assert [%{args: %{"event_type" => "meeting.rescheduled", "meeting_id" => meeting_id}}] =
                all_enqueued(worker: WebhookWorker)

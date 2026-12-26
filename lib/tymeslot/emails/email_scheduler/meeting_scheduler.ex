@@ -372,7 +372,9 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   end
 
   @doc """
-  Schedules cancellation emails to be sent immediately with high priority.
+  Schedules cancellation emails to be sent immediately with high priority, or
+  `emails_in:` seconds from now unless `release_cancellation_emails/1` sends
+  them sooner.
 
   `seat_refund:` (`Tymeslot.Meetings.Cancellation.seat_refund/0`) is
   carried to the job as `"seat_refund"`, with string keys, for the
@@ -387,18 +389,30 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     %{"action" => "send_cancellation_emails", "meeting_id" => meeting_id}
     |> Map.merge(seat_refund_arg(Keyword.get(opts, :seat_refund)))
     |> EmailWorker.new(
-      queue: :emails,
-      # Highest priority for cancellations
-      priority: 0,
-      unique: [
-        # 5 minutes uniqueness window
-        period: 300,
-        fields: [:args, :queue],
-        keys: [:action, :meeting_id]
-      ]
+      [
+        queue: :emails,
+        # Highest priority for cancellations
+        priority: 0,
+        unique: [
+          # 5 minutes uniqueness window
+          period: 300,
+          fields: [:args, :queue],
+          keys: [:action, :meeting_id]
+        ]
+      ] ++ held_back(opts[:emails_in])
     )
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
+  end
+
+  defp held_back(nil), do: []
+  defp held_back(seconds), do: [schedule_in: seconds]
+
+  @doc "Sends a meeting's cancellation emails still held back (`emails_in:`) now."
+  @spec release_cancellation_emails(term()) :: :ok
+  def release_cancellation_emails(meeting_id) do
+    {_released, nil} = EmailJobQueries.run_now("send_cancellation_emails", meeting_id)
+    :ok
   end
 
   defp seat_refund_arg(%{choice: choice, outside_window: outside_window} = seat_refund)

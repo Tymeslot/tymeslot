@@ -13,6 +13,7 @@ defmodule Tymeslot.Bookings.CreateGroupEmailVerificationTest do
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.Factory
   import Tymeslot.Test.ClockHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   @moduletag :bookings
   @moduletag :integration
@@ -94,6 +95,7 @@ defmodule Tymeslot.Bookings.CreateGroupEmailVerificationTest do
 
     refute_enqueued(worker: CalendarEventWorker)
     refute_enqueued(worker: VideoRoomWorker)
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
 
     assert Meetings.list_upcoming_meetings_for_organizer(ctx.user.id) == []
@@ -120,6 +122,7 @@ defmodule Tymeslot.Bookings.CreateGroupEmailVerificationTest do
     refute args["participant_id"] == first.id
 
     refute_enqueued(worker: CalendarEventWorker)
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
     assert Recipient.for_meeting(slot) == recipients_before
   end
@@ -152,6 +155,7 @@ defmodule Tymeslot.Bookings.CreateGroupEmailVerificationTest do
     assert [_reminders] =
              all_enqueued(worker: EmailWorker, args: %{"action" => "send_reminder_emails"})
 
+    run_channel_fanout()
     assert [_created] = all_enqueued(worker: WebhookWorker)
 
     assert ParticipantSchema.unverified?(Repo.get!(ParticipantSchema, held.id))

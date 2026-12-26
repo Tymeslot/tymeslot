@@ -10,6 +10,7 @@ defmodule Tymeslot.Auth.AccountDeletion.RunnerTest do
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Tymeslot.Auth.AccountDeletion
@@ -109,6 +110,7 @@ defmodule Tymeslot.Auth.AccountDeletion.RunnerTest do
       refute Repo.get(UserSchema, user.id)
       refute Repo.get(MeetingSchema, meeting.id)
       assert all_enqueued(worker: EmailWorker) == []
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
     end
 

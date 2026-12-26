@@ -16,6 +16,7 @@ defmodule Tymeslot.SlackTest do
   import Mox
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Notifications.EventTypes
@@ -510,6 +511,7 @@ defmodule Tymeslot.SlackTest do
 
       Events.meeting_created(meeting)
 
+      run_channel_fanout()
       assert %{success: 1, failure: 0} = Oban.drain_queue(queue: :slack_messages)
 
       assert [delivery] = SlackQueries.list_deliveries(integration.id, [])

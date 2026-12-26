@@ -474,19 +474,21 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
          {:ok, current} <- MeetingQueries.get_meeting(meeting.id) do
       CalendarEventCache.cache_created(current, created, event_data)
 
-      unless MeetingState.expects_calendar_event?(current) do
-        Logger.info("Meeting no longer expects the calendar event just created, deleting it",
-          meeting_id: meeting.id
-        )
-
-        Meetings.cancel_calendar_event(current)
-      end
-
-      :ok
+      if MeetingState.expects_calendar_event?(current),
+        do: :ok,
+        else: delete_unexpected_event(current)
     else
       {:error, :not_found} -> :ok
       {:error, _reason} = error -> error
     end
+  end
+
+  defp delete_unexpected_event(meeting) do
+    Logger.info("Meeting no longer expects the calendar event just created, deleting it",
+      meeting_id: meeting.id
+    )
+
+    Meetings.cancel_calendar_event(meeting)
   end
 
   # Google decides per calendar which conferences an event may carry, and

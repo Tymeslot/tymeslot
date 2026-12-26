@@ -1,42 +1,29 @@
 defmodule Tymeslot.Bookings.SeatReleaseTest do
   @moduledoc """
-  Coverage for `SeatRelease.release/1`'s three outcomes: the meeting is
-  cancelled, seats remain, or the emptiness check itself could not be
-  completed. The last one must be reported honestly, not folded into
-  `:seats_remain` — a caller that cannot tell "definitely still populated"
-  from "don't know" cannot reason about a meeting left confirmed with
-  nobody on it.
+  What becomes of a group meeting whose seat was given up
+  (`SeatRelease.cancel_if_emptied/2`): cancelled once nobody is left on it,
+  kept while a participant or a booker mid-checkout holds a seat.
   """
 
-  # async: false — one test patches `MeetingQueries.update_meeting_status/2`
-  # with :meck to force the failure `release/1`'s error branch handles.
-  # `flip_to_cancelled/1` builds its own attrs internally and they are
-  # always valid, so there is no way to drive that branch through the
-  # public API; :meck also replaces the module globally for every process.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
-  @moduletag sync: [:meck, :app_env]
 
   import Mox
-  import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.AvailabilityTestHelpers, only: [open_schedule_for: 1]
   import Tymeslot.Factory
 
-  alias Ecto.Changeset
   alias Tymeslot.Bookings.CancelSeat
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Bookings.SeatRelease
   alias Tymeslot.MeetingPayments.RefundQueries
-  alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
-  setup :capture_admin_alerts
 
   setup do
     TestMocks.setup_calendar_mocks()
@@ -70,7 +57,7 @@ defmodule Tymeslot.Bookings.SeatReleaseTest do
       Create.execute(meeting_params, %{"name" => "Solo", "email" => "solo@example.com"})
 
     # Empty the meeting directly (rather than through `CancelSeat`) so
-    # `release/1` is exercised in isolation from its callers.
+    # `cancel_if_emptied/2` is exercised in isolation from its callers.
     [participant] = ParticipantQueries.list_live_for_meeting(meeting.id)
     {:ok, _cancelled} = ParticipantQueries.cancel(participant)
 
@@ -78,76 +65,37 @@ defmodule Tymeslot.Bookings.SeatReleaseTest do
   end
 
   test "cancels an emptied meeting", %{meeting: meeting} do
-    assert {:ok, :meeting_cancelled} = SeatRelease.release(meeting)
+    assert {:ok, {:cancelled, %{status: :cancelled}}} = SeatRelease.cancel_if_emptied(meeting)
     assert Repo.get!(MeetingSchema, meeting.id).status == :cancelled
   end
 
   test "reports seats remaining without touching the meeting", %{meeting: meeting} do
     other = insert(:participant, meeting: meeting, cancelled_at: nil)
 
-    assert {:ok, :seats_remain} = SeatRelease.release(meeting)
+    assert {:ok, :seats_remain} = SeatRelease.cancel_if_emptied(meeting)
     assert Repo.get!(MeetingSchema, meeting.id).status == :confirmed
     assert ParticipantQueries.count_live_for_meeting(meeting.id) == 1
     assert other.cancelled_at == nil
   end
 
-  test "an honest error, not :seats_remain, when the status flip fails — and it alerts",
-       %{meeting: meeting} do
-    :meck.new(MeetingQueries, [:passthrough])
-
-    :meck.expect(MeetingQueries, :update_meeting_status, fn _meeting, _attrs ->
-      changeset =
-        %MeetingSchema{}
-        |> Changeset.change()
-        |> Changeset.add_error(:status, "simulated failure")
-
-      {:error, changeset}
-    end)
-
-    try do
-      # Must not be reported as `:seats_remain`: that would tell the caller
-      # a confirmed meeting is definitely still populated, when in truth
-      # the check never completed.
-      assert {:error, :release_check_failed} = SeatRelease.release(meeting)
-    after
-      :meck.unload(MeetingQueries)
-    end
-
-    # The transaction rolled back — status is untouched, not flipped to
-    # "cancelled" and not silently left ambiguous either.
-    assert Repo.get!(MeetingSchema, meeting.id).status == :confirmed
-
-    assert_receive {:send_alert, :group_meeting_release_failed, payload}
-    assert payload.meeting_id == meeting.id
-  end
-
   # A booker mid-checkout holds a seat on the meeting: it stays for them.
-  test "the last participant leaving keeps a meeting with an open hold", %{meeting: meeting} do
+  test "keeps a meeting a booker still holds a seat on", %{meeting: meeting} do
     insert(:seat_hold, meeting: meeting, email: "payer@example.com")
 
-    assert {:ok, :seats_remain} = SeatRelease.release(meeting)
+    assert {:ok, :seats_remain} = SeatRelease.cancel_if_emptied(meeting)
     assert Repo.get!(MeetingSchema, meeting.id).status == :confirmed
   end
 
-  describe "cancel_if_emptied/1, inside the caller's transaction" do
-    test "keeps a meeting a booker still holds a seat on", %{meeting: meeting} do
-      insert(:seat_hold, meeting: meeting, email: "payer@example.com")
+  test "cancels it once the hold is no longer held", %{meeting: meeting} do
+    insert(:seat_hold,
+      meeting: meeting,
+      email: "payer@example.com",
+      status: :released,
+      released_reason: :expired
+    )
 
-      assert {:ok, :seats_remain} = SeatRelease.cancel_if_emptied(meeting)
-      assert Repo.get!(MeetingSchema, meeting.id).status == :confirmed
-    end
-
-    test "cancels it once the hold is no longer held", %{meeting: meeting} do
-      insert(:seat_hold,
-        meeting: meeting,
-        email: "payer@example.com",
-        status: :released,
-        released_reason: :expired
-      )
-
-      assert {:ok, {:cancelled, %{status: :cancelled}}} = SeatRelease.cancel_if_emptied(meeting)
-      assert Repo.get!(MeetingSchema, meeting.id).status == :cancelled
-    end
+    assert {:ok, {:cancelled, %{status: :cancelled}}} = SeatRelease.cancel_if_emptied(meeting)
+    assert Repo.get!(MeetingSchema, meeting.id).status == :cancelled
   end
 
   test "the participant's own cancellation refunds nothing", ctx do

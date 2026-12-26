@@ -16,7 +16,6 @@ defmodule Tymeslot.Meetings.EmailVerification.Seats do
 
   require Logger
 
-  alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.GuestBudget
   alias Tymeslot.Bookings.SeatEffects
   alias Tymeslot.Bookings.SlotActivation
@@ -48,7 +47,7 @@ defmodule Tymeslot.Meetings.EmailVerification.Seats do
   to count, so the slot is confirmed and gets its calendar event, reminders
   and video room; on a live slot the calendar event is updated to add the
   attendee. Either way the seat's confirmation and the organiser's seat
-  email go out, and the integrations hear of the booking once it commits.
+  email go out, and the integrations hear of the booking.
 
   Returns the slot in the tuple. A seat past its deadline is released
   instead (`{:error, :expired}`), as is one whose slot no longer occupies its
@@ -88,19 +87,18 @@ defmodule Tymeslot.Meetings.EmailVerification.Seats do
                seat.id,
                DateTime.truncate(now, :second)
              ),
-           {:ok, pending} <- SlotActivation.activate_seat_in_transaction(slot, verified),
+           :ok <- SlotActivation.activate_seat_in_transaction(slot, verified),
            {:ok, live_slot} <- MeetingQueries.get_meeting(slot.id) do
-        {live_slot, verified, pending}
+        {live_slot, verified}
       else
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
   end
 
-  defp verify_outcome({:ok, {slot, verified, pending}}, _seat) do
+  defp verify_outcome({:ok, {slot, verified}}, _seat) do
     EmailVerificationJobs.cancel_seat(verified)
     GuestBudget.spend(slot, verified)
-    :ok = Activation.after_commit(pending)
     Telemetry.booking_created(:group_seat, :email_verification)
     Telemetry.email_verification(:verified)
     SeatEffects.broadcast_and_invalidate(slot)

@@ -58,6 +58,10 @@ defmodule Tymeslot.Meetings.Workers.ApprovalSweepWorker do
       # not a failure.
       {:error, :not_awaiting_approval} ->
         :skipped
+
+      # Nothing was released, so the next sweep tries again.
+      {:error, _reason} ->
+        :failed
     end
   rescue
     exception ->

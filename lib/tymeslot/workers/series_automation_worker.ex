@@ -9,7 +9,8 @@ defmodule Tymeslot.Workers.SeriesAutomationWorker do
 
   The job only schedules the per-integration deliveries, each its own job
   with its own retries, so it has nothing to retry itself beyond a series
-  it cannot read or a plan it could not check.
+  it cannot read, a plan it could not check or a delivery it could not
+  schedule.
 
   A `meeting.series_created` job is unique per series while Oban keeps it,
   a completed one included: the series confirmation can be queued again
@@ -21,10 +22,9 @@ defmodule Tymeslot.Workers.SeriesAutomationWorker do
   it is still to run: cancelling the rest of a series happens once, in a
   transaction that finds nothing left to cancel the second time.
 
-  The fan-out itself is claimed (`Tymeslot.Jobs.DeliveryClaims`), so
-  this job rescued after it scheduled the deliveries does not schedule them
-  again. As for any claim, a node stopping between the claim and the end
-  of the fan-out leaves the integrations not yet reached unannounced.
+  Each channel is claimed with the deliveries scheduled on it
+  (`Tymeslot.Notifications.ChannelFanout`), so this job retried, or rescued
+  after a node stopped, reaches only the channels still owed.
   """
 
   use Oban.Worker,
@@ -37,7 +37,6 @@ defmodule Tymeslot.Workers.SeriesAutomationWorker do
   alias Tymeslot.BookingSeries.Automation
   alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
-  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Notifications.Actor
 
   @behaviour ExpectedJobOutcome
@@ -76,14 +75,10 @@ defmodule Tymeslot.Workers.SeriesAutomationWorker do
       ) do
     case SeriesQueries.get(series_id) do
       {:ok, series} ->
-        DeliveryClaims.once(job, "series_automation", fn ->
-          Automation.announce(
-            series,
-            event_type,
-            args["occurrence_ids"],
-            Actor.from_args(args)
-          )
-        end)
+        Automation.announce(series, event_type, args["occurrence_ids"],
+          acted_by: Actor.from_args(args),
+          job_id: job.id
+        )
 
       {:error, :not_found} ->
         Logger.info("Series not found, discarding its automation event",

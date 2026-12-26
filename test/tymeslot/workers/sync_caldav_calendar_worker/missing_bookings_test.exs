@@ -24,7 +24,6 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.Test.CalDAVAccountStub
-  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
@@ -404,19 +403,6 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
 
       refute @booking in cached_uids(integration)
       assert_kept_and_host_told(meeting, path1())
-    end
-
-    test "finishes when the notice to the host cannot be queued" do
-      integration = integration(2)
-      meeting = booking(integration, path1())
-      serve(%{failing: %{@unselected => 403}})
-      JobRefusal.refuse_inserts(JobRefusal.worker(EmailWorker))
-
-      sync_until_settled(integration)
-
-      assert_kept(meeting, path1())
-      refute @booking in cached_uids(integration)
-      assert tokens(integration)[path1()] == "new"
     end
 
     test "gives up a lookup that has failed for days, keeps the booking and tells the host" do

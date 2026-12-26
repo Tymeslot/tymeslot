@@ -469,6 +469,9 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
         "One of your responses wasn't recognised. Please refresh and try again."
       )
 
+  defp cast_error_message(:not_scheduled),
+    do: dgettext("booking", "Something went wrong on this page. Please try again.")
+
   # The name and address rules give translated messages of their own, shown
   # as they are. Ecto's built-in ones (a missing field, a value of the wrong
   # type) are not translated, so a missing name or address gets a sentence

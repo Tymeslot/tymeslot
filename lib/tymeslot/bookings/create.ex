@@ -8,7 +8,6 @@ defmodule Tymeslot.Bookings.Create do
   alias Tymeslot.Availability.Schedules
 
   alias Tymeslot.Bookings.{
-    Activation,
     BuildParams,
     CalendarCheck,
     CreateGroup,
@@ -251,19 +250,17 @@ defmodule Tymeslot.Bookings.Create do
 
   defp run_meeting_transaction(meeting_attrs, booking_data, opts) do
     Repo.transaction(fn ->
-      # The emails, reminders and room job commit with the meeting, so a
-      # booking that loses its slot leaves none behind, and a booking whose
-      # emails cannot be queued is not made; the integration fan-out waits
-      # for the commit (`Activation.activate_in_transaction/2`).
+      # Every job the booking owes commits with it, so a booking that loses
+      # its slot leaves none behind, and one whose emails cannot be queued is
+      # not made (`Activation.activate_in_transaction/2`).
       case Persist.persist_and_activate(meeting_attrs, booking_data, opts) do
-        {:ok, meeting_and_pending} -> meeting_and_pending
+        {:ok, meeting} -> meeting
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
   end
 
-  defp map_transaction_result({:ok, {meeting, pending_integrations}}, _booking_data) do
-    :ok = Activation.after_commit(pending_integrations)
+  defp map_transaction_result({:ok, meeting}, _booking_data) do
     Availability.changed(meeting.organizer_user_id)
     Telemetry.booking_created(:one_to_one, created_gate(meeting))
     {:ok, meeting}

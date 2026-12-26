@@ -27,16 +27,11 @@ defmodule Tymeslot.BookingSeries.Payment do
   @doc """
   Inserts one session of a paid series, held for payment, inside the
   series' transaction. A series brings no guests
-  (`Tymeslot.BookingSeries.Create` refuses them). Returns the meeting and
-  the (empty) fan-out owed, or the insert's error.
+  (`Tymeslot.BookingSeries.Create` refuses them).
   """
-  @spec hold(map()) :: {:ok, {MeetingSchema.t(), []}} | {:error, term()}
-  def hold(meeting_attrs) do
-    with {:ok, meeting} <-
-           Persist.create_meeting(Map.put(meeting_attrs, :status, :awaiting_payment)) do
-      {:ok, {meeting, []}}
-    end
-  end
+  @spec hold(map()) :: {:ok, MeetingSchema.t()} | {:error, term()}
+  def hold(meeting_attrs),
+    do: Persist.create_meeting(Map.put(meeting_attrs, :status, :awaiting_payment))
 
   @doc """
   Opens the series' checkout once its sessions are committed. On failure

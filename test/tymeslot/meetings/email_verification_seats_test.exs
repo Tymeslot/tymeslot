@@ -15,6 +15,7 @@ defmodule Tymeslot.Meetings.EmailVerificationSeatsTest do
   import Tymeslot.Factory
   import Tymeslot.SeatVerificationHelpers
   import Tymeslot.WorkerTestHelpers, only: [expect_mirotalk_group_success: 0]
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   @moduletag :bookings
   @moduletag :integration
@@ -113,6 +114,7 @@ defmodule Tymeslot.Meetings.EmailVerificationSeatsTest do
         args: %{"meeting_id" => slot.id, "announce" => true}
       )
 
+      run_channel_fanout()
       assert [%{args: %{"event_type" => "meeting.created"}}] = all_enqueued(worker: WebhookWorker)
       refute_enqueued(worker: EmailVerificationExpiryWorker)
 
@@ -154,6 +156,7 @@ defmodule Tymeslot.Meetings.EmailVerificationSeatsTest do
       refute_enqueued(worker: EmailWorker, args: seat_confirmation_args(slot, first))
       refute_enqueued(worker: EmailWorker, args: %{"action" => "send_reminder_emails"})
       refute_enqueued(worker: VideoRoomWorker)
+      run_channel_fanout()
       assert [_one] = all_enqueued(worker: WebhookWorker)
     end
 
@@ -170,6 +173,7 @@ defmodule Tymeslot.Meetings.EmailVerificationSeatsTest do
 
       assert_enqueued(worker: EmailWorker, args: seat_confirmation_args(slot, first))
       assert_enqueued(worker: EmailWorker, args: seat_confirmation_args(slot, second))
+      run_channel_fanout()
       assert length(all_enqueued(worker: WebhookWorker)) == 2
     end
 
@@ -426,6 +430,7 @@ defmodule Tymeslot.Meetings.EmailVerificationSeatsTest do
 
       refute_enqueued(worker: EmailVerificationExpiryWorker)
       assert all_enqueued(worker: EmailWorker) == []
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
       refute_enqueued(worker: CalendarEventWorker)
 
@@ -497,6 +502,7 @@ defmodule Tymeslot.Meetings.EmailVerificationSeatsTest do
       assert %{cancelled_at: %DateTime{}} = reload(second)
       refute_enqueued(worker: CalendarEventWorker)
       assert all_enqueued(worker: EmailWorker) == []
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
     end
 
@@ -604,6 +610,7 @@ defmodule Tymeslot.Meetings.EmailVerificationSeatsTest do
     refute_enqueued(worker: CalendarEventWorker)
     refute_enqueued(worker: VideoRoomWorker)
     assert all_enqueued(worker: EmailWorker) == []
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
   end
 

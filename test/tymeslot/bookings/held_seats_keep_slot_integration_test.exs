@@ -14,6 +14,7 @@ defmodule Tymeslot.Bookings.HeldSeatsKeepSlotIntegrationTest do
   import Mox
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   @moduletag :bookings
   @moduletag :integration
@@ -130,6 +131,8 @@ defmodule Tymeslot.Bookings.HeldSeatsKeepSlotIntegrationTest do
 
       assert_held_again(ctx)
 
+      run_channel_fanout()
+
       assert [%{args: %{"event_type" => "meeting.cancelled"}}] =
                all_enqueued(worker: WebhookWorker)
 
@@ -225,25 +228,22 @@ defmodule Tymeslot.Bookings.HeldSeatsKeepSlotIntegrationTest do
     end
   end
 
-  # Each `CancelSeat` commits its seat's cancellation before it asks
-  # `SeatRelease`, so two guests leaving at once can both have given up their
-  # seats before either asks. The first to ask holds the slot again; the
-  # second must find it held and leave it to its held seat, rather than
-  # release that seat and cancel the slot.
-  describe "the last two confirmed guests leave at once while a seat is held" do
+  # A slot held already ends through its held seats alone, whoever else gives
+  # up a seat on it.
+  describe "a guest leaving a slot that is held already" do
     setup ctx do
       %{second: insert(:participant, meeting: ctx.slot, email: "second@example.com")}
     end
 
-    test "the second release leaves the held slot and its held seat alone", ctx do
+    test "leaves the held slot and its held seat alone", ctx do
       {:ok, _cancelled} = ParticipantQueries.cancel(reload(ctx.confirmed))
       {:ok, _cancelled} = ParticipantQueries.cancel(reload(ctx.second))
 
-      assert {:ok, :returned_to_held} = SeatRelease.release(ctx.slot)
+      assert {:ok, {:held, _confirmed}} = SeatRelease.cancel_if_emptied(ctx.slot)
       held_slot = reload(ctx.slot)
       assert %{status: :awaiting_verification} = held_slot
 
-      assert {:ok, :already_held} = SeatRelease.release(ctx.slot)
+      assert {:ok, :already_held} = SeatRelease.cancel_if_emptied(ctx.slot)
 
       assert reload(ctx.slot) == held_slot
       assert %{cancelled_at: nil, email_verified_at: nil} = reload(ctx.held)
@@ -254,16 +254,12 @@ defmodule Tymeslot.Bookings.HeldSeatsKeepSlotIntegrationTest do
       )
     end
 
-    # The second guest's cancellation is replayed through `CancelSeat` so
-    # that what follows its release runs: its seat is put back live after the
-    # first release, and the release it then asks meets what the interleaving
-    # leaves it, its own seat given up and the slot held by the first. A held
-    # slot refuses `CancelSeat.execute/1` up front, so the replay gives the
-    # seat up in a transaction of its own and finishes it.
-    test "only the second guest is emailed: the organiser heard from the first", ctx do
+    # A held slot refuses `CancelSeat.execute/1` up front, so the seat, put
+    # back live, is given up as a series gives up all of its seats.
+    test "is emailed alone: the organiser heard of it when the slot was held", ctx do
       {:ok, _cancelled} = ParticipantQueries.cancel(reload(ctx.confirmed))
       {:ok, _cancelled} = ParticipantQueries.cancel(reload(ctx.second))
-      assert {:ok, :returned_to_held} = SeatRelease.release(ctx.slot)
+      assert {:ok, {:held, _confirmed}} = SeatRelease.cancel_if_emptied(ctx.slot)
 
       Repo.update_all(where(ParticipantSchema, id: ^ctx.second.id), set: [cancelled_at: nil])
 

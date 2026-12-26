@@ -20,6 +20,7 @@ defmodule Tymeslot.Bookings.CancelledWhileProviderWaitsTest do
   import Mox
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Cancel
@@ -256,6 +257,8 @@ defmodule Tymeslot.Bookings.CancelledWhileProviderWaitsTest do
   end
 
   defp told(event) do
+    run_channel_fanout()
+
     for {channel, worker} <- [
           slack: SlackWorker,
           telegram: TelegramWorker,

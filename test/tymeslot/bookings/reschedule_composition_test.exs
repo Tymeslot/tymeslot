@@ -20,6 +20,7 @@ defmodule Tymeslot.Bookings.RescheduleCompositionTest do
   import Mox
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.UUID
   alias Tymeslot.Availability.WeeklySchedule
@@ -108,6 +109,7 @@ defmodule Tymeslot.Bookings.RescheduleCompositionTest do
 
       assert {:ok, _updated} = Reschedule.execute(meeting.uid, new_params, user.id)
 
+      run_channel_fanout()
       assert [webhook_job] = all_enqueued(worker: WebhookWorker)
       assert webhook_job.args["event_type"] == "meeting.rescheduled"
       assert webhook_job.args["meeting_id"] == meeting.id
@@ -148,6 +150,8 @@ defmodule Tymeslot.Bookings.RescheduleCompositionTest do
                  args: %{"action" => "send_reschedule_emails", "meeting_id" => mid}
                )
 
+      run_channel_fanout()
+
       assert [%{args: %{"event_type" => "meeting.rescheduled", "meeting_id" => ^mid}}] =
                all_enqueued(worker: WebhookWorker)
 
@@ -176,6 +180,7 @@ defmodule Tymeslot.Bookings.RescheduleCompositionTest do
       assert [_notices] =
                all_enqueued(worker: EmailWorker, args: %{"action" => "send_reschedule_emails"})
 
+      run_channel_fanout()
       assert all_enqueued(worker: WebhookWorker) == []
       assert all_enqueued(worker: TelegramWorker) == []
     end

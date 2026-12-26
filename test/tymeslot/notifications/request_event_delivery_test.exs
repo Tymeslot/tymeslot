@@ -17,6 +17,7 @@ defmodule Tymeslot.Notifications.RequestEventDeliveryTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   @moduletag :webhooks
   @moduletag :notifications
@@ -100,12 +101,12 @@ defmodule Tymeslot.Notifications.RequestEventDeliveryTest do
       )
 
       # `Bookings.Create` hands a held booking to `Activation` exactly like
-      # this, with no options — the same seam a real gated submission goes
-      # through: activated in the booking's transaction, dispatched after it.
-      assert {:ok, {:ok, pending}} =
+      # this, with no options: activated in the booking's transaction, which
+      # queues the announcement with it.
+      assert {:ok, :ok} =
                Repo.transaction(fn -> Activation.activate_in_transaction(meeting) end)
 
-      assert :ok = Activation.after_commit(pending)
+      run_channel_fanout()
 
       assert [requested_job] = all_enqueued(worker: WebhookWorker)
       assert requested_job.args["event_type"] == "meeting.requested"
@@ -113,6 +114,8 @@ defmodule Tymeslot.Notifications.RequestEventDeliveryTest do
       refute_enqueued(worker: WebhookWorker, args: %{"event_type" => "meeting.created"})
 
       assert {:ok, confirmed} = Approval.approve(meeting)
+
+      run_channel_fanout()
 
       assert_enqueued(
         worker: WebhookWorker,

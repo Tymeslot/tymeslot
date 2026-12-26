@@ -19,13 +19,11 @@ defmodule Tymeslot.Bookings.Activation do
   is unreachable, so a broken video integration never costs the attendee their
   confirmation.
 
-  Every path takes the work in two halves: the room job, emails and reminders
-  in the transaction that creates or confirms the booking
-  (`activate_in_transaction/2`), and the webhook, Telegram and Slack fan-out
-  after it commits (`after_commit/1`). That is `Tymeslot.Bookings.Create` and
+  Every path queues the whole of it in the transaction that creates or confirms
+  the booking (`activate_in_transaction/2`): `Tymeslot.Bookings.Create` and
   `Tymeslot.Bookings.CreateAdHoc` creating a booking, `Tymeslot.Meetings.Approval`
   confirming a held one, and the paid checkout confirming a paid one. The
-  booking and its emails commit together or not at all: a booking nobody was
+  booking and its announcements commit together or not at all: a booking nobody was
   told about, with its announcement claimed so that nothing would ever tell
   them, is the failure this rules out.
   """
@@ -82,23 +80,17 @@ defmodule Tymeslot.Bookings.Activation do
   room whenever the meeting has an integration; without it, the provider is
   auto-detected and only the API-backed ones defer the emails.
 
-  This half runs in the transaction: the video room job, the emails and the
-  reminders, all of them jobs written with the meeting, so a booking that
-  loses its slot and rolls back leaves none of them behind. It returns
-  `{:ok, pending}`, the integration fan-out (webhooks, Telegram, Slack) still
-  owed, which the caller hands to `after_commit/1` once the transaction has
-  committed, and drops if it rolls back. The fan-out stays out of the
-  transaction because a database error inside one of those best-effort
-  dispatchers, even rescued, would leave the transaction unable to commit
-  and lose the booking.
+  All of it is jobs written with the meeting (the video room, the emails and
+  reminders, the webhook, Telegram and Slack fan-out), so a booking that loses
+  its slot and rolls back leaves none of them behind.
 
-  `{:error, reason}` means an email or reminder could not be enqueued. The
-  caller must roll its transaction back: the booking, its announcement claim
-  and any job already written go with it, and the person booking (or the
-  host approving, or Stripe redelivering a payment) retries the whole thing.
+  `{:error, reason}` means one of them could not be enqueued. The caller must
+  roll its transaction back: the booking, its announcement claim and any job
+  already written go with it, and the person booking (or the host approving,
+  or Stripe redelivering a payment) retries the whole thing.
   """
   @spec activate_in_transaction(Meeting.t(), keyword()) ::
-          {:ok, Events.pending()} | {:error, term()}
+          :ok | {:error, term()}
   def activate_in_transaction(meeting, opts \\ [])
 
   # A booking still held for the host to approve is not a booking anyone has
@@ -116,8 +108,7 @@ defmodule Tymeslot.Bookings.Activation do
   # request emails, nudge or expiry of its own: the series is requested
   # once, for all its sessions
   # (`Tymeslot.BookingSeries.Approval.request_in_transaction/1`), which also
-  # tells the host's automations once, so no fan-out is returned for the
-  # session either.
+  # tells the host's automations once.
   def activate_in_transaction(%Meeting{status: :awaiting_approval} = meeting, opts) do
     case Keyword.get(opts, :announce, :meeting) do
       :meeting ->
@@ -138,20 +129,6 @@ defmodule Tymeslot.Bookings.Activation do
       notify(meeting, announce)
     end
   end
-
-  @doc """
-  The second half of `activate_in_transaction/2`: the integration fan-out it
-  returned, run once the booking has committed. Always returns `:ok`; a
-  failing channel is logged and reported, and the booking stands.
-
-  Raises when called inside a transaction (see
-  `Tymeslot.Notifications.Events.dispatch_deferred/1`). A caller that opens
-  one around a booking path (as `Tymeslot.Polls.Confirm` does around
-  `Tymeslot.Bookings.CreateAdHoc`) has to take the pending fan-out back and
-  run it after its own commit.
-  """
-  @spec after_commit(Events.pending()) :: :ok
-  def after_commit(pending), do: Events.dispatch_deferred(pending)
 
   @doc """
   True when the meeting's video provider creates its room through an API, so
@@ -175,11 +152,10 @@ defmodule Tymeslot.Bookings.Activation do
     end
   end
 
-  # The room job announces the booking itself once it runs, after commit, so
-  # nothing is owed from here.
+  # The room job announces the booking itself once it runs.
   defp schedule_video_room(meeting, :meeting) do
     case VideoRoomWorker.schedule_video_room_creation_with_announcement(meeting.id) do
-      :ok -> {:ok, []}
+      :ok -> :ok
       {:error, _reason} -> notify(meeting, :meeting)
     end
   end
@@ -189,7 +165,7 @@ defmodule Tymeslot.Bookings.Activation do
   # is announced now, without emails. Its reminders, composed when they are
   # sent, carry the room's link by then.
   #
-  # No `meeting.created` is returned for the occurrence: the host's
+  # No `meeting.created` is raised for the occurrence: the host's
   # automations hear of the whole series in one `meeting.series_created`,
   # raised once every session's room exists
   # (`Tymeslot.BookingSeries.Automation`).
@@ -206,25 +182,25 @@ defmodule Tymeslot.Bookings.Activation do
 
   defp request(meeting, opts) do
     meeting
-    |> Events.meeting_requested_deferred(opts)
-    |> settle(meeting, "Failed to schedule booking request emails")
+    |> Events.meeting_requested(opts)
+    |> settle(meeting, "Failed to queue the announcement of a booking request")
   end
 
   defp notify(meeting, announce) do
     meeting
-    |> Events.meeting_created_deferred(
+    |> Events.meeting_created(
       emails: announce == :meeting,
       integrations: announce == :meeting
     )
-    |> settle(meeting, "Failed to schedule confirmation emails for meeting")
+    |> settle(meeting, "Failed to queue the announcement of a meeting")
   end
 
-  defp settle({{:error, reason}, _pending}, meeting, message) do
+  defp settle({:ok, _announced}, _meeting, _message), do: :ok
+
+  defp settle({:error, reason}, meeting, message) do
     Logger.error(message, meeting_id: meeting.id, error: LogFormat.reason(reason))
     {:error, reason}
   end
-
-  defp settle({_result, pending}, _meeting, _message), do: {:ok, pending}
 
   defp video_provider_for(%Meeting{video_integration_id: nil}), do: {:error, :not_found}
 

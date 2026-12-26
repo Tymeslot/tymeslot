@@ -279,7 +279,7 @@ defmodule Tymeslot.Workers.VideoRoom.LateLinkTest do
     series = insert(:booking_series, organizer_user: user)
 
     meeting = meeting |> Changeset.change(series_id: series.id) |> Repo.update!()
-    Events.meeting_created_deferred(meeting, emails: false)
+    assert {:ok, _scheduled} = Events.meeting_created(meeting, emails: false)
 
     expect_mirotalk_success()
     assert :ok = run_room_job(meeting, false, attempt: 1)
@@ -393,8 +393,7 @@ defmodule Tymeslot.Workers.VideoRoom.LateLinkTest do
       first = insert(:participant, meeting: meeting)
       second = insert(:participant, meeting: meeting)
 
-      assert {{:ok, _scheduled}, _pending} =
-               Seats.seat_booked_deferred(meeting, second, integrations: false)
+      assert {:ok, _scheduled} = Seats.seat_booked(meeting, second, integrations: false)
 
       deliver_emails()
 

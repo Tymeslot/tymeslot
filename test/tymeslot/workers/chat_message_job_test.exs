@@ -14,6 +14,7 @@ defmodule Tymeslot.Workers.ChatMessageJobTest do
   import Mox
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Cancel
@@ -69,6 +70,7 @@ defmodule Tymeslot.Workers.ChatMessageJobTest do
 
       assert {:ok, _cancelled} = Cancel.execute(session, caller: :organizer)
 
+      run_channel_fanout()
       jobs = chat_jobs()
       assert length(jobs) == 20
 
@@ -108,6 +110,7 @@ defmodule Tymeslot.Workers.ChatMessageJobTest do
       assert {:ok, cancelled} = Cancel.execute(meeting, caller: :organizer)
       assert cancelled.status == :cancelled
 
+      run_channel_fanout()
       {created, cancellation} = Enum.split_with(chat_jobs(), &(event(&1) == "meeting.created"))
 
       assert perform_each(created) == [@overtaken, @overtaken]
@@ -197,6 +200,7 @@ defmodule Tymeslot.Workers.ChatMessageJobTest do
       update_row(slack, events: ["meeting.created"])
       meeting = insert(:meeting, organizer_user: host)
       assert {:ok, _result} = Events.meeting_created(meeting)
+      run_channel_fanout()
       first = chat_jobs()
       assert Enum.map(first, &event/1) == ["meeting.created", "meeting.created"]
 
@@ -213,6 +217,7 @@ defmodule Tymeslot.Workers.ChatMessageJobTest do
       approved = update_row(regated, status: :confirmed)
       assert {:ok, _result} = Events.meeting_created(approved)
 
+      run_channel_fanout()
       assert [%{worker: "Tymeslot.Workers.TelegramWorker"} = move] = chat_jobs() -- first
       assert event(move) == "meeting.rescheduled"
       expect_sends(1)

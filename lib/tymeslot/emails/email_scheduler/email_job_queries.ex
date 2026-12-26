@@ -37,6 +37,15 @@ defmodule Tymeslot.Emails.EmailScheduler.EmailJobQueries do
     |> Repo.delete_all()
   end
 
+  @doc "Makes the email jobs scheduled for later, for one meeting and one action, due now."
+  @spec run_now(String.t(), term()) :: {non_neg_integer(), nil}
+  def run_now(action, meeting_id) do
+    %{"action" => action, "meeting_id" => meeting_id}
+    |> pending_query()
+    |> where([j], j.state == "scheduled")
+    |> Repo.update_all(set: [state: "available", scheduled_at: DateTime.utc_now()])
+  end
+
   @doc """
   Whether an email job whose args contain `args_match` was queued between
   `since` and `until`, and not dropped or given up on since.

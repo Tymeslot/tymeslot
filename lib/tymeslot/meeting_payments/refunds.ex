@@ -351,6 +351,13 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   @spec execute_now(RefundSchema.t()) :: attempt_result()
   def execute_now(refund), do: execute(refund, deadline_ms: @interactive_deadline_ms)
 
+  @doc """
+  Seconds until a recorded refund's own job makes it, for a caller that makes
+  the first attempt itself (`request_refund/4`).
+  """
+  @spec safety_delay_seconds() :: pos_integer()
+  def safety_delay_seconds, do: @safety_delay_seconds
+
   defp lock(id, nil), do: BookingPaymentQueries.get_for_update(id)
   defp lock(id, host_user_id), do: BookingPaymentQueries.get_for_update(id, host_user_id)
 

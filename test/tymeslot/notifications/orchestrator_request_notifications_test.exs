@@ -13,6 +13,7 @@ defmodule Tymeslot.Notifications.OrchestratorRequestNotificationsTest do
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   @moduletag :notifications
   @moduletag :bookings
@@ -93,7 +94,7 @@ defmodule Tymeslot.Notifications.OrchestratorRequestNotificationsTest do
     end
   end
 
-  describe "Events request-lifecycle dispatch survives a raising channel" do
+  describe "a request-lifecycle event with a raising channel" do
     # These three events once called the channel dispatchers bare, unlike
     # every other event. A raising channel (a DB blip, a failed Oban insert)
     # would escape straight out of `Events.meeting_requested/2` and fail the
@@ -135,8 +136,10 @@ defmodule Tymeslot.Notifications.OrchestratorRequestNotificationsTest do
     end
 
     # Webhooks run first, so the channels after a raising one must still
-    # be scheduled.
+    # be scheduled, and the job owes only the webhooks a retry.
     defp assert_other_channels_enqueued(ctx, event_type) do
+      assert [{:error, {:channels_failed, [:webhooks]}}] = run_channel_fanout()
+
       assert_enqueued(
         worker: SlackWorker,
         args: %{
@@ -156,19 +159,19 @@ defmodule Tymeslot.Notifications.OrchestratorRequestNotificationsTest do
       )
     end
 
-    test "meeting_requested/1 does not raise and still reaches Slack and Telegram",
+    test "meeting_requested/1 is queued, and its fan-out still reaches Slack and Telegram",
          %{meeting: meeting} = ctx do
       assert {:ok, :notifications_scheduled} = Events.meeting_requested(meeting)
       assert_other_channels_enqueued(ctx, "meeting.requested")
     end
 
-    test "meeting_declined/1 does not raise and still reaches Slack and Telegram",
+    test "meeting_declined/1 is queued, and its fan-out still reaches Slack and Telegram",
          %{meeting: meeting} = ctx do
       assert {:ok, :notifications_scheduled} = Events.meeting_declined(meeting)
       assert_other_channels_enqueued(ctx, "meeting.declined")
     end
 
-    test "meeting_request_expired/1 does not raise and still reaches Slack and Telegram",
+    test "meeting_request_expired/1 is queued, and its fan-out still reaches Slack and Telegram",
          %{meeting: meeting} = ctx do
       assert {:ok, :notifications_scheduled} = Events.meeting_request_expired(meeting)
       assert_other_channels_enqueued(ctx, "meeting.request_expired")

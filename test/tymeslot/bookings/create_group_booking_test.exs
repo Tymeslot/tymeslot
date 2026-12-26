@@ -12,6 +12,7 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers, only: [expect_mirotalk_group_success: 0]
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Tymeslot.Availability.Cache
@@ -369,9 +370,8 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
                })
     end
 
-    # The same missing-attendee `meeting.created` used to fan out a SECOND
-    # time once the room existed, on top of the one `seat_booked_deferred/3`
-    # already sent at booking time.
+    # The seat's own `meeting.created`, raised at booking time by
+    # `seat_booked/3`, is the only one: the room job raises none for the slot.
     test "the room worker never re-dispatches meeting.created for a group meeting", ctx do
       {:ok, _webhook} =
         Webhooks.create_webhook(
@@ -385,6 +385,7 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
         )
 
       assert {:ok, meeting} = execute(ctx, "one@example.com")
+      run_channel_fanout()
       assert length(all_enqueued(worker: WebhookWorker)) == 1
 
       # One join token, the organiser's: the participants share a link that
@@ -394,6 +395,7 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
       assert :ok =
                perform_job(VideoRoomWorker, %{"meeting_id" => meeting.id, "announce" => true})
 
+      run_channel_fanout()
       assert length(all_enqueued(worker: WebhookWorker)) == 1
     end
   end

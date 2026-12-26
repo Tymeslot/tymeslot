@@ -12,7 +12,11 @@ defmodule TymeslotWeb.Dashboard.PollParticipantListTest do
   import Tymeslot.AuthTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.Polls.PollParticipantSchema
+  alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.EmailWorker
 
   @toggle "[data-testid='poll-participants-toggle']"
 
@@ -54,6 +58,55 @@ defmodule TymeslotWeb.Dashboard.PollParticipantListTest do
 
     assert has_element?(view, @toggle <> "[aria-expanded='true']")
     refute has_element?(view, "#poll-participants-#{poll.id}[hidden]")
+  end
+
+  test "says the link could not be sent when its email cannot be queued", %{
+    view: view,
+    grace: grace
+  } do
+    view |> element(@toggle) |> render_click()
+
+    JobRefusal.with_refused_inserts(
+      JobRefusal.action("send_poll_invitation"),
+      :queue_not_available,
+      fn ->
+        view
+        |> element("[data-testid='poll-resend-invitation'][phx-value-id='#{grace.id}']")
+        |> render_click()
+      end
+    )
+
+    assert render(view) =~ "Couldn&#39;t send the invitations. Please try again."
+    assert has_element?(view, @toggle <> "[aria-expanded='true']")
+    refute_enqueued(worker: EmailWorker)
+  end
+
+  test "says the poll could not be saved when removing someone cannot queue the host's nudge", %{
+    view: view,
+    poll: poll,
+    grace: grace
+  } do
+    insert(:poll_participant, poll: poll, voted_at: DateTime.utc_now(:second))
+    view |> element(@toggle) |> render_click()
+
+    view
+    |> element("[data-testid='poll-remove-participant'][phx-value-id='#{grace.id}']")
+    |> render_click()
+
+    JobRefusal.with_refused_inserts(
+      JobRefusal.action("send_poll_host_nudge"),
+      :queue_not_available,
+      fn ->
+        view
+        |> element(
+          "#remove-participant-modal-#{poll.id} [data-testid='confirm-remove-participant']"
+        )
+        |> render_click()
+      end
+    )
+
+    assert render(view) =~ "Couldn&#39;t save this poll. Please try again."
+    assert Repo.get(PollParticipantSchema, grace.id)
   end
 
   test "stays open after the host sends someone their link again", %{

@@ -13,7 +13,16 @@ defmodule Tymeslot.Polls.EditingTest do
   alias Tymeslot.Polls
   alias Tymeslot.Polls.{PollParticipantSchema, PollSchema}
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.EmailWorker
+
+  # Each email an edit of the deadline and times owes, as a failure can
+  # strike it.
+  @edit_jobs [
+    {"reminders", "send_poll_deadline_reminders"},
+    {"deadline nudge", "send_poll_host_nudge"},
+    {"new times email", "send_poll_new_times"}
+  ]
 
   setup do
     user = insert(:user)
@@ -221,6 +230,45 @@ defmodule Tymeslot.Polls.EditingTest do
     end
   end
 
+  describe "update_details/4 when an email cannot be queued" do
+    for {job, action} <- @edit_jobs do
+      test "leaves the poll as it was when its #{job} cannot be queued, and saving again queues each once",
+           ctx do
+        insert_invitee(ctx.poll)
+        PollScheduler.schedule_reminders(ctx.poll)
+        PollScheduler.schedule_deadline_nudge(ctx.poll)
+        new_deadline = in_days(8)
+        attrs = %{"title" => "Renamed", "deadline_at" => new_deadline}
+
+        JobRefusal.with_refused_inserts(
+          JobRefusal.action(unquote(action)),
+          :queue_not_available,
+          fn ->
+            assert {:error, :not_scheduled} =
+                     Polls.update_details(ctx.poll.id, ctx.user.id, attrs, [in_days(9)])
+          end
+        )
+
+        {:ok, kept} = Polls.get_poll_for_host(ctx.poll.id, ctx.user.id)
+        assert kept.title == ctx.poll.title
+        assert DateTime.compare(kept.deadline_at, ctx.deadline) == :eq
+        assert length(kept.time_slots) == 1
+        assert reminder_times(ctx.poll.id) == [DateTime.add(ctx.deadline, -1, :day)]
+        assert [%{scheduled_at: kept_nudge}] = deadline_nudges(ctx.poll.id)
+        assert DateTime.compare(kept_nudge, ctx.deadline) == :eq
+        assert jobs(ctx.poll.id, "send_poll_new_times") == []
+
+        assert {:ok, _updated} =
+                 Polls.update_details(ctx.poll.id, ctx.user.id, attrs, [in_days(9)])
+
+        assert reminder_times(ctx.poll.id) == [DateTime.add(new_deadline, -1, :day)]
+        assert [%{scheduled_at: new_nudge}] = deadline_nudges(ctx.poll.id)
+        assert DateTime.compare(new_nudge, new_deadline) == :eq
+        assert [_announcement] = jobs(ctx.poll.id, "send_poll_new_times")
+      end
+    end
+  end
+
   describe "update_details/4 with a meeting type" do
     test "sets the host's own type and clears it again, leaving title and times", ctx do
       meeting_type =
@@ -328,6 +376,27 @@ defmodule Tymeslot.Polls.EditingTest do
           "variant" => "all_voted"
         }
       )
+    end
+
+    test "keeps the participant when the nudge cannot be queued, and removing again queues it once",
+         ctx do
+      insert_invitee(ctx.poll, voted_at: DateTime.utc_now(:second))
+      owing = insert_invitee(ctx.poll)
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.action("send_poll_host_nudge"),
+        :queue_not_available,
+        fn ->
+          assert {:error, :not_scheduled} =
+                   Polls.remove_participant(ctx.poll.id, ctx.user.id, owing.id)
+        end
+      )
+
+      assert Repo.get(PollParticipantSchema, owing.id)
+      assert all_enqueued() == []
+
+      assert :ok = Polls.remove_participant(ctx.poll.id, ctx.user.id, owing.id)
+      assert [_nudge] = jobs(ctx.poll.id, "send_poll_host_nudge")
     end
 
     test "does not nudge the host while someone left still owes a vote", ctx do

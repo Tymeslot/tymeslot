@@ -191,13 +191,18 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
       assert_kept_and_host_told(ctx.meeting, "old", "own-default")
     end
 
-    test "does not hold up the check when it cannot be queued", ctx do
+    test "is asked again when it cannot be queued, and tells the host once", ctx do
       notify(ctx.integration, "old")
-      JobRefusal.refuse_inserts(JobRefusal.worker(EmailWorker))
-      assert :ok = check()
+      assert [job] = pending()
 
-      assert_kept(ctx.meeting, "old", "own-default")
-      assert cached(ctx.integration) == nil
+      JobRefusal.with_refused_inserts(JobRefusal.worker(EmailWorker), :refused, fn ->
+        assert {:error, :refused} = perform_job(CheckOutlookBookingWorker, job.args)
+      end)
+
+      # The check, run again as its job is retried.
+      assert :ok = perform_job(CheckOutlookBookingWorker, job.args)
+
+      assert_kept_and_host_told(ctx.meeting, "old", "own-default")
     end
   end
 

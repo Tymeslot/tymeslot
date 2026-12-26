@@ -131,9 +131,11 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
 
     test "is left for the next report when the notice cannot be queued", %{meeting: meeting} do
       JobRefusal.with_refused_inserts(JobRefusal.worker(EmailWorker), :refused, fn ->
-        refute told_of_missing?(meeting)
+        assert {:error, :refused} = ExternalCalendar.notify_event_missing(meeting)
       end)
 
+      assert Repo.reload!(meeting).missing_event_notice == nil
+      refute_enqueued(worker: EmailWorker)
       assert told_of_missing?(meeting)
     end
   end

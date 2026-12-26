@@ -12,6 +12,7 @@ defmodule TymeslotWeb.AccountDeletion.AccountDeletionJourneyTest do
   import Tymeslot.AuthTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Phoenix.Flash
@@ -210,6 +211,7 @@ defmodule TymeslotWeb.AccountDeletion.AccountDeletionJourneyTest do
                args: %{"action" => "send_account_deletion_notice"}
              )
 
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
     refute_enqueued(worker: SlackWorker)
     refute_enqueued(worker: TelegramWorker)

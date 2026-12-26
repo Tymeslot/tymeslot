@@ -17,6 +17,7 @@ defmodule Tymeslot.Bookings.MovedBeforeConfirmationTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.ClockHelpers
   import Tymeslot.MeetingTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Bookings.FollowCalendar
@@ -239,9 +240,11 @@ defmodule Tymeslot.Bookings.MovedBeforeConfirmationTest do
       {:ok, %{status: 200, body: ~s({"ok":true})}}
     end)
 
+    run_channel_fanout()
     queued = chat_jobs()
     Enum.each(queued, &run_chat_job/1)
     run_room_jobs(:asc)
+    run_channel_fanout()
     Enum.each(chat_jobs() -- queued, &run_chat_job/1)
 
     Enum.sort(received_chats())
@@ -283,6 +286,8 @@ defmodule Tymeslot.Bookings.MovedBeforeConfirmationTest do
 
   # The booking events in the order the host's automations were sent them.
   defp webhooks do
+    run_channel_fanout()
+
     [worker: WebhookWorker]
     |> all_enqueued()
     |> Enum.sort_by(& &1.id)

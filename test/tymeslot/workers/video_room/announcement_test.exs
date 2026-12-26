@@ -16,6 +16,7 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
   import Mox
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.Meetings.{MeetingQueries, MeetingSchema}
@@ -65,6 +66,7 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
       assert_received {:reschedule_emails, details}
       assert details.attendee_video_url =~ "https://test.mirotalk.com/join/test-room-123"
       assert details.original_start_time == original.start_time
+      run_channel_fanout()
       assert_enqueued(worker: WebhookWorker, args: %{"event_type" => "meeting.rescheduled"})
     end
 
@@ -89,6 +91,7 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
 
       Oban.drain_queue(queue: :emails)
       assert_received {:reschedule_emails, %{attendee_video_url: nil}}
+      run_channel_fanout()
       assert_enqueued(worker: WebhookWorker, args: %{"event_type" => "meeting.rescheduled"})
     end
 
@@ -111,6 +114,7 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
 
       Oban.drain_queue(queue: :emails)
       refute_received {:reschedule_emails, _details}
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
       assert Repo.get!(MeetingSchema, meeting.id).video_room_id
     end

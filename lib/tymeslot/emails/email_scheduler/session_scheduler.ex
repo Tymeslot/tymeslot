@@ -28,10 +28,10 @@ defmodule Tymeslot.Emails.EmailScheduler.SessionScheduler do
 
   @doc """
   Schedules the participant list for `session` at its registration close,
-  or moves the pending one there. A scheduling failure is logged and not
-  raised: the session stands either way.
+  or moves the pending one there. A failure is returned, for a caller
+  scheduling it in the transaction that writes the session.
   """
-  @spec schedule_registration_closed(map()) :: :ok
+  @spec schedule_registration_closed(map()) :: :ok | {:error, term()}
   def schedule_registration_closed(session) do
     args = %{"action" => @action, "meeting_id" => session.id}
 
@@ -57,8 +57,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SessionScheduler do
         ]
       )
 
-    _result = Helpers.insert(job, meeting_id: session.id)
-    :ok
+    job |> Helpers.insert(meeting_id: session.id) |> Helpers.ok()
   end
 
   @doc """
@@ -69,7 +68,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SessionScheduler do
   time already past, has sent its list, and scheduling it again would send
   the same list once more.
   """
-  @spec reschedule_registration_closed(map(), map(), DateTime.t()) :: :ok
+  @spec reschedule_registration_closed(map(), map(), DateTime.t()) :: :ok | {:error, term()}
   def reschedule_registration_closed(previous, current, now \\ Clock.utc_now()) do
     if open_at?(previous, now) or open_at?(current, now),
       do: schedule_registration_closed(current),

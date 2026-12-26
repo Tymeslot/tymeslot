@@ -81,7 +81,11 @@ defmodule Tymeslot.Bookings.RescheduleRequestExpiry do
                EmailScheduler.schedule_reschedule_request_lapsed(
                  expired.id,
                  Relevance.reschedule_lapse(expired)
-               ) do
+               ),
+             # The request already queued the calendar event's deletion;
+             # asking again covers one that failed. The video room was kept
+             # for the new time the attendee never picked.
+             :ok <- ProviderRelease.release_event_and_room(expired) do
           expired
         else
           {:error, reason} -> Repo.rollback(reason)
@@ -91,10 +95,6 @@ defmodule Tymeslot.Bookings.RescheduleRequestExpiry do
     case result do
       {:ok, expired} ->
         Logger.info("Reschedule request lapsed unanswered", meeting_id: expired.id)
-        # The request already scheduled the calendar event's deletion; asking
-        # again covers one that failed. The video room was kept for the new
-        # time the attendee never picked.
-        ProviderRelease.release_event_and_room(expired)
         {:ok, expired}
 
       {:error, :not_lapsed} = not_lapsed ->

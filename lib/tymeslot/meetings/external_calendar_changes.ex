@@ -29,6 +29,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.Repo
   alias Tymeslot.Utils.UriUtils
   alias Tymeslot.Validation.Constraints
   alias Tymeslot.Workers.CalendarEventWorker
@@ -120,19 +121,30 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   may be reported missing on every sync for as long as the booking stands, so
   what the host was told is kept on the meeting
   (`CalendarEventMapping.missing_notice/1`) and not told again while nothing
-  has changed. A notice that cannot be scheduled is left for the next report
-  and changes nothing for the caller, so this always answers `:ok`.
+  has changed. The email is queued with that record. When it cannot be, neither
+  stands and the reason is returned: a caller that will hear of the event again
+  may leave it to the next report, and one deleting the rows that would tell it
+  so calls this in that transaction and rolls it back.
   """
-  @spec notify_event_missing(Meeting.t()) :: :ok
-  def notify_event_missing(%Meeting{id: meeting_id}) do
+  @spec notify_event_missing(Meeting.t()) :: :ok | {:error, term()}
+  def notify_event_missing(%Meeting{} = meeting) do
+    result =
+      Repo.transaction(fn ->
+        with {:error, reason} <- queue_missing_notice(meeting), do: Repo.rollback(reason)
+      end)
+
+    with {:ok, :ok} <- result, do: :ok
+  end
+
+  defp queue_missing_notice(%Meeting{id: meeting_id}) do
     with {:ok, meeting} <- MeetingQueries.get_meeting(meeting_id),
          true <- MeetingState.expects_calendar_event?(meeting),
          false <- ExternalDeletion.slot_elapsed?(meeting),
          notice = CalendarEventMapping.missing_notice(meeting),
          true <- CalendarEventStandingQueries.claim_missing_notice(meeting, notice),
-         {:error, _reason} <-
+         {:error, _reason} = error <-
            EmailScheduler.schedule_external_booking_change(meeting.id, :deleted) do
-      CalendarEventStandingQueries.clear_missing_notice(meeting)
+      error
     else
       _told_or_nothing_to_tell -> :ok
     end

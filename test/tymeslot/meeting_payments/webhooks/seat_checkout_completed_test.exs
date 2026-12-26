@@ -15,6 +15,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedTest do
   import Tymeslot.Factory
   import Tymeslot.SeatCheckoutTestHelpers
   import Tymeslot.StripeConnectTestHelpers, only: [enable_meeting_payments: 1]
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
@@ -59,6 +60,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedTest do
 
       assert [participant] = ParticipantQueries.list_live_for_meeting(meeting.id)
 
+      run_channel_fanout()
       assert [job] = all_enqueued(worker: WebhookWorker)
       assert job.args["event_type"] == "meeting.created"
       assert job.args["meeting_id"] == meeting.id

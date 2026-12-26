@@ -55,12 +55,14 @@ defmodule Tymeslot.Polls.Editing do
           | :meeting_type_not_found
           | :payment_required_type
           | :location_not_found
+          | :not_scheduled
           | Changeset.t()
 
   @doc """
   Applies `attrs` (see `PollSchema.details_changeset/2`) to the user's open
   poll and adds a candidate time starting at each of `new_starts`, each as
-  long as the poll's duration.
+  long as the poll's duration. An edit whose emails cannot be queued saves
+  nothing (`{:error, :not_scheduled}`).
 
   New times on a poll whose voting has closed, and that `attrs` does not
   reopen, are refused with `{:error, :voting_closed}`, and nothing is saved.
@@ -76,8 +78,8 @@ defmodule Tymeslot.Polls.Editing do
          changeset = PollSchema.details_changeset(poll, attrs),
          {:ok, updated} <- PollQueries.update(changeset),
          :ok <- withdraw_requests(updated, changeset),
-         {:ok, added} <- add_slots(updated, new_starts) do
-      :ok = schedule_emails(updated, changeset, added)
+         {:ok, added} <- add_slots(updated, new_starts),
+         :ok <- schedule_emails(updated, changeset, added) do
       {:ok, updated}
     end
   end
@@ -144,16 +146,21 @@ defmodule Tymeslot.Polls.Editing do
   end
 
   defp schedule_emails(poll, changeset, added) do
-    if Changeset.changed?(changeset, :deadline_at) or
-         Changeset.changed?(changeset, :reminder_config) do
-      :ok =
-        EmailScheduler.reschedule_poll_deadline_jobs(
-          poll,
-          PollParticipantQueries.any_invited?(poll.id)
-        )
-    end
-
-    if added != [], do: :ok = EmailScheduler.schedule_poll_new_times(poll, added)
-    :ok
+    with :ok <- reschedule_deadline_jobs(poll, changeset),
+         do: announce_new_times(poll, added)
   end
+
+  defp reschedule_deadline_jobs(poll, changeset) do
+    if Changeset.changed?(changeset, :deadline_at) or
+         Changeset.changed?(changeset, :reminder_config),
+       do:
+         EmailScheduler.reschedule_poll_deadline_jobs(
+           poll,
+           PollParticipantQueries.any_invited?(poll.id)
+         ),
+       else: :ok
+  end
+
+  defp announce_new_times(_poll, []), do: :ok
+  defp announce_new_times(poll, added), do: EmailScheduler.schedule_poll_new_times(poll, added)
 end

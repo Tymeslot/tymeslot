@@ -15,6 +15,7 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
   import Phoenix.LiveViewTest
   import Tymeslot.Factory
   import Tymeslot.Test.ClockHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   @moduletag :live
   @moduletag :bookings
@@ -369,6 +370,7 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
       assert html =~ "The booking was cancelled and the time released."
       assert %{status: :cancelled, email_verified_at: nil} = reload(meeting)
       refute_enqueued(worker: EmailWorker)
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
       refute_enqueued(worker: CalendarEventWorker)
     end
@@ -535,6 +537,7 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
       # It was the slot's only held seat, so the held slot goes with it.
       assert reload(slot).status == :expired
       refute_enqueued(worker: EmailWorker)
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
       refute_enqueued(worker: CalendarEventWorker)
     end

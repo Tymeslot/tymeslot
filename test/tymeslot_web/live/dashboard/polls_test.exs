@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Dashboard.PollsTest do
   alias Ecto.Changeset
   alias Tymeslot.Polls
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
 
@@ -176,6 +177,39 @@ defmodule TymeslotWeb.Dashboard.PollsTest do
           args: %{"action" => "send_poll_invitation", "participant_id" => participant.id}
         )
       end
+    end
+
+    test "says the poll could not be saved when its invitations cannot be queued", %{
+      conn: conn,
+      user: user
+    } do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/polls")
+
+      view |> element("button", "New poll") |> render_click()
+      view |> element("button", "Add time") |> render_click()
+      date = Date.utc_today() |> Date.add(7) |> Date.to_iso8601()
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.action("send_poll_invitation"),
+        :queue_not_available,
+        fn ->
+          view
+          |> form("form[phx-submit='create_poll']", %{
+            "poll" => %{"title" => "Launch planning", "invitees" => "ada@example.com"}
+          })
+          |> render_submit(%{
+            "poll" => %{
+              "duration" => "30",
+              "timezone" => "Europe/Tallinn",
+              "slots" => %{"0" => "#{date}T09:00"}
+            }
+          })
+        end
+      )
+
+      assert render(view) =~ "Couldn&#39;t save this poll. Please try again."
+      assert has_element?(view, "form[phx-submit='create_poll']")
+      assert Polls.list_polls(user.id) == []
     end
 
     test "names the entries that are not addresses and creates nothing", %{

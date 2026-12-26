@@ -221,26 +221,33 @@ defmodule Tymeslot.Meetings.CancellationTest do
   describe "cancel_meeting_with_refund/3 and the cancellation email" do
     @cancellation_email [worker: EmailWorker, args: %{action: "send_cancellation_emails"}]
 
-    test "is only queued once the refund has gone through", %{host: host, meeting: meeting} do
+    # Queued with the cancellation, so stopping here still sends it, but held
+    # back past the refund's own job.
+    test "goes out only once the refund has gone through", %{host: host, meeting: meeting} do
       StripeStub.expect(:create_refund, 1, fn request ->
-        refute_enqueued(@cancellation_email)
+        assert [%{state: "scheduled", scheduled_at: due}] = all_enqueued(@cancellation_email)
+        assert [%{scheduled_at: refund_due}] = all_enqueued(worker: ExecuteRefund)
+        assert DateTime.after?(due, refund_due)
         StripeStubResponses.refund(request, "re_before_email")
       end)
 
       assert {:ok, _cancelled} =
                Meetings.cancel_meeting_with_refund(meeting, host.id, {:refund, 5000})
 
-      assert_enqueued(@cancellation_email ++ [args: %{meeting_id: meeting.id}])
+      assert [%{state: "available", args: %{"meeting_id" => meeting_id}}] =
+               all_enqueued(@cancellation_email)
+
+      assert meeting_id == meeting.id
     end
 
-    test "is still queued when the refund fails", %{host: host, meeting: meeting} do
+    test "still goes out when the refund fails", %{host: host, meeting: meeting} do
       StripeStub.expect(:create_refund, 1, {:error_fixture, "card_error"})
 
       assert {:error, {:refund_failed, _reason}} =
                Meetings.cancel_meeting_with_refund(meeting, host.id, {:refund, 5000})
 
       assert {:ok, %{status: :cancelled}} = MeetingQueries.get_meeting(meeting.id)
-      assert_enqueued(@cancellation_email)
+      assert [%{state: "available"}] = all_enqueued(@cancellation_email)
     end
   end
 

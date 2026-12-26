@@ -43,6 +43,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCompletionTest do
   import Tymeslot.BookingTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Tymeslot.Meetings.MeetingSchema
@@ -237,7 +238,11 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCompletionTest do
       })
       |> render_submit()
 
-      wait_until(fn -> all_enqueued(worker: TelegramWorker) != [] end)
+      wait_until(fn ->
+        Repo.get!(MeetingSchema, meeting.id).start_time != meeting.start_time
+      end)
+
+      run_channel_fanout()
 
       assert [%{args: args}] = all_enqueued(worker: TelegramWorker)
       args["acted_by"]

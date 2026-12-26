@@ -9,6 +9,7 @@ defmodule Tymeslot.Notifications.EventsTest do
   import Mox
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0, waiting: 0]
 
   alias ErrorTracker.Error
   alias Oban.Job
@@ -60,6 +61,14 @@ defmodule Tymeslot.Notifications.EventsTest do
     def schedule_seat_confirmation_emails(_meeting_id, _participant_id),
       do: raise(DBConnection.ConnectionError, "connection refused")
 
+    @spec schedule_reschedule_emails(term(), term(), keyword()) :: no_return()
+    def schedule_reschedule_emails(_meeting, _original, _opts),
+      do: raise(DBConnection.ConnectionError, "connection refused")
+
+    @spec schedule_cancellation_emails(term()) :: no_return()
+    def schedule_cancellation_emails(_meeting_id),
+      do: raise(DBConnection.ConnectionError, "connection refused")
+
     @spec cancel_reminder_emails(term()) :: :ok
     def cancel_reminder_emails(_meeting_id), do: :ok
 
@@ -108,6 +117,7 @@ defmodule Tymeslot.Notifications.EventsTest do
       telegram_integration: telegram_integration
     } do
       Events.meeting_created(meeting)
+      run_channel_fanout()
 
       assert_enqueued(
         worker: TelegramWorker,
@@ -134,6 +144,7 @@ defmodule Tymeslot.Notifications.EventsTest do
       telegram_integration: telegram_integration
     } do
       Events.meeting_cancelled(meeting)
+      run_channel_fanout()
 
       assert_enqueued(
         worker: TelegramWorker,
@@ -160,6 +171,7 @@ defmodule Tymeslot.Notifications.EventsTest do
       telegram_integration: telegram_integration
     } do
       Events.meeting_rescheduled(meeting, meeting)
+      run_channel_fanout()
 
       assert_enqueued(
         worker: TelegramWorker,
@@ -190,6 +202,7 @@ defmodule Tymeslot.Notifications.EventsTest do
       telegram_integration: telegram_integration
     } do
       assert {:ok, _first} = Events.meeting_created(meeting)
+      run_channel_fanout()
 
       assert_enqueued(
         worker: TelegramWorker,
@@ -217,6 +230,7 @@ defmodule Tymeslot.Notifications.EventsTest do
       Repo.delete_all(Job)
 
       assert {:ok, :already_announced} = Events.meeting_created(meeting)
+      run_channel_fanout()
 
       refute_enqueued(worker: TelegramWorker)
       refute_enqueued(worker: SlackWorker)
@@ -288,6 +302,7 @@ defmodule Tymeslot.Notifications.EventsTest do
       # the row, so a caller holding a stale struct cannot mislabel it.
       assert is_nil(meeting.first_announced_at)
       assert {:ok, _again} = Events.meeting_created(meeting)
+      run_channel_fanout()
 
       for {worker, integration} <- [
             {TelegramWorker, telegram_integration},
@@ -345,12 +360,12 @@ defmodule Tymeslot.Notifications.EventsTest do
       %{meeting: meeting, telegram_integration: telegram_integration}
     end
 
-    test "meeting_rescheduled/2 still dispatches Telegram and reports the failure", %{
+    test "meeting_rescheduled/2 announces a move whose emails could not be composed", %{
       meeting: meeting,
       telegram_integration: telegram_integration
     } do
-      assert {:error, {:notifications_failed, %RuntimeError{}}} =
-               Events.meeting_rescheduled(meeting, meeting)
+      assert {:ok, :not_sendable} = Events.meeting_rescheduled(meeting, meeting)
+      run_channel_fanout()
 
       assert_enqueued(
         worker: TelegramWorker,
@@ -369,6 +384,7 @@ defmodule Tymeslot.Notifications.EventsTest do
       telegram_integration: telegram_integration
     } do
       assert {:ok, :not_sendable} = Events.meeting_created(meeting)
+      run_channel_fanout()
 
       assert_enqueued(
         worker: TelegramWorker,
@@ -378,9 +394,9 @@ defmodule Tymeslot.Notifications.EventsTest do
       assert %{announced_at: %DateTime{}} = Repo.reload!(meeting)
     end
 
-    # The booking's emails and its announcement commit together, and the
-    # integrations hear of it only once they have: a database that fails the
-    # email step leaves the claim free for the caller's retry.
+    # The booking's emails and its announcement to the integrations are queued
+    # together: a database that fails the email step queues neither and leaves
+    # the claim free for the caller's retry.
     test "meeting_created/1 tells no integration when the database fails its emails, and leaves the claim for a retry",
          %{meeting: meeting} do
       Application.put_env(:tymeslot, :email_worker_module, DatabaseDownWorker)
@@ -388,34 +404,67 @@ defmodule Tymeslot.Notifications.EventsTest do
       assert {:error, {:notifications_failed, %DBConnection.ConnectionError{}}} =
                Events.meeting_created(meeting)
 
+      run_channel_fanout()
       refute_enqueued(worker: TelegramWorker)
       assert %{announced_at: nil} = Repo.reload!(meeting)
     end
 
-    # A group seat follows the solo rule: a fault composing its confirmation
-    # books the seat without it; only a storage failure refuses the seat.
-    test "seat_booked_deferred/3 books a seat whose confirmation could not be composed", %{
-      meeting: meeting
-    } do
-      assert {{:ok, :not_sendable}, [_fan_out]} =
-               Seats.seat_booked_deferred(meeting, %{id: 1})
-    end
-
-    test "seat_booked_deferred/3 refuses a seat when the database fails its confirmation", %{
+    test "meeting_rescheduled/2 tells no integration when the database fails its emails", %{
       meeting: meeting
     } do
       Application.put_env(:tymeslot, :email_worker_module, DatabaseDownWorker)
 
-      assert {{:error, {:notifications_failed, %DBConnection.ConnectionError{}}}, _pending} =
-               Seats.seat_booked_deferred(meeting, %{id: 1})
+      assert {:error, {:notifications_failed, %DBConnection.ConnectionError{}}} =
+               Events.meeting_rescheduled(meeting, meeting)
+
+      assert run_channel_fanout() == []
+      refute_enqueued(worker: TelegramWorker)
     end
 
-    test "meeting_cancelled/1 still dispatches Telegram and reports the failure", %{
+    # A group seat follows the solo rule: a fault composing its confirmation
+    # books the seat without it; only a storage failure refuses the seat.
+    test "seat_booked/3 books a seat whose confirmation could not be composed", %{
+      meeting: meeting
+    } do
+      seat = insert(:participant, meeting: meeting)
+
+      assert {:ok, :not_sendable} = Seats.seat_booked(meeting, seat)
+      assert [%{args: %{"event_type" => "meeting.created"}}] = waiting()
+    end
+
+    test "seat_booked/3 refuses a seat when the database fails its confirmation", %{
+      meeting: meeting
+    } do
+      Application.put_env(:tymeslot, :email_worker_module, DatabaseDownWorker)
+
+      seat = insert(:participant, meeting: meeting)
+
+      assert {:error, {:notifications_failed, %DBConnection.ConnectionError{}}} =
+               Seats.seat_booked(meeting, seat)
+
+      assert waiting() == []
+    end
+
+    test "meeting_cancelled/2 tells no integration when the database fails its emails", %{
+      meeting: meeting
+    } do
+      Application.put_env(:tymeslot, :email_worker_module, DatabaseDownWorker)
+
+      assert {:error, {:notifications_failed, %DBConnection.ConnectionError{}}} =
+               Events.meeting_cancelled(meeting)
+
+      assert waiting() == []
+    end
+
+    # Emails that can never be composed do not keep a meeting from being
+    # cancelled.
+    test "meeting_cancelled/2 still tells Telegram when its emails cannot be composed", %{
       meeting: meeting,
       telegram_integration: telegram_integration
     } do
-      assert {:error, {:notifications_failed, %RuntimeError{}}} =
-               Events.meeting_cancelled(meeting)
+      assert {:ok, :not_sendable} = Events.meeting_cancelled(meeting)
+
+      run_channel_fanout()
 
       assert_enqueued(
         worker: TelegramWorker,
