@@ -34,6 +34,10 @@ defmodule Tymeslot.TestDatabase do
 
   @connection_keys [:hostname, :port, :username, :password, :socket_dir, :socket, :ssl]
 
+  # `DROP DATABASE` waits for a checkpoint, which outlasts Postgrex's 15-second
+  # default when parallel test partitions keep the disk busy.
+  @drop_timeout 60_000
+
   @doc """
   Prepares the database `config` names (a repo configuration). `build` creates
   and migrates it; it runs after any drop, and the digests are recorded once
@@ -164,7 +168,7 @@ defmodule Tymeslot.TestDatabase do
   end
 
   defp drop!(admin, database, reason) do
-    case Postgrex.query(admin, ~s(DROP DATABASE "#{database}"), []) do
+    case Postgrex.query(admin, ~s(DROP DATABASE "#{database}"), [], timeout: @drop_timeout) do
       {:ok, _result} ->
         :ok
 
