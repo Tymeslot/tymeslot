@@ -220,7 +220,7 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
        do: {json(410, %{"error" => %{"message" => "Gone"}}), %{state | token_expired?: false}}
 
   # A delta names every event of the calendar, cancelled or not; a listing over
-  # a window only those that stand.
+  # a window only those that stand. Neither names a series, only its dates.
   defp answer(state, :get, ["calendars", calendar, "events"], query) do
     events = for {{^calendar, _id}, event} <- state.events, do: event
 
@@ -229,7 +229,8 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
         do: events,
         else: Enum.reject(events, &(&1["status"] == "cancelled"))
 
-    {json(200, %{"items" => listed, "nextSyncToken" => "next-token"}), state}
+    items = Enum.map(listed, &first_date/1)
+    {json(200, %{"items" => items, "nextSyncToken" => "next-token"}), state}
   end
 
   defp answer(state, :post, ["calendars", calendar, "events"], sent) do
@@ -278,6 +279,21 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
 
     {json(200, event), put_event(state, calendar, event)}
   end
+
+  # The one date of a series that is listed here.
+  defp first_date(%{"id" => id, "recurrence" => [_rule | _rules], "start" => start} = event) do
+    {:ok, at, _offset} = DateTime.from_iso8601(start["dateTime"])
+
+    event
+    |> Map.delete("recurrence")
+    |> Map.merge(%{
+      "id" => "#{id}_#{Calendar.strftime(at, "%Y%m%dT%H%M%SZ")}",
+      "recurringEventId" => id,
+      "originalStartTime" => start
+    })
+  end
+
+  defp first_date(event), do: event
 
   defp put_event(state, calendar, event), do: put_in(state.events[{calendar, event["id"]}], event)
 

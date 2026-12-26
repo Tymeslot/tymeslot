@@ -113,6 +113,21 @@ defmodule Tymeslot.Bookings.GoogleUnlistedEventTest do
     refute_enqueued(worker: EmailWorker)
   end
 
+  # Google lists its dates, under ids of their own, and not the event booked.
+  test "an event its host has made a series of keeps its booking", ctx do
+    weekly = %{"recurrence" => ["RRULE:FREQ=WEEKLY;COUNT=3"]}
+    id = ctx.meeting.provider_event_id
+    FakeGoogleCalendar.change(ctx.google, ctx.booking_calendar, id, weekly)
+    FakeGoogleCalendar.expire_sync_token(ctx.google)
+
+    assert :ok = sync(ctx.integration)
+    assert :ok = check()
+
+    meeting = Repo.reload!(ctx.meeting)
+    assert {meeting.status, meeting.provider_event_id} == {ctx.meeting.status, id}
+    refute_enqueued(worker: EmailWorker)
+  end
+
   test "an event the listing returns is not asked for", ctx do
     FakeGoogleCalendar.expire_sync_token(ctx.google)
     assert :ok = sync(ctx.integration)
