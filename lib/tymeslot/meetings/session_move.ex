@@ -31,12 +31,9 @@ defmodule Tymeslot.Meetings.SessionMove do
   converted (`Tymeslot.Meetings.SeatHoldConversion`).
   """
 
-  require Logger
-
   alias Tymeslot.Bookings.{CalendarJobs, SeatEffects}
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
-  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.Meetings.EmailVerification
 
@@ -86,7 +83,8 @@ defmodule Tymeslot.Meetings.SessionMove do
 
     with :ok <- check(session, starts_at, closes_at, now),
          {:ok, {moved, released_holds}} <- write(session, starts_at, closes_at) do
-      after_move(moved, session, released_holds)
+      Checkout.abandon_released_seat_holds(released_holds)
+      SeatEffects.broadcast_and_invalidate(moved)
       {:ok, moved}
     end
   end
@@ -112,8 +110,10 @@ defmodule Tymeslot.Meetings.SessionMove do
   # The time, the reset reminder tracking and the next calendar revision land
   # in one write, conflict-checked against the host's other meetings as a
   # planned session is when it is added. The seats' revisions, the
-  # releases and the calendar job go in the same transaction, so a refused
-  # move changes nothing. A seat still awaiting email verification is
+  # releases and every job the move owes (the calendar event and video room at
+  # the new time, the reminders, the participants' emails) go in the same
+  # transaction, so a refused move changes nothing and a committed one leaves
+  # nobody untold. A seat still awaiting email verification is
   # released silently with its expiry job, and an open seat hold is released
   # after the meeting row is locked (the lock order of `SeatHolds.release/2`):
   # their bookers picked the old time, and must not later confirm or pay
@@ -144,7 +144,11 @@ defmodule Tymeslot.Meetings.SessionMove do
            _seats = ParticipantQueries.bump_ical_sequence_for_meeting(moved.id),
            _guests = GuestQueries.reset_for_moved_session(moved.id),
            released_holds = SeatHolds.release_open_for_meeting(moved.id, :session_moved),
-           {:ok, _job} <- CalendarJobs.schedule_move(moved) do
+           {:ok, _job} <- CalendarJobs.schedule_move(moved),
+           :ok <- EmailScheduler.reschedule_registration_closed(session, moved),
+           :ok <- sync_video_room(moved),
+           :ok <- repin_reminders(moved),
+           :ok <- tell_participants(moved, session) do
         {moved, released_holds}
       else
         {:error, {:refused, reason}} -> Repo.rollback(reason)
@@ -161,49 +165,27 @@ defmodule Tymeslot.Meetings.SessionMove do
 
   defp still_planned(_current), do: {:error, :not_found}
 
-  defp after_move(moved, original, released_holds) do
-    Checkout.abandon_released_seat_holds(released_holds)
-    SeatEffects.broadcast_and_invalidate(moved)
-    :ok = EmailScheduler.reschedule_registration_closed(original, moved)
-    sync_video_room(moved)
-    repin_reminders(moved)
-    tell_participants(moved, original)
-  end
-
   defp sync_video_room(%{video_room_id: nil}), do: :ok
 
   defp sync_video_room(moved) do
-    with {:error, reason} <- VideoSyncWorker.enqueue(moved.id, "update") do
-      log("video sync", moved, reason)
-    end
+    with {:ok, _scheduled} <- VideoSyncWorker.enqueue(moved.id, "update"), do: :ok
   end
 
   defp repin_reminders(moved) do
-    Orchestrator.cancel_reminder_notifications(moved)
-
-    with {:error, reason} <- Orchestrator.schedule_reminder_notifications(moved) do
-      log("reminders", moved, reason)
-    end
+    with {:ok, _outcome} <- Orchestrator.schedule_reminder_notifications(moved, replace: true),
+         do: :ok
   end
 
   defp tell_participants(moved, original) do
     from = DateTime.to_iso8601(original.start_time)
 
-    for participant <- ParticipantQueries.list_live_for_meeting(moved.id) do
-      with {:error, reason} <-
-             EmailScheduler.schedule_seat_session_moved(moved.id, participant.id, from) do
-        log("participant email", moved, reason)
+    moved.id
+    |> ParticipantQueries.list_live_for_meeting()
+    |> Enum.reduce_while(:ok, fn participant, :ok ->
+      case EmailScheduler.schedule_seat_session_moved(moved.id, participant.id, from) do
+        :ok -> {:cont, :ok}
+        {:error, _reason} = error -> {:halt, error}
       end
-    end
-
-    :ok
-  end
-
-  defp log(what, meeting, reason) do
-    Logger.error("Failed to schedule after moving a planned session",
-      effect: what,
-      meeting_id: meeting.id,
-      reason: LogFormat.reason(reason)
-    )
+    end)
   end
 end

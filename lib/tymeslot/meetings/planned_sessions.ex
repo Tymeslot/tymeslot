@@ -220,8 +220,8 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   under the organiser's schedule lock and in the transaction that stores the
   session, so no booking can land in between.
 
-  Once it is stored, its calendar event, reminders and video room are
-  scheduled exactly as for a slot a first booking created, and a one-off
+  Its calendar event, reminders and video room are scheduled with it, exactly
+  as for a slot a first booking created, and a one-off
   event archived once its sessions were over is back with it, the calendar it
   books into blocking again (`Tymeslot.MeetingTypes.OneOffEvents.reopen/1`).
   """
@@ -249,7 +249,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
            meeting_type
            |> session_attrs(starts_at, duration, closes_at)
            |> store(meeting_type, now) do
-      schedule_session_effects(session)
+      SeatEffects.broadcast_and_invalidate(session)
       Telemetry.created_by_host(:planned_session)
       {:ok, session}
     end
@@ -258,7 +258,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   def add(_meeting_type, _user_id, _starts_at, _opts), do: {:error, :not_found}
 
   # The creation takes the schedule lock again, which this transaction then
-  # already holds.
+  # already holds. A session whose jobs cannot be queued is not stored.
   defp store(attrs, meeting_type, now) do
     Repo.transaction(fn ->
       :ok = MeetingConflictQueries.lock_organizer_schedule(meeting_type.user_id)
@@ -270,7 +270,8 @@ defmodule Tymeslot.Meetings.PlannedSessions do
            {:ok, session} <-
              Scheduling.create_group_meeting_with_conflict_check(attrs,
                enforce_booking_limits: false
-             ) do
+             ),
+           :ok <- schedule_session_effects(session) do
         session
       else
         {:error, reason} -> Repo.rollback(reason)
@@ -295,8 +296,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   """
   @spec set_registration_close(Meeting.t(), integer(), DateTime.t() | nil, DateTime.t()) ::
           {:ok, Meeting.t()}
-          | {:error,
-             :not_found | :session_started | :invalid_registration_close | Ecto.Changeset.t()}
+          | {:error, :not_found | :session_started | :invalid_registration_close | term()}
   def set_registration_close(session, user_id, closes_at, now \\ Clock.utc_now())
 
   def set_registration_close(
@@ -315,15 +315,26 @@ defmodule Tymeslot.Meetings.PlannedSessions do
         {:error, :invalid_registration_close}
 
       true ->
-        with {:ok, updated} <- GroupMeetingQueries.set_registration_closes_at(session, closes_at) do
+        with {:ok, updated} <- write_registration_close(session, closes_at, now) do
           SeatEffects.broadcast_and_invalidate(updated)
-          :ok = EmailScheduler.reschedule_registration_closed(session, updated, now)
           {:ok, updated}
         end
     end
   end
 
   def set_registration_close(_session, _user_id, _closes_at, _now), do: {:error, :not_found}
+
+  # The organiser's participant list moves with the close, or neither does.
+  defp write_registration_close(session, closes_at, now) do
+    Repo.transaction(fn ->
+      with {:ok, updated} <- GroupMeetingQueries.set_registration_closes_at(session, closes_at),
+           :ok <- EmailScheduler.reschedule_registration_closed(session, updated, now) do
+        updated
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
 
   @doc """
   Moves `session`, which `user_id` must own, to `starts_at` with everyone
@@ -446,19 +457,18 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   # The calendar event, the slot's own jobs (reminders, video room) and the
   # organiser's participant list for when registration closes.
   defp schedule_session_effects(session) do
-    :ok = EmailScheduler.schedule_registration_closed(session)
-
-    with {:ok, _job} <- CalendarJobs.schedule_job(session, "create"),
+    with :ok <- EmailScheduler.schedule_registration_closed(session),
+         {:ok, _job} <- CalendarJobs.schedule_job(session, "create"),
          {:ok, _defer?} <- SeatEffects.schedule_new_slot_effects(session) do
       :ok
     else
-      {:error, reason} ->
-        Logger.error("Failed to schedule the jobs of a planned session",
+      {:error, reason} = error ->
+        Logger.error("Session not planned: its jobs could not be scheduled",
           meeting_id: session.id,
           reason: LogFormat.reason(reason)
         )
-    end
 
-    SeatEffects.broadcast_and_invalidate(session)
+        error
+    end
   end
 end
