@@ -153,11 +153,20 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
   accepted it on another, and the time is busy. Of those alike in that, the
   one that ends last is kept: a copy may have been lengthened, or missed the
   organiser's change, and the time is busy while any of them runs.
+
+  `compared_as` gives the form an event is compared in, for events whose end
+  is not yet the time they run to.
   """
-  @spec unique_copies([map()]) :: [map()]
-  def unique_copies(events) do
+  @spec unique_copies([map()], (map() -> map())) :: [map()]
+  def unique_copies(events, compared_as \\ &Function.identity/1) do
     events
-    |> Enum.sort_by(&{blocking?(&1), last_second(&1)}, :desc)
+    |> Enum.sort_by(
+      fn event ->
+        event = compared_as.(event)
+        {blocking?(event), last_second(event)}
+      end,
+      :desc
+    )
     |> Enum.uniq_by(&{&1[:uid], &1[:start_time]})
   end
 

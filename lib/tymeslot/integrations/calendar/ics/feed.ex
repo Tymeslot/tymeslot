@@ -434,7 +434,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   series, and start at different times; none of them keeps the UID, as it names
   no single one. A series does: its dates are told apart by their own starts,
   and its changed dates are found by it. Those that start at the same time are
-  copies of one event, reduced to one by `CalendarEvent.unique_copies/1`.
+  copies of one event, reduced to one by `CalendarEvent.unique_copies/2`.
 
   An event's UID changes as others come to share it or cease to, so it names the
   other one in `:_former_uid`, for what is kept by it to follow
@@ -466,7 +466,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
   defp tell_apart(events, cached_uids) do
     {singles, others} = Enum.split_with(events, &single?/1)
-    kept = singles |> CalendarEvent.unique_copies() |> Map.new(&{slot(&1), &1})
+
+    kept =
+      singles
+      |> CalendarEvent.unique_copies(&Expansion.with_timed_end/1)
+      |> Map.new(&{slot(&1), &1})
+
     sharing = Enum.frequencies_by(kept, fn {{uid, _start}, _event} -> uid end)
 
     # In the order of the feed.
@@ -485,7 +490,11 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   defp slot(event), do: {event.uid, event.start_time}
 
   defp put_own_uid(event, true, _cached_uids),
-    do: Map.merge(event, %{uid: made_uid(slot(event)), _former_uid: event.uid})
+    do:
+      Map.merge(event, %{
+        uid: made_uid(slot(event)),
+        _former_uid: event.uid
+      })
 
   defp put_own_uid(event, false, cached_uids) do
     with false <- Enum.empty?(cached_uids),
