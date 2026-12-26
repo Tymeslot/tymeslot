@@ -94,7 +94,9 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
       (`EventVideoRooms.series_moved/5`), since its occurrences carry the
       join link in the description the move copied.
     * An update held for the guests of any occurrence is sent
-      (`GuestUpdate.send_held_in_series/1`), and the series' cached rows on
+      (`GuestUpdate.send_held_in_series/1`), after the invitations of a series
+      made while its calendar could not be reached, where those are still held
+      (`GuestUpdate.send_held_membership/2`), and the series' cached rows on
       the source are deleted (`EventDeletion.delete_series_rows/2`); the
       cache holds nothing of the new series yet. What only Tymeslot knows of
       the series goes with it
@@ -359,6 +361,7 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
         )
     end)
 
+    :ok = GuestUpdate.send_held_membership(stored, user_id)
     :ok = GuestUpdate.send_held_in_series(stored)
 
     # Read from the series' rows as well, so before they are deleted.

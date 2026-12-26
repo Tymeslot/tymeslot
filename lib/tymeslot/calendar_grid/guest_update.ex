@@ -17,7 +17,9 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
   edits join it: `held_until/1` says until when one is still held, and
   `cancel/3` drops it, so the guests are told nothing after all.
   `send_held/1` and `send_held_in_series/1` send it early, for a write about
-  to delete the cached rows it would be written from.
+  to delete the cached rows it would be written from, and
+  `send_held_membership/2` does the same for the emails to the guests a change
+  added or removed.
   """
 
   alias Tymeslot.AccountLimits.SendingBudget
@@ -150,6 +152,22 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
       with {:ok, row} <- ProviderCalendarEventQueries.get_by_uid(integration_id, uid),
            do: {:ok, [row]}
     end)
+  end
+
+  @doc """
+  Sends at once the invitations and cancellations held for `event`, or for the
+  series it belongs to, until a change saved to sync later reached the calendar.
+  A move to another calendar calls it before it deletes the cached rows, without
+  which nobody would be told. It never fails the move: a failure is logged.
+  """
+  @spec send_held_membership(map(), pos_integer()) :: :ok
+  def send_held_membership(%{calendar_integration_id: integration_id} = event, user_id) do
+    with {:error, reason} <- AttendeeNotifications.send_held_membership(event, user_id),
+         do: log_not_sent(integration_id, LogFormat.reason(reason))
+
+    :ok
+  rescue
+    error -> log_not_sent(integration_id, inspect(error.__struct__))
   end
 
   @doc """

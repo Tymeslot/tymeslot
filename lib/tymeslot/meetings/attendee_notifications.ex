@@ -245,6 +245,15 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
     to: Membership
 
   @doc """
+  Sends the emails `membership_changed/4` holds for `event`, or for the series it
+  belongs to, at once, in the name of the user `owner_user_id`. For a move to
+  another calendar, which leaves their job no event to read: call it before the
+  cached row goes. `:ok` when nothing is held.
+  """
+  @spec send_held_membership(event, pos_integer()) :: :ok | {:error, term()}
+  defdelegate send_held_membership(event, owner_user_id), to: Membership, as: :send_all_held
+
+  @doc """
   Whether deleting `event` should ask the user `user_id` about telling its
   attendees: `{:needs_confirmation, count}` when it has attendees and the
   user organises it (`Recipients.organised_by?/2`).

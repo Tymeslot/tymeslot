@@ -25,6 +25,8 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI, as: GoogleAPI
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
+  alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
+  alias Tymeslot.Meetings.AttendeeNotifications.MembershipWorker
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.JobRefusal
@@ -184,6 +186,120 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
       assert LogCapture.await_log("Could not send a guest update held")
       assert gone?(event)
     end
+  end
+
+  # A change of who attends that was saved while the calendar could not be
+  # reached, and has reached it since, waits for its job to look again.
+  describe "a change of guests still held" do
+    test "invites the guest it added when the event moves", context do
+      %{user: user, calendar: calendar, other: other} = context
+      stub_move()
+      event = synced_event(calendar, ["ada@example.com", "ben@example.com"])
+      hold_guests(user, event, event.uid, ["ada@example.com"])
+
+      assert {:ok, _moved} = move(user, event, other)
+
+      assert [email] = assert_told_as_it_went(event)
+      assert email.to == [{"", "ben@example.com"}]
+      assert calendar_attachment(email).data =~ "STATUS:CONFIRMED"
+      assert calendar_attachment(email).data =~ "UID:review@google.com"
+    end
+
+    test "cancels for the guest it removed when the event moves", context do
+      %{user: user, calendar: calendar, other: other} = context
+      stub_move()
+      event = synced_event(calendar, ["ada@example.com"])
+      hold_guests(user, event, event.uid, ["ada@example.com", "ben@example.com"])
+
+      assert {:ok, _moved} = move(user, event, other)
+
+      assert [email] = assert_told_as_it_went(event)
+      assert email.to == [{"", "ben@example.com"}]
+      assert calendar_attachment(email).data =~ "STATUS:CANCELLED"
+    end
+
+    test "still moves the event when the invitation cannot be queued", context do
+      %{user: user, calendar: calendar, other: other} = context
+      stub_move()
+      event = synced_event(calendar, ["ada@example.com"])
+      hold_guests(user, event, event.uid, [])
+      JobRefusal.refuse_inserts(JobRefusal.worker(EmailWorker))
+
+      LogCapture.with_capture([scope: :test], fn ->
+        assert {:ok, moved} = move(user, event, other)
+        refute Map.has_key?(moved, :source)
+      end)
+
+      assert LogCapture.await_log("Could not send a guest update held")
+      assert gone?(event)
+    end
+
+    # A series made while the calendar could not be reached: its guests are
+    # held under the series' uid, and a sync has since cached its dates.
+    test "invites the guests of a new series when it moves", context do
+      %{user: user} = context
+
+      [caldav, other] =
+        insert_list(2, :calendar_integration,
+          user: user,
+          provider: "caldav",
+          calendar_paths: ["work"]
+        )
+
+      event =
+        synced_event(caldav, ["ada@example.com"], %{
+          provider: "caldav",
+          uid: "series_20261102T080000",
+          provider_event_id: "/cal/series.ics",
+          recurrence_rule: "FREQ=WEEKLY;COUNT=3",
+          provider_metadata: %{"uid" => "series"}
+        })
+
+      hold_guests(user, event, "series", [])
+
+      assert {:ok, _moved} = move_series(user, event, other)
+
+      assert [email] = assert_told_as_it_went(event)
+      assert email.to == [{"", "ada@example.com"}]
+    end
+  end
+
+  defp synced_event(calendar, guests, attrs \\ %{}) do
+    insert(
+      :provider_calendar_event,
+      Map.merge(
+        %{
+          calendar_integration: calendar,
+          provider: "google",
+          provider_calendar_id: "work",
+          uid: "review@google.com",
+          provider_event_id: "review",
+          summary: "Design review",
+          all_day: false,
+          start_at: ~U[2026-11-02 08:00:00.000000Z],
+          end_at: ~U[2026-11-02 09:00:00.000000Z],
+          attendees: Enum.map(guests, &%{"email" => &1}),
+          sync_state: "synced"
+        },
+        attrs
+      )
+    )
+  end
+
+  # Those charged for the change are the guests before and after it.
+  defp hold_guests(user, event, uid, before) do
+    now = Enum.map(event.attendees, & &1["email"])
+    invited!(user, %{uid: uid}, Enum.uniq(before ++ now))
+    attendees = Enum.map(before, &%{"email" => &1})
+
+    {:ok, :scheduled} =
+      Dispatcher.schedule_membership(event.calendar_integration_id, uid, attendees, user.id)
+  end
+
+  defp assert_told_as_it_went(event) do
+    assert gone?(event)
+    assert all_enqueued(worker: MembershipWorker) == []
+    deliver_all("send_calendar_invitation")
   end
 
   describe "a write to the whole series" do
