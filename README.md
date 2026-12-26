@@ -147,13 +147,15 @@ No add-ons and no per-feature upsells: self-hosted gets all of it.
 ## 🚀 Self-host in one command
 
 ```bash
-docker run -d --name tymeslot -p 4000:4000 \
+docker run -d --name tymeslot --restart unless-stopped -p 4000:4000 \
   -e PHX_HOST=localhost \
   -v tymeslot_data:/app/data -v tymeslot_pg:/var/lib/postgresql/data \
   luka1thb/tymeslot:latest
 ```
 
 Open <http://localhost:4000> once `docker logs -f tymeslot` shows `Running TymeslotWeb.Endpoint`; sign up with an email address and a password, and the first account becomes admin. Until you configure email, messages are discarded, so that account needs no verification and can log in straight away. Configure email before you put the server on the public internet.
+
+`--restart unless-stopped` starts the container again after a crash or a reboot, unless you stopped it yourself.
 
 The container generates its own secrets on first start and keeps them on the `tymeslot_data` volume, so to update, run `docker pull luka1thb/tymeslot:latest`, then `docker rm -f tymeslot` and the same command again. If your original command passed `SECRET_KEY_BASE` with `-e`, [save it first](README-Docker.md#updating-a-docker-run-install). SMTP, TLS, Compose and external Postgres: **[Docker guide →](README-Docker.md)**
 

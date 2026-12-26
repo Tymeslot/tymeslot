@@ -33,6 +33,7 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.Test.JobRefusal
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
@@ -345,10 +346,18 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
       assert reminders != []
       assert [_list] = list_jobs()
 
+      LogCapture.attach(scope: :test)
+
       JobRefusal.with_refused_inserts(refusal(unquote(kind)), :queue_not_available, fn ->
         assert {:error, _reason} =
                  PlannedSessions.move(session, ctx.user.id, new_start, new_close)
       end)
+
+      assert %{meta: %{meeting_id: logged_id, reason: reason}} =
+               LogCapture.await_log("Failed to move the planned session")
+
+      assert logged_id == session.id
+      assert reason =~ "queue_not_available"
 
       unmoved = Repo.reload!(session)
       assert unmoved.start_time == session.start_time

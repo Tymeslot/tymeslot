@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeRetryTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
+  alias Phoenix.PubSub
   alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
@@ -109,6 +110,31 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeRetryTest do
 
         assert_followed(meeting, event_end)
         assert tokens(integration) == %{path1() => "new", path2() => "new"}
+      end
+
+      test "counts a forced full read as done, and follows the end at the next sync, on tier #{tier}" do
+        integration = integration(unquote(tier))
+        booked = booking(integration, path1())
+        event = {"#{path1()}#{booking_uid()}.ics", ical_of(booked)}
+        event_end = booked.end_time
+        meeting = shorten(booked)
+        serve(%{resources: %{path1() => [event]}})
+        PubSub.subscribe(Tymeslot.PubSub, "calendar_events:#{integration.user_id}")
+
+        JobRefusal.with_refused_inserts(JobRefusal.worker(EmailWorker), :unavailable, fn ->
+          assert {:error, :end_change_not_followed} =
+                   sync(integration, %{"force_full_fetch" => true})
+        end)
+
+        assert Repo.reload!(meeting) == meeting
+        assert %DateTime{} = Repo.reload!(integration).last_full_sync_at
+        # Without its token, a calendar is read in full again.
+        assert tokens(integration) == %{}
+        integration_id = integration.id
+        assert_received {:calendar_sync_complete, _user_id, ^integration_id}
+
+        assert :ok = sync(integration)
+        assert_followed(meeting, event_end)
       end
     end
   end

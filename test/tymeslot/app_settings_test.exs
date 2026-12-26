@@ -140,6 +140,18 @@ defmodule Tymeslot.AppSettingsTest do
                AppSettings.start_loader(repo: FailingRepo, retry_delays: [])
     end
 
+    test "fails the start at once when the table lacks a column, naming the migrations" do
+      Application.put_env(:tymeslot, :registration_enabled, true)
+      FailingRepo.fail_next(1, %Postgrex.Error{postgres: %{code: :undefined_column}})
+      LogCapture.attach(scope: :test)
+
+      # Asking again would find a column and start.
+      assert {:error, {:app_settings_unreadable, %Postgrex.Error{}}} =
+               AppSettings.start_loader(repo: FailingRepo, retry_delays: [0, 0])
+
+      assert %{level: :error} = LogCapture.await_log("mix ecto.migrate")
+    end
+
     test "starts on the config values before the migration has created the table" do
       Application.put_env(:tymeslot, :registration_enabled, true)
       FailingRepo.fail_next(1, %Postgrex.Error{postgres: %{code: :undefined_table}})

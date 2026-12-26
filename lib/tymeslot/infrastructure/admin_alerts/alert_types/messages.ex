@@ -65,7 +65,17 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
   def format_message(:circuit_breaker_open, %{old_state: :half_open} = metadata) do
     breaker = Map.get(metadata, :breaker, "unknown")
     last_error = Map.get(metadata, :last_error) || "unknown"
-    "Circuit breaker #{breaker} reopened: its recovery probe failed (last error: #{last_error})"
+
+    case outage(metadata) do
+      nil ->
+        "Circuit breaker #{breaker} reopened: its recovery probe failed " <>
+          "(last error: #{last_error})"
+
+      {since, minutes} ->
+        "Circuit breaker #{breaker} has been failing for #{duration(minutes)}, since " <>
+          "#{Calendar.strftime(since, "%Y-%m-%d %H:%M")} UTC: its latest recovery probe " <>
+          "failed too (last error: #{last_error})"
+    end
   end
 
   def format_message(:circuit_breaker_open, metadata) do
@@ -326,6 +336,33 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
       true -> nil
     end
   end
+
+  # When the breaker's incident started and how many minutes it had lasted when
+  # the breaker opened again. Nil for a breaker that does not say.
+  defp outage(%{incident_started_at: started_at, opened_at: opened_at})
+       when is_binary(started_at) and is_binary(opened_at) do
+    with {:ok, since, _offset} <- DateTime.from_iso8601(started_at),
+         {:ok, opened, _offset} <- DateTime.from_iso8601(opened_at) do
+      {since, max(DateTime.diff(opened, since, :minute), 0)}
+    else
+      _unreadable -> nil
+    end
+  end
+
+  defp outage(_metadata), do: nil
+
+  defp duration(0), do: "less than a minute"
+  defp duration(minutes) when minutes < 60, do: count(minutes, "minute")
+
+  defp duration(minutes) do
+    case {div(minutes, 60), rem(minutes, 60)} do
+      {hours, 0} -> count(hours, "hour")
+      {hours, rest} -> "#{count(hours, "hour")} #{count(rest, "minute")}"
+    end
+  end
+
+  defp count(1, unit), do: "1 #{unit}"
+  defp count(n, unit), do: "#{n} #{unit}s"
 
   defp counted(metadata, key, what) do
     case Map.get(metadata, key) do

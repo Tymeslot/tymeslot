@@ -200,6 +200,26 @@ defmodule Tymeslot.Infrastructure.TasksTest do
       refute Process.alive?(pid)
     end
 
+    test "stops a function that takes too long when its caller has died" do
+      test_pid = self()
+
+      stuck = fn ->
+        send(test_pid, {:stuck, self()})
+        Process.sleep(:infinity)
+      end
+
+      caller =
+        spawn(fn ->
+          Tasks.run_within_heap(Tymeslot.TaskSupervisor, @max_bytes, stuck, timeout: 500)
+        end)
+
+      assert_receive {:stuck, pid}
+      Process.exit(caller, :kill)
+      ref = Process.monitor(pid)
+
+      assert_receive {:DOWN, ^ref, :process, ^pid, :killed}, 5_000
+    end
+
     test "fails as the function does" do
       assert_raise ArgumentError, "feed boom", fn ->
         within_heap(fn -> raise ArgumentError, "feed boom" end)

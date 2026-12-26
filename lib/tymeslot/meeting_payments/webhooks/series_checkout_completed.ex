@@ -101,8 +101,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
 
   defp settle_outcome({:ok, {:refused, reason, paid, first}}, checkout, meta) do
     Logger.warning(
-      "checkout.session.completed: series refused, refund scheduled",
-      [reason: reason] ++ meta
+      "checkout.session.completed: series refused",
+      [reason: reason, refund: PaymentCompletion.refund_outcome(paid)] ++ meta
     )
 
     PaymentCompletion.backfill_charge_id(paid, checkout)

@@ -40,7 +40,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes do
     end
   end
 
-  defp unread?(event), do: exchange?(event) and Map.get(event, :description) in [nil, ""]
+  @doc """
+  Whether `event` is an Exchange one without notes of its own, so that those on
+  the server are not known.
+  """
+  @spec unread?(map()) :: boolean()
+  def unread?(event), do: exchange?(event) and Map.get(event, :description) in [nil, ""]
 
   @doc "Whether `event` is an Exchange one, whose notes a sync leaves out."
   @spec exchange?(map()) :: boolean()

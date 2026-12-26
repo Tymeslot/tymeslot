@@ -24,6 +24,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedTest do
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Repo
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.WebhookWorker
 
@@ -180,7 +181,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedTest do
 
       Phoenix.PubSub.subscribe(Tymeslot.PubSub, SeatHolds.topic(hold.id))
 
+      LogCapture.attach(scope: :test)
       assert :ok = CheckoutSessionCompleted.handle(completed_event("evt_whole", payment))
+      assert %{meta: %{refund: :already_refunded}} = LogCapture.await_log("seat not booked")
 
       paid = Repo.reload!(payment)
       assert %{status: :refunded, participant_id: nil} = paid

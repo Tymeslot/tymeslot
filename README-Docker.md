@@ -38,6 +38,7 @@ Pull and run the published image directly:
 ```bash
 docker run -d \
   --name tymeslot \
+  --restart unless-stopped \
   -p 4000:4000 \
   -e PHX_HOST=localhost \
   -e EMAIL_ADAPTER=smtp \
@@ -51,6 +52,8 @@ docker run -d \
   -v tymeslot_pg:/var/lib/postgresql/data \
   luka1thb/tymeslot:latest
 ```
+
+`--restart unless-stopped` starts the container again after a crash or a reboot of the host, unless you stopped it yourself. A container you started without it stays down; see [Updating a `docker run` install](#updating-a-docker-run-install) to turn it on.
 
 On a server reachable from the internet, put a reverse proxy in front and publish the port on the loopback address only, with `-p 127.0.0.1:4000:4000`: see [Publishing the port safely](#publishing-the-port-safely).
 
@@ -230,6 +233,7 @@ docker build -f Dockerfile.docker -t tymeslot:local .
 source .env
 docker run -d \
   --name tymeslot \
+  --restart unless-stopped \
   -p ${PORT:-4000}:${PORT:-4000} \
   --env-file .env \
   -v tymeslot_data:/app/data \
@@ -562,6 +566,7 @@ docker compose -f docker-compose.with-postgres.yml up -d
 
 ```bash
 docker run -d --name tymeslot \
+  --restart unless-stopped \
   -p 4000:4000 \
   -e PHX_HOST=tymeslot.example.com \
   -e DATABASE_URL=postgres://user:password@db.example.com:5432/tymeslot \
@@ -882,6 +887,12 @@ Pull the new image, remove the container and start it again with the command you
 docker pull luka1thb/tymeslot:latest
 docker rm -f tymeslot
 # then run your docker run command again
+```
+
+**Does your command have `--restart unless-stopped`?** Without a restart policy the container stays down after a crash or a reboot of the host. Add the option to your command, or set it on the running container, without recreating it:
+
+```bash
+docker update --restart unless-stopped tymeslot
 ```
 
 **Did your original command pass `SECRET_KEY_BASE` with `-e`?** Earlier versions of the quick start generated it inside the command. That value, and any `DATA_ENCRYPTION_KEY` you passed the same way, exists only in the container's own configuration: removing the container loses it, and with it every stored calendar and video credential. Copy what the container was given to the data volume **before** you remove it, once:

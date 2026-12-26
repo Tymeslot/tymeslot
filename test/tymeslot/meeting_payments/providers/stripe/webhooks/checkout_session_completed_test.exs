@@ -23,6 +23,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.Test.JobRefusal
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SendBookingPaymentRefunded
@@ -268,7 +269,12 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
       Phoenix.PubSub.subscribe(Tymeslot.PubSub, HeldMeetings.topic(meeting.id))
 
       event = refunded_first_event(meeting)
+      LogCapture.attach(scope: :test)
       assert :ok = CheckoutSessionCompleted.handle(event)
+
+      assert %{meta: %{reason: :already_refunded, refund: :already_refunded}} =
+               LogCapture.await_log("booking refused")
+
       assert :ok = CheckoutSessionCompleted.handle(%{event | "id" => "reconcile:cs_REFUND_FIRST"})
 
       assert %{
