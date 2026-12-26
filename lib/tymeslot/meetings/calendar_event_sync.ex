@@ -420,6 +420,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   # asked for, and its event is then written anew without being looked for.
   defp forget_deleted_event(meeting) do
     :ok = CalendarEventMapping.record_deleted(meeting)
+    CalendarEventCache.forget_created(meeting)
     CalendarEventCache.free_old_time(meeting)
   end
 
@@ -471,6 +472,8 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     with :ok <- MissingEventRoom.record(meeting, created),
          :ok <- CalendarWriteTiming.written(meeting, event_data, :booked),
          {:ok, current} <- MeetingQueries.get_meeting(meeting.id) do
+      CalendarEventCache.cache_created(current, created, event_data)
+
       unless MeetingState.expects_calendar_event?(current) do
         Logger.info("Meeting no longer expects the calendar event just created, deleting it",
           meeting_id: meeting.id

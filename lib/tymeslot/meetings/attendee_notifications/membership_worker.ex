@@ -20,7 +20,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
   its guests are invited from the first of those, under the series' own uid.
 
   An event gone by then, deleted or dropped by the replay as elapsed, owes
-  nobody anything here: the delete tells its own guests.
+  nobody anything here: the delete tells its own guests, and a move to another
+  calendar sends what is held before the row goes
+  (`AttendeeNotifications.send_held_membership/2`).
 
   Nothing is charged to the organiser's sending budget here, where a
   refusal could only be retried into a discarded job and the emails lost:
@@ -33,9 +35,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
-  alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
   alias Tymeslot.Meetings.AttendeeNotifications
+  alias Tymeslot.Meetings.AttendeeNotifications.Membership
   alias Tymeslot.Meetings.AttendeeNotifications.ReplayWait
   alias Tymeslot.Repo
 
@@ -50,7 +51,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
           }
         } = job
       ) do
-    case cached_event(integration_id, uid) do
+    case Membership.held_event(integration_id, uid) do
       {:error, :not_found} ->
         Logger.info("AttendeeNotifications.MembershipWorker skipped — event not found",
           calendar_integration_id: integration_id
@@ -63,14 +64,6 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
           do: ReplayWait.wait(job),
           else: tell(%{attendees: attendees_before}, event, owner_user_id)
     end
-  end
-
-  # The guests are charged under the series' uid, as the row it had was.
-  defp cached_event(integration_id, uid) do
-    with {:error, :not_found} <- ProviderCalendarEventQueries.get_by_uid(integration_id, uid),
-         {:ok, first} <-
-           ProviderCalendarSeriesQueries.get_first_occurrence(integration_id, uid),
-         do: {:ok, %{first | uid: uid}}
   end
 
   # In one transaction, so that a failure to schedule one email rolls back

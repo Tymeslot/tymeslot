@@ -135,6 +135,19 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
       assert "2:00 PM" in offered(ctx, ctx.date)
     end
 
+    test "does not keep an event alive that others of its UID have taken the place of",
+         %{date: date} = ctx do
+      assert :ok = sync_feed(ctx, document([event(date, "broken")]))
+      refute "2:00 PM" in offered(ctx, date)
+
+      others = for days <- [1, 2], do: event(Date.add(date, days), "broken")
+      assert :ok = sync_feed(ctx, document([@unreadable | others]))
+
+      assert card_notice(ctx) =~ "“Night shift”"
+      assert "2:00 PM" in offered(ctx, date)
+      refute "2:00 PM" in offered(ctx, Date.add(date, 1))
+    end
+
     test "stays on the card while the feed is unchanged, and goes once it is read", ctx do
       document = document([@unreadable, event(ctx.date, "rota")])
 
@@ -186,6 +199,140 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
 
       assert [uid, uid] = uids
       refute "2:00 PM" in offered(ctx, date)
+    end
+  end
+
+  describe "different events under one UID" do
+    defp rows_by_start do
+      ProviderCalendarEventSchema |> Repo.all() |> Map.new(&{&1.start_at, &1.uid})
+    end
+
+    test "each block their time, whichever comes last", %{date: date} = ctx do
+      next = Date.add(date, 1)
+      cancelled = event(Date.add(date, 2), "shift", ["STATUS:CANCELLED"])
+      shifts = [event(date, "shift"), event(next, "shift"), cancelled]
+
+      assert :ok = sync_feed(ctx, document(shifts))
+
+      for day <- [date, next] do
+        refute "2:00 PM" in offered(ctx, day)
+        assert {:error, :slot_taken} = book(ctx, day, "14:00")
+      end
+
+      assert "2:00 PM" in offered(ctx, Date.add(date, 2))
+    end
+
+    test "keep the UIDs made for them when the feed is reordered or one is renamed",
+         %{date: date} = ctx do
+      next = Date.add(date, 1)
+      assert :ok = sync_feed(ctx, document([event(date, "shift"), event(next, "shift")]))
+      uids = rows_by_start()
+      assert map_size(uids) == 2
+
+      renamed =
+        Enum.map(event(next, "shift"), &String.replace(&1, "SUMMARY:shift", "SUMMARY:On call"))
+
+      assert :ok = sync_feed(ctx, document([renamed, event(date, "shift")]))
+
+      assert Repo.get_by(ProviderCalendarEventSchema, summary: "On call")
+      assert rows_by_start() == uids
+    end
+
+    test "are one event when they start at the same time", %{date: date} = ctx do
+      assert :ok = sync_feed(ctx, document([event(date, "shift"), event(date, "shift")]))
+
+      assert [%{uid: "shift"}] = Repo.all(ProviderCalendarEventSchema)
+    end
+
+    test "block the time of the copy that takes most of it, whichever comes last",
+         %{date: date} = ctx do
+      short = event(date, "shift")
+      long = List.replace_at(short, 2, "DTEND:#{stamp(date, ~T[17:00:00])}")
+      cancelled = List.replace_at(long, 2, "DTEND:#{stamp(date, ~T[18:00:00])}")
+      cancelled = cancelled ++ ["STATUS:CANCELLED"]
+      elsewhere = event(Date.add(date, 1), "shift")
+
+      for copies <- [[long, short, cancelled], [cancelled, short, long]],
+          others <- [[], [elsewhere]] do
+        assert :ok = sync_feed(ctx, document(copies ++ others))
+
+        slots = offered(ctx, date)
+        refute "2:00 PM" in slots
+        refute "4:00 PM" in slots
+        assert "12:00 PM" in slots
+        assert {:error, :slot_taken} = book(ctx, date, "16:00")
+      end
+    end
+
+    test "keep what the host chose for one as others come to share its UID and go",
+         %{date: date} = ctx do
+      %{user: user, integration: integration} = ctx
+      next = Date.add(date, 7)
+
+      day = fn date ->
+        [
+          "UID:open",
+          "DTSTART;VALUE=DATE:#{Date.to_iso8601(date, :basic)}",
+          "SUMMARY:Open",
+          "TRANSP:TRANSPARENT"
+        ]
+      end
+
+      assert :ok = sync_feed(ctx, document([day.(date), event(date, "shift")]))
+      :ok = Bookability.set(user.id, integration.id, "open", true)
+
+      {:ok, _override} =
+        ColourOverrides.set_event_colour(user.id, {:external, integration.id, "shift"}, "sage")
+
+      chosen = Repo.all(ProviderCalendarEventSchema)
+      alone = [day.(date), event(date, "shift")]
+      shared = [day.(next), event(next, "shift") | alone]
+
+      for feed <- [shared, Enum.reverse(shared), alone] do
+        assert :ok = sync_feed(ctx, document(feed))
+        assert offered(ctx, date) == []
+        assert "12:00 PM" in offered(ctx, next)
+
+        # The same rows, under whatever UID they now have.
+        [open, shift] =
+          for row <- Enum.sort_by(chosen, &(&1.summary != "Open")), do: Repo.reload!(row)
+
+        assert Bookability.for_user(user.id) == %{{integration.id, open.uid} => true}
+
+        assert ColourOverrides.overrides_for(user.id) ==
+                 %{{:external, integration.id, shift.uid} => "sage"}
+      end
+
+      assert ProviderCalendarEventSchema |> Repo.all() |> Enum.map(& &1.uid) |> Enum.sort() ==
+               ["open", "shift"]
+    end
+
+    test "leave a series, its changed dates and an event of its UID as they are",
+         %{date: date} = ctx do
+      changed_date = [
+        "UID:shift",
+        "RECURRENCE-ID:#{stamp(Date.add(date, 1), ~T[14:00:00])}",
+        "DTSTART:#{stamp(Date.add(date, 1), ~T[16:00:00])}",
+        "DTEND:#{stamp(Date.add(date, 1), ~T[17:00:00])}",
+        "SUMMARY:Later"
+      ]
+
+      daily = event(date, "shift", ["RRULE:FREQ=DAILY;COUNT=2"])
+      extra = event(Date.add(date, 5), "shift")
+      assert :ok = sync_feed(ctx, document([changed_date, daily, extra]))
+
+      day = &Date.to_iso8601(&1, :basic)
+
+      assert ProviderCalendarEventSchema |> Repo.all() |> Enum.map(& &1.uid) |> Enum.sort() ==
+               [
+                 "shift",
+                 "shift_#{day.(date)}T140000",
+                 "shift_#{day.(Date.add(date, 1))}T140000"
+               ]
+
+      next = Date.add(date, 1)
+      assert "2:00 PM" in offered(ctx, next)
+      refute "4:00 PM" in offered(ctx, next)
     end
   end
 

@@ -183,6 +183,18 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
               to: MeetingCalendarQueries
 
   @doc """
+  The integration's meetings yet to be over, starting before the end of the
+  range, whose event is in one of the calendars `calendar_ids`.
+  """
+  defdelegate list_upcoming_in_calendars(
+                calendar_integration_id,
+                calendar_ids,
+                default_calendar_id,
+                range
+              ),
+              to: MeetingCalendarQueries
+
+  @doc """
   Returns the subset of `identifiers` carried by any meeting the organiser
   `organizer_user_id` organises, in any status and through any integration.
   """

@@ -322,6 +322,8 @@ defmodule Tymeslot.CalendarGrid.EventMove do
     # Cached under the key the destination's sync will look the event up by,
     # so the next sync updates this row instead of adding a second one.
     cache_destination(%{moved | uid: cached_uid}, created)
+    # The guests an update is held for include those it is still to invite.
+    GuestUpdate.send_held_membership(event, user_id)
     GuestUpdate.send_held(event)
     held = held_entries(user_id, event)
     source = remove_source(user_id, event)

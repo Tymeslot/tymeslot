@@ -52,6 +52,7 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.GuestNotifications
   alias Tymeslot.Notifications.Relevance
+  alias Tymeslot.Workers.SnoozePolicy
 
   @behaviour Handler
 
@@ -66,6 +67,7 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
   # died with its node, and is not waited for.
   @wait_seconds 10
   @longest_wait_seconds 10 * 60
+  @max_waits div(@longest_wait_seconds, @wait_seconds)
 
   @impl Handler
   def expected_discard?(reason),
@@ -81,7 +83,7 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
           :ok | {:error, term()} | {:discard, String.t()} | {:snooze, pos_integer()}
   def handle_video_link_emails(%{"meeting_id" => meeting_id} = args, job) do
     if announcement_in_flight?(meeting_id, job),
-      do: {:snooze, @wait_seconds},
+      do: wait_for_announcement(job),
       else: send_links(meeting_id, job && job.id, args["replaces_earlier"] == true)
   end
 
@@ -135,6 +137,20 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
   end
 
   defp announcement_in_flight?(_meeting_id, _job), do: false
+
+  # Counted apart from the waits for an email provider that is down, whose
+  # patience it would otherwise use up. A wait that could not be recorded is
+  # still a wait: `@longest_wait_seconds` bounds it, and sending now would miss
+  # whoever the announcement is about to reach.
+  defp wait_for_announcement(job) do
+    case SnoozePolicy.wait_in_line(job,
+           max_snoozes: @max_waits + 1,
+           base_seconds: @wait_seconds
+         ) do
+      {:snooze, _seconds} = snooze -> snooze
+      :exhausted -> {:snooze, @wait_seconds}
+    end
+  end
 
   defp send_links(meeting_id, job_id, replaces?) do
     MeetingEmails.with_meeting(meeting_id, "video link emails", fn meeting ->

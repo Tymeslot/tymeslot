@@ -24,8 +24,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   only after that: until the booking calendar could be read, its rows go on
   blocking their time, and the next run finds it gone again.
 
-  None of those reads tells that the event of a booking in another calendar was
-  deleted, so a run ends by asking for such events by their id
+  A listing does not tell that the event of a booking was deleted. One that a
+  listing of the booking calendar leaves out is looked into
+  (`Tymeslot.Integrations.Calendar.Google.UnlistedBookings`), and a run ends by
+  asking for the events in other calendars by their id
   (`Tymeslot.Integrations.Calendar.Google.BookingsElsewhere`).
 
   A secondary calendar Google refuses is skipped, and its host told when that
@@ -49,6 +51,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
   alias Tymeslot.Integrations.Calendar.Google.ReadFailure
   alias Tymeslot.Integrations.Calendar.Google.SeriesMaster
+  alias Tymeslot.Integrations.Calendar.Google.UnlistedBookings
   alias Tymeslot.Integrations.Calendar.PushSilence
   alias Tymeslot.Integrations.Calendar.ReadRefusal
   alias Tymeslot.Integrations.Calendar.Selection
@@ -248,6 +251,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
   defp booking_calendar_listed(%{integration: integration} = copies) do
     FullListing.record(integration, copies.started_at)
+    UnlistedBookings.check(integration, copies.started_at)
     CalendarCopies.listed(copies, Defaults.booking_calendar_id(integration))
   end
 

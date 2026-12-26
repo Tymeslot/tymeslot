@@ -17,6 +17,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   the event's current details instead of announcing, say, a title changed
   from nothing.
 
+  A guest invited later joins the baseline as the invitation goes out, and one
+  removed leaves it (`guests_told/2`). A notice of nothing but what their
+  invitation already said is not sent to them.
+
   On successful dispatch, the event's `last_notified_state` is updated to the
   current serialised snapshot and `ical_sequence` is bumped via
   `ChangeSummary.next_sequence`.
@@ -35,6 +39,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   alias Tymeslot.Meetings.AttendeeNotifications.Recipients
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
+  alias Tymeslot.Repo
 
   require Logger
 
@@ -61,16 +66,20 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   @spec send(ProviderCalendarEventSchema.t(), String.t() | nil, :cached_row | :snapshot) ::
           :ok | {:error, term()}
   def send(event, notes, source) do
-    event = ExchangeNotes.put(event, notes)
+    :ok = lock(event)
+    stored = ProviderCalendarEventQueries.notification_baseline(event.id) || %{}
+    event = event |> Map.merge(stored) |> ExchangeNotes.put(notes)
     current = current_event_map(event)
     baseline = LastNotifiedState.to_event(event.last_notified_state, current)
     summary = ChangeDetector.diff(baseline, current, current_sequence: event.ical_sequence)
 
     if ChangeSummary.any_changes?(summary) do
+      told = told_already(event.last_notified_state, current)
+
       # The baseline advances only once the notification is enqueued: a
       # failed enqueue rolls the transaction back, so the retry diffs
       # against the same baseline and announces the change after all.
-      case dispatch(event, summary, source) do
+      case dispatch(event, summary, told, source) do
         {:ok, sequence} -> persist_new_baseline(event, current, sequence)
         :none_charged -> :ok
         {:error, reason} -> {:error, reason}
@@ -79,6 +88,55 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
       log_noop(event)
     end
   end
+
+  @doc """
+  Records in the baseline of `event` that an invitation or a cancellation
+  reached guests on its own (`LastNotifiedState.guests_told/3`). Call it once
+  that email is queued. Nothing is recorded for an event that is not cached.
+
+  An invitation to an Exchange event states notes its cached row lacks
+  (`ExchangeNotes`). They are recorded as those the guests were last told: where
+  they have changed since, the next notice reaches the new guest as well.
+  """
+  @spec guests_told(map(), {:sent | :cancelled, [String.t()]}) :: :ok
+  def guests_told(%{calendar_integration_id: integration_id, uid: uid} = event, told)
+      when is_integer(integration_id) and is_binary(uid) do
+    {:ok, :ok} =
+      Repo.transaction(fn ->
+        :ok = lock(event)
+
+        case ProviderCalendarEventQueries.get_by_uid(integration_id, uid) do
+          {:ok, row} -> record_told(row, told)
+          {:error, :not_found} -> :ok
+        end
+      end)
+
+    :ok
+  end
+
+  def guests_told(_not_cached, _told), do: :ok
+
+  defp record_told(%{last_notified_state: state} = row, told) do
+    said = row |> ExchangeNotes.put(state["description"]) |> current_event_map()
+
+    ProviderCalendarEventQueries.put_last_notified_state(
+      row.id,
+      LastNotifiedState.guests_told(state, said, told)
+    )
+  end
+
+  @doc """
+  Has any other notice about `event` wait until the caller's transaction ends.
+  Each writes the baseline back whole, so the second has to start from what the
+  first one left. Called before anything else a notice locks, so that two of
+  them cannot wait for each other.
+  """
+  @spec lock(map()) :: :ok
+  def lock(%{calendar_integration_id: integration_id, uid: uid})
+      when is_integer(integration_id) and is_binary(uid),
+      do: ProviderCalendarEventQueries.lock_guest_notices(integration_id, uid)
+
+  def lock(_not_cached), do: :ok
 
   # Normalises both single-attendee meetings and multi-attendee provider events
   # into the shape ChangeDetector expects: `:title`, `:starts_at`, `:ends_at`,
@@ -113,6 +171,15 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   defp normalise_attendee(%{"email" => email}) when is_binary(email), do: %{email: email}
   defp normalise_attendee(other) when is_map(other), do: other
 
+  # The guests whose invitation described the event as it is now.
+  defp told_already(state, current) do
+    for {addresses, said} <- LastNotifiedState.invited(state),
+        said = %{said | attendees: current.attendees},
+        not ChangeSummary.any_changes?(ChangeDetector.diff(said, current, current_sequence: 0)),
+        address <- addresses,
+        do: address
+  end
+
   # Sent above the revision the guest holds for the entry: the event's own,
   # or the one recorded for it when higher, as after a write to the whole
   # series, which brings the row back at revision 0. Answers that revision.
@@ -123,7 +190,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   # that leaves nobody of those it was for, `:none_charged`: nothing is sent
   # and the baseline stays, so the next notice the organiser asks for, which
   # charges them, announces this change too.
-  defp dispatch(event, %ChangeSummary{retained_attendees: retained}, source) do
+  defp dispatch(event, %ChangeSummary{retained_attendees: retained}, told, source) do
     ical_uid = SeriesIdentity.entry_uid(event)
     held = max(event.ical_sequence, SeriesEntries.sent_sequence(event, ical_uid) || 0)
     {method, sequence} = IcalMethod.for(:event_updated, current_sequence: held)
@@ -133,7 +200,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
 
     addressed =
       retained
-      |> Enum.reject(fn attendee -> Recipients.email(attendee) in excluded end)
+      |> Enum.reject(fn attendee ->
+        email = Recipients.email(attendee)
+        email in excluded or email in told
+      end)
       |> Enum.map(&Map.get(&1, :email))
       |> Enum.reject(&is_nil/1)
 

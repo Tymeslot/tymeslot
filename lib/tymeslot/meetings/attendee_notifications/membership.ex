@@ -14,7 +14,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
   (`Dispatcher.schedule_membership/4`) while the write waits to be replayed
   to the calendar. A change accepted at once while emails held for the event
   still wait for their job, which only checks for the replay now and then,
-  sends them along with its own, so that nobody hears of a change twice.
+  sends them along with its own, so that nobody hears of a change twice. A move
+  to another calendar, which leaves the job nothing to read, sends them first
+  (`send_all_held/2`).
 
   A guest removed by a write to a whole series, or to one occurrence and every
   following one, is off every date it reached, so their cancellation takes every
@@ -22,6 +24,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
   """
 
   alias Tymeslot.Integrations.Calendar.Attendee
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
   alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
   alias Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes
@@ -76,6 +81,30 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
       true ->
         with_held(updated_event, added, removed, owner_user_id)
     end
+  end
+
+  @doc false
+  @spec send_all_held(event, pos_integer()) :: :ok | {:error, term}
+  def send_all_held(%{calendar_integration_id: integration_id, uid: uid} = event, owner_user_id) do
+    with {:ok, row} <- held_event(integration_id, SeriesIdentity.series_uid(event) || uid),
+         {:error, reason} <- send_held(row, [], [], owner_user_id) do
+      {:error, reason}
+    else
+      _sent_or_not_cached -> :ok
+    end
+  end
+
+  @doc """
+  The cached event emails are held for under `uid`. A sync replaces the row of a
+  new series with one per occurrence, and the first of those then stands for the
+  series, under its uid, which the guests are charged under.
+  """
+  @spec held_event(pos_integer(), String.t()) ::
+          {:ok, ProviderCalendarEventSchema.t()} | {:error, :not_found}
+  def held_event(integration_id, uid) do
+    with {:error, :not_found} <- ProviderCalendarEventQueries.get_by_uid(integration_id, uid),
+         {:ok, first} <- ProviderCalendarSeriesQueries.get_first_occurrence(integration_id, uid),
+         do: {:ok, %{first | uid: uid}}
   end
 
   # Tells the guests this change added or removed, after those of the changes

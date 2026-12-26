@@ -8,9 +8,10 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
   only its calendar knows, which were once told apart by another clock
   (`ICalNormaliser.OwnClock`), and that of a changed date by its `RECURRENCE-ID`
   as written, where that is not the form of its series
-  (`ICalNormaliser.Expansion.slot_key/3`). Without this such a date would come
-  back as a new event, without its colour, its busy or free choice, its video and
-  what its guests hold.
+  (`ICalNormaliser.Expansion.slot_key/3`), and that of an event of a subscribed
+  feed whose published UID others share, or shared (`Ics.Feed.parse/2`). Without
+  this such an event would come back as a new one, without its colour, its busy or
+  free choice, its video and what its guests hold.
 
   A video room recorded for the event under its former uid finds it again by the
   link its row keeps (`Tymeslot.CalendarGrid.EventVideoRooms.hand_to_link_holder/1`).
@@ -105,6 +106,17 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
          do: :ok
   end
 
+  @doc "The uids beginning with `prefix` that rows of the integration are cached under."
+  @spec cached_from(pos_integer(), String.t()) :: MapSet.t(String.t())
+  def cached_from(integration_id, prefix) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^integration_id)
+    |> where([e], fragment("starts_with(?, ?)", e.uid, ^prefix))
+    |> select([e], e.uid)
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
   # What each uid involved is cached as, by uid. Many of them are looked up among
   # all the integration's rows, read at once: in one query for each batch, a
   # calendar of a hundred thousand dates would hold its lock for half a minute.
@@ -123,6 +135,7 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
         id: e.id,
         recurrence_id: fragment("?->>'recurrence_id'", e.provider_metadata),
         start: e.start_at,
+        start_date: e.start_date,
         series_start: fragment("?->>'start_time'", e.provider_metadata)
       }
     })
@@ -151,6 +164,7 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
   defp heir?(%{recurrence_id: changed}, former, _own), do: former.recurrence_id == changed
 
   defp holds?(_row, nil), do: true
+  defp holds?(row, {:start, %Date{} = start}), do: row.start_date == start
   defp holds?(%{start: nil}, _held), do: false
   defp holds?(row, {:start, start}), do: DateTime.compare(row.start, start) == :eq
   defp holds?(row, {:series_start, start}), do: row.series_start == DateTime.to_iso8601(start)

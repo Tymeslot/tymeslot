@@ -57,6 +57,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeDetector
+  alias Tymeslot.Meetings.AttendeeNotifications.ChangeNotice
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeSummary
   alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
@@ -244,6 +245,15 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
     to: Membership
 
   @doc """
+  Sends the emails `membership_changed/4` holds for `event`, or for the series it
+  belongs to, at once, in the name of the user `owner_user_id`. For a move to
+  another calendar, which leaves their job no event to read: call it before the
+  cached row goes. `:ok` when nothing is held.
+  """
+  @spec send_held_membership(event, pos_integer()) :: :ok | {:error, term()}
+  defdelegate send_held_membership(event, owner_user_id), to: Membership, as: :send_all_held
+
+  @doc """
   Whether deleting `event` should ask the user `user_id` about telling its
   attendees: `{:needs_confirmation, count}` when it has attendees and the
   user organises it (`Recipients.organised_by?/2`).
@@ -404,6 +414,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   @spec send_immediate(event, [attendee], atom(), non_neg_integer(), map(), atom()) ::
           :ok | {:error, term()}
   def send_immediate(event, attendees, method, sequence, extra, charge \\ :charge) do
+    # Held on to where the caller has a transaction open.
+    :ok = ChangeNotice.lock(event)
     timing = invitation_timing(event)
     ical_uid = SeriesIdentity.entry_uid(event)
     owner_user_id = extra[:user_id] || user_id_for(event)
@@ -423,6 +435,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
             told = if method == :cancel, do: :cancelled, else: :sent
             addresses = Enum.map(attendees, &Recipients.email/1)
             SeriesEntries.record(event, [entry | others], {told, addresses})
+            ChangeNotice.guests_told(event, {told, addresses})
 
           _failed ->
             :ok

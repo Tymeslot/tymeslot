@@ -405,6 +405,53 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
     |> Repo.update()
   end
 
+  # The class of the advisory lock an event's guests are told of it under
+  # (`lock_guest_notices/2`). Arbitrary but must stay stable.
+  @guest_notices_lock_class 715_006
+
+  @doc """
+  Takes the lock the guests of the event `uid` are told of it under, for the
+  rest of the current transaction. Not the event's row lock: a notice locks the
+  series' entries, and through them the integration, before that row, and one
+  that held the row first could deadlock with another notice or with the
+  integration's deletion. Re-entrant within the transaction.
+  """
+  @spec lock_guest_notices(integer(), String.t()) :: :ok
+  def lock_guest_notices(calendar_integration_id, uid) do
+    Repo.query!("SELECT pg_advisory_xact_lock($1, hashtext($2))", [
+      @guest_notices_lock_class,
+      "#{calendar_integration_id}:#{uid}"
+    ])
+
+    :ok
+  end
+
+  @doc """
+  The `last_notified_state` and `ical_sequence` stored for the cached event
+  with the id `id`, or `nil` when the row is gone.
+  """
+  @spec notification_baseline(integer()) ::
+          %{last_notified_state: map(), ical_sequence: non_neg_integer()} | nil
+  def notification_baseline(id) when is_integer(id) do
+    ProviderCalendarEventSchema
+    |> where([e], e.id == ^id)
+    |> select([e], map(e, [:last_notified_state, :ical_sequence]))
+    |> Repo.one()
+  end
+
+  @doc """
+  Replaces the `last_notified_state` of the cached event with the id `id`,
+  leaving its `ical_sequence` alone. Does nothing when the row is gone.
+  """
+  @spec put_last_notified_state(integer(), map()) :: :ok
+  def put_last_notified_state(id, state) when is_integer(id) and is_map(state) do
+    ProviderCalendarEventSchema
+    |> where([e], e.id == ^id)
+    |> Repo.update_all(set: [last_notified_state: state, updated_at: DateTime.utc_now()])
+
+    :ok
+  end
+
   @doc "Fetches a single cached event by integration ID and UID."
   @spec get_by_uid(integer(), String.t()) ::
           {:ok, ProviderCalendarEventSchema.t()} | {:error, :not_found}

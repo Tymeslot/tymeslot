@@ -52,7 +52,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   `parse_response/2`) are asked for by href before the delta is returned.
 
   Returns `{:ok, {events, deleted_hrefs, new_sync_token}}` on success,
-  `{:error, :sync_token_expired}` when the server responds with 410 Gone,
+  `{:error, :sync_token_expired}` when the server no longer accepts the token,
   `{:error, :response_too_large}` when the delta outgrows the byte budget,
   `{:error, :calendar_data_withheld}` when the data of any one change could
   not be had by href either, or `{:error, reason}` for other failures.
@@ -81,10 +81,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
     # `Depth: 0`, and a compliant server answers any other value with 400. The
     # scope the client wants travels in `<d:sync-level>`, which `build_report/1`
     # already sends. A 410 answers a token the server no longer recognises, so
-    # it means something here that it does not mean on a calendar-query.
+    # it means something here that it does not mean on a calendar-query. So may
+    # a 403 or a 409, the statuses of a failed precondition (RFC 4918, Section
+    # 16): the body then names the one that says so.
     case CalDAVHttp.report(calendar_url, client.username, client.password, report_body,
            depth: "0",
-           status_overrides: %{410 => :sync_token_expired},
+           status_overrides: %{
+             403 => &refused_token/1,
+             409 => &refused_token/1,
+             410 => :sync_token_expired
+           },
            max_response_bytes: @max_delta_bytes
          ) do
       {:ok, %Req.Response{status: 207, body: body}} ->
@@ -104,6 +110,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
         {:error, reason}
     end
   end
+
+  # `DAV:valid-sync-token` (RFC 6578, Section 3.2) is the precondition that the
+  # token is one the server still knows. A refusal that does not name it is
+  # about the calendar, not the token.
+  defp refused_token(%Req.Response{body: body}) when is_binary(body) do
+    with {:ok, doc} <- SafeXml.parse(body),
+         [_named | _rest] <- SafeXml.xpath(doc, ~x"//*[local-name()='valid-sync-token']"l) do
+      :sync_token_expired
+    else
+      _another_refusal -> nil
+    end
+  end
+
+  defp refused_token(_response), do: nil
 
   defp read_response(body, client, calendar_url) do
     with {:withheld, hrefs, {events, removed, new_sync_token}} <-
