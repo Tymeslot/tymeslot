@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Hooks.DashboardInitHook do
 
   import Phoenix.LiveView
   import Phoenix.Component
+  alias Tymeslot.Analytics
   alias Tymeslot.AppEnv
   alias Tymeslot.CalendarGrid
   alias Tymeslot.Dashboard.DashboardContext
@@ -24,7 +25,7 @@ defmodule TymeslotWeb.Hooks.DashboardInitHook do
 
   @spec on_mount(:default, map(), map(), Phoenix.LiveView.Socket.t()) ::
           {:cont, Phoenix.LiveView.Socket.t()} | {:halt, Phoenix.LiveView.Socket.t()}
-  def on_mount(:default, _params, _session, socket) do
+  def on_mount(:default, params, _session, socket) do
     user = socket.assigns[:current_user]
 
     cond do
@@ -33,7 +34,7 @@ defmodule TymeslotWeb.Hooks.DashboardInitHook do
         {:cont, socket}
 
       !Onboarding.onboarding_completed?(user) ->
-        {:halt, redirect(socket, to: ~p"/onboarding")}
+        {:halt, redirect(socket, to: Analytics.carry_utm(~p"/onboarding", params))}
 
       true ->
         mount_dashboard_data(user, socket)

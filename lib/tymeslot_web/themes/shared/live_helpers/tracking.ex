@@ -10,8 +10,6 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Tracking do
   alias Tymeslot.Analytics
   alias Tymeslot.Analytics.UtmExtractor
 
-  @utm_keys [:utm_source, :utm_medium, :utm_campaign, :utm_content, :utm_term]
-
   @doc """
   Captures UTM and arbitrary tracking params plus the referrer host from
   the request, and assigns the combined map under `:tracking`. The shape
@@ -33,7 +31,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Tracking do
   """
   @spec assign_tracking(Phoenix.LiveView.Socket.t(), map()) :: Phoenix.LiveView.Socket.t()
   def assign_tracking(socket, params) do
-    socket = assign(socket, :redirect_utm, redirect_utm(params))
+    socket = assign(socket, :redirect_utm, UtmExtractor.utm_tags(params))
 
     if Analytics.enabled?() do
       referrer = raw_referrer_from_socket(socket)
@@ -47,13 +45,6 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Tracking do
     else
       assign(socket, :tracking, %{})
     end
-  end
-
-  defp redirect_utm(params) do
-    params
-    |> UtmExtractor.extract()
-    |> Map.take(@utm_keys)
-    |> Map.reject(fn {_key, value} -> value in [nil, ""] end)
   end
 
   # `PageViewHook` (an on_mount hook, so it runs before this mount/3 helper)

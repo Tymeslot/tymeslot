@@ -26,6 +26,17 @@ defmodule TymeslotWeb.Hooks.DashboardInitHookTest do
       assert socket.redirected == {:redirect, %{to: "/onboarding", status: 302}}
     end
 
+    test "carries the campaign tags of the link that was opened on to onboarding" do
+      user = insert(:user, onboarding_completed_at: nil)
+      socket = build_socket(%{current_user: user}, connected: true)
+      params = %{"utm_source" => "email", "utm_campaign" => "welcome", "tab" => "calendars"}
+
+      assert {:halt, socket} = DashboardInitHook.on_mount(:default, params, %{}, socket)
+
+      assert {:redirect, %{to: "/onboarding?" <> query}} = socket.redirected
+      assert URI.decode_query(query) == %{"utm_source" => "email", "utm_campaign" => "welcome"}
+    end
+
     test "assigns profile and integration status when onboarding is completed" do
       user = insert(:user, onboarding_completed_at: DateTime.utc_now())
       profile = insert(:profile, user: user)
