@@ -27,6 +27,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
   alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Meetings.AttendeeNotifications.Recipients
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesGuests
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
 
   @typedoc "The event the entries were read for, as it was cached, and the entries."
@@ -121,8 +122,19 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
     %{
       address: SeriesEntries.address_key(to),
       uid: SeriesIdentity.held_uid(row, recorded),
-      filed_uid: filed_uid
+      filed_uid: filed_uid,
+      other_guests: other_guests(row, recorded, &(elem(refile.(&1), 0) == to))
     }
+  end
+
+  # Those on a date the write leaves in the edited one's series. `in_series?`
+  # says so of the uid a date is filed under.
+  defp other_guests(row, recorded, in_series?) do
+    holders = recorded |> Enum.flat_map(&List.wrap(&1.held_by)) |> MapSet.new()
+
+    row
+    |> SeriesGuests.on_other_dates(&in_series?.(SeriesIdentity.filed_uid(&1)))
+    |> Enum.filter(&(&1 in holders))
   end
 
   @doc """

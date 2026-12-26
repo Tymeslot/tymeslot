@@ -14,7 +14,7 @@ defmodule Tymeslot.Workers.SnoozePolicy do
 
   `executions/1` is that count, and it is what every snooze bound here is
   measured against, bar three waits: on the operator (`wait_for_operator/2`),
-  which run to a day and a half, a day at a time (`wait_for_days/1`), which
+  which run to a day and a half, a day at a time (`wait_for_days/2`), which
   run to two weeks, and behind another job (`wait_in_line/2`). Each is counted
   apart, in the job's `meta`, so it uses up none of the patience meant for a
   server that is down, nor the other way round.
@@ -42,7 +42,7 @@ defmodule Tymeslot.Workers.SnoozePolicy do
   @doc """
   How many times Oban has handed `job` to `perform/1`: genuine attempts and
   snoozes alike, but not the runs that ended in a wait for the operator
-  (`wait_for_operator/2`), of a day (`wait_for_days/1`) or behind another job
+  (`wait_for_operator/2`), of a day (`wait_for_days/2`) or behind another job
   (`wait_in_line/2`).
 
   This, not `job.attempt`, is what a snooze loop must measure itself against.
@@ -140,17 +140,17 @@ defmodule Tymeslot.Workers.SnoozePolicy do
   A wait for work nothing would do again if the job gave up, while the
   provider cannot be reached: until its owner reconnects the integration, or
   through an outage longer than the job's retries. A day at a time, for two
-  weeks.
+  weeks, or `seconds` at a time where the work cannot wait a day.
 
   Counted and recorded on `job` as `wait_for_operator/2` does, with the same
   consequences: return the snooze as the job's result, and a job that is not
   stored is `:exhausted`.
   """
-  @spec wait_for_days(Oban.Job.t()) :: outcome()
-  def wait_for_days(%Oban.Job{meta: meta} = job) do
+  @spec wait_for_days(Oban.Job.t(), pos_integer()) :: outcome()
+  def wait_for_days(%Oban.Job{meta: meta} = job, seconds \\ @day_wait_seconds) do
     wait = count(meta, @day_waits_key) + 1
 
-    [max_snoozes: @max_day_waits + 1, base_seconds: @day_wait_seconds]
+    [max_snoozes: @max_day_waits + 1, base_seconds: seconds]
     |> then(&snooze_or_exhaust(wait, &1))
     |> record_wait(job, @day_waits_key, wait)
   end

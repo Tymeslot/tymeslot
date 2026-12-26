@@ -241,14 +241,23 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
 
   # --- Slots ---
 
-  # A RECURRENCE-ID with a TZID comes resolved from the parser; the rest are
-  # read here, a wall clock in the series' own zone.
+  @recurrence_id ~r/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/
+
+  # A date of an all-day series is the date written, whatever time stands with
+  # it: that is midnight in the zone the program had in mind. Otherwise a
+  # RECURRENCE-ID with a TZID comes resolved from the parser; the rest are read
+  # here, a wall clock in the series' own zone.
+  defp slot(raw, %{start_time: %Date{}}) do
+    case Regex.run(@recurrence_id, String.trim(raw.recurrence_id)) do
+      [_all, y, m, d | _time] -> date(y, m, d)
+      nil -> nil
+    end
+  end
+
   defp slot(raw, master) do
     value = raw[:recurrence_id_at] || read_recurrence_id(raw.recurrence_id, master)
     value && in_type(value, master)
   end
-
-  @recurrence_id ~r/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/
 
   defp read_recurrence_id(value, master) do
     case Regex.run(@recurrence_id, String.trim(value)) do

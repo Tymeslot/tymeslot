@@ -102,8 +102,11 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.DeletionRefusalsTest do
       path_b = path2()
       path_c = @path3
 
+      # The refusal has the other calendars searched for the missing events, but
+      # no calendar after the hard error is synced.
       ReqTest.stub(:tymeslot_http, fn conn ->
-        send(test_pid, {:requested, conn.request_path})
+        {:ok, body, conn} = Conn.read_body(conn)
+        unless body =~ "text-match", do: send(test_pid, {:requested, conn.request_path})
 
         case conn.request_path do
           ^path_a -> report(conn, [])

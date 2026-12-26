@@ -35,7 +35,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   one calendar its owner stopped sharing, or whose delta read Graph will not
   serve, must not stop the account syncing, nor have it flagged for
   reconnection. One whose reads keep failing is read again only once its
-  wait is over (`CalendarFeed.read_due?/2`).
+  wait is over (`CalendarFeed.read_due?/2`). When it is refused, and the
+  booking page is refused the calendar too, the host is told
+  (`Outlook.FeedRefusals`, `ReadRefusal`).
 
   A cycle whose default feed completed broadcasts
   `SyncBroadcast.broadcast_sync_complete/2`, so the dashboard's progress
@@ -50,8 +52,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.DeltaSync
+  alias Tymeslot.Integrations.Calendar.Outlook.FeedRefusals
   alias Tymeslot.Integrations.Calendar.Outlook.FeedSweep
   alias Tymeslot.Integrations.Calendar.Outlook.GraphSubscription
+  alias Tymeslot.Integrations.Calendar.ReadRefusal
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.HealthCheck.ErrorAnalysis
 
@@ -90,6 +94,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
         bootstrapped = for {feed, :bootstrapped} <- outcomes, do: feed
         unread = for {feed, outcome} <- outcomes, not done?(outcome), do: feed
         FeedSweep.sweep(integration, bootstrapped, unread, started_at)
+        settle_refusals(integration, outcomes)
 
         if done?(outcome), do: broadcast_complete(integration)
         without_answer(outcome)
@@ -97,6 +102,21 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   end
 
   defp done?(outcome), do: outcome in [:ok, :bootstrapped]
+
+  defp settle_refusals(integration, outcomes) do
+    answers = for {feed, outcome} <- outcomes, do: {feed, answer(outcome)}
+    ReadRefusal.settle(integration, FeedRefusals.reads(integration, answers))
+  end
+
+  # What Graph said to the read of a feed. `:refused` is a 4xx without a reason
+  # of its own.
+  defp answer(outcome) when outcome in [:ok, :bootstrapped], do: :read
+
+  defp answer({:error, _failure, {:error, reason, _message}})
+       when reason in [:unauthorized, :refused],
+       do: :refused
+
+  defp answer(_failed_or_not_due), do: :unanswered
 
   # The default feed's failure is logged where it happens, so the answer a
   # failure can carry for `log_calendar_failure/2` is not part of the result.

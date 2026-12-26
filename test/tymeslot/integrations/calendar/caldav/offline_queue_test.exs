@@ -202,16 +202,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
     end
 
     # Counts requests and answers the HEAD probe, the `If-Match: *` update and
-    # the GET as absence; anything after that is handed to `on_recreate`. The
-    # search for the event, not counted, finds it in no calendar.
+    # the GET as absence; anything after that is handed to `on_recreate`. Neither
+    # the read of a live meeting's event before the update nor the search for it
+    # is counted, and both find none.
     defp stub_missing_event(counter, on_recreate) do
       ReqTest.stub(:tymeslot_http, fn
         %{method: method} = conn when method in ["PROPFIND", "REPORT"] ->
           CalDAVAccountStub.serve(conn, %{calendars: ["/cal/"]})
 
         conn ->
-          :counters.add(counter, 1, 1)
-          answer_absent(conn, :counters.get(counter, 1), on_recreate)
+          if conn.method == "GET" and :counters.get(counter, 1) == 0 do
+            Conn.send_resp(conn, 404, "")
+          else
+            :counters.add(counter, 1, 1)
+            answer_absent(conn, :counters.get(counter, 1), on_recreate)
+          end
       end)
     end
 

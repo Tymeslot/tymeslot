@@ -14,10 +14,11 @@ defmodule Tymeslot.Emails.Templates.CalendarUnreadableTest do
   setup :allow_direct_sends
 
   @integration %{id: 1, name: "Work Nextcloud"}
+  @team %{name: "Team", takes_bookings?: false}
   @user %{id: 1, email: "unreadable-calendar-owner@example.com", name: "Olivia"}
 
   test "names the calendar and its connection, and says what offers times again" do
-    email = CalendarUnreadable.render(@user, @integration, "Team")
+    email = CalendarUnreadable.render(@user, @integration, @team)
 
     assert email.to == [{"Olivia", "unreadable-calendar-owner@example.com"}]
     assert email.subject == "Your booking page offers no times: “Team” cannot be read"
@@ -31,14 +32,31 @@ defmodule Tymeslot.Emails.Templates.CalendarUnreadableTest do
     end
 
     refute email.text_body =~ "<mj-"
+    refute email.text_body =~ "Bookings go into"
+  end
+
+  # Such a calendar can be set to neither while they do.
+  test "says to move the bookings first when they go into the calendar" do
+    email = CalendarUnreadable.render(@user, @integration, %{@team | takes_bookings?: true})
+
+    for body <- [email.html_body, email.text_body] do
+      assert body =~ "Bookings go into “Team”."
+      assert body =~ "choose another calendar for them"
+    end
   end
 
   # The name comes from the calendar server, and lands in a header.
   test "escapes the calendar's name in the markup and keeps line breaks out of the subject" do
-    assert %{html_body: html} = CalendarUnreadable.render(@user, @integration, "<b>x</b>")
+    assert %{html_body: html} =
+             CalendarUnreadable.render(@user, @integration, %{
+               name: "<b>x</b>",
+               takes_bookings?: true
+             })
+
     refute html =~ "<b>x</b>"
 
-    email = CalendarUnreadable.render(@user, @integration, "Team\r\nBcc: x@example.com")
+    email =
+      CalendarUnreadable.render(@user, @integration, %{@team | name: "Team\r\nBcc: x@example.com"})
 
     assert Delivery.sanitise_headers(email).subject ==
              "Your booking page offers no times: “Team Bcc: x@example.com” cannot be read"
@@ -48,7 +66,7 @@ defmodule Tymeslot.Emails.Templates.CalendarUnreadableTest do
     user = insert(:user, locale: "de")
 
     assert {:ok, _result} =
-             IntegrationEmails.send_calendar_unreadable_notification(user, @integration, "Team")
+             IntegrationEmails.send_calendar_unreadable_notification(user, @integration, @team)
 
     assert_received {:email, email}
     assert [{_name, address}] = email.to

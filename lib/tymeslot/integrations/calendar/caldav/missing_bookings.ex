@@ -18,6 +18,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   afresh by the sync that reads it, which clears `missing_since`. The same
   wait applies to a refused lookup, since the host is told of that one.
 
+  ## A booking that moves meanwhile
+
+  The booker may reschedule after the host deleted the event, before a sync
+  settles it or while one is asking the server. What was found is about the
+  event as it was, and the booking's own job is about to write it anew. So an
+  answer counts only for the booking it was asked about, at the time and with
+  the event it had then; any other booking's check stays outstanding. And the
+  wait is counted from the last change of the booking if that came later.
+
   The bulk-deletion breaker (`SyncReconciler`) comes first: a batch it refuses
   is neither looked up nor recorded missing, so this wait starts once it lets
   the batch through.
@@ -44,9 +53,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
        ones at their new calendar, and tells the host of those it could not
        decide about.
 
-  A moved event read in its new calendar first is never missing: its cached
-  row is the new calendar's by the time the old one is read. Its booking is
-  followed from the arrival instead (`follow_arrivals/2`).
+  A moved event may be read in its new calendar first. Its booking is then
+  followed from the arrival (`follow_arrivals/2`), and its cached row is the new
+  calendar's by the time the old one is read, which finds nothing missing.
 
   ## Whose calendar
 
@@ -83,6 +92,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Shared.FailureLevel
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Utils.UriUtils
@@ -117,8 +127,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   """
   @type answer :: :gone | {:found, [CalendarEvent.t()]} | :refused | :unanswered
 
-  @typedoc "Answers by meeting id. A booking not asked about has none."
-  @type answers :: %{optional(String.t()) => answer()}
+  @typedoc """
+  Answers by meeting id, each with the event and the time it was asked about
+  (`CalendarEventMapping.missing_notice/1`). A booking not asked about has none.
+  """
+  @type answers :: %{optional(String.t()) => {String.t(), answer()}}
 
   @doc """
   How long after a sync first found an event missing its booking may be
@@ -187,19 +200,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
               found -> found
             end
 
-          {meeting.id, answer}
+          {meeting.id, {CalendarEventMapping.missing_notice(meeting), answer}}
         end
     end
   end
 
   @doc """
   Those of `refs` linked to a booking whose event `answers` does not settle,
-  a booking linked since the lookups included.
+  a booking linked or moved since the lookups included.
   """
   @spec outstanding(CalendarIntegrationSchema.t(), [ref()], answers()) :: [ref()]
   def outstanding(integration, refs, answers) do
     for {meeting, refs} <- linked_bookings(integration, refs),
-        Map.get(answers, meeting.id, :unanswered) == :unanswered,
+        answer(answers, meeting) == :unanswered,
         ref <- refs,
         do: ref
   end
@@ -215,12 +228,22 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   def record_gone(integration, refs, answers) do
     # In one order, as every transaction holding several meetings takes them.
     for {meeting, _refs} <- integration |> linked_bookings(refs) |> Enum.sort_by(&booking_id/1),
-        answers[meeting.id] == :gone,
+        answer(answers, meeting) == :gone,
         recorded = ExternalCalendar.record_deletion(meeting),
         do: recorded
   end
 
   defp booking_id({meeting, _refs}), do: meeting.id
+
+  # What `answers` says of `meeting` as it stands.
+  defp answer(answers, meeting) do
+    with {asked_about, answer} <- answers[meeting.id],
+         true <- asked_about == CalendarEventMapping.missing_notice(meeting) do
+      answer
+    else
+      _not_asked_about -> :unanswered
+    end
+  end
 
   @doc """
   Acts on `answers` for the bookings linked to `refs`, whose cached rows are
@@ -233,7 +256,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   def settle(integration, refs, answers, gone) do
     bookings = linked_bookings(integration, refs)
 
-    for {meeting, _refs} <- bookings, {:found, events} <- [answers[meeting.id]] do
+    for {meeting, _refs} <- bookings, {:found, events} <- [answer(answers, meeting)] do
       if follow_move(integration, meeting, found_in(events)) do
         # Its calendar may not be synced, so a change of time made along with
         # the move is reconciled here.
@@ -244,7 +267,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
     Enum.each(gone, &ExternalCalendar.cancel_recorded_deletion/1)
 
     for {meeting, _refs} <- bookings,
-        answers[meeting.id] == :refused,
+        answer(answers, meeting) == :refused,
         do: ExternalCalendar.notify_event_missing(meeting)
 
     :ok
@@ -257,13 +280,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   move, so the calendar the booking names is asked first. Unless it answers
   that the event is gone, within `@lookup_budget_ms` for them all, the booking
   stays as it is until the event is next read, at the daily full fetch at the
-  latest.
+  latest. Answers the bookings pointed elsewhere.
 
   A booking made into a series is followed by any of its occurrences.
 
   Calls the server, so never to be called inside a transaction.
   """
-  @spec follow_arrivals(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) :: :ok
+  @spec follow_arrivals(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) :: [
+          MeetingSchema.t()
+        ]
   def follow_arrivals(integration, arrived) do
     bookings = linked_bookings(integration, Enum.map(arrived, &arrival/1))
 
@@ -274,7 +299,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
 
     case bookings |> misplaced() |> Enum.take_random(@max_lookups) do
       [] ->
-        :ok
+        []
 
       moves ->
         client = BookedEvent.search_client(integration)
@@ -284,9 +309,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
             named = {:ok, [meeting.calendar_path]},
             BookedEvent.find(integration, client, named, meeting.calendar_uid, deadline) ==
               :gone,
-            do: follow_move(integration, meeting, path)
-
-        :ok
+            follow_move(integration, meeting, path),
+            do: meeting
     end
   end
 
@@ -327,7 +351,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   defp lookup_deadline, do: Clock.monotonic_ms() + @lookup_budget_ms
 
   defp gone(integration, meeting, refs) do
-    if missing_for?(integration, refs, @settle_seconds) do
+    if settled?(integration, meeting, refs) do
       :gone
     else
       Logger.info("A booking's CalDAV event is in no calendar; asking again before cancelling",
@@ -340,9 +364,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   end
 
   defp failed(integration, meeting, refs, reason) do
-    wait = if BookedEvent.passing?(reason), do: @give_up_after_seconds, else: @settle_seconds
+    final? =
+      if BookedEvent.passing?(reason),
+        do: missing_since_before?(integration, refs, seconds_ago(@give_up_after_seconds)),
+        else: settled?(integration, meeting, refs)
 
-    if missing_for?(integration, refs, wait) do
+    if final? do
       Logger.warning("Could not look up a booking's missing CalDAV event; leaving it booked",
         calendar_integration_id: integration.id,
         meeting_id: meeting.id,
@@ -363,16 +390,27 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
     end
   end
 
-  # Whether an earlier sync recorded the event missing that long ago.
-  defp missing_for?(integration, refs, seconds) do
+  # Whether the event has been missing for as long as a client takes to move it,
+  # and the booking unchanged for as long. Any change to the booking counts, as
+  # none says that it moved: at worst the next sync settles it instead.
+  defp settled?(integration, meeting, refs) do
+    cutoff = seconds_ago(@settle_seconds)
+
+    DateTime.before?(meeting.updated_at, cutoff) and
+      missing_since_before?(integration, refs, cutoff)
+  end
+
+  # Whether an earlier sync, before `cutoff`, recorded the event missing.
+  defp missing_since_before?(integration, refs, cutoff) do
     uids = Enum.map(refs, & &1.uid)
-    cutoff = DateTime.add(Clock.utc_now(), -seconds, :second)
 
     case ProviderCalendarEventQueries.min_missing_since_for_uids(integration.id, uids) do
       nil -> false
       missing_since -> DateTime.before?(missing_since, cutoff)
     end
   end
+
+  defp seconds_ago(seconds), do: DateTime.add(Clock.utc_now(), -seconds, :second)
 
   defp found_in(events), do: Enum.find_value(events, & &1.provider_calendar_id)
 

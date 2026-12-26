@@ -13,9 +13,18 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document do
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
+  alias Tymeslot.Integrations.Calendar.ICalParser
+  alias Tymeslot.Integrations.Calendar.VTimezone
 
   @type item :: String.t() | {:component, [String.t()]}
   @type component :: String.t() | {:vevent, [item()]}
+
+  @typedoc """
+  How the series of a document names its slots, and the zones only the document
+  defines.
+  """
+  @type slots :: {Expansion.slots(), %{optional(String.t()) => VTimezone.t()}}
 
   @doc "Reads `document` as components."
   @spec components(String.t()) :: [component()]
@@ -65,23 +74,46 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document do
   def master?(_line), do: false
 
   @doc """
-  Whether `component` is the override of the occurrence `key` names, its
-  `RECURRENCE-ID` reduced to a key the way the sync reduces it
-  (`ICalNormaliser.occurrence_key/2`) in `timezone`, the series' zone.
+  How the series in `components` names its slots, for `override_key/2`.
+  `timezone` is the fallback of `series_zone/2`.
   """
-  @spec override_for?(component(), String.t(), String.t() | nil) :: boolean()
-  def override_for?({:vevent, items}, key, timezone) do
-    case ContentLines.find("RECURRENCE-ID", properties(items)) do
-      nil ->
-        false
+  @spec slots([component()], String.t() | nil) :: slots()
+  def slots(components, timezone) do
+    dtstart =
+      with {:vevent, items} <- Enum.find(components, &master?/1),
+           do: ContentLines.find("DTSTART", properties(items))
 
-      line ->
-        {_name, value} = ContentLines.split_value(line)
-        ICalNormaliser.occurrence_key(value, timezone) == key
+    form =
+      cond do
+        is_nil(dtstart) -> :as_written
+        Timing.date?(dtstart) -> :dates
+        Timing.floating?(dtstart) -> :as_written
+        true -> :in_zone
+      end
+
+    lines = components |> Enum.filter(&is_binary/1) |> Enum.join("\n")
+
+    {{form, series_zone(components, timezone)}, VTimezone.parse(lines)}
+  end
+
+  @doc """
+  The key of the occurrence `component` overrides, its `RECURRENCE-ID` reduced
+  the way the sync reduces it (`ICalNormaliser.slot_key/3`); `nil` for a
+  component that overrides none, or none that can be read.
+  """
+  @spec override_key(component(), slots()) :: String.t() | nil
+  def override_key({:vevent, items}, {slots, vtimezones}) do
+    with line when is_binary(line) <- ContentLines.find("RECURRENCE-ID", properties(items)) do
+      {_name, value} = ContentLines.split_value(line)
+      ICalNormaliser.slot_key(value, ICalParser.zoned_instant(line, vtimezones), slots)
     end
   end
 
-  def override_for?(_line, _key, _timezone), do: false
+  def override_key(_line, _slots), do: nil
+
+  @doc "Whether `component` is the override of the occurrence `key` names."
+  @spec override_for?(component(), String.t(), slots()) :: boolean()
+  def override_for?(component, key, slots), do: override_key(component, slots) == key
 
   @doc """
   The series' zone: its master's `DTSTART`'s (`Timing.zone/2`), not the zone

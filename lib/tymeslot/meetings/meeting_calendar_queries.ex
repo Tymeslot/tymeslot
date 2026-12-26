@@ -385,6 +385,35 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   end
 
   @doc """
+  Records that Tymeslot has written the meeting's event to end at `end_time`,
+  with the meeting's own start: what the calendar shows from then on. Left alone
+  when anything else has recorded an end since `meeting` was read, such as a sync
+  that followed the host's change of it.
+  """
+  @spec put_written_end(Meeting.t(), DateTime.t()) :: :ok
+  def put_written_end(%Meeting{} = meeting, %DateTime{} = end_time) do
+    end_time = DateTime.truncate(end_time, :second)
+
+    if meeting.seen_calendar_end_time != end_time or meeting.accepted_calendar_start_time do
+      Meeting
+      |> where([m], m.id == ^meeting.id)
+      |> where(
+        [m],
+        fragment(
+          "? IS NOT DISTINCT FROM ?",
+          m.seen_calendar_end_time,
+          ^meeting.seen_calendar_end_time
+        )
+      )
+      |> Repo.update_all(
+        set: [seen_calendar_end_time: end_time, accepted_calendar_start_time: nil]
+      )
+    end
+
+    :ok
+  end
+
+  @doc """
   Records the calendar event's timing later syncs measure the meeting
   against (`Calendar.TimingChange`): `accepted_start` as its
   `accepted_calendar_start_time`, nil when the calendar shows the meeting's

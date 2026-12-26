@@ -373,7 +373,8 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     # a change not yet announced; nil when it knows the meeting as booked or
     # last rescheduled. Written only by the end change and reschedule paths.
     field(:notified_end_time, :utc_datetime)
-    # The calendar end at the last sync in step (`Calendar.TimingChange`); own end on insert.
+    # The calendar end when last in step: at a sync (`Calendar.TimingChange`), after a write of
+    # Tymeslot's own (`CalendarWriteTiming`), or on insert.
     field(:seen_calendar_end_time, :utc_datetime)
     # A start other than its own the calendar showed at its first read, accepted then.
     field(:accepted_calendar_start_time, :utc_datetime)

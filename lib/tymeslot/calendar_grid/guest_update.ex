@@ -76,6 +76,34 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
     do: event |> Map.get(:attendees) |> List.wrap() |> Enum.map(&Attendee.normalise/1)
 
   @doc """
+  Whether `event` has guests and differs, in anything they would see, from
+  `opened_with`, the event as it was. After a write to its series, the guests
+  of the other dates it changed count too (`t:SeriesEntries.guest_entry/0`).
+  Guests added or removed since were told once their write was accepted, so the
+  guest lists are left out of the comparison.
+  """
+  @spec untold?(map() | nil, map() | nil) :: boolean()
+  def untold?(%{} = opened_with, %{} = event) do
+    case guests(event) ++ other_guests(event) do
+      [] ->
+        false
+
+      guests ->
+        match?(
+          {:needs_confirmation, _summary},
+          AttendeeNotifications.event_updated(opened_with, event, guests)
+        )
+    end
+  end
+
+  def untold?(_opened_with, _event), do: false
+
+  defp other_guests(%{guest_entry: %{other_guests: addresses}}),
+    do: Enum.map(addresses, &%{email: &1})
+
+  defp other_guests(_event), do: []
+
+  @doc """
   When the update held for `event`'s guests goes out, or nil when none is
   held. Only a cached calendar event has one; anything else has none.
   """

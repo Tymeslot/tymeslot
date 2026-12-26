@@ -16,7 +16,12 @@ defmodule Tymeslot.Workers.CalendarEventWorker.OvertakenWriteTest do
   import Mox
 
   import Tymeslot.WorkerTestHelpers,
-    only: [persisted_job: 3, setup_calendar_scenario: 0, setup_calendar_scenario: 1]
+    only: [
+      booked_event: 2,
+      persisted_job: 3,
+      setup_calendar_scenario: 0,
+      setup_calendar_scenario: 1
+    ]
 
   alias Tymeslot.Bookings.CalendarJobs
   alias Tymeslot.Integrations.Calendar.CalendarEventScheduler
@@ -51,6 +56,30 @@ defmodule Tymeslot.Workers.CalendarEventWorker.OvertakenWriteTest do
     assert %{success: 1} = run_update(meeting)
     refute Repo.reload(waiting)
     assert_move_noticed(meeting)
+  end
+
+  # Its own first run, yet the calendar has been out of reach since before the
+  # host moved the event.
+  test "keeps what the host did to the event while it waited", %{meeting: meeting} do
+    waiting = waiting_update(meeting, asked_minutes_ago: 30)
+
+    Repo.update_all(from(j in Oban.Job, where: j.id == ^waiting.id),
+      set: [attempted_at: DateTime.utc_now()]
+    )
+
+    moved_to = DateTime.add(meeting.start_time, 5, :hour)
+
+    expect(Tymeslot.CalendarMock, :fetch_event, fn _ref, read ->
+      {:ok, [booked_event(read, start_at: moved_to, end_at: DateTime.add(moved_to, 1, :hour))]}
+    end)
+
+    expect(Tymeslot.CalendarMock, :update_event, fn _id, data, _ctx ->
+      assert data.start_time == moved_to
+      :ok
+    end)
+
+    assert %{success: 1} = run_update(meeting)
+    assert Repo.reload!(meeting).calendar_sync_status == :externally_modified
   end
 
   # An update asked for after the running one read the booking is taken in by

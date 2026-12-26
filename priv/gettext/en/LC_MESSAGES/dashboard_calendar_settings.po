@@ -488,3 +488,8 @@ msgid "Tymeslot cannot read the calendar %{calendars}. Until it can, your bookin
 msgid_plural "Tymeslot cannot read the calendars %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves their times out or shows old ones. If someone shares them with you, ask them to share them again. To offer times without them, set them to “Show only” or “Off”."
 msgstr[0] ""
 msgstr[1] ""
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Bookings go into “%{calendar}”. Before you can set it to “Show only” or “Off”, choose another calendar for them."
+msgstr ""

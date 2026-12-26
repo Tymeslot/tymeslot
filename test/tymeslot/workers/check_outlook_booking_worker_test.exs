@@ -25,6 +25,7 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
     only: [calendar_list: 0, event: 5, outlook: 0, page: 2, reload: 1]
 
   alias Ecto.Changeset
+  alias Tymeslot.Bookings.CalendarJobs
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
   alias Tymeslot.Integrations.Calendar.Outlook.DeltaSync
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
@@ -409,6 +410,34 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
       assert :ok = check()
 
       assert Repo.reload!(ctx.meeting).end_time == ~U[2030-06-04 12:30:00Z]
+    end
+
+    # A booker's reschedule, written to the event at its new time while the
+    # event was being read, is not in what was read.
+    test "is not reported moved in time over a write finished during the lookup", ctx do
+      earlier =
+        booked("new", %{
+          "start" => %{"dateTime" => "2030-06-04T09:00:00", "timeZone" => "UTC"},
+          "end" => %{"dateTime" => "2030-06-04T10:00:00", "timeZone" => "UTC"}
+        })
+
+      serve(%{})
+      notify(ctx.integration, "old")
+      {:ok, _scheduled} = CalendarJobs.schedule_job(ctx.meeting, "update")
+
+      serve(%{"own-projects" => [earlier]})
+
+      stub(OutlookCalendarAPIMock, :list_calendars, fn integration ->
+        Repo.update_all(
+          from(j in Oban.Job, where: j.worker == ^inspect(CalendarEventWorker)),
+          set: [state: "completed", completed_at: DateTime.utc_now()]
+        )
+
+        OutlookCalendarAPI.list_calendars(integration)
+      end)
+
+      assert :ok = check()
+      assert_kept(ctx.meeting, "new", "own-projects")
     end
 
     test "is followed into a colleague's calendar", ctx do

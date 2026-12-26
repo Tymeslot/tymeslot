@@ -9,6 +9,7 @@ defmodule Tymeslot.WorkerTestHelpers do
 
   alias Ecto.UUID
   alias Tymeslot.Auth.UserSchema
+  alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.WriteRefusal
@@ -125,6 +126,27 @@ defmodule Tymeslot.WorkerTestHelpers do
   """
   @spec sent_to(CalendarIntegrationSchema.t()) :: WriteRefusal.sent_to()
   def sent_to(integration), do: %{integration_id: integration.id, calendar_id: nil}
+
+  @doc """
+  The calendar event of `meeting` as a read of its calendar has it, at the
+  meeting's own time unless `attrs` say otherwise.
+  """
+  @spec booked_event(MeetingSchema.t(), keyword() | map()) :: CalendarEvent.t()
+  def booked_event(meeting, attrs \\ []) do
+    %{
+      uid: meeting.calendar_uid,
+      calendar_integration_id: meeting.calendar_integration_id,
+      provider: :caldav,
+      provider_calendar_id: "primary",
+      provider_event_id: meeting.provider_event_id,
+      all_day: false,
+      start_at: meeting.start_time,
+      end_at: meeting.end_time,
+      synced_at: DateTime.utc_now()
+    }
+    |> Map.merge(Map.new(attrs))
+    |> CalendarEvent.new!()
+  end
 
   @doc """
   Sets up a complete calendar scenario with user, CalDAV integration with calendar_paths

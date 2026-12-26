@@ -9,8 +9,9 @@ defmodule Tymeslot.Workers.SlackWorker do
   Errors are mapped to outcomes per the Slack API documentation:
     * `token_revoked` / `account_inactive` / `channel_not_found` → auto-disable
     * rate limiting (HTTP 429 from the Web API or hooks.slack.com, or the
-      `ok:false ratelimited` body) → `{:snooze, retry_after}`, without counting
-      toward the auto-disable failure budget
+      `ok:false ratelimited` body) → `{:snooze, retry_after}`, and a discard
+      once the message has waited twenty times; neither counts toward the
+      auto-disable failure budget
     * Anything else → `{:error, reason}` and Oban retries for about 42 minutes
       (`Tymeslot.Workers.ChatMessageJob`)
 
@@ -45,8 +46,13 @@ defmodule Tymeslot.Workers.SlackWorker do
   alias Tymeslot.Workers.ChatMessageJob
   alias Tymeslot.Workers.MeetingNotificationJob
   alias Tymeslot.Workers.RetryHelpers
+  alias Tymeslot.Workers.SnoozePolicy
 
   @behaviour ExpectedJobOutcome
+
+  # How often a message waits out a rate limit, counted by
+  # `SnoozePolicy.executions/1`: a snooze costs the job no attempt.
+  @max_rate_limit_snoozes 20
 
   # The work no longer applies, or the user revoked access and the integration
   # was switched off. Missing parameters are recorded.
@@ -215,19 +221,19 @@ defmodule Tymeslot.Workers.SlackWorker do
   # Rate-limit responses (HTTP 429 from either the Web API or hooks.slack.com,
   # and the `ok:false ratelimited` body) snooze for the requested interval and
   # must never count toward the auto-disable failure budget.
-  defp handle_error(_integration, delivery_attrs, _job, {:rate_limited, retry_after}) do
+  defp handle_error(_integration, delivery_attrs, job, {:rate_limited, retry_after}) do
     log_failure(delivery_attrs, "ratelimited", nil)
-    {:snooze, retry_after_from(retry_after)}
+    wait_out_rate_limit(job, retry_after)
   end
 
   defp handle_error(
          _integration,
          delivery_attrs,
-         _job,
+         job,
          {:slack_error, "ratelimited", body, retry_after}
        ) do
     log_failure(delivery_attrs, "ratelimited", body)
-    {:snooze, retry_after_from(retry_after)}
+    wait_out_rate_limit(job, retry_after)
   end
 
   defp handle_error(integration, delivery_attrs, job, {:slack_error, err, body}) do
@@ -275,6 +281,16 @@ defmodule Tymeslot.Workers.SlackWorker do
       do: Slack.record_failure(integration, inspect(reason))
 
     {:error, reason}
+  end
+
+  defp wait_out_rate_limit(job, retry_after) do
+    case SnoozePolicy.snooze_or_exhaust(SnoozePolicy.executions(job),
+           max_snoozes: @max_rate_limit_snoozes,
+           base_seconds: retry_after_from(retry_after)
+         ) do
+      {:snooze, _seconds} = snooze -> snooze
+      :exhausted -> {:discard, "Rate limited too many times"}
+    end
   end
 
   defp auto_disable_and_log(integration, reason, delivery_attrs) do

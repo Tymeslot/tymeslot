@@ -11,23 +11,29 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CardNotice do
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.DisplayHelpers
+  alias Tymeslot.Integrations.Calendar.ReadRefusal
   alias Tymeslot.Integrations.Calendar.SyncNotice
   alias Tymeslot.Integrations.Calendar.SystemPause
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
 
   @doc """
-  The card's notices for `integration`, given its health state and its
-  stuck changes (`nil` for none), in the order shown; `[]` when there is
-  nothing to say.
+  The card's notices for `integration`, given its health state, its stuck
+  changes (`nil` for none) and the ids of the calendars bookings go into, in
+  the order shown; `[]` when there is nothing to say.
   """
-  @spec notice(CalendarIntegrationSchema.t() | map(), map() | nil, map() | nil) ::
+  @spec notice(CalendarIntegrationSchema.t() | map(), map() | nil, map() | nil, [String.t()]) ::
           [String.t()]
-  def notice(integration, health_state, stuck) do
+  def notice(integration, health_state, stuck, booking_ids) do
+    refused = refused_notice(integration)
+    left_out = left_out_notice(integration)
+    move_bookings = move_bookings_text(integration, booking_ids)
+
     Enum.reject(
       [
         paused_notice(integration) ||
           ConnectionLabels.calendar_notice(integration, health_state) || stuck_notice(stuck),
-        left_out_notice(integration),
+        followed_by(refused, move_bookings),
+        if(refused, do: left_out, else: followed_by(left_out, move_bookings)),
         removed_notice(Map.get(integration, :removed_calendars, []))
       ],
       &is_nil/1
@@ -90,14 +96,38 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CardNotice do
     )
   end
 
-  # A connection that is off, paused or awaiting reconnection reads none of
-  # its calendars, and says so itself.
-  defp left_out_notice(%{is_active: true, needs_reauth: false} = integration) do
-    if not SystemPause.paused?(integration),
+  defp refused_notice(integration) do
+    notice = if reading?(integration), do: SyncNotice.refused_calendar(integration)
+    if notice, do: ConnectionLabels.translate_reason(notice)
+  end
+
+  defp left_out_notice(integration) do
+    if reading?(integration),
       do: integration |> SyncNotice.left_out_calendars() |> left_out_text()
   end
 
-  defp left_out_notice(_integration), do: nil
+  # What either notice advises is refused for a calendar bookings go into, so
+  # it follows the one that names the calendar.
+  defp move_bookings_text(integration, booking_ids) do
+    if Enum.any?(booking_ids, &ReadRefusal.recorded?(integration, &1)) do
+      dgettext(
+        "dashboard_calendar_settings",
+        "Bookings go into “%{calendar}”. Before you can set it to “Show only” or “Off”, choose another calendar for them.",
+        calendar: ReadRefusal.calendar_name(integration, integration.reads_refused_calendar_id)
+      )
+    end
+  end
+
+  defp followed_by(nil, _more), do: nil
+  defp followed_by(notice, nil), do: notice
+  defp followed_by(notice, more), do: notice <> " " <> more
+
+  # A connection that is off, paused or awaiting reconnection reads none of
+  # its calendars, and says so itself.
+  defp reading?(%{is_active: true, needs_reauth: false} = integration),
+    do: not SystemPause.paused?(integration)
+
+  defp reading?(_integration), do: false
 
   defp left_out_text([]), do: nil
 

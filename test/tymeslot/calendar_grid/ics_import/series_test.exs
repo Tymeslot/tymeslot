@@ -133,6 +133,31 @@ defmodule Tymeslot.CalendarGrid.IcsImport.SeriesTest do
       assert Properties.build_exdate(series) == "EXDATE;VALUE=DATE:20261007,20261008"
     end
 
+    test "takes an all-day date named by its midnight in the calendar's zone as that date" do
+      plan =
+        plan!(
+          ics([
+            vevent([
+              "UID:d@x",
+              "SUMMARY:Daily",
+              "DTSTART;VALUE=DATE:20261005",
+              "DTEND;VALUE=DATE:20261006",
+              "RRULE:FREQ=DAILY;COUNT=5"
+            ]),
+            vevent([
+              "UID:d@x",
+              "SUMMARY:Daily, moved",
+              "RECURRENCE-ID;TZID=Europe/Berlin:20261007T000000",
+              "DTSTART;VALUE=DATE:20261010",
+              "DTEND;VALUE=DATE:20261011"
+            ])
+          ])
+        )
+
+      series = Enum.find(plan.events, &Map.has_key?(&1, :recurrence_rule))
+      assert Properties.build_exdate(series) == "EXDATE;VALUE=DATE:20261007"
+    end
+
     test "excludes an occurrence named in a zone only the file's VTIMEZONE defines" do
       vtimezone =
         Enum.join(

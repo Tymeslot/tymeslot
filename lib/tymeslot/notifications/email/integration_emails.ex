@@ -13,6 +13,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   alias Tymeslot.Emails.BookingDelivery
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.ReadRefusal
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.Shared.IntegrationTypes
@@ -392,12 +393,15 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   end
 
   defp send_calendar_unreadable(user, integration, calendar_id) do
-    name = ReadRefusal.calendar_name(integration, calendar_id)
+    calendar = %{
+      name: ReadRefusal.calendar_name(integration, calendar_id),
+      takes_bookings?: Blocking.booking_calendar?(integration, calendar_id)
+    }
 
     case Config.email_service_module().send_calendar_unreadable_notification(
            user,
            integration,
-           name
+           calendar
          ) do
       {:ok, _result} ->
         ReadRefusal.told(integration, calendar_id)

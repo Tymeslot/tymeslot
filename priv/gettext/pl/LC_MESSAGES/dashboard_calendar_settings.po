@@ -495,3 +495,8 @@ msgid_plural "Tymeslot cannot read the calendars %{calendars}. Until it can, you
 msgstr[0] "Tymeslot nie może odczytać kalendarza %{calendars}. Dopóki to się nie zmieni, strona rezerwacji nie oferuje żadnych terminów, a w kanale zajętości brakuje terminów z tego kalendarza lub są one nieaktualne. Jeśli ktoś ci go udostępnia, poproś o ponowne udostępnienie. Aby oferować terminy bez tego kalendarza, ustaw dla niego opcję „Tylko pokazuj” lub „Wyłączony”."
 msgstr[1] "Tymeslot nie może odczytać kalendarzy %{calendars}. Dopóki to się nie zmieni, strona rezerwacji nie oferuje żadnych terminów, a w kanale zajętości brakuje terminów z tych kalendarzy lub są one nieaktualne. Jeśli ktoś ci je udostępnia, poproś o ponowne udostępnienie. Aby oferować terminy bez tych kalendarzy, ustaw dla nich opcję „Tylko pokazuj” lub „Wyłączony”."
 msgstr[2] "Tymeslot nie może odczytać kalendarzy %{calendars}. Dopóki to się nie zmieni, strona rezerwacji nie oferuje żadnych terminów, a w kanale zajętości brakuje terminów z tych kalendarzy lub są one nieaktualne. Jeśli ktoś ci je udostępnia, poproś o ponowne udostępnienie. Aby oferować terminy bez tych kalendarzy, ustaw dla nich opcję „Tylko pokazuj” lub „Wyłączony”."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Bookings go into “%{calendar}”. Before you can set it to “Show only” or “Off”, choose another calendar for them."
+msgstr "Rezerwacje trafiają do kalendarza „%{calendar}”. Aby móc ustawić dla niego opcję „Tylko pokazuj” lub „Wyłączony”, najpierw wybierz inny kalendarz dla rezerwacji."

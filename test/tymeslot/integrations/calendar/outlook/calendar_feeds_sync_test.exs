@@ -336,7 +336,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
       reads =
         for _sync <- 1..3 do
           assert :ok = SyncCycle.run(reload(integration))
-          Enum.count(requested(), &(&1 =~ "pat-cal"))
+          Enum.count(requested(), &(&1 =~ "pat-cal/calendarView/delta"))
         end
 
       # Read at once after its first failure; after its second, it waits.

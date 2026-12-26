@@ -17,16 +17,15 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
 
   use Oban.Testing, repo: Tymeslot.Repo
 
-  import Mox, only: [stub: 3]
   import Tymeslot.CalDAVSyncTestFixtures
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.ClockHelpers
+  import Tymeslot.Test.UnreadableCalendarEmails
   import Tymeslot.WorkerTestHelpers, only: [insert_unhealthy_health_row: 4]
 
   alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
-  alias Tymeslot.EmailServiceMock
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.SyncSchedule
@@ -392,6 +391,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
 
       flagged = Repo.reload!(integration)
       assert %{needs_reauth: true, reauth_cause: :calendar_refused} = flagged
+      # The email asking to reconnect is the one about it.
+      assert unreadable_emails(integration) == []
 
       assert StoredReason.translate(flagged.sync_error) ==
                "The calendar server refused access to the calendar “Team”, used for bookings by “Team call”. Ask its owner to share it with you again, or choose another calendar for those bookings, then refresh your calendars."
@@ -614,42 +615,6 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
       Map.merge(team, team_attrs),
       %{id: @club, path: @club, name: "Club", selected: true}
     ]
-  end
-
-  defp unreadable_emails(integration) do
-    args = %{
-      "action" => "send_calendar_unreadable_notification",
-      "integration_id" => integration.id
-    }
-
-    [worker: EmailWorker, args: args]
-    |> all_enqueued()
-    |> Enum.concat(completed_emails(args))
-  end
-
-  # Runs the email's job and leaves it in the state the queue would.
-  defp deliver(email) do
-    stub(EmailServiceMock, :send_calendar_unreadable_notification, fn _to, _about, _name ->
-      {:ok, "sent"}
-    end)
-
-    result = perform_job(EmailWorker, email.args)
-    state = if result == :ok, do: "completed", else: "discarded"
-    email |> Changeset.change(state: state) |> Repo.update!()
-    result
-  end
-
-  defp a_day_passes(email) do
-    email
-    |> Repo.reload!()
-    |> Changeset.change(inserted_at: DateTime.add(DateTime.utc_now(), -25, :hour))
-    |> Repo.update!()
-  end
-
-  defp completed_emails(args) do
-    Repo.all(
-      from(j in Oban.Job, where: j.state == "completed" and fragment("? @> ?", j.args, ^args))
-    )
   end
 
   # Each sync is a cycle of the 15-minute sweep.

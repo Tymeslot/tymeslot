@@ -181,6 +181,22 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitTest do
       assert "SUMMARY:Later, moved" in override
     end
 
+    # 04:00 in New York is 10:00 in Berlin, the slot itself.
+    test "takes an override named in another zone from the slot on" do
+      document =
+        calendar(
+          @vtimezone <>
+            @berlin_master <>
+            override("RECURRENCE-ID;TZID=America/New_York:20260126T040000", "Moved")
+        )
+
+      {head, tail, _uid} = split!(document, @split_key)
+
+      assert overrides_of(head) == []
+      assert [moved] = overrides_of(tail)
+      assert "SUMMARY:Moved" in moved
+    end
+
     test "copies the time zone, attendees, alarms and other properties" do
       {_head, tail, _uid} = split!(berlin_document(), @split_key)
       master = master_of(tail)

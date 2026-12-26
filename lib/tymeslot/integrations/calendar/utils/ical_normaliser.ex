@@ -271,6 +271,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   @doc "See `Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion.occurrence_key/2`."
   defdelegate occurrence_key(value, timezone), to: Expansion
 
+  @doc "See `Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion.slot_key/3`."
+  defdelegate slot_key(value, at, slots), to: Expansion
+
   # The canonical CalendarEvent schema stores recurrence_exceptions as
   # `{:array, :date}`, while EXDATE values from the iCal parser are DateTimes
   # (the recurrence expander needs them as DateTimes for occurrence comparison).

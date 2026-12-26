@@ -80,6 +80,21 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
         assert length(told) == 2
       end
 
+      test "tells a guest of the later dates who is not on the edited one", ctx do
+        [{third, held}] = retitle(ctx.third, ctx.user)
+
+        assert [{^third, moved}] = split(%{ctx | second: without_guests(ctx.second)})
+        assert moved > held
+      end
+
+      test "tells them so when every occurrence is edited from it", ctx do
+        [{third, held}] = retitle(ctx.third, ctx.user)
+        answer = whole_series_answer(ctx.integration)
+
+        assert [{^third, moved}] = edit(without_guests(ctx.second), ctx.user, :all, answer)
+        assert moved > held
+      end
+
       test "takes every date it reached from a guest it removed", ctx do
         [{third, held}] = retitle(ctx.third, ctx.user)
 
@@ -461,6 +476,8 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
     guests = Enum.map(event.attendees, & &1["email"])
     :ok = SeriesEntries.record(event, [entry], {:sent, guests})
   end
+
+  defp without_guests(event), do: event |> Changeset.change(attendees: []) |> Repo.update!()
 
   # Splits the series at its second occurrence, the rest an hour later.
   defp split(ctx) do

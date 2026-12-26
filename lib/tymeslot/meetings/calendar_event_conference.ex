@@ -31,6 +31,7 @@ defmodule Tymeslot.Meetings.CalendarEventConference do
     CalendarEventBuilder,
     CalendarEventCache,
     CalendarEventMapping,
+    CalendarWriteTiming,
     MeetingQueries,
     MeetingSchema,
     MeetingState
@@ -70,15 +71,16 @@ defmodule Tymeslot.Meetings.CalendarEventConference do
 
   A meeting gone meanwhile is `{:error, :meeting_not_found}`. A transaction
   that fails to commit (a failed cache write-through aborts it) is returned
-  as its error, for the job to retry.
+  as its error, for the job to retry. `waited?` says that the write was held up,
+  as in `Tymeslot.Meetings.CalendarWriteTiming.settle/3`.
   """
-  @spec clear_under_lock(String.t(), (MeetingSchema.t() -> :clear | answer)) ::
+  @spec clear_under_lock(String.t(), (MeetingSchema.t() -> :clear | answer), boolean()) ::
           :ok | :skipped | {:skipped, answer} | {:error, term()}
         when answer: term()
-  def clear_under_lock(meeting_id, decide) do
+  def clear_under_lock(meeting_id, decide, waited?) do
     under_lock(meeting_id, fn meeting ->
       case decide.(meeting) do
-        :clear -> clear_unless_retaken(meeting)
+        :clear -> clear_unless_retaken(meeting, waited?)
         answer -> {:skipped, answer}
       end
     end)
@@ -137,7 +139,7 @@ defmodule Tymeslot.Meetings.CalendarEventConference do
   # The meeting back on a Meet its event carries
   # (`MeetingProvisioning.booking_meet_on_event?/1`) keeps it: its video job
   # takes that conference as the booking's room.
-  defp clear_unless_retaken(meeting) do
+  defp clear_unless_retaken(meeting, waited?) do
     if MeetingProvisioning.booking_meet_on_event?(meeting) do
       Logger.info("Meeting is back on the Meet its calendar event carries, keeping it",
         meeting_id: meeting.id
@@ -145,16 +147,16 @@ defmodule Tymeslot.Meetings.CalendarEventConference do
 
       :skipped
     else
-      clear(meeting)
+      clear(meeting, waited?)
     end
   end
 
   # Writes the meeting's event as it stands, without a conference. An event
   # Google no longer has carries no conference either, so it counts as done.
-  defp clear(meeting) do
+  defp clear(meeting, waited?) do
     Logger.info("Taking the Meet conference off the calendar event", meeting_id: meeting.id)
 
-    case write_conference(meeting, ConferenceData.remove()) do
+    case write_conference(meeting, ConferenceData.remove(), waited?) do
       {:error, :not_found} ->
         Logger.info("Calendar event already gone, no conference to take off",
           meeting_id: meeting.id
@@ -169,24 +171,27 @@ defmodule Tymeslot.Meetings.CalendarEventConference do
 
   defp request(meeting) do
     Logger.info("Asking the calendar event for a Meet conference", meeting_id: meeting.id)
-    write_conference(meeting, ConferenceData.booking_create_request())
+    write_conference(meeting, ConferenceData.booking_create_request(), false)
   end
 
   # Writes the meeting's event as it stands, with `conference_data` as its
   # conference change.
-  defp write_conference(meeting, conference_data) do
+  defp write_conference(meeting, conference_data, waited?) do
     event_data =
       meeting
       |> CalendarEventBuilder.build_event_data(Meetings.people_for_calendar(meeting))
       |> Map.put(:conference_data, conference_data)
 
-    case CalendarEvents.update_event(meeting.provider_event_id, event_data, meeting) do
-      {:error, _reason} = error ->
-        error
+    with {:ok, event_data, outcome} <- CalendarWriteTiming.settle(meeting, event_data, waited?) do
+      case CalendarEvents.update_event(meeting.provider_event_id, event_data, meeting) do
+        {:error, _reason} = error ->
+          error
 
-      _updated ->
-        :ok = CalendarEventMapping.record_standing(meeting)
-        CalendarEventCache.write_through_update(meeting, event_data)
+        _updated ->
+          :ok = CalendarEventMapping.record_standing(meeting)
+          CalendarEventCache.write_through_update(meeting, event_data)
+          CalendarWriteTiming.written(meeting, event_data, outcome)
+      end
     end
   end
 end

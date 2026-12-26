@@ -183,6 +183,8 @@ defmodule Tymeslot.Workers.CalendarEventWorker.OutageWaitTest do
     stub(Tymeslot.CalendarMock, :create_event, fn _data, _ctx -> {:error, reason} end)
     stub(Tymeslot.CalendarMock, :update_event, fn _id, _data, _ctx -> {:error, reason} end)
     stub(Tymeslot.CalendarMock, :delete_event, fn _id, _ctx, _opts -> {:error, reason} end)
+    # A write that has waited reads the event first.
+    stub(Tymeslot.CalendarMock, :fetch_event, fn _ref, _meeting -> {:error, reason} end)
   end
 
   # A wait for the operator is recorded on the job, so the job has to exist.

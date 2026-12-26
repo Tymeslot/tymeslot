@@ -182,11 +182,15 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   `{:error, :not_found}` only when none does (a cancelled event counts as
   none), `{:error, :unsupported}` when the provider cannot fetch a single
   event, and `{:error, :no_calendar_integration}` for an integration that is
-  not the user's or no longer active. See
+  not the user's or no longer active. For a meeting, its own event is fetched
+  from the calendar a write to it goes to. See
   `Tymeslot.Integrations.Calendar.Runtime.EventOperations.fetch_event/2`.
   """
-  @spec fetch_event(map(), {integration_id(), user_id()}) ::
+  @spec fetch_event(map(), {integration_id(), user_id()} | MeetingSchema.t()) ::
           {:ok, list()} | {:error, :not_found} | {:error, term()}
+  def fetch_event(event_ref, %MeetingSchema{} = meeting),
+    do: behaviour_module().fetch_event(event_ref, meeting)
+
   def fetch_event(event_ref, {integration_id, user_id} = context)
       when is_integer(integration_id) and is_integer(user_id) do
     behaviour_module().fetch_event(event_ref, context)

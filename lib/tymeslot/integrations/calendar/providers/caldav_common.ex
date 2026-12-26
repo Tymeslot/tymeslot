@@ -467,10 +467,11 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
     href = if is_binary(href) and String.starts_with?(href, ["/", "http"]), do: href
 
     path = primary_calendar_path(client)
+    asked_at = DateTime.utc_now(:microsecond)
 
     with {:ok, raw_events} <-
            Events.fetch_calendar_event(client, path, Map.get(event_ref, :uid), href) do
-      normalise_live(client, raw_events, path, event_ref)
+      normalise_live(client, raw_events, {path, asked_at}, event_ref)
     end
   end
 
@@ -534,18 +535,22 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
           {:ok, list()} | {:error, :not_found} | {:error, term()}
   def find_event_in(client, paths, %{uid: uid} = event_ref) do
     EventSearch.first_found(paths, fn path ->
+      asked_at = DateTime.utc_now(:microsecond)
+
       with {:ok, raw_events} <- Events.find_calendar_event(client, path, uid) do
-        normalise_live(client, raw_events, path, event_ref)
+        normalise_live(client, raw_events, {path, asked_at}, event_ref)
       end
     end)
   end
 
   # A resource whose every component is cancelled holds no live event. One
-  # cancelled occurrence of a live series leaves the master live.
-  defp normalise_live(client, raw_events, path, event_ref) do
+  # cancelled occurrence of a live series leaves the master live. `source` is the
+  # calendar asked, and when: a change Tymeslot has written since may be missing
+  # from the answer.
+  defp normalise_live(client, raw_events, source, event_ref) do
     if Enum.all?(raw_events, &cancelled?/1),
       do: {:error, :not_found},
-      else: normalise_fetched(client, raw_events, path, event_ref)
+      else: normalise_fetched(client, raw_events, source, event_ref)
   end
 
   defp cancelled?(%{status: status}) when is_binary(status),
@@ -553,14 +558,14 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
 
   defp cancelled?(_raw_event), do: false
 
-  defp normalise_fetched(client, raw_events, path, event_ref) do
+  defp normalise_fetched(client, raw_events, {path, asked_at}, event_ref) do
     ICalNormaliser.normalise_events(
       raw_events,
       %{
         calendar_integration_id: Map.get(event_ref, :calendar_integration_id),
         provider_calendar_id: path || "",
         owner_timezone: Map.get(client, :owner_timezone),
-        synced_at: DateTime.utc_now()
+        synced_at: asked_at
       },
       Map.get(client, :provider, :caldav)
     )

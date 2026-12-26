@@ -152,7 +152,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   defp run_unbounded(action, meeting_id, job, attempt) do
     timeout_ms = WriteDeadline.ms()
 
-    case Bounded.run(fn -> dispatch_action(action, meeting_id, job.args, attempt) end, timeout_ms) do
+    case Bounded.run(fn -> dispatch_action(action, meeting_id, job, attempt) end, timeout_ms) do
       {:ok, result} ->
         handle_result(result, job)
 
@@ -236,24 +236,41 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   # is no queue for it to be behind.
   defp wait_behind_earlier_write(_job, _meeting_id), do: :go
 
-  defp dispatch_action(action, meeting_id, args, attempt) do
+  defp dispatch_action(action, meeting_id, %Oban.Job{args: args} = job, attempt) do
+    opts = [waited?: held_up?(job, meeting_id)]
+
     case {action, args} do
       {"create", _args} ->
-        CalendarEventSync.create(meeting_id, attempt)
+        CalendarEventSync.create(meeting_id, attempt, opts)
 
       {"update", _args} ->
-        CalendarEventSync.update(meeting_id, attempt)
+        CalendarEventSync.update(meeting_id, attempt, opts)
 
       {"delete", _args} ->
         CalendarEventSync.delete(meeting_id, attempt)
 
       {"replace", %{"event_id" => id}} ->
-        CalendarEventReplacement.replace(meeting_id, id, attempt, args["event_ical_uid"])
+        CalendarEventReplacement.replace(meeting_id, id, attempt, args["event_ical_uid"], opts)
 
       _unknown ->
         {:discard, "Unknown action: #{action}"}
     end
   end
+
+  # Whether the host has had time to change the event since the calendar was last
+  # to be written: this job has run before, or an older one it overtakes has.
+  defp held_up?(job, meeting_id) do
+    ran_before?(job) or
+      Jobs.older_job_waiting?(__MODULE__, %{"meeting_id" => meeting_id}, job)
+  end
+
+  # A snooze takes the attempt back, and leaves its own count.
+  defp ran_before?(%Oban.Job{attempt: attempt}) when attempt > 1, do: true
+
+  defp ran_before?(%Oban.Job{meta: %{"snoozed" => snoozed}}) when is_integer(snoozed),
+    do: snoozed > 0
+
+  defp ran_before?(_job), do: false
 
   # Private functions
 
@@ -342,12 +359,11 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   end
 
   # A create or an update still waiting out an outage carries nothing this
-  # write did not, yet it would write the event again up to an hour later, over
-  # a change the host has made to it since, and keeps that change from being
-  # noticed until then. A create, which only updates an event that is there,
-  # is always dropped. An update is, unless it is recent enough to have taken
-  # in one asked for after this run read the booking (Oban's `unique`): that
-  # one is still to be made.
+  # write did not, yet it would write the event again up to an hour later, and
+  # keeps a change the host has made to it since from being noticed until then.
+  # A create, which only updates an event that is there, is always dropped. An
+  # update is, unless it is recent enough to have taken in one asked for after
+  # this run read the booking (Oban's `unique`): that one is still to be made.
   defp drop_overtaken_writes(%Oban.Job{
          args: %{"action" => action, "meeting_id" => meeting_id},
          attempted_at: %DateTime{} = started

@@ -83,6 +83,16 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   end
 
   @doc """
+  Applies `:modified` to a meeting whose event a write of Tymeslot's own has
+  just left where the host moved it (`Tymeslot.Meetings.CalendarWriteTiming`).
+  The write knows the move for the host's, so its job, pending still, does not
+  hold the signal back as it does a sync's.
+  """
+  @spec apply_kept_move(Meeting.t()) :: :ok | {:error, term()}
+  def apply_kept_move(%Meeting{} = meeting),
+    do: apply_status_change(meeting, :externally_modified, :modified, :own_write)
+
+  @doc """
   Records that `meeting`'s event was deleted, as `apply_change_to_meeting/2`
   does before it cancels the booking, for a caller that can only cancel it once
   its own transaction has committed
@@ -372,7 +382,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
           Meeting.t(),
           Meeting.calendar_sync_status(),
           signal(),
-          DateTime.t() | nil
+          DateTime.t() | :own_write | nil
         ) ::
           :ok | {:error, term()}
   defp apply_status_change(meeting, new_status, signal, snapshot_at) do
@@ -422,18 +432,19 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   # reports, so the next pass compares the event afresh.
   #
   # A pending job may be waiting out an outage, for hours, and a move the host
-  # makes meanwhile is not flagged: it cannot be told from the old time, and
-  # the job then writes the booking's time over it. A create, update or
-  # replacement that succeeds drops the creates and updates that were waiting
+  # makes meanwhile is not flagged here: the job finds it when it writes, and
+  # then sees to it (`Tymeslot.Meetings.CalendarWriteTiming`). A create, update
+  # or replacement that succeeds drops the creates and updates that were waiting
   # before it, but for an update asked for in the last few minutes, which may
   # carry a later change. So none left over from the outage holds a change of
-  # the host's back, or overwrites it, once the calendar has the booking as it
-  # is.
+  # the host's back once the calendar has the booking as it is.
   #
   # The read's start is the only safe anchor. The meeting's `updated_at` moves
   # on unrelated changes, and comparing the event's last-modified time against
   # it would hold back a genuine host move for good once anything else touched
   # the meeting; no column records Tymeslot's last calendar-relevant change.
+  defp own_write_unseen?(_meeting, :own_write), do: false
+
   defp own_write_unseen?(meeting, nil),
     do: Jobs.pending_meeting_job?(CalendarEventWorker, meeting.id)
 

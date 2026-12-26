@@ -185,7 +185,7 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
         })
   end
 
-  defp answer_event(state, :get, event, _query), do: {json(200, event), state}
+  defp answer_event(state, :get, event, _query), do: {json(200, in_utc(event)), state}
 
   defp answer_event(state, :patch, event, sent) do
     event = Map.merge(event, sent)
@@ -194,6 +194,21 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
 
   defp answer_event(state, :delete, event, _sent),
     do: {{:ok, %Req.Response{status: 204, body: ""}}, put_deleted(state, event)}
+
+  # A read asks for its times in UTC (`Prefer: outlook.timezone`).
+  defp in_utc(event) do
+    Enum.reduce(["start", "end"], event, fn field, event ->
+      case event[field] do
+        %{"dateTime" => local, "timeZone" => zone} ->
+          utc = local |> NaiveDateTime.from_iso8601!() |> DateTime.from_naive!(zone)
+          utc = utc |> DateTime.shift_zone!("Etc/UTC") |> DateTime.to_naive()
+          %{event | field => %{"dateTime" => NaiveDateTime.to_iso8601(utc), "timeZone" => "UTC"}}
+
+        _none ->
+          event
+      end
+    end)
+  end
 
   defp calendar(["calendars", id | _rest]), do: id
   defp calendar(["events" | _rest]), do: nil

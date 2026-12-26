@@ -67,7 +67,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   A `412 Precondition Failed` response to a `locally_modified` flush
   follows the usual conflict-resolution policy (`:keep_local` for
   Tymeslot-owned events, `:fail` otherwise — the default is configured
-  per row via `conflict_policy_for/1`).
+  per row via `conflict_policy_for/1`). A booking's event is read before such a
+  flush, so that a time the host gave it meanwhile is not overwritten unnoticed
+  (`QueuedBooking.timed/5`).
 
   A `locally_modified` flush that finds no resource at all is the one case
   the policies cannot express, since none of them has a server copy to
@@ -209,23 +211,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
     with :ok <- ensure_single_event(row),
          {:ok, path} <- collection_path(row, integration),
          {:ok, event_data} <- sendable_event_data(row) do
-      opts =
-        events_opts() ++
-          [
-            etag: row.etag,
-            conflict_resolution: conflict_policy_for(row)
-          ]
-
-      case Events.update_calendar_event(client, path, row.uid, event_data, opts) do
-        :ok ->
-          written(integration, row, nil, :modified)
-
-        {:error, :not_found} ->
-          recreate_missing(row, integration, client, path, event_data)
-
-        {:error, reason} ->
-          record_failure(integration, row, :modified, reason)
-      end
+      replay_update(row, integration, client, path, event_data)
     else
       {:error, reason} -> record_skip(integration, row, reason)
     end
@@ -265,6 +251,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
     )
 
     QueueQueries.mark_sync_failed(row, unsendable_change_message())
+  end
+
+  defp replay_update(row, integration, client, path, event_data) do
+    opts = events_opts() ++ [etag: row.etag, conflict_resolution: conflict_policy_for(row)]
+
+    with {:ok, timed, follow_up} <- QueuedBooking.timed(row, client, path, event_data),
+         :ok <- Events.update_calendar_event(client, path, row.uid, timed, opts) do
+      :ok = follow_up.()
+      written(integration, row, nil, :modified)
+    else
+      {:error, :not_found} -> recreate_missing(row, integration, client, path, event_data)
+      {:error, reason} -> record_failure(integration, row, :modified, reason)
+    end
   end
 
   # The event's own href addresses it wherever it lives; without one the URL is
@@ -376,6 +375,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   # The booking follows its event at the next read of the calendars, which
   # refiles the cached row as well (`CalDAV.MissingBookings`).
   defp update_moved(row, integration, client, {event, calendar_id}, event_data) do
+    {:ok, event_data, follow_up} =
+      QueuedBooking.timed(row, client, calendar_id, event_data, {:ok, [event]})
+
     found = Map.take(event, [:provider_event_id, :raw_ical, :etag])
     opts = events_opts() ++ [etag: event.etag, conflict_resolution: :keep_local]
 
@@ -386,8 +388,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
            Map.merge(event_data, found),
            opts
          ) do
-      :ok -> written(integration, row, nil, :modified)
-      {:error, reason} -> record_failure(integration, row, :modified, reason)
+      :ok ->
+        :ok = follow_up.()
+        written(integration, row, nil, :modified)
+
+      {:error, reason} ->
+        record_failure(integration, row, :modified, reason)
     end
   end
 

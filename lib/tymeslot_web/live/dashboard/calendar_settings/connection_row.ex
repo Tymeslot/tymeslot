@@ -37,6 +37,10 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
     default: nil,
     doc: "Its changes the server kept refusing (`Calendar.stuck_changes/1`), if any"
 
+  attr :booking_ids, :list,
+    default: [],
+    doc: "Its calendars bookings go into"
+
   @spec calendar_connection_row(map()) :: Phoenix.LiveView.Rendered.t()
   def calendar_connection_row(assigns) do
     integration = assigns.integration
@@ -70,7 +74,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
       title={@display_name}
       type_tag={if @read_only?, do: dgettext("dashboard_calendar_settings", "Read-only")}
       summary={@summary}
-      notice={CardNotice.notice(@integration, @health_state, @stuck)}
+      notice={CardNotice.notice(@integration, @health_state, @stuck, @booking_ids)}
       status={@status}
       active={@integration.is_active}
       toggle_event="toggle_integration"

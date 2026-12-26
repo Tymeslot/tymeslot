@@ -19,7 +19,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   on refuses both (`EditGuard.check/3`), as does an event someone else
   organises (`EditGuard.guest_update/3`).
 
-  Panel edits tell nobody on their own. `untold?/2` says whether the event
+  Panel edits tell nobody on their own. `GuestUpdate.untold?/2` says whether the event
   has guests and differs, in anything they would see, from the event as the
   panel opened on it (`panel.opened_with`), or as it was before a drag or
   resize nobody was told about (`untold_moves`, see `Manipulation`); `tell/1`
@@ -36,6 +36,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.CreateParams
   alias Tymeslot.CalendarGrid.EditGuard
+  alias Tymeslot.CalendarGrid.GuestUpdate
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.Charges
@@ -160,28 +161,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   def cancel_remove(socket), do: assign(socket, :remove_guest_prompt, nil)
 
   @doc """
-  Whether `event` has guests and differs, in anything they would see, from
-  `opened_with`, the event as the panel opened on it. Guests added or
-  removed since were told once their write was accepted, so the guest lists are left out
-  of the comparison.
-  """
-  @spec untold?(map() | nil, map() | nil) :: boolean()
-  def untold?(%{} = opened_with, %{} = event) do
-    case of(event) do
-      [] ->
-        false
-
-      guests ->
-        match?(
-          {:needs_confirmation, _summary},
-          AttendeeNotifications.event_updated(opened_with, event, guests)
-        )
-    end
-  end
-
-  def untold?(_opened_with, _event), do: false
-
-  @doc """
   Tells the event's guests about everything changed since the panel opened,
   in one update, and counts from the event as it is now. Waits while a
   write is saving, since the update reads the saved event. Who may send it is
@@ -192,7 +171,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
     with {:ok, event} <- told_event(socket),
          :ok <- Transfer.not_moving(socket, event),
          %{opened_with: opened_with} = panel <- socket.assigns.panel,
-         true <- untold?(opened_with, event),
+         true <- GuestUpdate.untold?(opened_with, event),
          false <- Writes.saving?(socket, event),
          {:ok, _sent_or_noop} <- send_update(socket, panel, event) do
       held_until = Changes.guest_update_held_until(event)
@@ -414,10 +393,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   # guests' entry goes with that update only: an email about this event alone
   # would otherwise reach every date it names.
   defp told_event(socket) do
-    case {panel_event(socket), socket.assigns.panel} do
-      {{:ok, event}, %{guest_entry: %{} = entry}} -> {:ok, Map.put(event, :guest_entry, entry)}
-      {found_or_not, _no_entry} -> found_or_not
-    end
+    with {:ok, event} <- panel_event(socket),
+         do: {:ok, PanelState.with_guest_entry(event, socket.assigns.panel)}
   end
 
   # The create path's own check of guest addresses (trimmed, lower-cased,

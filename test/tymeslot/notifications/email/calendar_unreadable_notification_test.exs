@@ -33,9 +33,10 @@ defmodule Tymeslot.Notifications.Email.CalendarUnreadableNotificationTest do
     %{user: user, integration: integration}
   end
 
-  test "sends the owner the calendar's name", %{user: user, integration: integration} do
-    expect(EmailServiceMock, :send_calendar_unreadable_notification, fn to, about, name ->
-      assert {to.id, about.id, name} == {user.id, integration.id, "Team"}
+  test "tells the owner of the calendar", %{user: user, integration: integration} do
+    expect(EmailServiceMock, :send_calendar_unreadable_notification, fn to, about, calendar ->
+      assert {to.id, about.id} == {user.id, integration.id}
+      assert calendar == %{name: "Team", takes_bookings?: false}
       {:ok, "sent"}
     end)
 
@@ -48,7 +49,7 @@ defmodule Tymeslot.Notifications.Email.CalendarUnreadableNotificationTest do
   test "counts an owner whose address takes no mail as told", %{integration: integration} do
     rejection = {:recipient_rejected, %{reason: "hard bounce"}}
 
-    expect(EmailServiceMock, :send_calendar_unreadable_notification, fn _to, _about, _name ->
+    expect(EmailServiceMock, :send_calendar_unreadable_notification, fn _to, _about, _calendar ->
       {:error, rejection}
     end)
 
@@ -58,7 +59,7 @@ defmodule Tymeslot.Notifications.Email.CalendarUnreadableNotificationTest do
 
   @tag :capture_log
   test "returns a failed send as an error, so the job is retried", %{integration: integration} do
-    expect(EmailServiceMock, :send_calendar_unreadable_notification, fn _to, _about, _name ->
+    expect(EmailServiceMock, :send_calendar_unreadable_notification, fn _to, _about, _calendar ->
       {:error, :circuit_open}
     end)
 

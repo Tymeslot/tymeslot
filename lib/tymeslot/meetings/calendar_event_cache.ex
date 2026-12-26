@@ -90,8 +90,10 @@ defmodule Tymeslot.Meetings.CalendarEventCache do
       not same_instant?(cached_event.end_at, event_data.end_time)
   end
 
-  # An event made all-day in Outlook has no instants cached.
+  # An event made all-day in Outlook has no instants cached, and is written
+  # with none while it keeps its host's time.
   defp same_instant?(nil, _written), do: false
+  defp same_instant?(_cached, %Date{}), do: false
   defp same_instant?(cached, written), do: DateTime.compare(cached, written) == :eq
 
   @doc """
@@ -147,21 +149,26 @@ defmodule Tymeslot.Meetings.CalendarEventCache do
   # reports back and the next inbound sync clears again.
   defp update_cached_event(cached_event, event_data) do
     attrs =
-      Map.merge(
-        %{
-          start_at: event_data.start_time,
-          end_at: event_data.end_time,
-          summary: event_data.summary,
-          description: event_data.description,
-          location: event_data.location,
-          status: Atom.to_string(event_data.status),
-          transparency: Atom.to_string(event_data.transparency)
-        },
-        conference_attrs(cached_event, event_data)
-      )
+      %{
+        summary: event_data.summary,
+        description: event_data.description,
+        location: event_data.location,
+        status: Atom.to_string(event_data.status),
+        transparency: Atom.to_string(event_data.transparency)
+      }
+      |> Map.merge(timing_attrs(event_data))
+      |> Map.merge(conference_attrs(cached_event, event_data))
 
     ProviderCalendarEventQueries.update_after_outbound_push(cached_event, attrs)
   end
+
+  # An event the host made all-day and the write left so
+  # (`Tymeslot.Meetings.CalendarWriteTiming`) keeps the time it is cached with
+  # until a sync has read it.
+  defp timing_attrs(%{start_time: %DateTime{} = start_at, end_time: end_at}),
+    do: %{start_at: start_at, end_at: end_at}
+
+  defp timing_attrs(_all_day), do: %{}
 
   # A Google event's conference change goes onto the cached raw event, where
   # `MeetingProvisioning.booking_event_update_fields/1` looks for the Meet a

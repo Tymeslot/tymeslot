@@ -391,6 +391,21 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   end
 
   @doc """
+  Whether another job of `worker` whose args contain `args` (`@>`) was inserted
+  before `job`, has run without finishing and waits to run again. A job that was
+  never stored has none.
+  """
+  @spec older_job_waiting?(module(), map(), Job.t()) :: boolean()
+  def older_job_waiting?(worker, args, %Job{id: id}) when is_map(args) and is_integer(id) do
+    worker
+    |> pending_jobs_query(args)
+    |> where([j], j.id < ^id and not is_nil(j.attempted_at))
+    |> Repo.exists?()
+  end
+
+  def older_job_waiting?(_worker, args, %Job{id: nil}) when is_map(args), do: false
+
+  @doc """
   Whether `worker` has a job inserted after `job` whose args contain `args`
   (`@>`), in any state but given up on: one that has done, is doing or will do
   the same work from a later reading. A job that was never stored has none.

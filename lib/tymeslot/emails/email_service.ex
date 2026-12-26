@@ -72,6 +72,12 @@ defmodule Tymeslot.Emails.EmailService do
           optional(atom()) => term()
         }
 
+  @typedoc """
+  A calendar that cannot be read and so closes its host's booking page: the name
+  they know it by, and whether bookings go into it.
+  """
+  @type unreadable_calendar :: %{name: String.t(), takes_bookings?: boolean()}
+
   @doc """
   Enqueues an email built by a deployment-configured template module, for
   delivery by a background job that retries, and snoozes through an open
@@ -321,7 +327,7 @@ defmodule Tymeslot.Emails.EmailService do
     to: IntegrationEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
-  defdelegate send_calendar_unreadable_notification(user, integration, calendar_name),
+  defdelegate send_calendar_unreadable_notification(user, integration, calendar),
     to: IntegrationEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour

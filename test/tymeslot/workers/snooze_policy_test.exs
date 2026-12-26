@@ -121,7 +121,7 @@ defmodule Tymeslot.Workers.SnoozePolicyTest do
     end
   end
 
-  describe "wait_for_days/1" do
+  describe "wait_for_days/2" do
     test "waits a day at a time for two weeks, recording each wait, then gives up" do
       job = stored_job(%{"snoozed" => 9, "operator_waits" => 9})
 
