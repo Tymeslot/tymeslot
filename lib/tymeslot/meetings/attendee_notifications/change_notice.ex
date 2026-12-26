@@ -2,8 +2,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   @moduledoc """
   The one notice a debounced update of a cached calendar event comes to: the
   event diffed against what its guests were last told
-  (`last_notified_state`), queued as a single email job for all of them, or
-  nothing when the diff is empty.
+  (`last_notified_state`), queued as an email job for each group of them that
+  was told the same, or nothing when every diff is empty.
 
   Nothing seeds `last_notified_state` when an event is created or synced, so
   the first notice for any event diffs against an empty baseline.
@@ -18,8 +18,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   from nothing.
 
   A guest invited later joins the baseline as the invitation goes out, and one
-  removed leaves it (`guests_told/2`). A notice of nothing but what their
-  invitation already said is not sent to them.
+  removed leaves it (`guests_told/2`). Until the next notice, what they were
+  last told is their invitation and not the baseline: they are sent what changed
+  since, which may be a change undone that nobody else heard of, and nothing
+  when their invitation already said it all.
 
   On successful dispatch, the event's `last_notified_state` is updated to the
   current serialised snapshot and `ical_sequence` is bumped via
@@ -72,14 +74,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
     current = current_event_map(event)
     baseline = LastNotifiedState.to_event(event.last_notified_state, current)
     summary = ChangeDetector.diff(baseline, current, current_sequence: event.ical_sequence)
+    owed = owed(event, summary, current)
 
-    if ChangeSummary.any_changes?(summary) do
-      told = told_already(event.last_notified_state, current)
-
+    if owed != [] or ChangeSummary.any_changes?(summary) do
       # The baseline advances only once the notification is enqueued: a
       # failed enqueue rolls the transaction back, so the retry diffs
       # against the same baseline and announces the change after all.
-      case dispatch(event, summary, told, source) do
+      case dispatch(event, owed, source) do
         {:ok, sequence} -> persist_new_baseline(event, current, sequence)
         :none_charged -> :ok
         {:error, reason} -> {:error, reason}
@@ -171,13 +172,30 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   defp normalise_attendee(%{"email" => email}) when is_binary(email), do: %{email: email}
   defp normalise_attendee(other) when is_map(other), do: other
 
-  # The guests whose invitation described the event as it is now.
-  defp told_already(state, current) do
-    for {addresses, said} <- LastNotifiedState.invited(state),
-        said = %{said | attendees: current.attendees},
-        not ChangeSummary.any_changes?(ChangeDetector.diff(said, current, current_sequence: 0)),
-        address <- addresses,
-        do: address
+  # The addresses of the guests owed an email, each with what they were last
+  # told: their invitation, where they had one since the baseline was written,
+  # or else the baseline, which `summary` is the diff against.
+  defp owed(event, summary, current) do
+    state = event.last_notified_state
+    invited = LastNotifiedState.invited(state)
+    shared = LastNotifiedState.shared(state)
+    excluded = Recipients.excluded(event, user_id_for(event))
+
+    for %{email: address} = guest <- summary.retained_attendees,
+        email = Recipients.email(guest),
+        email not in excluded,
+        told = Map.get(invited, email, shared),
+        if(is_map_key(invited, email),
+          do: outdated?(told, current),
+          else: ChangeSummary.any_changes?(summary)
+        ),
+        do: {address, told}
+  end
+
+  # Whether an invitation that `said` this no longer describes the event.
+  defp outdated?(said, current) do
+    said = %{LastNotifiedState.to_event(said) | attendees: current.attendees}
+    ChangeSummary.any_changes?(ChangeDetector.diff(said, current, current_sequence: 0))
   end
 
   # Sent above the revision the guest holds for the entry: the event's own,
@@ -190,46 +208,46 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   # that leaves nobody of those it was for, `:none_charged`: nothing is sent
   # and the baseline stays, so the next notice the organiser asks for, which
   # charges them, announces this change too.
-  defp dispatch(event, %ChangeSummary{retained_attendees: retained}, told, source) do
+  defp dispatch(event, owed, source) do
     ical_uid = SeriesIdentity.entry_uid(event)
     held = max(event.ical_sequence, SeriesEntries.sent_sequence(event, ical_uid) || 0)
     {method, sequence} = IcalMethod.for(:event_updated, current_sequence: held)
 
-    owner_user_id = user_id_for(event)
-    excluded = Recipients.excluded(event, owner_user_id)
+    addressed = Enum.map(owed, &elem(&1, 0))
 
-    addressed =
-      retained
-      |> Enum.reject(fn attendee ->
-        email = Recipients.email(attendee)
-        email in excluded or email in told
-      end)
-      |> Enum.map(&Map.get(&1, :email))
-      |> Enum.reject(&is_nil/1)
-
-    case Charges.charged(addressed, event, owner_user_id) do
+    case Charges.charged(addressed, event, user_id_for(event)) do
       [] when addressed != [] ->
         :none_charged
 
       recipient_emails ->
-        with :ok <- dispatch_to(recipient_emails, event, ical_uid, method, sequence, source),
+        owed = Enum.filter(owed, &(elem(&1, 0) in recipient_emails))
+
+        with :ok <- dispatch_to(owed, event, ical_uid, method, sequence, source),
              do: {:ok, sequence}
     end
   end
 
-  # One job for the whole recipient list, which is what the handler on the
-  # other end expects (`attendee_emails` is a list it maps over). Returns the
-  # scheduler's result, so a failed enqueue fails the run.
+  # One job for all who were last told the same, since an email states what
+  # changed since then. Returns the scheduler's first failure, so a failed
+  # enqueue fails the run.
   defp dispatch_to([], _event, _ical_uid, _method, _sequence, _source), do: :ok
 
-  defp dispatch_to(recipient_emails, event, ical_uid, method, sequence, source) do
-    with :ok <- schedule(recipient_emails, event, ical_uid, method, sequence, source) do
-      told = {:sent, Enum.map(recipient_emails, &Recipients.email(%{email: &1}))}
+  defp dispatch_to(owed, event, ical_uid, method, sequence, source) do
+    scheduled =
+      owed
+      |> Enum.group_by(&elem(&1, 1), &elem(&1, 0))
+      |> Enum.map(&schedule(&1, event, ical_uid, method, sequence, source))
+      |> Enum.find(:ok, &(&1 != :ok))
+
+    with :ok <- scheduled do
+      told =
+        {:sent, Enum.map(owed, fn {address, _told} -> Recipients.email(%{email: address}) end)}
+
       SeriesEntries.record(event, [SeriesIdentity.sent_entry(event, ical_uid, sequence)], told)
     end
   end
 
-  defp schedule(recipient_emails, event, ical_uid, method, sequence, source) do
+  defp schedule({told, recipient_emails}, event, ical_uid, method, sequence, source) do
     event
     |> announced(source)
     |> Map.merge(%{
@@ -238,15 +256,15 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
       ical_uid: ical_uid,
       integration_id: integration_id_for(event),
       attendee_emails: recipient_emails,
-      before_title: last_state_string(event, "title"),
-      before_location: last_state_string(event, "location"),
-      before_description: last_state_string(event, "description"),
-      before_video_link: last_state_string(event, "video_link"),
-      before_start_at: last_state_datetime(event, "starts_at"),
-      before_end_at: last_state_datetime(event, "ends_at"),
-      before_start_date: last_state_string(event, "start_date"),
-      before_end_date: last_state_string(event, "end_date"),
-      first_notification: LastNotifiedState.empty?(event.last_notified_state),
+      before_title: told["title"],
+      before_location: told["location"],
+      before_description: told["description"],
+      before_video_link: told["video_link"],
+      before_start_at: parse_iso_datetime(told["starts_at"]),
+      before_end_at: parse_iso_datetime(told["ends_at"]),
+      before_start_date: told["start_date"],
+      before_end_date: told["end_date"],
+      first_notification: LastNotifiedState.empty?(told),
       method: method,
       sequence: sequence
     })
@@ -266,13 +284,6 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
 
   defp integration_id_for(%{calendar_integration_id: id}) when is_integer(id), do: id
   defp integration_id_for(_event), do: nil
-
-  defp last_state_string(%{last_notified_state: state}, key) when is_map(state),
-    do: Map.get(state, key)
-
-  defp last_state_datetime(%{last_notified_state: state}, key) when is_map(state) do
-    parse_iso_datetime(Map.get(state, key))
-  end
 
   defp parse_iso_datetime(nil), do: nil
 

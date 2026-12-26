@@ -1,9 +1,9 @@
 defmodule Tymeslot.Meetings.AttendeeNotifications.Worker do
   @moduledoc """
   Runs at the end of the 2-minute debounce window. Re-reads the current event
-  state, re-diffs it against `last_notified_state`, and either dispatches a
-  single batched notification email reflecting the aggregated delta or no-ops
-  if the effective diff is empty.
+  state, re-diffs it against `last_notified_state`, and either sends each guest
+  a single notification email reflecting the aggregated delta or no-ops if the
+  effective diff is empty.
 
   `ChangeNotice` works the notice out, sends it and records what the guests
   were told. That whole read/dispatch/persist path runs inside a

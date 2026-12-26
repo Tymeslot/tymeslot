@@ -416,21 +416,31 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
   end
 
   # Google issues a sync token and a push channel for one calendar, the one
-  # bookings go to, so neither outlives a change of it. Without its token the
-  # next sync reads the new calendar in full. The channel still runs at Google
-  # and has to be stopped there, so it stays on record, but counts as expired:
-  # `PushSilence` expects nothing more of it, and
+  # bookings go to, so neither outlives a change of it, nor the first record of
+  # the account, which may be another than the one they came from. Without its
+  # token the next sync reads the calendar in full. The channel still runs at
+  # Google and has to be stopped there, so it stays on record, but counts as
+  # expired: `PushSilence` expects nothing more of it, and
   # `Tymeslot.Workers.RenewWebhookChannelsWorker` replaces it. No other
   # provider's integration has either.
-  defp restart_google_sync(%{changes: %{default_booking_calendar_id: _moved}} = changeset) do
+  defp restart_google_sync(%{changes: %{default_booking_calendar_id: _moved}} = changeset),
+    do: forget_google_sync(changeset)
+
+  defp restart_google_sync(
+         %{data: %{provider_account_id: nil}, changes: %{provider_account_id: _recorded}} =
+           changeset
+       ),
+       do: forget_google_sync(changeset)
+
+  defp restart_google_sync(changeset), do: changeset
+
+  defp forget_google_sync(changeset) do
     changeset = put_change(changeset, :google_sync_token, nil)
 
     if get_field(changeset, :google_channel_id),
       do: put_change(changeset, :google_channel_expires_at, DateTime.utc_now(:second)),
       else: changeset
   end
-
-  defp restart_google_sync(changeset), do: changeset
 
   # Checked whenever the list, the provider or the account address changes, so
   # moving either of the latter cannot leave a list that now breaks a rule.

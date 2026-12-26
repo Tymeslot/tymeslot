@@ -384,7 +384,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
     # Expanded occurrence — times come from RecurrenceExpander
     occ_start = raw[:_occ_start]
     occ_end = raw[:_occ_end]
-    resolve_timing_values(occ_start, occ_end)
+    resolve_timing_values(raw, occ_start, occ_end)
   end
 
   # The parser hands DTSTART over in UTC, so an event that is not expanded (a
@@ -395,10 +395,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   defp resolve_timing(raw) do
     start_val = event_start(raw)
     end_val = raw[:dtend] || raw[:end_time]
-    resolve_timing_values(start_val, end_val)
+    resolve_timing_values(raw, start_val, end_val)
   end
 
-  defp resolve_timing_values(start_val, end_val) do
+  defp resolve_timing_values(raw, start_val, end_val) do
     cond do
       is_struct(start_val, Date) ->
         # RFC 5545 §3.8.2.2: when DTEND is absent for a DATE-valued event,
@@ -412,7 +412,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
       is_struct(start_val, DateTime) ->
         tz = start_val.time_zone
-        {false, DateTime.shift_zone!(start_val, "Etc/UTC"), end_datetime(end_val, tz), tz}
+        {false, DateTime.shift_zone!(start_val, "Etc/UTC"), end_datetime(raw, end_val), tz}
 
       true ->
         {false, start_val, end_val, nil}
@@ -442,8 +442,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
     end
   end
 
-  defp end_datetime(end_val, timezone) do
-    with %DateTime{} = ends <- Expansion.timed_end(end_val, timezone),
+  defp end_datetime(raw, end_val) do
+    with %DateTime{} = ends <- Expansion.timed_end(raw, end_val),
          do: DateTime.shift_zone!(ends, "Etc/UTC")
   end
 

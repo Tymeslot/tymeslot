@@ -116,6 +116,19 @@ defmodule Tymeslot.Meetings.CalendarEventStandingQueries do
   end
 
   @doc """
+  Forgets which events of the integration's meetings were seen to stand.
+  """
+  @spec forget_seen(integer()) :: :ok
+  def forget_seen(calendar_integration_id) do
+    Meeting
+    |> where([m], m.calendar_integration_id == ^calendar_integration_id)
+    |> where([m], not is_nil(m.seen_calendar_event_id))
+    |> Repo.update_all(set: [seen_calendar_event_id: nil])
+
+    :ok
+  end
+
+  @doc """
   Records `notice` as what the meeting's host is told is missing. `false` when
   it was recorded already, so of two callers only one tells the host.
   """

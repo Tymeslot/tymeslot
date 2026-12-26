@@ -91,6 +91,23 @@ defmodule Tymeslot.BusyTimeHelpers do
   def stamp(date, time),
     do: date |> DateTime.new!(time) |> Calendar.strftime("%Y%m%dT%H%M%SZ")
 
+  @doc """
+  An event from 14:00 UTC on `date`, written in `zone`, whose end says nothing
+  but `end_date`, by default the day it starts there.
+  """
+  @spec date_ended_event(Date.t(), String.t(), keyword()) :: [String.t()]
+  def date_ended_event(date, zone, opts \\ []) do
+    starts = date |> DateTime.new!(~T[14:00:00]) |> DateTime.shift_zone!(zone)
+    ends_on = Keyword.get(opts, :end_date, starts)
+
+    [
+      "UID:shift",
+      "DTSTART;TZID=#{zone}:#{Calendar.strftime(starts, "%Y%m%dT%H%M%S")}",
+      "DTEND;VALUE=DATE:#{Calendar.strftime(ends_on, "%Y%m%d")}",
+      "SUMMARY:Shift"
+    ] ++ Keyword.get(opts, :lines, [])
+  end
+
   @doc "Refreshes the host's feed from `document`, answering what the sync worker does."
   @spec sync_feed(map(), String.t()) :: term()
   def sync_feed(%{integration: integration}, document) do

@@ -117,6 +117,13 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
   @spec expire_sync_token(google()) :: :ok
   def expire_sync_token(google), do: Agent.update(google, &%{&1 | token_expired?: true})
 
+  @doc """
+  Puts another account behind the integration's tokens, which has none of the
+  events of the first. `"primary"` names the default calendar of either.
+  """
+  @spec switch_account(google()) :: :ok
+  def switch_account(google), do: Agent.update(google, &%{&1 | events: %{}})
+
   @doc "Ends the account's access to `calendar`, whose events it then cannot find."
   @spec lose_calendar(google(), String.t()) :: :ok
   def lose_calendar(google, calendar) do

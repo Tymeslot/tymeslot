@@ -58,6 +58,26 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
     assert {:ok, _meeting} = book(ctx, date, "12:00")
   end
 
+  describe "an event that ends on a date alone, the day it starts" do
+    for zone <- ["Pacific/Auckland", "America/New_York"],
+        {kind, lines} <- [{"single", []}, {"repeating", ["RRULE:FREQ=WEEKLY"]}] do
+      test "blocks an hour from its start, #{kind} in #{zone}", %{date: date} = ctx do
+        event = date_ended_event(date, unquote(zone), lines: unquote(lines))
+        assert :ok = sync_feed(ctx, document([event]))
+
+        # The host's buffer after the hour takes the three o'clock slot too.
+        slots = offered(ctx, date)
+        refute "2:00 PM" in slots
+        refute "3:00 PM" in slots
+        assert "12:00 PM" in slots
+        assert "3:30 PM" in slots
+
+        assert {:error, :slot_taken} = book(ctx, date, "14:00")
+        assert {:ok, _meeting} = book(ctx, date, "16:00")
+      end
+    end
+  end
+
   describe "an event whose start cannot be read" do
     @unreadable ["UID:broken", "DTSTART:next tuesday", "SUMMARY:Night shift"]
 
