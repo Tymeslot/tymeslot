@@ -186,6 +186,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   # was refused, too large or unreadable.
   defp applied?(:ok), do: true
   defp applied?({:error, :booking_checks_outstanding}), do: true
+  defp applied?({:error, :end_change_not_followed}), do: true
   defp applied?({:error, :booking_calendar_refused}), do: true
   defp applied?({:error, {:meeting_type_calendar_refused, _path}}), do: true
   defp applied?({:error, {:calendar_refused, _path}}), do: true
@@ -214,6 +215,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   # since a stored one may already be past the deletion, and only a full
   # listing is sure to show the event missing again. A calendar without a
   # token is read in full until its checks are settled.
+  #
+  # Nor is a booking whose change of end could not be followed
+  # (`:end_change_not_followed`): with the tokens cleared, the next sync reads its
+  # calendar in full and follows it then.
   #
   # Nor is a calendar that refuses access: every other one was read, and the
   # refusal may last for as long as its owner withholds the share. Nor is one too
