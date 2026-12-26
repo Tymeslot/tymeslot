@@ -102,7 +102,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.CalendarCopies do
 
   @doc "The UID of the resource `event` was read from: its series', or its own."
   @spec document_uid(CalendarEvent.t()) :: String.t()
-  def document_uid(event), do: Sync.series_uid(event) || event.uid
+  def document_uid(event) do
+    case Sync.series_uid(event) do
+      nil -> event.uid
+      series_uid -> series_uid
+    end
+  end
 
   @doc """
   Those of `events`, just read, whose rows their calendar stands for. To be
