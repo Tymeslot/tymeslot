@@ -128,14 +128,21 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState do
   end
 
   @doc """
-  The guests invited since the baseline was written, each invitation as its
-  addresses and the event as it described it.
+  What each guest invited since the baseline was written was told, by address:
+  the event as their invitation described it, in the form of a state without
+  attendees.
   """
-  @spec invited(map) :: [{[String.t()], map}]
+  @spec invited(map) :: %{String.t() => map}
   def invited(state) when is_map(state) do
     for %{"to" => addresses, "said" => said} <- Map.get(state, "invited", []),
-        do: {addresses, to_event(said)}
+        address <- addresses,
+        into: %{},
+        do: {address, said}
   end
+
+  @doc "What the guests not `invited/1` were told, in the same form."
+  @spec shared(map) :: map
+  def shared(state) when is_map(state), do: Map.drop(state, ["attendees", "invited"])
 
   defp normalise_text(nil), do: ""
   defp normalise_text(value) when is_binary(value), do: String.trim(value)
