@@ -115,6 +115,17 @@ defmodule Tymeslot.Notifications.ChannelSwitchOffTest do
         assert emails() == []
       end
 
+      test "starts afresh when its owner switches it on after a pause", context do
+        fail(context, 12)
+        {:ok, _paused} = set_active(context, false)
+        freeze_clock(DateTime.add(@start, 2, :day))
+        {:ok, _resumed} = set_active(context, true)
+        fail(context, 1)
+
+        assert %{is_active: true, failure_count: 1} = reload(context)
+        assert emails() == []
+      end
+
       test "stays on when the email cannot be queued", context do
         fail(context, 9)
         freeze_clock(DateTime.add(@start, 1, :day))

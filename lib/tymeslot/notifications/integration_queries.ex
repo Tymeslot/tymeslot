@@ -126,14 +126,19 @@ defmodule Tymeslot.Notifications.IntegrationQueries do
 
   @doc """
   Sets the integration's `is_active` flag via `schema.state_transition_changeset/2`.
+  Switching it on ends its run of failures: nothing was sent while it was off,
+  so those before say nothing of the days since.
   """
   @spec set_active(module(), Ecto.Schema.t(), boolean()) ::
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t()}
   def set_active(schema, integration, active?) do
     integration
-    |> schema.state_transition_changeset(%{is_active: active?})
+    |> schema.state_transition_changeset(active_attrs(active?))
     |> Repo.update()
   end
+
+  defp active_attrs(true), do: %{is_active: true, failure_count: 0, failing_since: nil}
+  defp active_attrs(false), do: %{is_active: false}
 
   @doc """
   Stamps the integration as successfully fired right now and ends its run of
