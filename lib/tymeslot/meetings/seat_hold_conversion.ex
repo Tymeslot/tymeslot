@@ -219,11 +219,7 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
       bookings =
       Enum.map(seats, fn {target, hold, own} -> convert_into(target, hold, own, hooks) end)
 
-    Map.merge(first, %{
-      series: series,
-      bookings: bookings,
-      on_booked_result: Enum.flat_map(bookings, &List.wrap(&1.on_booked_result))
-    })
+    Map.merge(first, %{series: series, bookings: bookings})
   end
 
   defp convert_single(%SeatHoldSchema{id: hold_id} = unlocked, hooks) do

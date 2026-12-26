@@ -11,6 +11,7 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
   import Mox
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.BookerGuests
@@ -276,6 +277,7 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
     assert {:ok, :payment_required, %{seat_hold: %{status: :held}}} =
              execute(ctx, "one@example.com")
 
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
     refute_enqueued(worker: SlackWorker)
     refute_enqueued(worker: TelegramWorker)

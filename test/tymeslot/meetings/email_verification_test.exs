@@ -18,6 +18,7 @@ defmodule Tymeslot.Meetings.EmailVerificationTest do
   import Tymeslot.Factory
   import Tymeslot.Test.ClockHelpers
   import Tymeslot.WorkerTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   @moduletag :bookings
   @moduletag :meetings
@@ -229,6 +230,8 @@ defmodule Tymeslot.Meetings.EmailVerificationTest do
 
       assert {:ok, :verified, _verified} = EmailVerification.verify(meeting)
 
+      run_channel_fanout()
+
       assert_enqueued(
         worker: WebhookWorker,
         args: %{"event_type" => "meeting.created", "meeting_id" => meeting.id}
@@ -333,6 +336,7 @@ defmodule Tymeslot.Meetings.EmailVerificationTest do
 
       assert reload(meeting).status == :expired
       refute_enqueued(worker: EmailVerificationExpiryWorker)
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
       refute_enqueued(worker: CalendarEventWorker)
 
@@ -355,6 +359,7 @@ defmodule Tymeslot.Meetings.EmailVerificationTest do
                EmailVerification.release(meeting)
 
       refute_enqueued(worker: EmailVerificationExpiryWorker)
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
       Oban.drain_queue(queue: :emails)
       refute_received {:email, _email}

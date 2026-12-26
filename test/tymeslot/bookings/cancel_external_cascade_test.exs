@@ -18,6 +18,7 @@ defmodule Tymeslot.Bookings.CancelExternalCascadeTest do
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Emails.EmailScheduler
@@ -44,6 +45,7 @@ defmodule Tymeslot.Bookings.CancelExternalCascadeTest do
 
       assert {:ok, _cancelled} = Cancel.execute(meeting)
 
+      run_channel_fanout()
       assert [email_job] = all_enqueued(worker: EmailWorker)
       assert email_job.args["action"] == "send_cancellation_emails"
       assert email_job.args["meeting_id"] == meeting.id
@@ -68,6 +70,7 @@ defmodule Tymeslot.Bookings.CancelExternalCascadeTest do
 
       assert {:ok, _cancelled} = Cancel.execute_external(meeting)
 
+      run_channel_fanout()
       assert [email_job] = all_enqueued(worker: EmailWorker)
       assert email_job.args["action"] == "send_cancellation_emails"
       assert email_job.args["meeting_id"] == meeting.id
@@ -124,6 +127,7 @@ defmodule Tymeslot.Bookings.CancelExternalCascadeTest do
 
       assert {:ok, _result} = Cancel.execute_external(meeting)
 
+      run_channel_fanout()
       assert all_enqueued(worker: EmailWorker) == []
       assert all_enqueued(worker: WebhookWorker) == []
       assert all_enqueued(worker: TelegramWorker) == []
@@ -146,6 +150,7 @@ defmodule Tymeslot.Bookings.CancelExternalCascadeTest do
       assert {:ok, result} = Cancel.execute_external(meeting)
       assert result.status == :confirmed
 
+      run_channel_fanout()
       assert all_enqueued(worker: EmailWorker) == []
       assert all_enqueued(worker: WebhookWorker) == []
       assert all_enqueued(worker: TelegramWorker) == []
@@ -161,6 +166,7 @@ defmodule Tymeslot.Bookings.CancelExternalCascadeTest do
       assert {:ok, _internal} = Cancel.execute(meeting_a)
       assert {:ok, _external} = Cancel.execute_external(meeting_b)
 
+      run_channel_fanout()
       assert count_jobs_for(EmailWorker, meeting_a.id) == 1
       assert count_jobs_for(EmailWorker, meeting_b.id) == 1
 

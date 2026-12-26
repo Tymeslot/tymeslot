@@ -14,6 +14,7 @@ defmodule Tymeslot.Bookings.HeldSeatsKeepSlotIntegrationTest do
   import Mox
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   @moduletag :bookings
   @moduletag :integration
@@ -129,6 +130,8 @@ defmodule Tymeslot.Bookings.HeldSeatsKeepSlotIntegrationTest do
       assert {:ok, :meeting_cancelled} = CancelSeat.execute(ctx.confirmed.management_token)
 
       assert_held_again(ctx)
+
+      run_channel_fanout()
 
       assert [%{args: %{"event_type" => "meeting.cancelled"}}] =
                all_enqueued(worker: WebhookWorker)

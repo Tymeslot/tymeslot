@@ -17,6 +17,7 @@ defmodule Tymeslot.BookingSeries.ApprovedSessionsTest do
   import Mox
   import Tymeslot.BookingSeriesTestHelpers
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
@@ -111,6 +112,8 @@ defmodule Tymeslot.BookingSeries.ApprovedSessionsTest do
       assert [%{args: %{"meeting_id" => id}}] = email_jobs("send_cancellation_emails")
       assert id == session.id
       assert email_jobs("send_series_cancellation") == []
+
+      run_channel_fanout()
 
       assert [%{args: %{"event_type" => "meeting.cancelled", "meeting_id" => ^id}}] =
                all_enqueued(worker: WebhookWorker)

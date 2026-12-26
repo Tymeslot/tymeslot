@@ -50,7 +50,6 @@ defmodule Tymeslot.BookingSeries.Approval do
   alias Tymeslot.Auth
   alias Tymeslot.Auth.UserSchema, as: User
   alias Tymeslot.Availability
-  alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries.Automation
   alias Tymeslot.BookingSeries.Cancel, as: SeriesCancel
@@ -68,7 +67,6 @@ defmodule Tymeslot.BookingSeries.Approval do
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.MeetingTransitionQueries
   alias Tymeslot.Notifications.Actor
-  alias Tymeslot.Notifications.DispatchInTransactionError
   alias Tymeslot.Repo
 
   @typedoc """
@@ -320,12 +318,8 @@ defmodule Tymeslot.BookingSeries.Approval do
              status: :confirmed,
              approval_resolved_at: DateTime.truncate(now, :second)
            ),
-         {:ok, pending} <-
-           Activation.activate_in_transaction(confirmed,
-             announce: :series,
-             with_video_room: true
-           ) do
-      {confirmed, pending}
+         :ok <- MeetingApproval.settle_confirmation(confirmed, announce: :series) do
+      confirmed
     else
       {:error, reason} -> Repo.rollback(reason)
     end
@@ -336,11 +330,7 @@ defmodule Tymeslot.BookingSeries.Approval do
     Availability.changed(series.organizer_user_id)
     Telemetry.request_answered(:approved)
 
-    Enum.each(confirmed, fn {meeting, pending} ->
-      MeetingApproval.activate_confirmed(meeting, pending)
-    end)
-
-    {:ok, Enum.map(confirmed, &elem(&1, 0))}
+    {:ok, confirmed}
   end
 
   # The host answered after the window the booker was promised: the series
@@ -488,9 +478,6 @@ defmodule Tymeslot.BookingSeries.Approval do
   defp best_effort(series, step, fun) do
     fun.()
   rescue
-    exception in DispatchInTransactionError ->
-      reraise exception, __STACKTRACE__
-
     exception ->
       ErrorTracking.report_error(exception, __STACKTRACE__, %{step: step, series_id: series.id})
   end

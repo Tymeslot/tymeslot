@@ -21,6 +21,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.PackageTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Oban.Job
   alias Tymeslot.Bookings.Cancel
@@ -122,7 +123,10 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
     )
   end
 
-  defp deliveries(event), do: all_enqueued(worker: WebhookWorker, args: %{"event_type" => event})
+  defp deliveries(event) do
+    run_channel_fanout()
+    all_enqueued(worker: WebhookWorker, args: %{"event_type" => event})
+  end
 
   defp sessions do
     Repo.all(
@@ -364,6 +368,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
 
       run_automation()
 
+      run_channel_fanout()
       assert all_enqueued(worker: SlackWorker) == []
       assert [_still_posted] = deliveries("meeting.series_requested")
     end
@@ -398,6 +403,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
       set_sessions(approval_deadline_at: ago(45 * 86_400), start_time: ago(30 * 86_400))
       run_automation()
 
+      run_channel_fanout()
       assert all_enqueued(worker: SlackWorker) == []
       assert [_still_posted] = deliveries("meeting.series_request_expired")
     end
@@ -463,6 +469,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
              BookingSeries.cancel_remaining(series, caller: :organizer, acting_user: host.user)
 
     assert %{"acted_by" => "host"} = run_automation()
+    run_channel_fanout()
     assert [%{args: %{"acted_by" => "host"}}] = all_enqueued(worker: SlackWorker)
   end
 
@@ -504,6 +511,8 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
 
     assert {:ok, %{series: series}} = book(host, series_type(host), 4, "Weekly please")
     announce(series)
+
+    run_channel_fanout()
 
     assert [%Job{args: %{"event_type" => "meeting.series_created", "series" => summary}}] =
              all_enqueued(worker: SlackWorker)
@@ -576,6 +585,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
     assert {:ok, %{series: series}} = book(host, series_type(host), 2, "Weekly please")
     announce(series)
 
+    run_channel_fanout()
     assert [%Job{args: %{"series" => summary}}] = all_enqueued(worker: TelegramWorker)
 
     [first | _rest] = sessions()
@@ -642,11 +652,13 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
     assert {:ok, %{series: series}} = book(host, series_type(host), 2)
 
     announce(series)
+    run_channel_fanout()
     assert all_enqueued(worker: WebhookWorker) == []
 
     Repo.delete_all(from(j in Job, where: j.worker == "Tymeslot.Workers.SeriesAutomationWorker"))
     assert {:ok, _cancelled} = BookingSeries.cancel_remaining(series, caller: :attendee)
     run_automation()
+    run_channel_fanout()
     assert all_enqueued(worker: WebhookWorker) == []
   end
 

@@ -77,16 +77,16 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
     |> settle_outcome(checkout, log_meta(payment, event_id))
   end
 
-  defp settle_outcome({:ok, {:advanced, paid, {series, meetings}, pending}}, checkout, _meta),
-    do: after_payment(paid, {series, meetings}, pending, checkout)
+  defp settle_outcome({:ok, {:advanced, paid, {series, meetings}}}, checkout, _meta),
+    do: after_payment(paid, {series, meetings}, checkout)
 
-  defp settle_outcome({:ok, {:recovered, paid, {series, meetings}, pending}}, checkout, meta) do
+  defp settle_outcome({:ok, {:recovered, paid, {series, meetings}}}, checkout, meta) do
     Logger.warning(
       "checkout.session.completed: series recovered, completed event arrived after expiry",
       meta
     )
 
-    after_payment(paid, {series, meetings}, pending, checkout)
+    after_payment(paid, {series, meetings}, checkout)
   end
 
   defp settle_outcome({:ok, {:refund_scheduled, _paid, first}}, _object, meta) do
@@ -126,13 +126,12 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
   defp log_meta(payment, event_id),
     do: [series_id: payment.series_id, payment_id: payment.id, event_id: event_id]
 
-  defp after_payment(paid, {series, [first | _rest] = meetings}, pending, checkout) do
+  defp after_payment(paid, {series, [first | _rest] = meetings}, checkout) do
     PaymentCompletion.backfill_charge_id(paid, checkout)
     PaymentCompletion.emit_payment_succeeded(paid, first)
     BookingTelemetry.series_booked(series, length(meetings), :payment)
     HeldMeetings.broadcast(first.id, :paid)
     Availability.changed(first.organizer_user_id)
-    Activation.after_commit(pending)
   end
 
   # As for a single booking: the first attempt takes no schedule lock and
@@ -200,9 +199,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
          :ok <- PaymentCompletion.host_accepting(first),
          :ok <- slot_checked(transition, slot),
          {:ok, paid} <- PaymentCompletion.mark_paid(payment, event_id, checkout),
-         {:ok, confirmed, pending} <- confirm_all(meetings),
+         {:ok, confirmed} <- confirm_all(meetings),
          {:ok, _job} <- announce_series(series, confirmed) do
-      {:ok, {transition, paid, {series, confirmed}, pending}}
+      {:ok, {transition, paid, {series, confirmed}}}
     else
       :no_op -> {:ok, :no_op}
       {:refuse, reason, _first} -> refuse(payment, meetings, event_id, checkout, reason)
@@ -224,31 +223,25 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
     status = PaymentCompletion.post_payment_status(first)
 
     result =
-      Enum.reduce_while(meetings, {[], []}, fn meeting, {confirmed, pending} ->
+      Enum.reduce_while(meetings, [], fn meeting, confirmed ->
         case confirm(meeting, status) do
-          {:ok, done, owed} -> {:cont, {[done | confirmed], [owed | pending]}}
+          {:ok, done} -> {:cont, [done | confirmed]}
           {:error, _reason} = error -> {:halt, error}
         end
       end)
 
-    case result do
-      {:error, _reason} = error ->
-        error
-
-      {confirmed, pending} ->
-        {:ok, Enum.reverse(confirmed), pending |> Enum.reverse() |> Enum.concat()}
-    end
+    with [_last | _earlier] = confirmed <- result, do: {:ok, Enum.reverse(confirmed)}
   end
 
   defp confirm(meeting, status) do
     with {:ok, confirmed} <- MeetingQueries.update_meeting_status(meeting, status),
          {:ok, _job_status} <- PaymentCompletion.schedule_calendar_creation(confirmed),
-         {:ok, pending} <-
+         :ok <-
            Activation.activate_in_transaction(confirmed,
              announce: :series,
              with_video_room: true
            ) do
-      {:ok, confirmed, pending}
+      {:ok, confirmed}
     end
   end
 

@@ -22,6 +22,7 @@ defmodule Tymeslot.Bookings.GroupSeatIntegrationsTest do
   import Tymeslot.AvailabilityTestHelpers, only: [open_schedule_for: 1]
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Tymeslot.Bookings.{Cancel, CancelSeat, Create, RescheduleSeat}
   alias Tymeslot.Meetings.MeetingSchema
@@ -104,6 +105,8 @@ defmodule Tymeslot.Bookings.GroupSeatIntegrationsTest do
   end
 
   defp jobs(worker, event_type) do
+    run_channel_fanout()
+
     worker
     |> then(&all_enqueued(worker: &1))
     |> Enum.filter(&(&1.args["event_type"] == event_type))

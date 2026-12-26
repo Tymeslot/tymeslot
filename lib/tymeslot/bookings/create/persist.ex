@@ -8,8 +8,7 @@ defmodule Tymeslot.Bookings.Create.Persist do
   Shared by `Tymeslot.Bookings.Create`, for a booking of its own, and
   `Tymeslot.BookingSeries.Create`, for each session of a series, so the two
   cannot take the steps differently. The caller owns the transaction and
-  rolls it back on an error; the integration fan-out returned is run after
-  its commit.
+  rolls it back on an error.
   """
 
   alias Tymeslot.Bookings.{Activation, BookerGuests, CalendarJobs}
@@ -17,24 +16,22 @@ defmodule Tymeslot.Bookings.Create.Persist do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Scheduling
   alias Tymeslot.Meetings.UniqueInvitation
-  alias Tymeslot.Notifications.Events
 
   @doc """
-  Writes the meeting and every job it owes. Returns the meeting and the
-  integration fan-out still owed, or the first step's error, after which
-  the caller must roll its transaction back: the step has already left it
-  unable to commit.
+  Writes the meeting and every job it owes. Returns the meeting, or the
+  first step's error, after which the caller must roll its transaction back:
+  the step has already left it unable to commit.
 
   `activation_opts` are `Activation.activate_in_transaction/2`'s.
   """
   @spec persist_and_activate(map(), map(), keyword()) ::
-          {:ok, {MeetingSchema.t(), Events.pending()}} | {:error, term()}
+          {:ok, MeetingSchema.t()} | {:error, term()}
   def persist_and_activate(meeting_attrs, booking_data, activation_opts) do
     with {:ok, meeting} <- create_meeting(meeting_attrs),
          {:ok, _guests} <- create_guests(meeting, booking_data),
          {:ok, _result} <- CalendarJobs.schedule_job(meeting, "create"),
-         {:ok, pending} <- Activation.activate_in_transaction(meeting, activation_opts) do
-      {:ok, {meeting, pending}}
+         :ok <- Activation.activate_in_transaction(meeting, activation_opts) do
+      {:ok, meeting}
     end
   end
 

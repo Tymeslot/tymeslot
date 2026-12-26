@@ -1,24 +1,32 @@
 defmodule Tymeslot.Notifications.Events do
   @moduledoc """
-  Defines notification events and their triggers.
-  Pure functions for determining what notifications should be sent based on events.
+  The notification events of a meeting: what each one owes its people (emails
+  and reminders) and the host's automations (webhooks, Telegram, Slack).
+
+  Everything owed is a job, so an event is raised in the transaction that
+  makes the change it announces: the change and its announcement then commit
+  together or not at all. `{:error, reason}` is the caller's cue to roll back,
+  with nothing queued; it is returned only where a retry can help. A meeting
+  that can never be emailed answers `{:ok, :not_sendable}`, and its other
+  announcements are queued.
+
+  What cannot be undone by a rollback (broadcasts, cache invalidation,
+  provider calls) does not belong here: the caller runs it after its commit.
   """
 
   require Logger
 
-  alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.MeetingDeliveryQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.SeatView
-  alias Tymeslot.Notifications.ChannelFanout
-  alias Tymeslot.Notifications.DispatchInTransactionError
   alias Tymeslot.Notifications.Events.Guard
   alias Tymeslot.Notifications.Events.Seats
   alias Tymeslot.Notifications.Orchestrator
   alias Tymeslot.Notifications.Recipients
   alias Tymeslot.Repo
+  alias Tymeslot.Workers.ChannelFanoutWorker
 
   @doc """
   Handles meeting creation event.
@@ -31,14 +39,10 @@ defmodule Tymeslot.Notifications.Events do
   the event out a second time, to every email, webhook, Telegram chat and Slack
   channel subscribed to it.
 
-  The claim is taken before the fan-out rather than after it, so two callers
-  racing cannot both dispatch. The claim, the confirmation emails and the
-  reminders commit together or not at all: here they run in one transaction,
-  so an email or reminder that cannot be enqueued releases the claim and
-  returns the error for the caller (the video room job) to retry. The
-  integration fan-out runs only once they have committed, so a retry can
-  never announce the booking twice to webhooks, Telegram or Slack, and a
-  failing integration never releases the claim: each channel is best-effort.
+  The booking's announcement is claimed first, so two callers racing cannot
+  both raise it. The claim, the confirmation emails, the reminders and the
+  integration fan-out commit together or not at all, so an error releases the
+  claim for a retry, and a retry can never announce the booking twice.
 
   A booking can win the claim a second time in one case: a reschedule sent it
   back into the approval gate, which frees the claim so the host's approval of
@@ -49,44 +53,6 @@ defmodule Tymeslot.Notifications.Events do
   time: only its reminders are scheduled here, and
   `Tymeslot.Meetings.Approval` sends the reschedule notice, which stands in
   for a confirmation that had not gone out.
-  """
-  @spec meeting_created(term()) :: {:ok, term()} | {:error, term()}
-  def meeting_created(meeting) do
-    announcement =
-      Repo.transaction(fn ->
-        case meeting_created_deferred(meeting) do
-          {{:error, reason}, _pending} -> Repo.rollback(reason)
-          announced -> announced
-        end
-      end)
-
-    with {:ok, {result, pending}} <- announcement do
-      :ok = dispatch_deferred(pending)
-      result
-    end
-  end
-
-  @typedoc """
-  The integration fan-out (webhooks, Telegram, Slack) an event still owes:
-  for each dispatch, the channel event, the meeting it is about, and whether
-  a group meeting fans out to every live seat (`:per_seat`), once (`:once`),
-  or as one seat's booking (`{:seat, participant}`).
-  """
-  @type pending :: [{atom(), term(), :per_seat | :once | {:seat, term()}}]
-
-  @doc """
-  `meeting_created/1` without its integration fan-out, for a caller inside a
-  transaction: the claim and the emails and reminders run now, and the
-  webhook, Telegram and Slack dispatch is returned as `pending`, to be handed
-  to `dispatch_deferred/1` once the transaction has committed.
-
-  The emails and reminders are jobs, written in the caller's transaction, so
-  they commit with the booking or not at all. On `{:error, _}` the caller
-  must roll its transaction back, which releases the claim with it, and
-  `pending` is empty: nothing is announced to the integrations for a booking
-  whose emails were never queued. The integrations are kept out of the
-  transaction because a database error inside a dispatcher, rescued here as
-  best-effort, would still leave the caller's transaction unable to commit.
 
   Options:
 
@@ -99,18 +65,29 @@ defmodule Tymeslot.Notifications.Events do
       a series occurrence announced whole by `meeting.series_created`
       (`Tymeslot.BookingSeries.Automation`); a `meeting.rescheduled` stays.
   """
-  @spec meeting_created_deferred(term(), keyword()) ::
-          {{:ok, term()} | {:error, term()}, pending()}
-  def meeting_created_deferred(meeting, opts \\ []) do
+  @spec meeting_created(term(), keyword()) :: {:ok, term()} | {:error, term()}
+  def meeting_created(meeting, opts \\ []) do
     emails? = Keyword.get(opts, :emails, true)
     created = if integrations?(opts), do: :meeting_created
 
-    case MeetingDeliveryQueries.claim_announcement(Map.get(meeting, :id)) do
-      {:ok, :first_announcement} -> announce_meeting_created(meeting, created, emails?)
-      # The reschedule notice tells its people (`meeting_created/1`).
-      {:ok, :re_announcement} -> announce_meeting_created(meeting, :meeting_rescheduled, false)
-      :already_announced -> {already_announced(meeting), []}
-    end
+    all_or_nothing(fn ->
+      case MeetingDeliveryQueries.claim_announcement(Map.get(meeting, :id)) do
+        {:ok, :first_announcement} -> announce_meeting_created(meeting, created, emails?)
+        # The reschedule notice tells its people (see above).
+        {:ok, :re_announcement} -> announce_meeting_created(meeting, :meeting_rescheduled, false)
+        :already_announced -> already_announced(meeting)
+      end
+    end)
+  end
+
+  # Joins the caller's transaction, or runs in one of its own.
+  defp all_or_nothing(fun) do
+    Repo.transaction(fn ->
+      case fun.() do
+        {:ok, result} -> result
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
   end
 
   @doc """
@@ -120,14 +97,13 @@ defmodule Tymeslot.Notifications.Events do
   the move tells its people all a confirmation would, and a confirmation
   beside it would name the new time as if nothing had moved.
 
-  Claims the announcement, so that the job raises none, and returns the
-  `meeting.created` still owed to the integrations: given to
-  `dispatch_deferred/1` once the caller's transaction has committed, and
-  before the move's own `meeting.rescheduled`, they hear of a booking before
-  they hear that it moved. Nothing is owed for a booking announced before.
+  Claims the announcement, so that the job raises none, and queues the
+  `meeting.created` still owed to the integrations: called before the move's
+  own `meeting.rescheduled` is raised, they hear of a booking before they
+  hear that it moved. Nothing is owed for a booking announced before.
 
   `booked_for` is the start the booking had before the move. The
-  `meeting.created` is dispatched with it, so that a chat integration which
+  `meeting.created` is queued with it, so that a chat integration which
   hears of moves too is sent the move alone, and one which does not is still
   sent the booking (`Tymeslot.Workers.ChatMessageJob.still_owed/3`).
 
@@ -135,65 +111,22 @@ defmodule Tymeslot.Notifications.Events do
   meeting's row lock, so that the job announces either the old booking before
   the move or nothing.
   """
-  @spec take_over_announcement(MeetingSchema.t(), DateTime.t()) :: pending()
+  @spec take_over_announcement(MeetingSchema.t(), DateTime.t()) :: :ok | {:error, term()}
   def take_over_announcement(
         %MeetingSchema{status: :confirmed, announced_at: nil} = meeting,
         %DateTime{} = booked_for
       ) do
     with false <- MeetingSchema.group?(meeting),
          {:ok, :first_announcement} <- MeetingDeliveryQueries.claim_announcement(meeting.id) do
-      [{:meeting_created, %{meeting | start_time: booked_for}, :per_seat}]
+      ChannelFanoutWorker.enqueue(:meeting_created, %{meeting | start_time: booked_for})
     else
-      _announced_or_per_seat -> []
+      _announced_or_per_seat -> :ok
     end
   end
 
-  def take_over_announcement(%MeetingSchema{}, %DateTime{}), do: []
+  def take_over_announcement(%MeetingSchema{}, %DateTime{}), do: :ok
 
   defp integrations?(opts), do: Keyword.get(opts, :integrations, true)
-
-  @doc """
-  Runs the integration fan-out `meeting_created_deferred/2`,
-  `meeting_requested_deferred/2` or `Tymeslot.Notifications.Events.Seats.seat_booked_deferred/3` returned. Never
-  fails the caller: each channel is best-effort, and a failure is logged and
-  reported.
-
-  Raises `Tymeslot.Notifications.DispatchInTransactionError` when called
-  inside a transaction, so a caller that dispatches before its commit, here
-  or through `meeting_created/1`, `meeting_requested/2` or
-  `Tymeslot.Bookings.Activation.after_commit/1`, fails on its first test
-  rather than lose a booking in production.
-  """
-  @spec dispatch_deferred(pending()) :: :ok
-  def dispatch_deferred(pending) when is_list(pending) do
-    if MeetingDeliveryQueries.in_transaction?(), do: raise(DispatchInTransactionError)
-
-    Enum.each(pending, fn {event, meeting, fan_out} ->
-      dispatch_deferred_event(event, meeting, fan_out)
-    end)
-  end
-
-  # The channels are each guarded already (`dispatch_channel/3`); this guards
-  # what runs around them, such as reading a group meeting's seats.
-  defp dispatch_deferred_event(event, meeting, fan_out) do
-    case fan_out do
-      :per_seat -> dispatch_integrations(event, meeting)
-      :once -> dispatch_channels(event, meeting)
-      {:seat, participant} -> Seats.dispatch(event, meeting, participant)
-    end
-  rescue
-    exception ->
-      Logger.error("Deferred integration dispatch failed",
-        event: event,
-        meeting_id: Map.get(meeting, :id),
-        error: LogFormat.reason(exception)
-      )
-
-      ErrorTracking.report_error(exception, __STACKTRACE__, %{
-        event: event,
-        meeting_id: Map.get(meeting, :id)
-      })
-  end
 
   defp already_announced(meeting) do
     Logger.info("Meeting already announced, skipping the created event",
@@ -213,11 +146,9 @@ defmodule Tymeslot.Notifications.Events do
       end)
       |> Guard.retryable_only(:meeting_created, meeting)
 
-    case result do
-      {:error, _reason} = error -> {error, []}
-      result when is_nil(channel_event) -> {result, []}
-      result -> {result, [{channel_event, meeting, :per_seat}]}
-    end
+    with {:ok, _scheduled} <- result,
+         :ok <- tell_integrations(channel_event, meeting),
+         do: result
   end
 
   defp schedule_created_notifications(meeting, true),
@@ -243,33 +174,20 @@ defmodule Tymeslot.Notifications.Events do
 
   `opts[:previous_start_time]` is passed on to the request emails by a
   reschedule that sent a confirmed booking back into the gate.
+
+  `emails: false` queues nothing: a session of a booking series, whose
+  request is sent once for the whole series, to people and automations alike
+  (`Tymeslot.BookingSeries.Approval.request_in_transaction/1`).
   """
   @spec meeting_requested(term(), keyword()) :: {:ok, term()} | {:error, term()}
   def meeting_requested(meeting, opts \\ []) do
-    {result, pending} = meeting_requested_deferred(meeting, opts)
-    :ok = dispatch_deferred(pending)
-    result
+    if Keyword.get(opts, :emails, true),
+      do: all_or_nothing(fn -> schedule_request(meeting, opts) end),
+      else: {:ok, :requested_with_series}
   end
 
-  @doc """
-  `meeting_requested/2` without its integration fan-out, for a caller inside
-  a transaction; see `meeting_created_deferred/2`.
-
-  `emails: false` schedules none of the request's emails or its nudge, and
-  returns no fan-out: a session of a booking series, whose request is
-  sent once for the whole series, to people and automations alike
-  (`Tymeslot.BookingSeries.Approval.request_in_transaction/1`).
-  """
-  @spec meeting_requested_deferred(term(), keyword()) ::
-          {{:ok, term()} | {:error, term()}, pending()}
-  def meeting_requested_deferred(meeting, opts \\ []) do
-    if Keyword.get(opts, :emails, true) do
-      schedule_request(meeting, opts)
-    else
-      {{:ok, :requested_with_series}, []}
-    end
-  end
-
+  # A held request reaches the integrations once, as the meeting: only a solo
+  # booking is ever held for the host.
   defp schedule_request(meeting, opts) do
     result =
       :meeting_requested
@@ -278,7 +196,9 @@ defmodule Tymeslot.Notifications.Events do
       end)
       |> Guard.retryable_only(:meeting_requested, meeting)
 
-    {result, [{:meeting_requested, meeting, :once}]}
+    with {:ok, _scheduled} <- result,
+         :ok <- ChannelFanoutWorker.enqueue(:meeting_requested, meeting),
+         do: result
   end
 
   @doc """
@@ -287,7 +207,7 @@ defmodule Tymeslot.Notifications.Events do
   releasing every live seat's own confirmation email.
 
   A group meeting never raises `meeting_created/1` here.
-  `Seats.seat_booked_deferred/3` fans its webhook/Telegram/Slack integrations
+  `Seats.seat_booked/3` fans its webhook/Telegram/Slack integrations
   out per seat at booking time, and `Tymeslot.Bookings.SeatEffects` schedules
   the reminders once, at whichever seat's booking created the meeting.
   Raising the full event on top of that would duplicate both, with a payload
@@ -347,7 +267,7 @@ defmodule Tymeslot.Notifications.Events do
         {:ok, :announced_with_series}
       end
 
-    dispatch_channels(event, meeting)
+    ChannelFanoutWorker.enqueue(event, meeting)
 
     result
   end
@@ -386,7 +306,7 @@ defmodule Tymeslot.Notifications.Events do
     cancel_reminders(meeting)
 
     if integrations?(opts),
-      do: dispatch_integrations(:meeting_cancelled, meeting, opts[:acted_by])
+      do: tell_integrations(:meeting_cancelled, meeting, opts[:acted_by])
 
     result
   end
@@ -446,18 +366,55 @@ defmodule Tymeslot.Notifications.Events do
   """
   @spec meeting_rescheduled(term(), term(), keyword()) :: {:ok, term()} | {:error, term()}
   def meeting_rescheduled(updated_meeting, original_meeting, opts \\ []) do
-    # Send email notifications
-    result =
-      Guard.send_notifications(:meeting_rescheduled, updated_meeting, fn ->
-        Orchestrator.send_reschedule_notifications(updated_meeting, original_meeting, opts)
-      end)
+    all_or_nothing(fn ->
+      # The reminders are not touched here: whoever moves the meeting pins
+      # them to the new time itself.
+      result =
+        schedule_emails(:meeting_rescheduled, updated_meeting, :booking, fn ->
+          Orchestrator.send_reschedule_notifications(updated_meeting, original_meeting, opts)
+        end)
 
-    # Reminders were re-pinned to the new time in the reschedule's own
-    # transaction (`Tymeslot.Bookings.Reschedule`), so they committed with it.
+      with {:ok, _scheduled} <- result,
+           :ok <- tell_integrations(:meeting_rescheduled, updated_meeting, opts[:acted_by]),
+           do: result
+    end)
+  end
 
-    dispatch_integrations(:meeting_rescheduled, updated_meeting, opts[:acted_by])
+  @doc """
+  Handles the host approving the new time of a booking that was confirmed
+  before a reschedule sent it back into the gate: its people get the reschedule
+  notice (`Orchestrator.send_reapproval_notifications/1`). The integrations
+  hear of the move from `meeting_created/2`. Nothing is owed for a first
+  approval.
+  """
+  @spec meeting_reapproved(term()) :: {:ok, term()} | {:error, term()}
+  def meeting_reapproved(%{first_announced_at: nil}), do: {:ok, :not_a_move}
 
-    result
+  def meeting_reapproved(meeting) do
+    schedule_emails(:meeting_rescheduled, meeting, :booking, fn ->
+      Orchestrator.send_reapproval_notifications(meeting)
+    end)
+  end
+
+  # The email step of an event. A meeting that can never be emailed, however
+  # often it is retried, answers `{:ok, :not_sendable}`: an error rolls the
+  # change back, which would refuse it for good.
+  defp schedule_emails(event, meeting, scope, fun) do
+    case Recipients.validate(meeting, scope) do
+      :ok ->
+        event
+        |> Guard.send_notifications(meeting, fun)
+        |> Guard.retryable_only(event, meeting)
+
+      {:error, reason} ->
+        Logger.error("Meeting cannot be emailed, nothing scheduled",
+          event: event,
+          meeting_id: meeting.id,
+          reason: reason
+        )
+
+        {:ok, :not_sendable}
+    end
   end
 
   @doc """
@@ -474,40 +431,33 @@ defmodule Tymeslot.Notifications.Events do
     cancel_reminders_strict(meeting)
   end
 
-  # Webhooks, Telegram and Slack; none of them fails the event that raised
-  # it. A meeting-level event on a group meeting reaches integrations once per
-  # live seat, each as that seat's booking: the slot row has no attendee, and
-  # one event for it would name nobody.
-  defp dispatch_integrations(event, meeting, acted_by \\ nil)
+  # Webhooks, Telegram and Slack, told by one job per event. A meeting-level
+  # event on a group meeting reaches them once per live seat, each as that
+  # seat's booking: the slot row has no attendee, and one event for it would
+  # name nobody.
+  defp tell_integrations(event, meeting, acted_by \\ nil)
 
-  defp dispatch_integrations(event, %MeetingSchema{} = meeting, acted_by) do
+  defp tell_integrations(nil, _meeting, _acted_by), do: :ok
+
+  defp tell_integrations(event, meeting, acted_by) do
     if MeetingSchema.group?(meeting) do
-      Guard.seat_guard(event, meeting, fn ->
-        # Every seat's event fires at the same moment, so they share one count.
-        seats_taken = ParticipantQueries.count_seats_taken(meeting.id)
+      # Every seat's event fires at the same moment, so they share one count.
+      seats_taken = ParticipantQueries.count_seats_taken(meeting.id)
 
-        meeting.id
-        |> ParticipantQueries.list_live_for_meeting()
-        |> Enum.each(
-          &dispatch_channels(event, SeatView.at_event(meeting, &1, seats_taken), acted_by)
-        )
+      meeting.id
+      |> ParticipantQueries.list_live_for_meeting()
+      |> Enum.reduce_while(:ok, fn seat, :ok ->
+        view = SeatView.at_event(meeting, seat, seats_taken)
+
+        case ChannelFanoutWorker.enqueue(event, view, acted_by) do
+          :ok -> {:cont, :ok}
+          {:error, _reason} = error -> {:halt, error}
+        end
       end)
     else
-      dispatch_channels(event, meeting, acted_by)
+      ChannelFanoutWorker.enqueue(event, meeting, acted_by)
     end
   end
-
-  defp dispatch_integrations(event, meeting, acted_by),
-    do: dispatch_channels(event, meeting, acted_by)
-
-  # Every event, the request-lifecycle ones (`meeting.requested`,
-  # `meeting.declined`, `meeting.request_expired`) included, fans out to all
-  # three channels through `ChannelFanout.dispatch/2`, which guards each
-  # channel itself, so a raising channel cannot abort the fan-out or escape
-  # into callers this module documents as non-failing. Each channel may
-  # subscribe to every event (`Tymeslot.Notifications.EventTypes.all/0`).
-  defp dispatch_channels(event, meeting, acted_by \\ nil),
-    do: ChannelFanout.dispatch(event, meeting, acted_by: acted_by)
 
   defp cancel_reminders_strict(meeting) do
     Orchestrator.cancel_reminder_notifications(meeting)

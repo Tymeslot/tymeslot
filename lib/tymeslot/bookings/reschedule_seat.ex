@@ -417,7 +417,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
          meeting: %MeetingSchema{status: :awaiting_verification} = slot,
          participant: seat
        }) do
-    with {:ok, _no_fan_out} <-
+    with :ok <-
            SlotActivation.activate_seat_in_transaction(slot, seat, emails: false) do
       MeetingQueries.get_meeting(slot.id)
     end

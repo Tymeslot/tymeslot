@@ -36,6 +36,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
   import Tymeslot.Test.ClockHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Tymeslot.DataCase
   alias Tymeslot.Integrations.Calendar.CreatedEvent
@@ -112,6 +113,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
         assert [{_name, "ana@example.com"}] = verification.to
         assert verification.subject =~ "Confirm your booking with"
         refute_received {:calendar_create, _status}
+        run_channel_fanout()
         refute_enqueued(worker: WebhookWorker)
 
         # Step 3: following the link without confirming changes nothing, as a
@@ -123,6 +125,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
         assert Repo.reload!(held) == held
         assert drain_mailbox() == []
         refute_received {:calendar_create, _status}
+        run_channel_fanout()
         refute_enqueued(worker: WebhookWorker)
 
         # Step 4: the attendee confirms; the booking proceeds as an ungated
@@ -130,6 +133,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
         assert verify_view |> element("[data-testid='confirm-booking']") |> render_click() =~
                  "Your booking is confirmed"
 
+        run_channel_fanout()
         assert_enqueued(worker: WebhookWorker, args: %{"event_type" => "meeting.created"})
         drain()
 
@@ -170,6 +174,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
     assert drain_mailbox() == []
     refute_received {:calendar_create, _status}
     refute_received {:calendar_update, _status}
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
 
     # The same slot is offered again, and taking it succeeds.
@@ -202,6 +207,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmailVerificationBookingJourneyTest do
     assert drain_mailbox() == []
     refute_received {:calendar_create, _status}
     refute_received {:calendar_update, _status}
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
 
     rebooked = rebook(conn, profile, held)

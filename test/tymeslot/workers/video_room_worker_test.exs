@@ -8,6 +8,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTest do
   import Mox
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Ecto.UUID
@@ -458,6 +459,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTest do
       # exists is the point of this job; holding the webhook and dropping it is
       # not.
       assert_enqueued(worker: EmailWorker)
+      run_channel_fanout()
       assert_enqueued(worker: WebhookWorker)
     end
 
@@ -485,6 +487,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTest do
       # The attendees get their emails without a link; the subscriber has to
       # learn about the booking all the same.
       assert_enqueued(worker: EmailWorker)
+      run_channel_fanout()
       assert_enqueued(worker: WebhookWorker)
     end
 
@@ -501,6 +504,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTest do
       # Announcing it again would deliver the attendee a second confirmation and
       # the subscriber a duplicate event.
       refute_enqueued(worker: EmailWorker)
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
     end
   end
