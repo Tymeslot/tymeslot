@@ -58,6 +58,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
   alias Tymeslot.Integrations.Calendar.Ics.Feed
+  alias Tymeslot.Integrations.Calendar.Ics.ReadLimits
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
@@ -137,13 +138,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   end
 
   def perform_connection_test(config) do
-    case config |> feed_url() |> normalise() |> fetch_feed(config) do
-      {:ok, events, skipped} ->
-        {:ok, Enum.join([events_found(length(events)) | events_unread(length(skipped))], " ")}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
+    with {:ok, found, unread} <- config |> feed_url() |> normalise() |> count_events(config),
+         do: {:ok, Enum.join([events_found(found) | events_unread(unread)], " ")}
   end
 
   defp events_found(count),
@@ -169,31 +165,37 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
 
   @impl Tymeslot.Integrations.Calendar.Provider
   def check_connectivity(client) do
-    case fetch_feed(client.feed_url) do
-      {:ok, events, _skipped} -> {:ok, %{status: :ok, event_count: length(events)}}
-      {:error, reason} -> {:error, reason}
+    with {:ok, found, _unread} <- count_events(client.feed_url, %{}),
+         do: {:ok, %{status: :ok, event_count: found}}
+  end
+
+  # Reads the feed behind `url`, within the limits a sync has, for how many
+  # events it holds and how many could not be read. Counted in there, so that the
+  # events themselves are not copied to the caller. Stopped at either limit, the
+  # feed is more than can be processed, which is what `:too_large` tells its owner.
+  @spec count_events(String.t() | nil, map()) ::
+          {:ok, non_neg_integer(), non_neg_integer()} | {:error, Feed.error()}
+  defp count_events(url, subscription) do
+    count = fn ->
+      with {:ok, url} <- require_url(url),
+           {:ok, events, skipped} <- Feed.fetch_events(url, feed_opts(subscription)),
+           do: {:ok, length(events), length(skipped)}
+    end
+
+    case ReadLimits.run(count) do
+      {:ok, counted} -> counted
+      {:error, _limit} -> {:error, :too_large}
     end
   end
 
   @doc """
-  Fetches and parses the feed behind `url`.
+  Fetches the feed behind `url` for the sync, unless it is the one `validator`
+  describes (`Feed.fetch_if_changed/3`). Everything else on the read path goes
+  through `list_events/2` and the local cache instead.
 
-  Used by the connection test; the sync reads through
-  `fetch_feed_if_changed/3`. Everything on the read path goes through
-  `list_events/2` and the local cache instead.
-
-  `subscription` carries `redirect_port_rule_exempt` for a saved
-  subscription; a feed being tested before it is saved has none, and is held
-  to the port rule on its redirects (`Feed.fetch_events/2`).
+  `subscription` carries `redirect_port_rule_exempt` for one saved before that
+  rule (`Feed.fetch_events/2`).
   """
-  @spec fetch_feed(String.t() | nil, map()) ::
-          {:ok, [map()], [map()]} | {:error, Feed.error()}
-  def fetch_feed(url, subscription \\ %{}) do
-    with {:ok, url} <- require_url(url),
-         do: Feed.fetch_events(url, feed_opts(subscription))
-  end
-
-  @doc "`fetch_feed/2` for a feed read before; see `Feed.fetch_if_changed/3`."
   @spec fetch_feed_if_changed(String.t() | nil, map(), Feed.validator() | nil) ::
           {:ok, Response.t(), Feed.validator()} | :not_modified | {:error, Feed.error()}
   def fetch_feed_if_changed(url, subscription, validator) do

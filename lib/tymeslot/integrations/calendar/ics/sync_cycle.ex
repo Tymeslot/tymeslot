@@ -31,10 +31,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
 
   require Logger
 
-  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.LogLevel
-  alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
@@ -46,6 +44,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   alias Tymeslot.Integrations.Calendar.Ics.Feed
   alias Tymeslot.Integrations.Calendar.Ics.FeedValidators
   alias Tymeslot.Integrations.Calendar.Ics.Provider
+  alias Tymeslot.Integrations.Calendar.Ics.ReadLimits
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.InvalidEventReport
   alias Tymeslot.Integrations.Calendar.LargeReads
@@ -56,18 +55,6 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   alias Tymeslot.Profiles
 
   @calendar_id "subscription"
-
-  # What reading one feed may hold in memory, a backstop for whatever the limits
-  # on a feed's size, lines, dates and occurrences let through. An ordinary feed
-  # at the 10 MB limit needs about 250 MB, and one of the shortest events there
-  # are, or with as many occurrences as it may have, about half of this.
-  @max_heap_bytes 2_147_483_648
-
-  # How long one run may take, the fetch and the wait for other large calendars
-  # included. A sync holds a slot of the queue that also writes bookings to
-  # calendars. Those two are bounded at three minutes, and reading and writing
-  # the largest feed accepted takes well under one.
-  @max_run_ms :timer.minutes(10)
 
   # The last moment an iCalendar date can name.
   @end_of_time ~U[9999-12-31 23:59:59Z]
@@ -91,9 +78,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
     # Events skipped as invalid are collected by process, so by the task's.
     refresh = fn -> InvalidEventReport.collect(fn -> refresh(integration, opts) end) end
 
-    limits = [timeout: max_run_ms()]
-
-    case Tasks.run_within_heap(Tymeslot.TaskSupervisor, max_heap_bytes(), refresh, limits) do
+    case ReadLimits.run(refresh) do
       {:ok, result} ->
         result
 
@@ -103,14 +88,9 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
           reason: limit
         )
 
-        {:error, if(limit == :timeout, do: :took_too_long, else: :too_large)}
+        {:error, limit}
     end
   end
-
-  defp max_run_ms, do: AppEnv.get_env(:tymeslot, :ics_feed_max_run_ms, @max_run_ms)
-
-  defp max_heap_bytes,
-    do: AppEnv.get_env(:tymeslot, :ics_feed_max_heap_bytes, @max_heap_bytes)
 
   defp refresh(integration, opts) do
     url = feed_url(integration)
