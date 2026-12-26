@@ -59,7 +59,10 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.ServerRefusals do
     do: {:configuration_error, :invalid_request}
 
   def at_creation({:rejected, _status, _error}), do: {:configuration_error, :conversation_refused}
-  def at_creation(:not_found), do: {:configuration_error, :talk_not_found}
+
+  def at_creation(reason) when reason in [:not_found, :route_missing],
+    do: {:configuration_error, :talk_not_found}
+
   def at_creation({:redirected, _location}), do: {:configuration_error, :redirected}
   def at_creation(reason), do: reason
 

@@ -474,7 +474,7 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
     [job] =
       all_enqueued(worker: EmailWorker, args: %{"action" => "send_seat_cancellation_emails"})
 
-    assert {:error, _reason} = EmailWorker.perform(%{job | attempt: job.attempt + 1})
+    assert {:snooze, _seconds} = EmailWorker.perform(%{job | attempt: job.attempt + 1})
     assert_received {:guest_send, "reached@example.com"}
     assert_received {:guest_send, "missed@example.com"}
 

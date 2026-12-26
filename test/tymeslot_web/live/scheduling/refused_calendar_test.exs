@@ -4,7 +4,9 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
   times until the organiser reconnects it. A guest is told the page cannot
   show times, with no promise that retrying helps and no word of which
   calendar failed; the organiser, signed in or holding a preview token, is
-  told which calendar it is and where to reconnect it. A calendar that is
+  told which calendar it is and where to reconnect it. The same goes for a
+  calendar its server will not let be read, which the organiser settles in the
+  calendar settings. A calendar that is
   merely unreachable still tells the guest to try again shortly.
   """
 
@@ -17,6 +19,7 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
   @moduletag :calendar
   @moduletag :live
 
+  alias Ecto.Changeset
   alias Tymeslot.AuthTestHelpers
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -29,6 +32,7 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
   alias TymeslotWeb.ThemeTestMatrix
 
   @calendar_name "Work iCloud"
+  @unreadable_name "Team rota"
   @notice "[data-testid='calendar-refused-notice']"
   @transient "Please try again in a few minutes."
   @slow "Calendar is loading slowly"
@@ -138,6 +142,21 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
       end
 
       @tag :capture_log
+      test "a calendar its server will not let be read is named to the organiser alone",
+           %{conn: conn, profile: profile, user: user} do
+        refuse_reading()
+
+        guest_page = open_day(conn, profile)
+        assert guest_page =~ @disconnected
+        refute guest_page =~ @unreadable_name
+
+        notice = conn |> sign_in(user) |> open_view(profile) |> element(@notice) |> render()
+        assert notice =~ "the calendar server refuses access to #{@unreadable_name}."
+        refute notice =~ "Reconnect"
+        assert notice =~ "/dashboard/integrations?tab=calendars"
+      end
+
+      @tag :capture_log
       test "the organiser previewing with a token is told too",
            %{conn: conn, profile: profile, user: user} do
         flag_refused()
@@ -210,6 +229,17 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
   end
 
   defp flag_refused, do: Repo.update_all(CalendarIntegrationSchema, set: [needs_reauth: true])
+
+  defp refuse_reading do
+    for integration <- Repo.all(CalendarIntegrationSchema) do
+      integration
+      |> Changeset.change(
+        reads_refused_calendar_id: "/team/",
+        calendar_list: [%{id: "/team/", name: @unreadable_name, selected: true}]
+      )
+      |> Repo.update!()
+    end
+  end
 
   defp open_view(conn, profile, query \\ "") do
     {:ok, view, _html} = live(conn, "/#{profile.username}?timezone=#{profile.timezone}#{query}")

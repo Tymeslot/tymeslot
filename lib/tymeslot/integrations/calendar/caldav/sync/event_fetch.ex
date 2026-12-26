@@ -20,25 +20,51 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   owner deleted a calendar they had merely subscribed to — and is handled by
   dropping it from the integration so it is not re-fetched, and re-404ed, on
   every subsequent sweep.
+
+  ## Refused paths
+
+  A 403 is ambiguous too: some servers answer it for bad credentials, others
+  for one calendar whose share was withdrawn or narrowed. A path read in the
+  same walk settles it, since the credentials were accepted there. The refusal
+  is then that calendar's own, reported as `{:calendar_refused, path}` (one
+  that blocks times before one that does not), unless
+  bookings are written to it (`Calendar.Blocking.booking_calendar?/2`), when
+  the owner has to choose another: `:booking_calendar_refused` for the one
+  the integration resolves bookings to, and
+  `{:meeting_type_calendar_refused, path}` for one only a meeting type names.
+  Only a walk that could read no path at all reports `:forbidden`.
+
+  A refused path is never dropped, since its owner may share it again, and its
+  cached events stay on the host's calendar grid until then. They block
+  nothing on the booking page, which reads CalDAV live: while a calendar that
+  blocks refuses to be read, the page offers no times at all
+  (`Calendar.ReadRefusal`). The walk therefore returns which calendars were
+  refused beside its result (`Sync.Reads`), also when another calendar failed
+  and the result names that.
   """
 
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.LogLevel
+  alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.CalDAV.Events, as: CalDAVEvents
+  alias Tymeslot.Integrations.Calendar.CalDAV.Sync.Reads
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.State
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler
+  alias Tymeslot.Integrations.Calendar.ReadRefusal
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Utils.UriUtils
 
   @typedoc """
-  Outcome of a fetch. `:booking_calendar_missing` and `:unauthorized` are
-  reported rather than acted on: deciding what they mean for the job is the
-  caller's business.
+  Outcome of a fetch. `:booking_calendar_missing`, `:booking_calendar_refused`,
+  `{:meeting_type_calendar_refused, path}`, `{:calendar_refused, path}`,
+  `:forbidden` and `:unauthorized` are reported rather than acted on: deciding
+  what they mean for the job is the caller's business.
   """
   @type result :: :ok | {:error, term()}
 
@@ -54,7 +80,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   Fetches every configured path in full, then reconciles any that went
   missing.
   """
-  @spec fetch_paths(struct(), map()) :: result()
+  @spec fetch_paths(struct(), map()) :: {result(), Reads.t()}
   def fetch_paths(integration, client) do
     each_path(integration, client, &fetch_path(integration, client, &1, []))
   end
@@ -65,8 +91,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
 
   `sync_path` returns `:ok`, `:not_found` for a collection the server no
   longer has, or an error. The walk stops at the first error, but collects
-  404s across all paths so the missing-path decision is made once with the
-  full picture rather than per path.
+  404s and 403s across all paths so the decision about each is made once with
+  the full picture rather than per path.
 
   The exceptions are the deletion circuit breaker's refusal, and a listing that
   is too large or whose events could not be read: each concerns one calendar's
@@ -77,33 +103,105 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
 
   So is a calendar with a check of a missing booking still outstanding
   (`:booking_checks_outstanding`): the calendar the booking was moved to may
-  be one of those left to read. Its events are in, so it is reported only
-  when no calendar failed.
+  be one of those left to read. Its events are in, so it is the result only
+  when no calendar failed or was refused; the reads say so in any case
+  (`checks_outstanding?`).
   """
-  @spec each_path(struct(), map(), (String.t() -> result() | :not_found)) :: result()
+  @spec each_path(struct(), map(), (String.t() -> result() | :not_found)) ::
+          {result(), Reads.t()}
   def each_path(_integration, %{calendar_paths: []}, _sync_path),
-    do: {:error, :no_calendar_paths}
+    do: {{:error, :no_calendar_paths}, Reads.none()}
 
   def each_path(integration, client, sync_path) do
-    {status, missing} =
-      Enum.reduce_while(client.calendar_paths, {:ok, []}, fn path, {status, missing} ->
+    walk = %{
+      status: :ok,
+      missing: [],
+      refused: [],
+      read: [],
+      halted?: false,
+      checks_outstanding?: false
+    }
+
+    walk =
+      Enum.reduce_while(client.calendar_paths, walk, fn path, walk ->
         case sync_path.(path) do
           :ok ->
-            {:cont, {status, missing}}
+            {:cont, %{walk | read: [path | walk.read]}}
 
           :not_found ->
-            {:cont, {status, [path | missing]}}
+            {:cont, %{walk | missing: [path | walk.missing]}}
+
+          {:error, :forbidden} ->
+            {:cont, %{walk | refused: walk.refused ++ [path]}}
 
           {:error, reason} = error when reason in @one_calendar_failures ->
-            {:cont, {graver(status, error), missing}}
+            {:cont,
+             %{
+               walk
+               | status: graver(walk.status, error),
+                 read: [path | walk.read],
+                 checks_outstanding?:
+                   walk.checks_outstanding? or reason == :booking_checks_outstanding
+             }}
 
+          # Ends the sync, and is its result whatever was refused before it.
           error ->
-            {:halt, {error, missing}}
+            {:halt, %{walk | status: error, halted?: true}}
         end
       end)
 
-    handle_missing_paths(integration, client, missing, status)
+    booking_path = CalendarPathResolver.resolve(integration)
+    status = with_refusals(walk, integration, booking_path)
+
+    reads = reads(walk, client.calendar_paths, integration, booking_path)
+
+    {handle_missing_paths(integration, booking_path, walk.missing, status),
+     %{reads | checks_outstanding?: walk.checks_outstanding?}}
   end
+
+  # A refusal is the calendar's own only once another was read.
+  defp reads(%{status: status, read: read}, paths, _integration, _booking_path)
+       when read == [] or status == {:error, :unauthorized},
+       do: Reads.unanswered(paths)
+
+  defp reads(walk, paths, integration, booking_path) do
+    {bookings, refused} =
+      Enum.split_with(
+        walk.refused,
+        &(among?([booking_path], &1) or Blocking.booking_calendar?(integration, &1))
+      )
+
+    %Reads{
+      refused: refused,
+      unanswered: (paths -- (walk.read ++ walk.missing ++ walk.refused)) ++ bookings
+    }
+  end
+
+  defp with_refusals(%{halted?: true, status: status}, _integration, _path), do: status
+  defp with_refusals(%{refused: [], status: status}, _integration, _path), do: status
+  defp with_refusals(%{read: []}, _integration, _path), do: {:error, :forbidden}
+
+  defp with_refusals(%{refused: [first | _rest] = refused} = walk, integration, booking_path) do
+    status = walk.status
+    meeting_type_path = Enum.find(refused, &Blocking.booking_calendar?(integration, &1))
+
+    cond do
+      among?(refused, booking_path) ->
+        {:error, :booking_calendar_refused}
+
+      meeting_type_path ->
+        {:error, {:meeting_type_calendar_refused, meeting_type_path}}
+
+      # One that blocks closes the booking page, so it is the one to report.
+      status in [:ok, {:error, :booking_checks_outstanding}] ->
+        {:error, {:calendar_refused, ReadRefusal.closing(integration, refused) || first}}
+
+      true ->
+        status
+    end
+  end
+
+  defp among?(paths, path), do: Enum.any?(paths, &UriUtils.uri_safe_match?(&1, path))
 
   defp graver({:error, _reason} = earlier, {:error, :booking_checks_outstanding}), do: earlier
   defp graver(_earlier, error), do: error
@@ -127,6 +225,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   """
   @spec fetch_path(struct(), map(), String.t(), keyword()) :: result() | :not_found
   def fetch_path(integration, client, calendar_path, opts) do
+    UnreadEvents.tracking(integration, calendar_path, :full, fn ->
+      read_path(integration, client, calendar_path, opts)
+    end)
+  end
+
+  defp read_path(integration, client, calendar_path, opts) do
     range_now = DateTime.utc_now()
     {start_time, end_time} = Sync.window(range_now)
 
@@ -206,16 +310,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
     end
   end
 
-  defp handle_missing_paths(_integration, _client, [], status), do: status
+  defp handle_missing_paths(_integration, _booking_path, [], status), do: status
 
   # The booking calendar is the one the integration resolves bookings to,
   # not the first path: a selected read-only share can come first. It is
   # never deselected, since the page would then offer times whose bookings
   # fail to write; the owner is asked to pick another instead.
-  defp handle_missing_paths(integration, _client, missing, status) do
-    booking_path = CalendarPathResolver.resolve(integration)
-
-    if Enum.any?(missing, &UriUtils.uri_safe_match?(&1, booking_path)) do
+  defp handle_missing_paths(integration, booking_path, missing, status) do
+    if among?(missing, booking_path) do
       {:error, :booking_calendar_missing}
     else
       remove_missing_paths(integration, missing)

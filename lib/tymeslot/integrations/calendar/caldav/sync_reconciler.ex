@@ -5,8 +5,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   Handles two kinds of read:
 
-  1. **A sync-collection delta** (Tier 1, `process_tier1/3`), which names the
-     removed resources by href.
+  1. **A sync-collection delta** (Tier 1, `process_tier1/4`), which names the
+     removed resources by href, and brings each changed one whole. A series is
+     one resource, so a cached occurrence that its changed series no longer has
+     is gone with the read: its row is replaced, as the event itself stands,
+     and no booking is asked about.
 
   2. **A full listing** (Tier 2/3, `process_full_fetch/7`), which implies a
      deletion by absence: a cached event inside the sync window that the
@@ -31,9 +34,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   whose check is outstanding keeps its row, and the rest of the batch is
   applied all the same.
 
-  Meeting-level reconciliation and PubSub broadcasts run **after** the
-  commit, because they have observable side effects (emails, cancellation
-  workflows) that must not be rolled back. They are best-effort. An event that
+  A booking is found through the cached row of its event, so the deletion of a
+  booked event is recorded on the booking in that same transaction, with a job
+  that cancels it should this run stop before it does.
+
+  Meeting-level reconciliation, the cancellations and PubSub broadcasts run
+  **after** the commit, because they have observable side effects (emails,
+  cancellation workflows) that must not be rolled back. An event that
   only moved because it is read on another clock (`CalDAV.FloatingRereads`) is
   no change to the booking linked to it.
 
@@ -52,12 +59,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   alias Tymeslot.Integrations.Calendar.CalDAV.FloatingRereads
   alias Tymeslot.Integrations.Calendar.CalDAV.HostAddresses
   alias Tymeslot.Integrations.Calendar.CalDAV.MissingBookings
-  alias Tymeslot.Integrations.Calendar.CalDAV.Provider, as: CalDAVProvider
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
   alias Tymeslot.Integrations.Calendar.CalendarEvent
+  alias Tymeslot.Integrations.Calendar.FormerUidQueries
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.LargeReads
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarResourceQueries
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarSweepQueries
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
@@ -72,7 +81,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   Options:
 
-    * `:unreadable_hrefs` — the hrefs of resources the server listed but whose
+    * `:unreadable_hrefs`: the hrefs of resources the server listed but whose
       data could not be read. Cached rows under one of them are left as they
       are, neither deleted nor counted by the circuit breaker.
   """
@@ -130,15 +139,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
     cached = read_cached.()
     missing = missing(cached, calendar_events)
 
-    case deletion_verdict(integration, cached, missing, calendar_events, sync_started_at) do
+    # A row to be handed over, or replaced, under a new uid is not a deletion.
+    renamed = calendar_events |> FormerUidQueries.claims() |> MapSet.new(&elem(&1, 0))
+    gone = Enum.reject(missing, &(&1.uid in renamed))
+
+    case deletion_verdict(integration, cached, gone, calendar_events, sync_started_at) do
       # The next cycle re-evaluates against a fresh fetch. The worker discards
       # rather than retrying: a retry within this cycle would refuse alike.
       :refuse ->
-        log_suspicious_deletion(integration, cached, missing, calendar_path)
+        log_suspicious_deletion(integration, cached, gone, calendar_path)
         {:error, :suspicious_bulk_deletion}
 
       verdict ->
-        log_deletions(verdict, integration, missing, calendar_path)
+        log_deletions(verdict, integration, gone, calendar_path)
         apply_read(integration, calendar_events, missing, read_cached)
     end
   end
@@ -147,22 +160,41 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   Reconciles a Tier 1 sync-collection response: the changed events, and the
   hrefs of the resources the server reports deleted. See the moduledoc for the
   order of work and the results.
-  """
-  @spec process_tier1(map(), list(map()), list(String.t())) :: :ok | {:error, term()}
-  def process_tier1(integration, events, deleted_hrefs) do
-    context = normalisation_context(integration)
 
-    with {:ok, calendar_events} <-
-           LargeReads.run(events, fn -> CalDAVProvider.normalise_events(events, context) end) do
+  Options:
+
+    * `:read_at`: when the server was asked, by default now. A cached row
+      written since may hold a change the read predates, and is kept.
+  """
+  @spec process_tier1(map(), list(map()), list(String.t()), keyword()) :: :ok | {:error, term()}
+  def process_tier1(integration, events, deleted_hrefs, opts \\ []) do
+    context = normalisation_context(integration)
+    read_at = Keyword.get(opts, :read_at, context.synced_at)
+
+    with {:ok, calendar_events, invalid_hrefs} <-
+           LargeReads.run(events, fn -> EventProcessor.normalise_listing(events, context) end) do
       read_cached = fn -> refs_under(integration, deleted_hrefs) end
 
       apply_read(
         integration,
         calendar_events,
         missing(read_cached.(), calendar_events),
-        read_cached
+        read_cached,
+        {whole_resources(events, invalid_hrefs), read_at}
       )
     end
+  end
+
+  # The hrefs of the changed resources whose every event was read. Taken from
+  # the resources rather than from the expanded events, which hold none of a
+  # series whose remaining dates all lie outside the window.
+  defp whole_resources(events, invalid_hrefs) do
+    unreadable = invalid_hrefs |> Enum.reject(&is_nil/1) |> comparable_hrefs()
+
+    events
+    |> Enum.reject(& &1[:partly_read])
+    |> Enum.map(& &1[:href])
+    |> Enum.reject(&(is_nil(&1) or UrlBuilder.comparable_href(&1) in unreadable))
   end
 
   # ---------------------------------------------------------------------------
@@ -345,9 +377,33 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   defp uids(refs), do: Enum.map(refs, & &1.uid)
 
+  # Deletes the rows of the resources `hrefs` whose events those no longer hold.
+  # Only within the window, since an occurrence outside it is never read.
+  defp delete_dropped(_integration, _calendar_events, {[], _read_at}), do: []
+
+  defp delete_dropped(integration, calendar_events, {hrefs, read_at}) do
+    hrefs = comparable_hrefs(hrefs)
+    arrived = MapSet.new(calendar_events, & &1.uid)
+
+    dropped =
+      for {uid, href} <-
+            ProviderCalendarResourceQueries.list_refs_in_window(integration.id, Sync.window()),
+          uid not in arrived and UrlBuilder.comparable_href(href) in hrefs,
+          do: uid
+
+    ProviderCalendarSweepQueries.delete_unwritten(integration.id, dropped, read_at)
+  end
+
   # Looks up the bookings among `missing`, then writes the cache in one
   # transaction, then acts on the bookings.
-  defp apply_read(integration, calendar_events, missing, read_cached) do
+  defp apply_read(
+         integration,
+         calendar_events,
+         missing,
+         read_cached,
+         changed \\ {[], nil}
+       ) do
+    missing = MissingBookings.with_series(integration, missing, calendar_events)
     answers = MissingBookings.look_up(integration, missing)
 
     txn_result =
@@ -358,6 +414,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
         case Sync.upsert_cache(integration, calendar_events) do
           {:ok, _count} ->
+            # A booking before the cached row of its event, the order in which
+            # moving it takes the two (`Bookings.CalendarJobs.schedule_move/1`).
+            gone = MissingBookings.record_gone(integration, deleted, answers)
             ProviderCalendarEventQueries.delete_by_uids(integration.id, uids(deleted))
 
             ProviderCalendarEventQueries.mark_missing(
@@ -366,25 +425,26 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
               Clock.utc_now()
             )
 
-            {outstanding, deleted, reread}
+            dropped = delete_dropped(integration, calendar_events, changed)
+            {outstanding, deleted, dropped, gone, reread}
 
           {:error, reason} ->
             Repo.rollback(reason)
         end
       end)
 
-    with {:ok, {outstanding, deleted, reread}} <- txn_result do
+    with {:ok, {outstanding, deleted, dropped, gone, reread}} <- txn_result do
       # Taken as they stand first, so the reconciliation finds no change in them.
       Sync.accept_calendar_timing(integration, reread)
       Sync.post_commit_reconciliation(integration, calendar_events)
 
       # post_commit_reconciliation is a no-op when calendar_events is empty.
       # Ensure the cache is invalidated even when the sync only deleted events.
-      if calendar_events == [] and deleted != [] do
+      if calendar_events == [] and (deleted != [] or dropped != []) do
         Sync.invalidate_cache_for_user(integration)
       end
 
-      MissingBookings.settle(integration, deleted, answers)
+      MissingBookings.settle(integration, deleted, answers, gone)
       MissingBookings.follow_arrivals(integration, calendar_events)
       report_outstanding(integration, outstanding)
     end
@@ -396,8 +456,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   defp split_outstanding(_integration, [], _read_cached, _answers), do: {[], []}
 
   defp split_outstanding(integration, missing, read_cached, answers) do
-    missing_uids = MapSet.new(missing, & &1.uid)
-    still_missing = Enum.filter(read_cached.(), &(&1.uid in missing_uids))
+    cached_uids = MapSet.new(read_cached.(), & &1.uid)
+    still_missing = Enum.filter(missing, &(&1.uid in cached_uids))
     outstanding = MissingBookings.outstanding(integration, still_missing, answers)
 
     {outstanding, still_missing -- outstanding}

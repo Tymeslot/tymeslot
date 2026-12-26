@@ -160,6 +160,31 @@ defmodule Tymeslot.Notifications.Email.CalendarSyncEmailsTest do
       refute_received {:send_alert, :calendar_sync_error, _payload}
     end
 
+    test "the owner is not asked to add the event of a booking that no longer needs one" do
+      past = DateTime.add(DateTime.utc_now(:second), -1, :hour)
+
+      for changes <- [
+            [status: :cancelled, cancelled_at: past],
+            [provider_event_id: "event-written-since"],
+            [start_time: DateTime.add(past, -1, :hour), end_time: past]
+          ] do
+        meeting = future_meeting()
+        assert :ok = CalendarEventSync.notify_create_abandoned(meeting.id, :timeout)
+
+        assert [job] =
+                 all_enqueued(
+                   worker: EmailWorker,
+                   args: %{"action" => "send_calendar_sync_error", "meeting_id" => meeting.id}
+                 )
+
+        meeting |> Changeset.change(changes) |> Repo.update!()
+
+        # No stub: the email service refuses any call.
+        assert {:discard, "The calendar no longer needs changing"} =
+                 perform_job(EmailWorker, job.args)
+      end
+    end
+
     test "an operator alert that fails does not stop the owner being told" do
       meeting = future_meeting()
       with_scoped_config(:tymeslot, :admin_alerts_impl, RaisingAdminAlerts)

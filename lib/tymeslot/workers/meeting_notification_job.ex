@@ -2,9 +2,9 @@ defmodule Tymeslot.Workers.MeetingNotificationJob do
   @moduledoc """
   What the per-integration delivery workers (webhooks, Telegram, Slack) share:
   scheduling a delivery about a meeting event, loading the meeting it
-  describes, gating it on the organiser's automations access, the retry
-  schedule of the chat channels, and when a failure counts against an
-  integration.
+  describes, gating it on the organiser's automations access, and when a
+  failure counts against an integration. What only the chat channels share is
+  in `Tymeslot.Workers.ChatMessageJob`.
 
   The workers keep only what is theirs: the API call, the message, and how
   the provider's errors are classified.
@@ -24,9 +24,6 @@ defmodule Tymeslot.Workers.MeetingNotificationJob do
   # routinely coincide, so `:worker` has to stay in the comparison: on args
   # alone two channels would share one uniqueness namespace.
   @unique_fields [:args, :worker]
-
-  # Seconds after each failed attempt: 1, 2, 4, 8, then 16.
-  @chat_backoff_cap 16
 
   @type feature_gate ::
           :ok
@@ -106,11 +103,6 @@ defmodule Tymeslot.Workers.MeetingNotificationJob do
       {:error, reason} -> {:revoked, reason}
     end
   end
-
-  @doc "The chat channels' retry schedule: doubling from one second, capped at 16."
-  @spec chat_backoff(Oban.Job.t()) :: pos_integer()
-  def chat_backoff(%Oban.Job{attempt: attempt}),
-    do: min(round(:math.pow(2, attempt - 1)), @chat_backoff_cap)
 
   @doc """
   Whether this execution is the job's last real attempt, the one on which a

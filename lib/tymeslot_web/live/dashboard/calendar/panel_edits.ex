@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelEdits do
   alias Tymeslot.CalendarGrid.EventPayload
   alias Tymeslot.CalendarGrid.RecurrenceScope
   alias Tymeslot.CalendarGrid.WriteQueue
+  alias TymeslotWeb.Dashboard.Calendar.PanelFollow
   alias TymeslotWeb.Dashboard.Calendar.PanelRepeat
   alias TymeslotWeb.Dashboard.Calendar.PanelState
   alias TymeslotWeb.Dashboard.Calendar.PanelStatus
@@ -146,14 +147,45 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelEdits do
 
   defp keep_scope(socket, _kind, scope), do: PanelState.update(socket, &%{&1 | scope: scope})
 
+  @doc """
+  Keeps what the write `ref` answered on the panel's event, before the window
+  is loaded again for it (`Writes.settle/3`).
+
+  A write to the series drops its rows, so the panel goes on from the event it
+  holds. "Tell guests" needs what the write answered of the entry they hold, and
+  finding the event again the series it is in now (`EventEdit.update_event/4`,
+  `PanelFollow`). A write made to its event on the grid counts as the panel's own.
+  """
+  @spec answered(socket(), WriteQueue.ref(), WriteQueue.outcome()) :: socket()
+  def answered(
+        %{assigns: %{panel: %{event: %{} = event} = panel}} = socket,
+        ref,
+        {:ok, %{written_series: {_kind, _id} = series, guest_entry: entry}}
+      ) do
+    if ref in panel.writes or to_event?(ref, event) do
+      event = Map.put(event, :written_series, series)
+      assign(socket, :panel, %{panel | event: event, guest_entry: entry})
+    else
+      socket
+    end
+  end
+
+  def answered(socket, _ref, _outcome), do: socket
+
   @doc "After the write `ref` answered `outcome`: the panel's header follows its own writes."
   @spec settled(socket(), WriteQueue.ref(), WriteQueue.outcome()) :: socket()
   def settled(%{assigns: %{panel: %{} = panel}} = socket, ref, outcome) do
     account = account_name(socket.assigns, panel)
-    assign(socket, :panel, PanelStatus.settled(panel, ref, outcome, account))
+    socket = assign(socket, :panel, PanelStatus.settled(panel, ref, outcome, account))
+
+    # A sync may have been quicker than the answer.
+    PanelFollow.refresh(socket, PanelState.current_event(socket.assigns))
   end
 
   def settled(socket, _ref, _outcome), do: socket
+
+  defp to_event?({{integration_id, uid}, _seq}, event),
+    do: match?(%{calendar_integration_id: ^integration_id, uid: ^uid}, event)
 
   @doc """
   Undoes an `:edit` entry: writes the values the change replaced, in the

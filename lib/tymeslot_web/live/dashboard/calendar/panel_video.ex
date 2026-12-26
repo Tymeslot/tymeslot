@@ -36,7 +36,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelVideo do
     %{current_user: user, integrations: integrations} = socket.assigns
 
     with %{mode: :edit, event_id: id} <- socket.assigns.panel,
-         {:ok, event} <- Map.fetch(socket.assigns.events_by_id, id),
+         {:ok, event} <- PanelState.fetch_event(socket.assigns, id),
          {:ok, video_id} <- parse(raw),
          false <- already_chosen?(event, video_id),
          :ok <- Transfer.not_moving(socket, event),
@@ -167,7 +167,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelVideo do
   # Nothing the panel offered: a malformed or forged choice.
   defp refused(socket, bad) when bad in [:forged, :error], do: redraw_select(socket)
 
-  # No panel, an event no longer loaded, or a choice that changes nothing.
+  # No panel, or a choice that changes nothing.
   defp refused(socket, _ignored), do: socket
 
   # The select shows what the client chose; a new id for its wrapper draws it

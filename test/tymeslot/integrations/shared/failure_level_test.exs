@@ -25,6 +25,7 @@ defmodule Tymeslot.Integrations.Shared.FailureLevelTest do
     {:http_error, 404, ""},
     {:http_error, 410},
     # What the owner entered.
+    :endpoint_not_found,
     :unauthorized,
     :forbidden,
     :private_address,
@@ -34,6 +35,9 @@ defmodule Tymeslot.Integrations.Shared.FailureLevelTest do
     {:unexpected_status, 418},
     {:invalid_api_key, "Invalid API key"},
     "Token refresh failed: invalid_grant",
+    # This deployment's own OAuth app refused, reported once by the refresh.
+    :oauth_client_rejected,
+    "Token refresh failed: invalid_client",
     # Answers that cannot be used.
     :response_too_large,
     :unreadable_calendar_data,

@@ -40,12 +40,18 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
   # the email is sent from a job, whose JSON args turn an atom into a string.
   @described [
     :refused,
+    :former_calendar_refused,
     :calendar_event_not_updatable,
+    :event_search_refused,
+    :event_calendar_not_ours,
     :booking_calendar_unavailable,
+    :login_refused,
+    :access_refused,
     :not_found,
     :server_error,
     :network_error,
-    :malformed_response
+    :malformed_response,
+    :token_refresh_refused
   ]
   @by_stored_name Map.new(@described, &{Atom.to_string(&1), &1})
 
@@ -96,7 +102,9 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
   def recipient_email(meeting),
     do: meeting.organizer_email || AppEnv.get_env(:tymeslot, :email)[:from_email]
 
-  defp recipient(meeting) do
+  @doc "`recipient_email/1` with the organiser's name."
+  @spec recipient(meeting_map()) :: {String.t(), String.t()}
+  def recipient(meeting) do
     {meeting.organizer_name || dgettext("emails_integrations", "Calendar Owner"),
      recipient_email(meeting)}
   end
@@ -166,47 +174,79 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
     """
   end
 
-  # The error categories the calendar write path hands this email, in the
-  # owner's words. Anything else (a provider's own message, an unforeseen
-  # term) is shown as it came.
-  defp describe_error(:refused),
+  @doc """
+  The error categories the calendar write path hands this email, in the
+  owner's words. Anything else (a provider's own message, an unforeseen
+  term) is shown as it came.
+  """
+  @spec describe_error(term()) :: String.t()
+  def describe_error(reason) when reason in [:refused, :former_calendar_refused],
     do:
       dgettext(
         "emails_integrations",
         "Your calendar declined to add this event. The calendar may be read-only, or the event was rejected by the calendar service."
       )
 
-  defp describe_error(:calendar_event_not_updatable),
+  def describe_error(:calendar_event_not_updatable),
     do:
       dgettext(
         "emails_integrations",
         "The event exists in your calendar but could not be updated, so it may still show the old details."
       )
 
+  def describe_error(:event_search_refused),
+    do:
+      dgettext(
+        "emails_integrations",
+        "The event is no longer where Tymeslot added it. It may be in another of your calendars, but not all of them could be searched for it, so Tymeslot left them unchanged."
+      )
+
+  def describe_error(:event_calendar_not_ours),
+    do:
+      dgettext(
+        "emails_integrations",
+        "The event is no longer where Tymeslot added it. A copy was found in a calendar that may belong to somebody else, so Tymeslot left it there. Remove it only if that calendar is yours."
+      )
+
   # Reached on a new booking as well as on a change, so it cannot say that
   # an event exists.
-  defp describe_error(:booking_calendar_unavailable),
+  def describe_error(:booking_calendar_unavailable),
     do:
       dgettext(
         "emails_integrations",
         "The calendar this booking uses is no longer in your calendar list, so Tymeslot did not add or change its event there. Add the calendar back, or update the event in that calendar yourself."
       )
 
-  defp describe_error(:not_found),
+  def describe_error(:login_refused),
+    do:
+      dgettext(
+        "emails_integrations",
+        "Your calendar server refused Tymeslot's login, even after several attempts. If you changed your password there, reconnect the calendar in Tymeslot."
+      )
+
+  def describe_error(:access_refused),
+    do:
+      dgettext(
+        "emails_integrations",
+        "Tymeslot no longer has permission to change this calendar. Reconnect the calendar in Tymeslot and allow it to create and edit events."
+      )
+
+  def describe_error(:not_found),
     do:
       dgettext(
         "emails_integrations",
         "The calendar this event should go to could not be found."
       )
 
-  defp describe_error(error) when error in [:server_error, :network_error, :malformed_response],
-    do:
-      dgettext(
-        "emails_integrations",
-        "Your calendar service could not be reached or did not answer properly, even after several attempts."
-      )
+  def describe_error(error)
+      when error in [:server_error, :network_error, :malformed_response, :token_refresh_refused],
+      do:
+        dgettext(
+          "emails_integrations",
+          "Your calendar service could not be reached or did not answer properly, even after several attempts."
+        )
 
-  defp describe_error(error), do: TemplateHelper.format_error_reason(error)
+  def describe_error(error), do: TemplateHelper.format_error_reason(error)
 
   @doc """
   `error_reason` as an email job stores it, for `render/2` to read back: a
@@ -222,8 +262,10 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
 
   def storable_reason(reason), do: LogFormat.reason(reason)
 
-  defp restore_reason(reason) when is_binary(reason), do: Map.get(@by_stored_name, reason, reason)
-  defp restore_reason(reason), do: reason
+  @doc "The failure `storable_reason/1` stored by its name, or the text it stored."
+  @spec restore_reason(term()) :: term()
+  def restore_reason(reason) when is_binary(reason), do: Map.get(@by_stored_name, reason, reason)
+  def restore_reason(reason), do: reason
 
   # The four causes are one list translated once, then laid out by whichever body
   # needs them. Keeping them as separate msgids from the surrounding prose means

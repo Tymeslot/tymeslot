@@ -40,6 +40,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.FormerUidQueries
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
   alias Tymeslot.Integrations.Calendar.Ics.Feed
   alias Tymeslot.Integrations.Calendar.Ics.FeedValidators
@@ -50,6 +52,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
+  alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Profiles
 
   @calendar_id "subscription"
@@ -59,6 +62,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   # at the 10 MB limit needs about 250 MB, and one of the shortest events there
   # are, or with as many occurrences as it may have, about half of this.
   @max_heap_bytes 2_147_483_648
+
+  # How long one run may take, the fetch and the wait for other large calendars
+  # included. A sync holds a slot of the queue that also writes bookings to
+  # calendars. Those two are bounded at three minutes, and reading and writing
+  # the largest feed accepted takes well under one.
+  @max_run_ms :timer.minutes(10)
 
   # The last moment an iCalendar date can name.
   @end_of_time ~U[9999-12-31 23:59:59Z]
@@ -71,28 +80,34 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   Returns `:ok`, or `{:error, reason}`: `:unauthorised` for a feed URL the
   publisher revoked, `:missing_url` for a subscription with none stored,
   `:empty_feed_with_populated_cache` for an empty feed refused over a
-  populated cache, `:too_large` for one that would take more memory or make
-  more events than a feed may, `:busy` for a large one whose turn to be read
-  did not come (`LargeReads`), or a fetch or write failure. Nothing is recorded
-  against the integration on a failure: what a failure means is the caller's.
+  populated cache, `:too_large` for one that would take more memory, or make more
+  events, than a feed may, `:took_too_long` for a run stopped at its time limit,
+  `:busy` for a large one whose turn to be read did not come (`LargeReads`), or a
+  fetch or write failure. Nothing is recorded against the integration on a
+  failure: what a failure means is the caller's.
   """
   @spec run(CalendarIntegrationSchema.t(), keyword()) :: :ok | {:error, term()}
   def run(%CalendarIntegrationSchema{} = integration, opts \\ []) do
     # Events skipped as invalid are collected by process, so by the task's.
     refresh = fn -> InvalidEventReport.collect(fn -> refresh(integration, opts) end) end
 
-    case Tasks.run_within_heap(Tymeslot.TaskSupervisor, max_heap_bytes(), refresh) do
+    limits = [timeout: max_run_ms()]
+
+    case Tasks.run_within_heap(Tymeslot.TaskSupervisor, max_heap_bytes(), refresh, limits) do
       {:ok, result} ->
         result
 
-      {:error, :out_of_memory} ->
-        Logger.warning("Calendar feed refresh stopped at its memory limit",
-          calendar_integration_id: integration.id
+      {:error, limit} ->
+        Logger.warning("Calendar feed refresh stopped at its limit",
+          calendar_integration_id: integration.id,
+          reason: limit
         )
 
-        {:error, :too_large}
+        {:error, if(limit == :timeout, do: :took_too_long, else: :too_large)}
     end
   end
+
+  defp max_run_ms, do: AppEnv.get_env(:tymeslot, :ics_feed_max_run_ms, @max_run_ms)
 
   defp max_heap_bytes,
     do: AppEnv.get_env(:tymeslot, :ics_feed_max_heap_bytes, @max_heap_bytes)
@@ -105,7 +120,9 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
 
     case Provider.fetch_feed_if_changed(url, integration, last_read) do
       {:ok, document, validator} ->
-        with :ok <- refresh_cache(integration, document, zone, range),
+        read = fn -> refresh_cache(integration, document, zone, range) end
+
+        with :ok <- UnreadEvents.tracking(integration, @calendar_id, :full, read),
              do: FeedValidators.record(integration.id, {url, zone}, validator)
 
       :not_modified ->
@@ -143,15 +160,21 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   defp refresh_cache(integration, document, zone, range) do
     read = fn -> read(integration, document, zone, range) end
 
-    with {:ok, any_event, rows} <- LargeReads.run(document.body, read),
+    with {:ok, any_event, rows, unread, renamed} <- LargeReads.run(document.body, read),
          :ok <- Sync.refuse_empty_over_populated(integration, EventRole.both(), any_event, range),
-         do: write_cache(integration, rows)
+         :ok <- FormerUidQueries.take_over(integration.id, renamed) do
+      write_cache(integration, rows, unread)
+    end
   end
 
-  # The rows of the feed, and one of its events or none. Everything else the
-  # feed was read into is given up here, before the rows are written.
+  # The rows of the feed, one of its events or none, the UIDs of those that could
+  # not be read, and the uids some of the rows may be cached under. Everything
+  # else the feed was read into is given up here, before the rows are written.
   defp read(integration, document, zone, range) do
-    with {:ok, raw_events} <- Feed.parse(document) do
+    with {:ok, raw_events, skipped} <- Feed.parse(document) do
+      UnreadEvents.unparsed(:ics_url, skipped)
+      unread = unread_uids(skipped, raw_events)
+
       LargeReads.run(raw_events, fn ->
         raw_events = FloatingTimes.anchor_feed(raw_events, zone)
 
@@ -161,10 +184,22 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
                 CalendarEvent.overlaps?(event, range),
                 do: ProviderCalendarEventSchema.from_calendar_event(event)
 
-          {:ok, Enum.take(events, 1), rows}
+          {:ok, Enum.take(events, 1), rows, unread, FormerUidQueries.claims(events)}
         end
       end)
     end
+  end
+
+  # An event that could be read before keeps the times it had then: they are
+  # the best guess at the ones it has now. Not a series of which one changed
+  # date alone could not be read, as the rest of it answers for its rows; a
+  # changed date that was read answers for no date but its own.
+  defp unread_uids(skipped, raw_events) do
+    unread = for %{uid: uid} when is_binary(uid) <- skipped, uniq: true, do: uid
+
+    if unread == [],
+      do: [],
+      else: unread -- for(raw <- raw_events, not Expansion.override?(raw), do: raw.uid)
   end
 
   defp normalise(integration, raw_events) do
@@ -178,8 +213,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
     Provider.normalise_events(raw_events, context)
   end
 
-  defp write_cache(integration, rows) do
-    case IntegrationCacheQueries.replace_cached_rows(integration.id, :all, rows) do
+  defp write_cache(integration, rows, unread) do
+    case IntegrationCacheQueries.replace_cached_rows(integration.id, :all, rows, unread: unread) do
       {:ok, count} ->
         # Deliberately not `Sync.post_commit_reconciliation/2`: that also
         # rewrites linked meetings whose times moved externally, which a

@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.LargeReads do
   """
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Integrations.Shared.Lock
 
   @large_document_bytes 1_000_000
@@ -52,7 +53,7 @@ defmodule Tymeslot.Integrations.Calendar.LargeReads do
 
   defp large?(events) when is_list(events) do
     events
-    |> Stream.filter(&(&1[:recurrence_rule] not in [nil, ""]))
+    |> Stream.filter(&Expansion.series?/1)
     |> Stream.drop(@many_series)
     |> Enum.any?()
   end

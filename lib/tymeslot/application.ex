@@ -145,6 +145,8 @@ defmodule Tymeslot.Application do
           Tymeslot.Integrations.Calendar.Shared.DiscoveryCache,
           # What each subscribed feed looked like when it was last read
           Tymeslot.Integrations.Calendar.Ics.FeedValidators,
+          # The busy times the free/busy feed last read live
+          Tymeslot.Integrations.Calendar.Outlook.LastReads,
           Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer,
           # Rate limiter (sliding log in ETS)
           {Tymeslot.Security.RateLimit, clean_period: :timer.minutes(5)},

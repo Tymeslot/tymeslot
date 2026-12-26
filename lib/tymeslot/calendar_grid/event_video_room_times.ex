@@ -18,15 +18,17 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomTimes do
 
   ## Recurring series
 
-  A series is any event carrying a recurrence rule, or an occurrence row that
-  names its parent (`recurring_event_id`), as Google and Outlook cache them.
+  A series is any event carrying a recurrence rule or a list of the dates it
+  repeats on, or an occurrence row that names its parent (`recurring_event_id`),
+  as Google and Outlook cache them.
 
   Its room is needed until no occurrence can still be running. That is only
   known from the rule's `UNTIL`, or from its `COUNT` when every repetition is
   bounded in length. A rule whose repetitions can skip (a monthly rule from the
   29th, 30th or 31st, a yearly one from 29 February, an ordinal weekday such as
   `5FR`) or with any part the grid's recurrence editor does not write is treated
-  as having no end, and so is an occurrence row with no rule.
+  as having no end, and so is an occurrence row, or a list of dates, with no
+  rule.
 
   A `COUNT` is counted from the series' first start. A Google or Outlook
   occurrence row carries its series' rule but starts where it falls in the
@@ -39,6 +41,7 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomTimes do
   """
 
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
+  alias Tymeslot.Integrations.Calendar.Recurrence.Series
   alias Tymeslot.Integrations.Video.LobbyOpening
 
   @typedoc "Whether the times follow the event exactly or only ever widen."
@@ -82,7 +85,8 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomTimes do
   def recurring?(event),
     do:
       blank_to_nil(Map.get(event, :recurrence_rule)) != nil or
-        blank_to_nil(Map.get(event, :recurring_event_id)) != nil
+        blank_to_nil(Map.get(event, :recurring_event_id)) != nil or
+        Series.on_listed_dates?(event)
 
   @doc """
   The lobby time and end a room records when it is first made.

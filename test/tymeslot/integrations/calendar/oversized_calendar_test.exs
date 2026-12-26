@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
+  alias Tymeslot.Workers.SyncIcsCalendarWorker
 
   @first ~D[2015-01-01]
 
@@ -120,9 +121,18 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
       assert Repo.reload!(ctx.integration).sync_error == nil
     end
 
-    defp assert_kept(%{host: host, integration: integration}) do
+    test "that takes longer than it may keeps the events it had, and is not tried again", ctx do
+      ReqTest.stub(:tymeslot_http, fn _conn -> Process.sleep(:infinity) end)
+      with_scoped_config(:tymeslot, :ics_feed_max_run_ms, 100)
+
+      assert {:discard, reason} = sync_feed(ctx.integration)
+      assert SyncIcsCalendarWorker.expected_outcome?(reason)
+      assert_kept(ctx, "took too long")
+    end
+
+    defp assert_kept(%{host: host, integration: integration}, says \\ "too large") do
       assert cached_uids(integration) == ["meeting"]
-      assert Repo.reload!(integration).sync_error =~ "too large"
+      assert Repo.reload!(integration).sync_error =~ says
 
       assert "2:00 PM" in offered_slots(host, host.date)
       refute "1:00 PM" in offered_slots(host, host.date)

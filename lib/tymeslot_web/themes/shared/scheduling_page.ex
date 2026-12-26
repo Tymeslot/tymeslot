@@ -64,7 +64,7 @@ defmodule TymeslotWeb.Themes.Shared.SchedulingPage do
       journey={assigns[:journey]}
       organizer_user_id={@organizer_user_id}
       owner_preview={assigns[:owner_preview]}
-      refused_calendars={assigns[:refused_calendars] || []}
+      calendar_refusal={assigns[:calendar_refusal]}
       should_show_branding={branding(assigns)}
       legal_links={assigns[:legal_links]}
       show_report_link={ReportLink.show?(assigns)}

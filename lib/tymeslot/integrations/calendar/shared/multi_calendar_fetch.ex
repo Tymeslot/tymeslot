@@ -16,16 +16,16 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetch do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Google.CopyHandover
   alias Tymeslot.Integrations.Calendar.Selection
+  alias Tymeslot.Integrations.Calendar.Shared.CalendarReads
   alias Tymeslot.Integrations.Calendar.Shared.FetchAggregate
   alias Tymeslot.Integrations.Calendar.Shared.FetchAggregate.Outcome
   alias Tymeslot.Utils.UriUtils
 
-  @max_concurrency 20
+  @default_max_concurrency 20
 
   @doc """
   Lists events using selected calendars when available; otherwise falls back to
@@ -48,27 +48,31 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetch do
   copies can differ in whether they block (declined on one, accepted on
   another), which these raw provider maps cannot answer, so they are reduced
   to one after conversion, by `CalendarEvent.unique_copies/1`.
+
+  A rate limit that is soon over is waited out once (`CalendarReads`).
+
+  ## Options
+
+    * `:max_concurrency` - how many calendars are read at once (default
+      #{@default_max_concurrency}); a provider that serves an account fewer
+      requests at a time passes its own.
   """
-  @spec list_events_with_selection(map(), DateTime.t(), DateTime.t(), module()) ::
+  @spec list_events_with_selection(map(), DateTime.t(), DateTime.t(), module(), keyword()) ::
           {:ok, list()} | {:error, Outcome.t()} | {:error, term()}
-  def list_events_with_selection(integration, start_time, end_time, api_module) do
+  def list_events_with_selection(integration, start_time, end_time, api_module, opts \\ []) do
     case get_selected_calendars(integration) do
       [] ->
-        api_module.list_primary_events(integration, start_time, end_time)
+        CalendarReads.once(fn ->
+          api_module.list_primary_events(integration, start_time, end_time)
+        end)
 
       selected ->
         results =
-          Tymeslot.TaskSupervisor
-          |> Tasks.async_stream_nolink(
-            selected,
-            fn calendar ->
-              api_module.list_events(integration, calendar.id, start_time, end_time)
-            end,
-            max_concurrency: @max_concurrency,
-            timeout: 30_000,
-            on_timeout: :kill_task
+          selected
+          |> CalendarReads.each(
+            Keyword.get(opts, :max_concurrency, @default_max_concurrency),
+            &api_module.list_events(integration, &1.id, start_time, end_time)
           )
-          |> Enum.zip(selected)
           |> Enum.map(&booking_calendar_missing(&1, integration))
 
         deselect_missing_calendars(integration, results)

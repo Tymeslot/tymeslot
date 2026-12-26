@@ -60,7 +60,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedEncodingTest do
 
       assert [%{summary: unquote(expected)}] = cached(integration)
       assert Repo.reload!(integration).sync_error == nil
-      assert {:ok, "Subscribed calendar reachable (1 events)"} = connection_test()
+      assert {:ok, "Calendar feed reached: 1 event found."} = connection_test()
     end
   end
 
@@ -107,7 +107,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedEncodingTest do
     stub_feed(feed("Caf\xE9\0"), "text/calendar")
 
     assert {:ok, document, validator} = Feed.fetch_if_changed(@feed_url, nil)
-    assert {:ok, [%{summary: "Café"}]} = Feed.parse(document)
+    assert {:ok, [%{summary: "Café"}], []} = Feed.parse(document)
     assert validator.digest == :crypto.hash(:sha256, feed("Caf\xE9\0"))
     assert :not_modified = Feed.fetch_if_changed(@feed_url, validator)
   end

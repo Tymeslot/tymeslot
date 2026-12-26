@@ -71,6 +71,23 @@ defmodule Tymeslot.AccountLimits.SendingBudget.ChargedRecipientQueries do
   end
 
   @doc """
+  The hashes of the events the owner of the calendar integration
+  `integration_id` was charged for, for `carry_over/3`.
+  """
+  @spec event_hashes(pos_integer()) :: [binary()]
+  def event_hashes(integration_id) do
+    Repo.all(
+      from(r in ChargedRecipientSchema,
+        join: i in "calendar_integrations",
+        on: i.user_id == r.user_id,
+        where: i.id == ^integration_id,
+        distinct: true,
+        select: r.event_hash
+      )
+    )
+  end
+
+  @doc """
   Records what the owner of the calendar integration `integration_id` was
   charged for the event cached under `from_uid` for the same event under
   `to_uid` as well, when its calendar names it anew: the addresses a notice

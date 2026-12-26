@@ -238,6 +238,25 @@ defmodule Tymeslot.Integrations.Calendar.ExchangeIntegrationTest do
       assert busy_beside(ctx, ctx.meeting) == [at(ctx.day, 9)]
     end
 
+    # As after a create whose answer was lost: the item is there, and the
+    # booking does not know it.
+    test "is found again by the property its create marked it with", ctx do
+      item_id = ctx.meeting.provider_event_id
+
+      ctx.meeting
+      |> Changeset.change(
+        provider_event_id: nil,
+        start_time: at(ctx.day, 14),
+        end_time: at(ctx.day, 15)
+      )
+      |> Repo.update!()
+
+      assert :ok = CalendarEventSync.create(ctx.meeting.id, 1)
+      assert Repo.reload!(ctx.meeting).provider_event_id == item_id
+      :ok = ctx.exchange |> Repo.reload!() |> run()
+      assert busy_starts(ctx) == [at(ctx.day, 14)]
+    end
+
     test "gives back the time it leaves at the sync it asks for", ctx do
       ctx.meeting
       |> Changeset.change(start_time: at(ctx.day, 14), end_time: at(ctx.day, 15))

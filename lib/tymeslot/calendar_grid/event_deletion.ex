@@ -61,7 +61,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   A failed delete is queued for replay on the next sync under the rule
   stated in `Tymeslot.CalendarGrid.EventCreation`. The queue marks the
   cached row `locally_deleted`, and the replay removes it once the server has
-  deleted the event.
+  deleted the event, and then cancels the booking it was the copy of.
 
   A failed delete of a series member is never queued: the queue replays a
   delete as a DELETE of the whole resource, which would widen a CalDAV
@@ -584,11 +584,13 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   # the server and the grid puts it back. The organiser's availability is
   # therefore left alone until the delete actually lands, so a slot the event
   # still occupies is not offered to bookers in the meantime.
-  defp queue_retry(%{uid: uid, calendar_integration_id: integration_id}, reason) do
+  # The booking it is the copy of stands as long, and is cancelled by the replay.
+  defp queue_retry(%{uid: uid, calendar_integration_id: integration_id} = event, reason) do
     target = %{uid: uid, calendar_integration_id: integration_id}
+    intent = %{cancels_booking: booking_link(event) == :live}
 
     with true <- CalendarEvents.queueable_error?(reason),
-         :ok <- CalendarEvents.queue_for_offline_retry(target, :delete, %{}) do
+         :ok <- CalendarEvents.queue_for_offline_retry(target, :delete, intent) do
       :queued
     else
       _not_queued -> :not_queued

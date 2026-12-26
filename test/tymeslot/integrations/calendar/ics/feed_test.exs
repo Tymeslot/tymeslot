@@ -57,7 +57,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
       end)
 
       assert {:ok, document, validator} = Feed.fetch_if_changed(@feed, nil)
-      assert {:ok, [_first, _second]} = Feed.parse(document)
+      assert {:ok, [_first, _second], []} = Feed.parse(document)
       assert_received {:conditions, []}
 
       assert :not_modified = Feed.fetch_if_changed(@feed, validator)
@@ -76,7 +76,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
 
       stub_ics(String.replace(@ics, "Retro", "Review"))
       assert {:ok, document, changed} = Feed.fetch_if_changed(@feed, validator)
-      assert {:ok, events} = Feed.parse(document)
+      assert {:ok, events, []} = Feed.parse(document)
       assert Enum.map(events, & &1[:summary]) == ["Sprint planning", "Review"]
       assert changed != validator
     end
@@ -119,7 +119,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
     test "parses every VEVENT in the feed" do
       stub_ics(@ics)
 
-      assert {:ok, events} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
+      assert {:ok, events, []} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
       assert length(events) == 2
       assert Enum.map(events, & &1[:summary]) == ["Sprint planning", "Retro"]
     end
@@ -181,7 +181,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
         end
       )
 
-      assert {:ok, [_first, _second]} =
+      assert {:ok, [_first, _second], []} =
                Feed.fetch_events("https://feeds.example.com/calendar.ics")
     end
 
@@ -189,7 +189,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
       # Three requests: the feed URL, one hop, and a second hop that answers.
       stub_redirect_chain(2)
 
-      assert {:ok, [_first, _second]} =
+      assert {:ok, [_first, _second], []} =
                Feed.fetch_events("https://feeds.example.com/hop/0")
     end
 
@@ -220,7 +220,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
         end
       )
 
-      assert {:ok, [_first, _second]} =
+      assert {:ok, [_first, _second], []} =
                Feed.fetch_events("https://feeds.example.com/calendar.ics")
     end
 

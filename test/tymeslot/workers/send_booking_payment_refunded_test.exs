@@ -5,9 +5,12 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefundedTest do
   @moduletag :emails
   @moduletag :payments
 
+  import Ecto.Query, only: [from: 2]
   import Swoosh.TestAssertions
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
+  import Tymeslot.WorkerTestHelpers, only: [running_job: 2]
 
+  alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.SendBookingPaymentRefunded
@@ -283,7 +286,84 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefundedTest do
   end
 
   describe "uniqueness" do
-    test "second Oban.insert for the same booking_payment_id within 24 h is a conflict" do
+    test "a job that has waited for days still covers its payment" do
+      args = %{"booking_payment_id" => insert_payment().id}
+
+      assert {:ok, %{id: waiting}} = Oban.insert(SendBookingPaymentRefunded.new(args))
+
+      Repo.update_all(from(j in Oban.Job, where: j.id == ^waiting),
+        set: [state: "scheduled", inserted_at: DateTime.add(DateTime.utc_now(), -3, :day)]
+      )
+
+      assert {:ok, %{id: ^waiting, conflict?: true}} =
+               Oban.insert(SendBookingPaymentRefunded.new(args))
+    end
+
+    test "a refund settled while the email of an earlier one is being sent gets its own" do
+      payment = insert_payment(%{refunded_amount_cents: 2000, status: :partially_refunded})
+      args = %{"booking_payment_id" => payment.id}
+      running = running_job(SendBookingPaymentRefunded, args)
+
+      # The running job reads €20.00 and is still sending as the rest settles.
+      assert :ok = SendBookingPaymentRefunded.perform(running)
+      assert_email_sent(subject: "Partial Refund Issued - €20.00")
+
+      payment
+      |> Changeset.change(
+        refunded_amount_cents: 5000,
+        refunds_made_cents: 5000,
+        status: :refunded
+      )
+      |> Repo.update!()
+
+      assert {:ok, %{conflict?: false} = second} =
+               Oban.insert(SendBookingPaymentRefunded.new(args))
+
+      assert :ok = SendBookingPaymentRefunded.perform(%{second | attempt: 1})
+      assert_email_sent(subject: "Refund Issued - €50.00")
+    end
+
+    # A retry of the first job reads the later total, which the second job is
+    # there to tell of, or already has.
+    for state <- ["available", "completed"] do
+      test "an earlier email still unsent leaves the total to the later job, #{state}" do
+        payment = insert_payment()
+        args = %{"booking_payment_id" => payment.id}
+        first = running_job(SendBookingPaymentRefunded, args)
+        assert {:ok, second} = Oban.insert(SendBookingPaymentRefunded.new(args))
+        set_state(second, unquote(state))
+
+        assert {:discard, reason} = SendBookingPaymentRefunded.perform(first)
+        assert SendBookingPaymentRefunded.expected_outcome?(reason)
+        refute_email_sent()
+      end
+    end
+
+    test "an earlier email still goes out when the later job gave up" do
+      payment = insert_payment()
+      args = %{"booking_payment_id" => payment.id}
+      first = running_job(SendBookingPaymentRefunded, args)
+      assert {:ok, second} = Oban.insert(SendBookingPaymentRefunded.new(args))
+      set_state(second, "discarded")
+
+      assert :ok = SendBookingPaymentRefunded.perform(first)
+      assert_email_sent(subject: "Refund Issued - €50.00")
+    end
+
+    test "another payment's later job holds nothing up" do
+      first =
+        running_job(SendBookingPaymentRefunded, %{"booking_payment_id" => insert_payment().id})
+
+      assert {:ok, _other} =
+               Oban.insert(
+                 SendBookingPaymentRefunded.new(%{"booking_payment_id" => insert_payment().id})
+               )
+
+      assert :ok = SendBookingPaymentRefunded.perform(first)
+      assert_email_sent(subject: "Refund Issued - €50.00")
+    end
+
+    test "second Oban.insert for the same booking_payment_id is a conflict" do
       payment = insert_payment()
       args = %{"booking_payment_id" => payment.id}
 
@@ -291,4 +371,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefundedTest do
       assert {:ok, %{conflict?: true}} = Oban.insert(SendBookingPaymentRefunded.new(args))
     end
   end
+
+  defp set_state(job, state),
+    do: Repo.update_all(from(j in Oban.Job, where: j.id == ^job.id), set: [state: state])
 end

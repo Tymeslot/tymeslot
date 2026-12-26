@@ -93,7 +93,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule.Until do
   def instant(value, zone) when is_binary(value) do
     cond do
       String.ends_with?(value, @legacy_utc_end_of_day) -> date_end(value, zone)
-      String.ends_with?(value, "Z") -> utc_instant(value)
+      String.ends_with?(value, "Z") -> written_instant(value)
       String.contains?(value, "T") -> wall_clock(value, zone)
       true -> date_end(value, zone)
     end
@@ -111,7 +111,6 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule.Until do
   @spec place(String.t(), String.t()) :: String.t()
   def place(value, zone) when is_binary(value) do
     with true <- String.ends_with?(value, "Z"),
-         false <- String.ends_with?(value, @legacy_utc_end_of_day),
          %DateTime{} = instant <- utc_instant(value),
          %DateTime{} = wall_clock <- wall_clock(value, zone),
          true <- DateTime.after?(wall_clock, instant) do
@@ -121,7 +120,17 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule.Until do
     end
   end
 
-  defp utc_instant(value) do
+  @doc """
+  The instant a `value` in UTC names; `nil` for any other form, a local date
+  with the `T235959Z` marker included.
+  """
+  @spec utc_instant(String.t()) :: DateTime.t() | nil
+  def utc_instant(value) when is_binary(value) do
+    if String.ends_with?(value, "Z") and not String.ends_with?(value, @legacy_utc_end_of_day),
+      do: written_instant(value)
+  end
+
+  defp written_instant(value) do
     case DateTime.from_iso8601(value, Calendar.ISO, :basic) do
       {:ok, instant, _offset} -> instant
       _invalid -> nil

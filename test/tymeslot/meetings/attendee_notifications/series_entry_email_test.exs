@@ -329,7 +329,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryEmailTest do
       assert entry_sequences(email) == [{"series-g_20261110T093000Z", 2}]
     end
 
-    test "a guest added after the edit is invited at the revision the guests hold, " <>
+    test "a guest added after the edit is invited above the revision the guests hold, " <>
            "and the next update goes out above that",
          %{user: user, integration: integration} do
       # The occurrence was emailed about on its own twice.
@@ -373,13 +373,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryEmailTest do
 
       [invitation] = deliver_all("send_calendar_invitation")
       assert [{"series-g_20261110T093000Z", invited}] = entry_sequences(invitation)
-      assert invited == held
+      assert invited > held
       clear_jobs()
 
       email = run_update_to_delivery(moved(Repo.reload!(synced)))
 
       assert [{"series-g_20261110T093000Z", sequence}] = entry_sequences(email)
-      assert sequence > held
+      assert sequence > invited
     end
   end
 
@@ -611,33 +611,5 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryEmailTest do
     event
     |> Changeset.change(summary: "Weekly sync (moved room)")
     |> Repo.update!()
-  end
-
-  # The UID and SEQUENCE of every VEVENT in the email's attachment, the UID
-  # without the domain every Tymeslot UID ends in.
-  defp entry_sequences(email) do
-    email
-    |> calendar_attachment()
-    |> Map.fetch!(:data)
-    |> String.split("BEGIN:VEVENT")
-    |> tl()
-    |> Enum.map(fn vevent ->
-      [_all, uid] = Regex.run(~r/\r\nUID:([^@\r]+)@/, vevent)
-      [_all, sequence] = Regex.run(~r/\r\nSEQUENCE:(\d+)\r\n/, vevent)
-      {uid, String.to_integer(sequence)}
-    end)
-  end
-
-  # The UID of every VEVENT in the email's attachment, without the domain
-  # every Tymeslot UID ends in.
-  defp entry_uids(email) do
-    email
-    |> calendar_attachment()
-    |> Map.fetch!(:data)
-    |> String.split("\r\n")
-    |> Enum.flat_map(fn
-      "UID:" <> uid -> [uid |> String.split("@") |> hd()]
-      _other -> []
-    end)
   end
 end

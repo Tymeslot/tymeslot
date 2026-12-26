@@ -248,6 +248,15 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
       end
     end
 
+    test "raise_flag/4 says whether the owner was told" do
+      stale = insert(:calendar_integration, needs_reauth: false)
+      raise_flag = fn -> ReauthHandling.raise_flag(:calendar, stale, "Reconnect.", :other) end
+
+      assert {:ok, _flagged, :new_flag} = raise_flag.()
+      assert {:ok, _flagged, :already_flagged} = raise_flag.()
+      assert [_email] = reauth_emails(stale)
+    end
+
     # Every later flag reads the row as already flagged, so a flag that
     # committed without its email would leave the owner never told. The job
     # insert is made to fail with a check named as one Oban's changeset

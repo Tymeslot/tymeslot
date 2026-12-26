@@ -26,6 +26,7 @@ defmodule Tymeslot.Bookings.Cancel do
   alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.Events
+  alias Tymeslot.Repo
 
   @external_cancellation_reason "Cancelled externally via calendar sync"
 
@@ -311,6 +312,11 @@ defmodule Tymeslot.Bookings.Cancel do
   without refunding, so they can refund it from the payments page, and
   how many paid seats a dispute holds.
 
+  The cancellation emails are queued in the transaction that cancels, so a
+  process that stops right after it still leaves everyone told by email. When
+  they cannot be queued nothing is cancelled and the reason is returned, for
+  the caller to try again (`Tymeslot.Meetings.ExternalDeletion`).
+
   Returns {:ok, meeting} or {:error, reason}, where `:already_cancelled`
   means the meeting was cancelled by some other path first, as for
   `execute/2`.
@@ -421,16 +427,23 @@ defmodule Tymeslot.Bookings.Cancel do
       meeting_id: meeting.id
     )
 
+    # A series request is withdrawn whole, without running this
+    # (`Approval.withdraw_settling/3`), and queues one email for all of it in
+    # that same transaction.
+    queue_emails = fn released, _refund ->
+      with {:error, reason} <- Events.schedule_cancellation_emails(released),
+           do: Repo.rollback(reason)
+    end
+
     announce? = announces_withdrawal?(meeting)
 
-    with {:ok, released, nil} <-
-           withdraw(meeting, nil,
-             cancellation_reason: @external_cancellation_reason,
-             withdrawn_by: :calendar
-           ),
-         :ok <- maybe_announce(released, announce?, :calendar) do
-      {:ok, released}
-    else
+    reason = [cancellation_reason: @external_cancellation_reason, withdrawn_by: :calendar]
+
+    case withdraw(meeting, queue_emails, reason) do
+      {:ok, released, _queued} ->
+        if announce?, do: announce_beside_emails(released)
+        {:ok, released}
+
       {:error, :already_cancelled} = error ->
         error
 
@@ -453,19 +466,34 @@ defmodule Tymeslot.Bookings.Cancel do
            Transition.cancel(
              meeting,
              @external_cancellation_reason,
-             settle_seats_external(meeting),
+             &settle_external/1,
              :external_calendar
            ),
-         :ok <- abandon_seat_checkouts(updated_meeting, released_holds(settled)),
+         :ok <- abandon_seat_checkouts(updated_meeting, settled.released_holds),
          :ok <- ProviderRelease.release_room(updated_meeting),
-         :ok <-
-           announce(updated_meeting,
-             seat_refund: seat_refund_external(settled),
-             acted_by: :calendar
-           ) do
+         :ok <- announce_beside_emails(updated_meeting) do
       {:ok, updated_meeting}
     end
   end
+
+  # What commits with the cancellation. The calendar may never report the
+  # deletion again, and a cancelled booking is not cancelled twice, so the
+  # emails are queued with it: a process that stops right after leaves the guest
+  # told.
+  defp settle_external(cancelled) do
+    %{released_holds: released, seat_money: money} = settle_seats_external(cancelled)
+
+    with {:ok, _queued} <-
+           Events.schedule_cancellation_emails(
+             cancelled,
+             money |> seat_refund_external() |> seat_refund_opts()
+           ),
+         do: {:ok, %{released_holds: released}}
+  end
+
+  # The rest of the announcement, the emails having been queued already.
+  defp announce_beside_emails(meeting),
+    do: send_cancellation_notifications(meeting, emails: false, acted_by: :calendar)
 
   # A group meeting's open holds are released in the cancellation's own
   # transaction, after its row is cancelled and so locked: the lock order
@@ -475,12 +503,12 @@ defmodule Tymeslot.Bookings.Cancel do
   # dispute holds is counted apart, its money being with the card network;
   # no refund is held back for it, so one the dispute returns stays with
   # the host. A package's payment is told as the share of this one date.
-  defp settle_seats_external(meeting) do
-    if Meetings.group?(meeting) do
-      fn cancelled ->
-        released = SeatHolds.release_open_for_meeting(cancelled.id, :meeting_cancelled)
-        {:ok, %{released_holds: released, seat_money: money_kept(cancelled)}}
-      end
+  defp settle_seats_external(cancelled) do
+    if Meetings.group?(cancelled) do
+      released = SeatHolds.release_open_for_meeting(cancelled.id, :meeting_cancelled)
+      %{released_holds: released, seat_money: money_kept(cancelled)}
+    else
+      %{released_holds: [], seat_money: nil}
     end
   end
 
@@ -489,12 +517,8 @@ defmodule Tymeslot.Bookings.Cancel do
 
   defp money_kept(_meeting), do: nil
 
-  defp released_holds(nil), do: []
-  defp released_holds(%{released_holds: released}), do: released
-
   defp seat_refund_external(nil), do: nil
-  defp seat_refund_external(%{seat_money: nil}), do: nil
-  defp seat_refund_external(%{seat_money: money}), do: Map.put(money, :choice, :none)
+  defp seat_refund_external(money), do: Map.put(money, :choice, :none)
 
   # A session of a series request is withdrawn with its whole series
   # (`Approval.withdraw/2`), which tells both sides once for all of it; an

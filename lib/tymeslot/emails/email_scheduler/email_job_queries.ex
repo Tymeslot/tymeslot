@@ -37,6 +37,20 @@ defmodule Tymeslot.Emails.EmailScheduler.EmailJobQueries do
     |> Repo.delete_all()
   end
 
+  @doc """
+  Whether an email job whose args contain `args_match` was queued between
+  `since` and `until`, and not dropped or given up on since.
+  """
+  @spec queued_between?(map(), DateTime.t(), DateTime.t()) :: boolean()
+  def queued_between?(args_match, %DateTime{} = since, %DateTime{} = until) do
+    Job
+    |> where([j], j.worker == ^worker_name())
+    |> where([j], j.queue == @queue and j.state not in ["cancelled", "discarded"])
+    |> where([j], fragment("? @> ?::jsonb", j.args, type(^args_match, :map)))
+    |> where([j], j.inserted_at >= ^since and j.inserted_at <= ^until)
+    |> Repo.exists?()
+  end
+
   @doc "Deletes a meeting's pending reminder email jobs."
   @spec delete_reminder_jobs(term()) :: {non_neg_integer(), nil}
   def delete_reminder_jobs(meeting_id),

@@ -402,20 +402,19 @@ defmodule Tymeslot.Notifications.Orchestrator do
   Sends the reschedule notices for a booking whose new time the host has just
   approved.
 
-  A reschedule of a confirmed booking on a meeting type requiring approval
-  holds the new time until the host answers, so the move is only final — and
-  only announced as such — on approval. Such a booking already had its
-  confirmation (`Activation` leaves it alone because the sent flags are still
-  set), and to both sides it is a move of a meeting they already have, so it
-  goes out as the reschedule notice with an updated calendar entry rather than
-  a second "new booking" confirmation. The time it was moved from is not kept
-  past the request emails, so these notices carry the new time alone.
+  A reschedule of a confirmed booking on a meeting type requiring approval holds
+  the new time until the host answers, so the move is final, and announced as
+  such, only on approval. To both sides it is a move of a meeting they already
+  have, so it goes out as the reschedule notice with an updated calendar entry,
+  and `Activation` schedules its reminders but no "new booking" confirmation.
+  The time it was moved from is not kept past the request emails, so these
+  notices carry the new time alone.
 
   A first approval (no `first_announced_at`) sends nothing here: the regular
   confirmation announces it.
 
-  Scheduled like `send_reschedule_notifications/2`, from a retrying email job
-  that also writes to the guests who had been invited.
+  Scheduled like `send_reschedule_notifications/3`, from a retrying email job
+  that also writes to every guest, whether or not they had been invited yet.
   """
   @spec send_reapproval_notifications(%{atom() => term()}) ::
           {:ok, atom()} | {:error, term()}

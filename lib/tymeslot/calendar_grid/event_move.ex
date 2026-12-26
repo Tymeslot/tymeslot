@@ -37,7 +37,10 @@ defmodule Tymeslot.CalendarGrid.EventMove do
   the organiser chose in Tymeslot is an override keyed by the event's uid, so
   it is moved to the new one (`ColourOverrides.move_event_colour/3`), or
   copied when the original could not be deleted and stays on its calendar
-  (`ColourOverrides.copy_event_colour/3`).
+  (`ColourOverrides.copy_event_colour/3`). The guests keep the entry they were
+  sent under the old uid, so what they hold is recorded against the new one
+  (`Tymeslot.Meetings.AttendeeNotifications.MovedEntries`), for later emails
+  to change that entry rather than add another.
 
   An Exchange item's notes are not in the cache, so they are read from the
   server before anything is written, and the move is refused when they cannot
@@ -92,6 +95,7 @@ defmodule Tymeslot.CalendarGrid.EventMove do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Integrations.Calendar.Reminder
+  alias Tymeslot.Meetings.AttendeeNotifications.MovedEntries
 
   require Logger
 
@@ -319,8 +323,10 @@ defmodule Tymeslot.CalendarGrid.EventMove do
     # so the next sync updates this row instead of adding a second one.
     cache_destination(%{moved | uid: cached_uid}, created)
     GuestUpdate.send_held(event)
+    held = held_entries(user_id, event)
     source = remove_source(user_id, event)
     carry_colour(user_id, event, {moved.calendar_integration_id, cached_uid}, source)
+    carry_entries(held, %{moved | uid: cached_uid}, created, source)
     result = %{uid: cached_uid, integration_id: moved.calendar_integration_id}
     result = if source == :removed, do: result, else: Map.put(result, :source, source)
 
@@ -344,6 +350,39 @@ defmodule Tymeslot.CalendarGrid.EventMove do
         calendar_integration_id: event.calendar_integration_id,
         reason: failure_label(:error, error)
       )
+  end
+
+  # What the guests hold, read once the update held for them is sent and while
+  # the original's row is still cached. Failing to read or to carry it costs
+  # the guests a second entry at the next email, never the move.
+  defp held_entries(user_id, event) do
+    MovedEntries.held(event, user_id)
+  rescue
+    error -> entries_not_carried(event, error)
+  end
+
+  defp carry_entries(nil, _moved, _created, _source), do: :ok
+  # The guests' entry stays with an original that is still on its calendar.
+  defp carry_entries(_held, _moved, _created, :left_behind), do: :ok
+
+  defp carry_entries(held, moved, created, _source) do
+    MovedEntries.carry_event(held, %{
+      calendar_integration_id: moved.calendar_integration_id,
+      provider: moved.provider,
+      uid: moved.uid,
+      provider_event_id: created.provider_event_id
+    })
+  rescue
+    error -> entries_not_carried(moved, error)
+  end
+
+  defp entries_not_carried(event, error) do
+    Logger.warning("Moved calendar event lost the record of its guests' calendar entry",
+      calendar_integration_id: event.calendar_integration_id,
+      reason: failure_label(:error, error)
+    )
+
+    nil
   end
 
   # The exception's type, never its message: a failed match carries the row

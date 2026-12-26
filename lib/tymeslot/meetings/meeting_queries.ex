@@ -17,6 +17,7 @@ defmodule Tymeslot.Meetings.MeetingQueries do
   alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.Meetings.MeetingListQueries
+  alias Tymeslot.Meetings.MeetingLocation
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantSchema
@@ -369,16 +370,9 @@ defmodule Tymeslot.Meetings.MeetingQueries do
     |> Repo.update()
   end
 
-  # What a booking keeps of a room that is gone: nothing.
-  @cleared_room %{
-    video_room_id: nil,
-    video_room_enabled: false,
-    organizer_video_url: nil,
-    attendee_video_url: nil
-  }
-
   @doc """
-  Clears a meeting's video room (its id and join links), writing nothing else.
+  Clears a meeting's video room, its id and every link to it
+  (`Tymeslot.Meetings.MeetingLocation.without_room/1`), writing nothing else.
 
   Narrower than `update_meeting/2` for the same reason as
   `update_meeting_status/2`. Rooms are cleared by system jobs (the video sync
@@ -387,11 +381,13 @@ defmodule Tymeslot.Meetings.MeetingQueries do
   which no longer carries the attendee fields `Meeting.changeset/2` demands.
   Through that changeset the clear would fail and leave a dead room id that
   the scans keep finding.
+
+  `also` are further changes written with it.
   """
-  @spec clear_video_room(Meeting.t()) :: {:ok, Meeting.t()} | {:error, Changeset.t()}
-  def clear_video_room(%Meeting{} = meeting) do
+  @spec clear_video_room(Meeting.t(), map()) :: {:ok, Meeting.t()} | {:error, Changeset.t()}
+  def clear_video_room(%Meeting{} = meeting, also \\ %{}) do
     meeting
-    |> Changeset.change(@cleared_room)
+    |> Changeset.change(Map.merge(MeetingLocation.without_room(meeting), also))
     |> Repo.update()
   end
 

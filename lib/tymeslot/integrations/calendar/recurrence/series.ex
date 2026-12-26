@@ -10,7 +10,8 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Series do
   queue, which sits below the grid, can ask it without depending upwards.
 
   An event belongs to a series as the series itself (it carries a repeat
-  rule), as one of its expanded occurrences (it names its series), or as an
+  rule), as one of its expanded occurrences (it names its series), as a date of
+  one that repeats on listed dates alone (`on_listed_dates?/1`), or as an
   occurrence edited on its own. That last one is a VEVENT with a
   `RECURRENCE-ID` and no `RRULE`, so its row carries no repeat rule and names
   no series; only the recurrence id the sync keeps in `provider_metadata`
@@ -26,7 +27,8 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Series do
   @doc """
   Whether `event` belongs to a repeating series.
 
-  The recurrence id and the Exchange item type have no columns of their own:
+  The recurrence id, the listed dates and the Exchange item type have no columns
+  of their own:
   the sync keeps them in `provider_metadata`, atom-keyed when freshly
   normalised and string-keyed once it has been through the database. Both
   shapes are read here, so a caller may pass a cached row or a normalised
@@ -43,8 +45,20 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Series do
         MapKeys.get_binary(metadata, :recurrence_id)
       ],
       &present?/1
-    ) or exchange_series_item?(MapKeys.get_binary(metadata, :calendar_item_type))
+    ) or on_listed_dates?(event) or
+      exchange_series_item?(MapKeys.get_binary(metadata, :calendar_item_type))
   end
+
+  @doc """
+  Whether `event` is part of a series that lists the dates it repeats on
+  (iCalendar's `RDATE`), which it may do without a repeat rule. Read from
+  `provider_metadata`, as `member?/1` reads it.
+  """
+  @spec on_listed_dates?(map()) :: boolean()
+  def on_listed_dates?(%{provider_metadata: %{} = metadata}),
+    do: MapKeys.get(metadata, :rdates) not in [nil, []]
+
+  def on_listed_dates?(_event), do: false
 
   # A server that omits the element leaves no type, which reads as a single
   # item.

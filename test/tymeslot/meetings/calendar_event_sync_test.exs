@@ -16,9 +16,11 @@ defmodule Tymeslot.Meetings.CalendarEventSyncTest do
   alias Tymeslot.Meetings.CalendarEventSync
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Test.CalDAVAccountStub
   alias TymeslotWeb.Themes.Core.MeetingManagement
 
   setup :verify_on_exit!
+  setup {CalDAVAccountStub, :stub_without_events}
 
   describe "create/2" do
     test "creates a calendar event and persists the integration mapping" do
@@ -196,7 +198,7 @@ defmodule Tymeslot.Meetings.CalendarEventSyncTest do
     end
 
     # Issue #158: the create proves the event exists, so an update that still
-    # calls it missing has failed, and the owner hears of it once retries run out.
+    # calls it missing has failed rather than succeeded.
     test "fails an update the provider still reports missing after the create found the event" do
       %{meeting: %{id: meeting_id}} = setup_calendar_scenario()
 
@@ -209,8 +211,6 @@ defmodule Tymeslot.Meetings.CalendarEventSyncTest do
       end)
 
       assert {:error, :calendar_event_not_updatable} = CalendarEventSync.update(meeting_id, 5)
-
-      assert_sync_error_enqueued(meeting_id, "calendar_event_not_updatable")
     end
 
     test "returns {:error, :meeting_not_found} for a non-existent meeting" do
@@ -268,11 +268,11 @@ defmodule Tymeslot.Meetings.CalendarEventSyncTest do
       meeting = insert(:meeting, calendar_integration_id: nil)
 
       # delete_event must NOT be called — no expectation set, verify_on_exit! enforces it.
-      assert :ok = CalendarEventSync.delete(meeting.id, 1)
+      assert :skipped = CalendarEventSync.delete(meeting.id, 1)
     end
 
-    test "succeeds even if the meeting does not exist (graceful degradation)" do
-      assert :ok = CalendarEventSync.delete(UUID.generate(), 1)
+    test "has nothing to delete when the meeting does not exist" do
+      assert :skipped = CalendarEventSync.delete(UUID.generate(), 1)
     end
 
     test "skips deletion when the meeting has become live again since the job was scheduled" do
@@ -290,7 +290,7 @@ defmodule Tymeslot.Meetings.CalendarEventSyncTest do
       {:ok, _meeting} = MeetingQueries.update_meeting(meeting, %{reschedule_requested_at: nil})
 
       # delete_event must NOT be called — no expectation set, verify_on_exit! enforces it.
-      assert :ok = CalendarEventSync.delete(meeting.id, 1)
+      assert :skipped = CalendarEventSync.delete(meeting.id, 1)
     end
   end
 

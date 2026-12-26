@@ -6,6 +6,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabelsT
   @moduletag :unit
 
   alias Tymeslot.Integrations.Calendar.Exchange.SyncErrors, as: ExchangeSyncErrors
+  alias Tymeslot.Integrations.Shared.StoredReason
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
 
   describe "calendar_notice/2" do
@@ -49,6 +50,26 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabelsT
       integration = %{is_active: true, needs_reauth: false, sync_error: notice}
 
       assert ConnectionLabels.calendar_notice(integration, @healthy) == notice
+    end
+
+    test "shows that Exchange will not list some days while the connection is healthy" do
+      notice = ExchangeSyncErrors.message(:items_unlisted)
+      integration = %{is_active: true, needs_reauth: false, sync_error: notice}
+
+      assert ConnectionLabels.calendar_notice(integration, @healthy) =~
+               "hold more events than the server will list"
+    end
+
+    test "names an event that could not be read while the connection is healthy" do
+      sync_error =
+        StoredReason.with_bindings(
+          "Tymeslot could not read some events or dates in this calendar, such as “%{event}”, so visitors may be able to book those times. Check the events in your calendar app.",
+          event: "Night shift"
+        )
+
+      integration = %{is_active: true, needs_reauth: false, sync_error: sync_error}
+
+      assert ConnectionLabels.calendar_notice(integration, @healthy) =~ "such as “Night shift”"
     end
 
     test "names the mailbox a notice was stored for" do

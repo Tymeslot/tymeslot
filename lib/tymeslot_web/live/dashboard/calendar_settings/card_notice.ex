@@ -2,12 +2,16 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CardNotice do
   @moduledoc """
   The notices a calendar integration's card shows: whatever needs the
   owner's action first (the connection, then changes its server refused),
-  and, under it, the calendars its server stopped listing, which the owner
-  dismisses from the same card and so must always be able to see.
+  and, under it, the calendars that cannot be read, which nothing else about
+  a connection that otherwise works would show, and those its server stopped
+  listing, which the owner dismisses from the same card and so must always be
+  able to see.
   """
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.DisplayHelpers
+  alias Tymeslot.Integrations.Calendar.SyncNotice
   alias Tymeslot.Integrations.Calendar.SystemPause
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
 
@@ -23,6 +27,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CardNotice do
       [
         paused_notice(integration) ||
           ConnectionLabels.calendar_notice(integration, health_state) || stuck_notice(stuck),
+        left_out_notice(integration),
         removed_notice(Map.get(integration, :removed_calendars, []))
       ],
       &is_nil/1
@@ -82,6 +87,28 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CardNotice do
       "%{count} changes made here were not saved to this calendar. Last error: %{error}",
       count,
       error: ConnectionLabels.translate_reason(error)
+    )
+  end
+
+  # A connection that is off, paused or awaiting reconnection reads none of
+  # its calendars, and says so itself.
+  defp left_out_notice(%{is_active: true, needs_reauth: false} = integration) do
+    if not SystemPause.paused?(integration),
+      do: integration |> SyncNotice.left_out_calendars() |> left_out_text()
+  end
+
+  defp left_out_notice(_integration), do: nil
+
+  defp left_out_text([]), do: nil
+
+  defp left_out_text(calendars) do
+    dngettext(
+      "dashboard_calendar_settings",
+      "Tymeslot cannot read the calendar %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves this calendar's times out or shows old ones. If someone shares it with you, ask them to share it again. To offer times without it, set it to “Show only” or “Off”.",
+      "Tymeslot cannot read the calendars %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves their times out or shows old ones. If someone shares them with you, ask them to share them again. To offer times without them, set them to “Show only” or “Off”.",
+      length(calendars),
+      calendars:
+        Enum.map_join(calendars, ", ", &"“#{DisplayHelpers.extract_calendar_display_name(&1)}”")
     )
   end
 

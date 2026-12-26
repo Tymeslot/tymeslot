@@ -56,6 +56,7 @@ defmodule Tymeslot.Dashboard.DashboardContextTest do
                has_calendar: false,
                calendar_ready: false,
                refused_calendars: [],
+               unreadable_calendars: [],
                has_calendar_connection: false,
                has_video: false,
                has_meeting_types: false
@@ -156,6 +157,23 @@ defmodule Tymeslot.Dashboard.DashboardContextTest do
 
       assert %{has_calendar: true, calendar_ready: false, refused_calendars: ["iCloud"]} =
                DashboardContext.get_integration_status(user.id)
+    end
+
+    test "a calendar its server will not let be read leaves the booking page not ready" do
+      user = insert(:user)
+
+      insert(:calendar_integration,
+        user: user,
+        calendar_list: [%{id: "/team/", name: "Team", selected: true}],
+        reads_refused_calendar_id: "/team/"
+      )
+
+      assert %{
+               has_calendar: true,
+               calendar_ready: false,
+               refused_calendars: [],
+               unreadable_calendars: ["Team"]
+             } = DashboardContext.get_integration_status(user.id)
     end
 
     test "a refused calendar switched off no longer counts against the booking page" do

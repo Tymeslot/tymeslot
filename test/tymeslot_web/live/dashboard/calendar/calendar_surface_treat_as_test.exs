@@ -123,40 +123,90 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceTreatAsTest do
            )
   end
 
-  test "on a repeating CalDAV event the toast says the choice covers every repeat", %{
-    conn: conn,
-    user: user
-  } do
-    feed =
-      insert(:calendar_integration,
-        user: user,
-        name: "Shared holidays",
-        provider: "caldav",
-        is_active: true,
-        calendar_list: [
-          %{"id" => "/hol/", "name" => "Shared holidays", "selected" => true, "read_only" => true}
-        ]
-      )
+  describe "on a repeating CalDAV event" do
+    setup %{user: user} do
+      feed =
+        insert(:calendar_integration,
+          user: user,
+          name: "Shared holidays",
+          provider: "caldav",
+          is_active: true,
+          calendar_list: [
+            %{
+              "id" => "/hol/",
+              "name" => "Shared holidays",
+              "selected" => true,
+              "read_only" => true
+            }
+          ]
+        )
 
-    yearly =
+      %{feed: feed, dates: Enum.map(13..15, &founders_day(feed, &1))}
+    end
+
+    # One date of a series that marks its days free, as a sync caches it.
+    defp founders_day(feed, day) do
+      date = Date.new!(2026, 10, day)
+
       all_day(feed, "/hol/", "Founders' day",
         provider: "caldav",
-        transparency: "opaque",
-        recurrence_rule: "FREQ=YEARLY"
+        uid: "founders_#{Date.to_iso8601(date, :basic)}",
+        start_date: date,
+        end_date: Date.add(date, 1),
+        transparency: "transparent",
+        recurrence_rule: "FREQ=DAILY",
+        provider_metadata: %{"uid" => "founders"}
       )
+    end
 
-    {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
-    open(lv, yearly)
+    defp treated_as?(lv, event, busy) do
+      open(lv, event)
+      has_element?(lv, ~s(#calendar-preview-treat-#{busy}[aria-pressed="true"]))
+    end
 
-    lv |> element("#calendar-preview-treat-free") |> render_click()
+    test "a choice covers every date, as the toast says, and is undone from any", ctx do
+      %{conn: conn, user: user, feed: feed, dates: [first | later] = dates} = ctx
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      open(lv, first)
 
-    assert Bookability.for_user(user.id) == %{{feed.id, yearly.uid} => false}
+      lv |> element("#calendar-preview-treat-busy") |> render_click()
 
-    assert has_element?(
-             lv,
-             "#calendar-toast",
-             "Treated as free for bookings every time this repeats. Guests can book those times."
-           )
+      assert has_element?(
+               lv,
+               "#calendar-toast",
+               "Treated as busy for bookings every time this repeats. Guests can't book those times."
+             )
+
+      assert Bookability.for_user(user.id) == %{{feed.id, "founders"} => true}
+      for date <- dates, do: assert(treated_as?(lv, date, "busy"))
+
+      open(lv, List.last(later))
+      lv |> element("#calendar-preview-treat-free") |> render_click()
+
+      assert Bookability.for_user(user.id) == %{}
+      for date <- dates, do: assert(treated_as?(lv, date, "free"))
+    end
+
+    test "a choice made on one date stays with it until one is made for the series", ctx do
+      %{conn: conn, user: user, feed: feed, dates: [first, second, third]} = ctx
+      :ok = Bookability.set(user.id, feed.id, first.uid, true)
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+
+      assert treated_as?(lv, first, "busy")
+      assert treated_as?(lv, second, "free")
+
+      send_choice(lv, third, "default")
+      assert Bookability.for_user(user.id) == %{}
+
+      :ok = Bookability.set(user.id, feed.id, first.uid, true)
+      :ok = Bookability.set(user.id, feed.id, "founders_elsewhere", true)
+      send_choice(lv, second, "false")
+
+      assert Bookability.for_user(user.id) == %{
+               {feed.id, "founders"} => false,
+               {feed.id, "founders_elsewhere"} => true
+             }
+    end
   end
 
   test "Busy is kept in Tymeslot, and the preview and toast follow", %{

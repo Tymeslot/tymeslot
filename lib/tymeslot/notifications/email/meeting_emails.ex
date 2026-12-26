@@ -24,14 +24,17 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
   alias Tymeslot.Notifications.Email.GroupMeetingEmails
   alias Tymeslot.Notifications.Email.GuestEmails
   alias Tymeslot.Notifications.Email.Handler
+  alias Tymeslot.Notifications.Relevance
 
   @behaviour Handler
 
-  # The meeting is gone, started, cancelled, moved or asked to move since the
-  # email was scheduled.
+  # The meeting is gone, started, over, cancelled, moved, sent back for
+  # approval or asked to move since the email was scheduled.
   @meeting_started "Meeting already started"
+  @meeting_over "Meeting already over"
   @meeting_cancelled "Meeting cancelled"
   @meeting_gone "Meeting not found"
+  @not_confirmed "Meeting not confirmed"
   @reminder_overtaken "Reminder was for a time the meeting has moved from"
   @reschedule_requested "Reschedule requested"
 
@@ -40,16 +43,47 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
     do:
       reason in [
         @meeting_started,
+        @meeting_over,
         @meeting_cancelled,
         @meeting_gone,
+        @not_confirmed,
         @reminder_overtaken,
         @reschedule_requested
       ]
 
+  @doc """
+  Confirms the booking to its organiser, its booker and its guests, unless it
+  has stopped standing since: cancelled, sent back to the host for approval, or
+  its attendee asked for a new time, of which each has its own email. A booking
+  that is over is not confirmed either; one under way still is, as its email
+  carries the link to join.
+  """
   @spec handle_confirmation_emails(%{String.t() => term()}) ::
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_confirmation_emails(%{"meeting_id" => meeting_id}) do
-    with_meeting(meeting_id, "confirmation emails", &send_confirmation_emails/1)
+    with_meeting(meeting_id, "confirmation emails", fn meeting ->
+      case confirmation_overtaken(meeting) do
+        nil ->
+          send_confirmation_emails(meeting)
+
+        reason ->
+          Logger.info("Skipping confirmation emails overtaken by events",
+            meeting_id: meeting_id,
+            reason: reason
+          )
+
+          {:discard, reason}
+      end
+    end)
+  end
+
+  defp confirmation_overtaken(meeting) do
+    cond do
+      MeetingState.slot_void?(meeting) -> slot_void_reason(meeting)
+      not MeetingState.confirmed?(meeting) -> @not_confirmed
+      not Relevance.relevant?(Relevance.meeting_end(meeting)) -> @meeting_over
+      true -> nil
+    end
   end
 
   @spec handle_reminder_emails(%{String.t() => term()}) ::
@@ -248,8 +282,8 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
       # gated on it: a retry whose previous attempt stamped the attendee and
       # then failed part-way through the guests must still reach the rest.
       # Each guest is stamped with `confirmation_sent_at` after a successful
-      # send, so only unsent guests are ever re-attempted. Custom SMTP failures
-      # keep the job retryable after the participants' successes are recorded.
+      # send, so only unsent guests are ever re-attempted. A guest's failure
+      # keeps the job retryable after the participants' successes are recorded.
       guests =
         meeting.id
         |> GuestQueries.list_unsent_for_meeting()
@@ -268,7 +302,9 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
   # `process_email_results/4`. `reminders_sent` is instead marked as soon as
   # dispatch succeeds — actual per-recipient delivery is now Oban's job to
   # retry, not this job's. The live participants' guests are reminded inline,
-  # as on a solo meeting, each stamped per offset so a retry skips them.
+  # as on a solo meeting, each stamped per offset so a retry skips them, and
+  # only after that mark: a run that stops among them must not remind the
+  # organiser again.
   defp send_reminder_emails(meeting, reminder_value, reminder_unit) do
     Logger.info("Sending reminder emails", meeting_id: meeting.id)
 
@@ -282,8 +318,6 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
              reminder_unit
            ) do
         :ok ->
-          guests = remind_guests(meeting, reminder_value, reminder_unit)
-
           with :ok <-
                  update_email_sent_flags(
                    meeting,
@@ -298,7 +332,7 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
               participant_count: length(participants)
             )
 
-            guests
+            remind_guests(meeting, reminder_value, reminder_unit)
           end
 
         {:error, reason} ->
@@ -350,15 +384,8 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
         {:ok, :skipped}
       end
 
-    # Guests are reminded from inside this function, so they inherit its
-    # guards: a reminder for a meeting that has already started, or whose slot
-    # was voided, never reaches a guest either. Each guest is stamped for this
-    # specific offset, so a retry after a partial send re-emails only the
-    # guests it has not reached. Custom SMTP failures keep only those guests
-    # pending; the primary recipients' successful stamps are still persisted.
-    guests =
-      GuestEmails.send_reminders(meeting, appointment_details, reminder_value, reminder_unit)
-
+    # Recorded before the guests are written to, so a run that stops among them
+    # does not remind the participants a second time.
     participants =
       process_email_results(
         meeting,
@@ -366,6 +393,15 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
         attendee_result,
         {:reminder, reminder_value, reminder_unit}
       )
+
+    # Guests are reminded from inside this function, so they inherit its
+    # guards: a reminder for a meeting that has already started, or whose slot
+    # was voided, never reaches a guest either. Each guest is stamped for this
+    # specific offset, so a retry after a partial send re-emails only the
+    # guests it has not reached; the primary recipients' successful stamps are
+    # persisted whatever becomes of the guests.
+    guests =
+      GuestEmails.send_reminders(meeting, appointment_details, reminder_value, reminder_unit)
 
     DeliveryOutcome.combine("reminder", [meeting_id: meeting.id], [participants, guests])
   end

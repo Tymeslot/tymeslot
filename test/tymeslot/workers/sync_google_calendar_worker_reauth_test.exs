@@ -18,6 +18,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerReauthTest do
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.HealthCheck.Monitor
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
@@ -78,6 +79,26 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerReauthTest do
       reloaded = Repo.get!(CalendarIntegrationSchema, integration.id)
       assert reloaded.needs_reauth == true
       assert reloaded.sync_error =~ "Google rejected the stored credentials"
+    end
+
+    # Google refused this deployment's own OAuth app: reconnecting could not
+    # work, and counting it would end in calling the calendar unhealthy.
+    test "retries a refusal of the OAuth app without flagging or counting it" do
+      integration = insert(:calendar_integration, provider: "google", is_active: true)
+
+      expect(GoogleCalendarAPIMock, :list_events_incremental, fn _integration ->
+        {:error, :oauth_client_rejected, "Token refresh failed: invalid_client"}
+      end)
+
+      assert {:error, :oauth_client_rejected} =
+               perform_job(SyncGoogleCalendarWorker, %{
+                 "calendar_integration_id" => integration.id
+               })
+
+      refute Repo.reload!(integration).needs_reauth
+
+      assert %{consecutive_sync_failures: 0} =
+               Monitor.get_state(:calendar, integration.id, integration.user_id)
     end
 
     # A push notification or a requested sync still reaches a flagged calendar.

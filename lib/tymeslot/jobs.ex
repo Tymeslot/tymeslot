@@ -36,11 +36,17 @@ defmodule Tymeslot.Jobs do
   defdelegate backing_off?(worker, args), to: ObanJobQueries
 
   @doc """
-  Whether another of `worker`'s jobs for `meeting_id` started executing before
-  `job` and is executing still. See
+  Whether another of `worker`'s jobs whose args contain `args` started
+  executing before `job` and is executing still. See
   `Tymeslot.Jobs.ObanJobQueries.earlier_job_executing?/3`.
   """
-  defdelegate earlier_job_executing?(worker, meeting_id, job), to: ObanJobQueries
+  defdelegate earlier_job_executing?(worker, args, job), to: ObanJobQueries
+
+  @doc """
+  Whether `worker` has a job inserted after `job` whose args contain `args`,
+  and that was not given up on. See `Tymeslot.Jobs.ObanJobQueries.newer_job?/3`.
+  """
+  defdelegate newer_job?(worker, args, job), to: ObanJobQueries
 
   @doc """
   User ids that already have a pending job for any of `actions` on `worker_module`.
@@ -70,6 +76,12 @@ defmodule Tymeslot.Jobs do
   defdelegate delete_meeting_jobs(worker_module, meeting_id), to: ObanJobQueries
 
   @doc """
+  Deletes a worker's waiting jobs whose args contain `args_match` and which
+  were inserted before `inserted_before`, on any queue.
+  """
+  defdelegate delete_older_jobs(worker_module, args_match, inserted_before), to: ObanJobQueries
+
+  @doc """
   Deletes every pending job a worker holds for one group-meeting seat, on any
   queue.
   """
@@ -88,6 +100,12 @@ defmodule Tymeslot.Jobs do
   from `since` on, tell that the copy may predate the worker's latest write.
   """
   defdelegate meeting_job_since?(worker, meeting_id, since), to: ObanJobQueries
+
+  @doc """
+  Whether a job of `worker` whose args contain `args` is still pending, or
+  completed at or after `since`. See `Tymeslot.Jobs.ObanJobQueries.job_since?/3`.
+  """
+  defdelegate job_since?(worker, args, since), to: ObanJobQueries
 
   @doc """
   Deletes every pending job naming the user id or one of the meeting ids. See

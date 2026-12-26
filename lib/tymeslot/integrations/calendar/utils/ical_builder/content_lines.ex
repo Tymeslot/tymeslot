@@ -7,7 +7,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines do
 
   Lines are unfolded on the way in and folded again on the way out, so an
   edit works on whole properties and every line it leaves alone goes back to
-  the server with its content unchanged.
+  the server with its content unchanged. Only the lines a component begins and
+  ends with come back in upper case, whatever case they were written in
+  (RFC 5545 §2), so that those editing the document find them.
   """
 
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
@@ -20,7 +22,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines do
     document
     |> LineFolder.unfold_lines()
     |> Enum.reject(&(&1 == ""))
+    |> Enum.map(&if(property_name(&1) in ["BEGIN", "END"], do: String.upcase(&1), else: &1))
   end
+
+  @doc "Whether `document` holds a `VEVENT`."
+  @spec event?(String.t()) :: boolean()
+  def event?(document) when is_binary(document), do: "BEGIN:VEVENT" in split(document)
 
   @doc """
   Joins content lines back into a document: CRLF-terminated and folded to 75

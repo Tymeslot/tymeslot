@@ -280,10 +280,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.EventPanel do
           organiser={@emails_guests}
           error={@panel.errors["guest"]}
           form_key={@guest_form_key}
-          repeating={
-            is_binary(Map.get(@event, :recurring_event_id)) or
-              is_binary(Map.get(@event, :recurrence_rule))
-          }
+          repeating={EventPayload.recurring?(@event)}
           surface={@surface}
         />
         <PanelColour.colour_field

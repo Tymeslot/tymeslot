@@ -129,7 +129,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
 
   @doc """
   Lists active Google integrations that have no push channel yet
-  (`google_channel_id` is nil) and are not awaiting reauthorisation.
+  (`google_channel_id` is nil) and are still read
+  (`CalendarIntegrationQueries.still_reading/1`).
 
   Used to backfill push channels for integrations connected before
   `WEBHOOK_BASE_URL` was configured. Callers must confirm push is enabled
@@ -142,7 +143,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
 
   @doc """
   Lists active Outlook integrations that have no Graph subscription yet
-  (`graph_subscription_id` is nil) and are not awaiting reauthorisation.
+  (`graph_subscription_id` is nil) and are still read
+  (`CalendarIntegrationQueries.still_reading/1`).
 
   Used to backfill subscriptions for integrations connected before
   `WEBHOOK_BASE_URL` was configured. Callers must confirm push is enabled
@@ -191,8 +193,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
   @doc """
   Lists the active Google and Outlook integrations whose live channel has
   left a change unannounced since before `seen_before`, longest first. Those
-  awaiting reauthorisation or paused by the system are left out: their owner
-  has been told already.
+  not synced until their owner reconnects them
+  (`CalendarIntegrationQueries.still_reading/1`) or paused by the system are
+  left out: their owner has been told already.
   """
   @spec list_silent_channels(DateTime.t()) :: [CalendarIntegrationSchema.t()]
   def list_silent_channels(seen_before) do
@@ -200,7 +203,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
     |> Enum.flat_map(fn {provider, fields} ->
       provider
       |> with_live_channel(fields)
-      |> where([c], c.is_active == true and c.needs_reauth == false)
+      |> where([c], c.is_active == true)
+      |> CalendarIntegrationQueries.still_reading()
       |> CalendarIntegrationQueries.not_paused_by_system()
       |> where([c], c.unannounced_change_seen_at < ^seen_before)
       |> Repo.all()
@@ -447,17 +451,17 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
   # Private helpers
   # ---------------------------------------------------------------------------
 
-  # `needs_reauth` is excluded for the same reason as in
-  # `list_unregistered_webhook_integrations/2`: renewing a channel for an
-  # integration awaiting reconnection re-runs a registration that cannot
-  # succeed until its owner acts. So is one paused by the system.
+  # An integration not synced until it is reconnected is left out for the same
+  # reason as in `list_unregistered_webhook_integrations/2`: renewing its
+  # channel re-runs a registration that cannot succeed until its owner acts.
+  # So is one paused by the system.
   defp list_expiring_webhook_integrations(provider, id_field, expires_at_field, hours_ahead) do
     threshold = DateTime.add(DateTime.utc_now(), hours_ahead, :hour)
 
     CalendarIntegrationSchema
     |> where([c], c.provider == ^provider)
     |> where([c], c.is_active == true)
-    |> where([c], c.needs_reauth == false)
+    |> CalendarIntegrationQueries.still_reading()
     |> CalendarIntegrationQueries.not_paused_by_system()
     |> where([c], not is_nil(field(c, ^id_field)))
     |> where([c], field(c, ^expires_at_field) < ^threshold)
@@ -469,7 +473,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
     CalendarIntegrationSchema
     |> where([c], c.provider == ^provider)
     |> where([c], c.is_active == true)
-    |> where([c], c.needs_reauth == false)
+    |> CalendarIntegrationQueries.still_reading()
     |> CalendarIntegrationQueries.not_paused_by_system()
     |> where([c], is_nil(field(c, ^id_field)))
     |> Repo.all()

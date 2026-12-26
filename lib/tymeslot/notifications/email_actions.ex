@@ -22,14 +22,23 @@ defmodule Tymeslot.Notifications.EmailActions do
   with an expiry), and `relevant?/2` is false once it has passed, so
   `Tymeslot.Workers.EmailWorker` drops the job unsent. A sweep catching up
   on old rows, a restored backup or a long mail outage would otherwise
-  deliver news nobody can use.
+  deliver news nobody can use. An invitation to a dashboard event carries the
+  moment too, when the event's end is known, without being required to.
 
-  A moment that can move after the job is queued is not frozen into it. A
-  reschedule request (`send_reschedule_request`, `send_seat_reschedule_request`)
-  can be answered until a deadline that follows the meeting's start, which a
-  host edit or a calendar sync can change while the job waits, so its handler
-  judges it against the meeting as it stands
-  (`Tymeslot.Notifications.Email.RescheduleRequestEmails.check_answerable/1`).
+  A moment that can move after the job is queued is not frozen into it: a host
+  edit or a calendar sync can change a meeting's time while the job waits, for
+  up to a day and a half with the organiser's own email account
+  (`Tymeslot.Workers.TransactionalEmailDelivery`). The handler then judges the
+  email against the meeting as it stands:
+
+    * a reschedule request (`send_reschedule_request`,
+      `send_seat_reschedule_request`) until its deadline
+      (`Tymeslot.Notifications.Email.RescheduleRequestEmails.check_answerable/1`);
+    * a confirmation, a move, a cancellation or a join link, of a booking, a
+      seat or a series, until the meeting is over, or for a move has started
+      (`Tymeslot.Notifications.Relevance.meeting_end/1` and `cancellation/1`);
+    * a poll's invitation, voting link or added times until voting closes.
+
   Every other action is always owed, however late it runs.
 
   A handler is `{module, function}`, called with the args, or
@@ -185,7 +194,8 @@ defmodule Tymeslot.Notifications.EmailActions do
     "send_email_change_notification" =>
       {["user_id", "new_email"], {AuthEmails, :handle_email_change_notification}},
     "send_email_change_confirmations" =>
-      {["user_id", "old_email", "new_email"], {AuthEmails, :handle_email_change_confirmations}},
+      {["user_id", "old_email", "new_email"],
+       {AuthEmails, :handle_email_change_confirmations, :with_job_id}},
     "send_booking_link_email" => {["user_id"], {OnboardingEmails, :handle_booking_link}},
     "send_custom_sender_failing" =>
       {["user_id", "category"], {EmailSendingEmails, :handle_custom_sender_failing}},
@@ -209,9 +219,14 @@ defmodule Tymeslot.Notifications.EmailActions do
     "send_video_room_creation_error_notification" =>
       {["user_id", "integration_id", "error_code"],
        {IntegrationEmails, :handle_video_room_creation_error_notification}},
+    "send_video_room_out_of_reach" =>
+      {["user_id", "provider"], {VideoLinkEmails, :handle_video_room_out_of_reach}},
     "send_calendars_removed_notification" =>
       {["user_id", "integration_id", "calendar_names"],
        {IntegrationEmails, :handle_calendars_removed_notification}},
+    "send_calendar_unreadable_notification" =>
+      {["user_id", "integration_id", "calendar_id"],
+       {IntegrationEmails, :handle_calendar_unreadable_notification}},
     "send_calendar_invitation" =>
       {[
          "user_id",

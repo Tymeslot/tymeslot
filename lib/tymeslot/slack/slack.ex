@@ -413,8 +413,9 @@ defmodule Tymeslot.Slack do
       event_type,
       meeting.id,
       SeatView.participant_id(meeting),
-      series,
-      acted_by
+      series: series,
+      acted_by: acted_by,
+      start_time: meeting.start_time
     )
   end
 

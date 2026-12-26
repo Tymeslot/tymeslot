@@ -161,17 +161,22 @@ defmodule Tymeslot.Notifications.Email.RescheduleRequestEmails do
   @doc """
   Tells the attendee, or each participant still on a group meeting, that the
   host's request to pick a new time has lapsed. Each send is claimed on the
-  job, so a retry writes only to whoever a failed run missed.
+  job, so a retry writes only to whoever a failed run missed, and a refused
+  address does not end the job while somebody else's copy can still go out.
   """
   @spec handle_reschedule_request_lapsed(%{String.t() => term()}, term()) ::
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_reschedule_request_lapsed(%{"meeting_id" => meeting_id}, job_id) do
     MeetingEmails.with_meeting(meeting_id, "reschedule request lapsed", fn meeting ->
       with_lapsed_request(meeting, fn ->
-        meeting
-        |> Meetings.recipients()
-        |> Enum.map(&send_lapsed_to(meeting, &1, job_id))
-        |> Enum.find(:ok, &match?({:error, _reason}, &1))
+        results =
+          meeting |> Meetings.recipients() |> Enum.map(&send_lapsed_to(meeting, &1, job_id))
+
+        DeliveryOutcome.from_results(
+          "reschedule request lapsed",
+          [meeting_id: meeting_id],
+          results
+        )
       end)
     end)
   end

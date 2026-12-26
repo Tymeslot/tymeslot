@@ -93,6 +93,7 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
     {Workers.VideoRoomWorker,
      expected: [
        "Meeting not found",
+       "Meeting cancelled or expired",
        "Meeting already started",
        "Video integration missing",
        "Video integration inactive",
@@ -123,6 +124,8 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
      expected: ["Integration already removed"], recorded: []},
     {Workers.VideoTranscoder,
      expected: ["Video source no longer present"], recorded: ["ffmpeg not available"]},
+    {Workers.CheckGoogleBookingWorker,
+     expected: ["Integration not found"], recorded: ["Something else"]},
     {Workers.CheckOutlookBookingWorker,
      expected: ["Integration not found"], recorded: ["Something else"]},
     {Workers.ColourWriteBackWorker,
@@ -228,7 +231,7 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
        "Credentials require reauthentication: invalid_grant: Token has been expired",
        "Another refresh held the integration's lock through every wait"
      ],
-     recorded: ["Credentials require reauthentication: invalid_client"]}
+     recorded: ["Credentials require reauthentication: access_denied"]}
   ]
 
   for {worker, expected: expected, recorded: recorded} <- @cases do

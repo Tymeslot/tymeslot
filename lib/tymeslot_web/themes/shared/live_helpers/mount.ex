@@ -85,7 +85,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
     socket =
       socket
       |> assign_owner_preview(params)
-      |> assign_refused_calendars()
+      |> assign_calendar_refusal()
       |> announce_handoff(params)
       |> EntryRefusal.flash(params)
 
@@ -311,23 +311,23 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
 
   defp announce_handoff(socket, _params), do: socket
 
-  # The calendars whose credentials were refused, by name, for the page's own
-  # organiser alone: they read every slot fetch as failing until they
-  # reconnect, and the guest copy says nothing they could act on. The owner is
+  # The refused calendars, by name and by what was refused, for the page's own
+  # organiser alone: they read every slot fetch as failing until they act, and
+  # the guest copy says nothing they could act on. The owner is
   # whoever the signed session says is signed in as them, or holds a verified
   # preview token, never anything a query parameter claims; anyone else gets
-  # `[]` without a lookup. Read once, on the connected mount.
-  defp assign_refused_calendars(socket) do
-    assign(socket, :refused_calendars, refused_calendars(socket))
+  # nil without a lookup. Read once, on the connected mount.
+  defp assign_calendar_refusal(socket) do
+    assign(socket, :calendar_refusal, calendar_refusal(socket))
   end
 
-  defp refused_calendars(socket) do
+  defp calendar_refusal(socket) do
     with true <- PreviewMode.organiser_viewing?(socket) and connected?(socket),
-         {:credentials_refused, names} <-
+         {_kind, _names} = refusal <-
            Calendar.booking_page_health(socket.assigns.organizer_user_id) do
-      names
+      refusal
     else
-      _taking_bookings_or_not_the_owner -> []
+      _taking_bookings_or_not_the_owner -> nil
     end
   end
 

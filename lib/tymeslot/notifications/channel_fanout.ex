@@ -48,7 +48,8 @@ defmodule Tymeslot.Notifications.ChannelFanout do
       (`Tymeslot.Notifications.Actor`), for the messages that say so.
     * `:relevant_until` — when Telegram and Slack stop being told: past it,
       only webhooks are scheduled. Defaults to
-      `Tymeslot.Notifications.Relevance.channel_event/2` for the event.
+      `Tymeslot.Notifications.Relevance.channel_event/2` for the event, which
+      each message is held to again as it is sent.
   """
   @spec dispatch(atom() | String.t(), MeetingSchema.t() | term(), keyword()) ::
           :ok | {:error, :no_organizer | :not_a_meeting | term()}

@@ -93,8 +93,8 @@ defmodule Tymeslot.Bookings.CalendarJobsTest do
       assert {:ok, :already_scheduled} = CalendarJobs.schedule_job(meeting, "update")
     end
 
-    # A create and a delete do not carry state that can go stale: whatever the
-    # running job writes is what the meeting says, so a second one is waste.
+    # Whatever changes once it has begun asks for an update or a deletion of
+    # its own, so a second create is waste.
     test "collapses a create into one that is executing" do
       meeting = insert(:meeting)
 
@@ -118,14 +118,18 @@ defmodule Tymeslot.Bookings.CalendarJobsTest do
       refute job.conflict?
     end
 
-    test "a deletion still collapses into one that is executing" do
+    # The one running may have read the meeting before its event was recorded.
+    test "a deletion is enqueued while another one is executing, and once only" do
       meeting = insert(:meeting)
 
       assert {:ok, _job} = CalendarEventScheduler.schedule_calendar_deletion(meeting.id)
       start_running(meeting, "delete")
 
       assert {:ok, job} = CalendarEventScheduler.schedule_calendar_deletion(meeting.id)
-      assert job.conflict?
+      refute job.conflict?
+
+      assert {:ok, repeated} = CalendarEventScheduler.schedule_calendar_deletion(meeting.id)
+      assert repeated.conflict?
     end
   end
 

@@ -17,6 +17,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerReauthThresholdTest do
 
   import Tymeslot.CalDAVSyncTestFixtures
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.ClockHelpers
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest
@@ -65,8 +66,21 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerReauthThresholdTest do
     end)
   end
 
-  defp sync(integration),
-    do: perform_job(SyncCalDavCalendarWorker, %{"calendar_integration_id" => integration.id})
+  # The next cycle of the 15-minute sweep.
+  defp sync(integration) do
+    advance_clock(15 * 60)
+    perform_job(SyncCalDavCalendarWorker, %{"calendar_integration_id" => integration.id})
+  end
+
+  # The owner pressing Refresh: a cycle at once.
+  defp refresh(integration, seconds_later \\ 20) do
+    advance_clock(seconds_later)
+
+    perform_job(SyncCalDavCalendarWorker, %{
+      "calendar_integration_id" => integration.id,
+      "force_full_fetch" => true
+    })
+  end
 
   defp reloaded(integration), do: Repo.get!(CalendarIntegrationSchema, integration.id)
 
@@ -116,6 +130,34 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorkerReauthThresholdTest do
     refute reloaded(integration).needs_reauth
 
     assert {:discard, _reason} = sync(integration)
+    assert reloaded(integration).needs_reauth
+  end
+
+  # A blip an owner keeps refreshing through is still one blip.
+  test "refreshing again and again counts as one rejected cycle", %{integration: integration} do
+    reject_with(401)
+
+    for _press <- 1..5, do: assert({:discard, _reason} = refresh(integration))
+    assert health_row(integration).consecutive_credential_rejections == 1
+    refute reloaded(integration).needs_reauth
+
+    answer_successfully()
+    assert :ok = refresh(integration)
+    assert health_row(integration).consecutive_credential_rejections == 0
+  end
+
+  # A cycle that is not counted leaves the time of the last counted one, or
+  # an owner who keeps refreshing would never be asked to reconnect.
+  test "refreshing every few minutes does not hold the count back", %{integration: integration} do
+    reject_with(401)
+
+    counted =
+      for _press <- 1..5 do
+        assert {:discard, _reason} = refresh(integration, 6 * 60)
+        health_row(integration).consecutive_credential_rejections
+      end
+
+    assert counted == [1, 1, 2, 2, 3]
     assert reloaded(integration).needs_reauth
   end
 

@@ -71,13 +71,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
   @doc """
   Whether the series in `document` ends before the slot `key` names, by its
   rule's `UNTIL` or by a `COUNT` that has run out. Splitting it there would
-  give the second half a rule that ends before it starts.
+  give the second half a rule that ends before it starts. False for a series
+  whose slots cannot be told (`ICalBuilder.Timing.placeable?/1`), whose split is
+  refused as such.
   """
   @spec ends_before?(String.t(), String.t(), String.t() | nil) :: boolean()
   def ends_before?(document, key, timezone) do
     {properties, zone} = master(document, timezone)
 
     with dtstart when is_binary(dtstart) <- ContentLines.find("DTSTART", properties),
+         true <- Timing.placeable?(dtstart),
          line when is_binary(line) <- ContentLines.find("RRULE", properties),
          rule_value = placed_rule(line, dtstart, zone),
          {:ok, rule} <- RRule.parse(rule_value),

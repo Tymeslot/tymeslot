@@ -4,9 +4,10 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   directly, and turns the delivery result into that job's outcome.
 
   `handle_failure/4` is also the policy `Tymeslot.Workers.EmailWorker` calls
-  for the same delivery reasons, so a circuit-open provider, a rate limit, an
-  owner without a free sending slot and a rejected recipient mean the same
-  thing everywhere in the email pipeline rather than being decided twice.
+  for the same delivery reasons, so a circuit-open provider, a refused OAuth app,
+  a rate limit, an owner without a free sending slot and a rejected recipient
+  mean the same thing everywhere in the email pipeline rather than being decided
+  twice.
 
   These workers sit outside `Tymeslot.Workers.EmailWorker`, so they inherit
   Oban's default backoff, which exhausts five attempts in roughly ninety
@@ -15,12 +16,26 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   and the email then discarded for good. Snoozing past the recovery window
   costs no attempt, so it is bounded here by `SnoozePolicy` instead.
 
+  A provider that refuses this deployment's OAuth app sends for no connected
+  account until the operator replaces its secret, which takes a person and
+  easily a night. The email waits for that as calendar and video work does
+  (`SnoozePolicy.wait_for_operator/2`, which counts those waits apart too),
+  rather than being lost to a failure neither the owner nor their guests can do
+  anything about.
+
   An owner whose sending slots (`Tymeslot.EmailSending.Connections`) are all
   taken is the ordinary state of a large group meeting's emails, not a failure:
   the job comes back shortly, and keeps doing so for as long as the largest
   fan-out can take. Those waits are counted apart, in the job's `meta`, so
   that they use up none of the patience meant for a provider that is down or
   refusing, nor the other way round.
+
+  Guests are the one kind of recipient a job may have left over once everybody
+  else is written to, and some providers refuse a dead address no differently
+  than in an outage. A job with only guests to reach comes back a few times, after
+  waits well over the mail breaker's one-minute window, so that such addresses,
+  which count towards the breaker once a run, cannot open it and hold up
+  everybody's email, and then gives them up. Those waits are counted apart too.
 
   A permanently rejected recipient is discarded for the matching reason: no
   number of retries can reach a dead address, and exhausting the attempts
@@ -38,6 +53,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Workers.SnoozePolicy
 
   @circuit_open_jitter_seconds 30
@@ -71,7 +87,13 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   @max_slot_waits 240
   @slot_waits_key "slot_waits"
 
+  # Seconds before each further try at the guests a job has left.
+  @guest_retry_seconds [120, 600, 1_800]
+  @guest_retries_key "guest_retries"
+  @guests_given_up_reason "Some guests could not be emailed"
+
   @recipient_rejected_reason "Recipient permanently undeliverable"
+  @ambiguous_retry "ambiguous_timeout"
 
   @typedoc "An Oban `perform/1` return value."
   @type outcome :: :ok | failure()
@@ -110,15 +132,52 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   end
 
   @doc """
-  Translates a `Tymeslot.Emails.Delivery` failure `reason` into the Oban
-  outcome for it: snooze past a provider-side "come back later" signal or
-  until the owner has a free sending slot, discard a permanently rejected
-  recipient, or fall back to an ordinary retry. `failure_message` is only used
-  for that last, generic case; `metadata` is logged.
+  Runs `fun`, the sending work of `job`, so that a send in it that timed out
+  after the message may have been handed over is retried once, never more: a
+  rare duplicate is preferred over a lost email, at most one extra copy.
+
+  The first such timeout comes back from `Tymeslot.Emails.Delivery` as
+  `{:error, {:ambiguous, reason}}` for the job to retry, and is recorded on the
+  job as it happens, so the record stands even if the run then crashes; every
+  later run assumes such a send delivered. The record is per job, not per copy:
+  once one copy has had its retry, an ambiguous timeout on another copy of the
+  same job is assumed delivered. Copies a handler claims (`DeliveryClaims`) are
+  kept once sent or assumed sent, so none of them goes out again whatever
+  happens after.
+  """
+  @spec retrying_ambiguous_timeout_once(Oban.Job.t(), (-> result)) :: result when result: term()
+  def retrying_ambiguous_timeout_once(%Oban.Job{} = job, fun) do
+    policy =
+      if DeliveryClaims.recall(job.id, @ambiguous_retry), do: :assume_delivered, else: :retry_once
+
+    {result, _ambiguous?} =
+      Delivery.with_ambiguous_timeouts(policy, fun,
+        on_ambiguous: fn -> record_ambiguous_retry(job) end
+      )
+
+    result
+  end
+
+  defp record_ambiguous_retry(%Oban.Job{id: job_id, args: args}) do
+    _kept = DeliveryClaims.remember(job_id, @ambiguous_retry, "retried")
+
+    Logger.warning("Email job retrying a send that may have gone out; it will not retry it again",
+      action: args["action"],
+      job_id: job_id
+    )
+  end
+
+  @doc """
+  Translates a `Tymeslot.Emails.Delivery` failure `reason` into the Oban outcome
+  for it: snooze past a provider-side "come back later" signal, until the
+  operator has fixed a refused OAuth app or until the owner has a free sending
+  slot, or before trying the guests who are left again, discard a permanently
+  rejected recipient, or fall back to an ordinary retry. `failure_message` is
+  only used for that last, generic case; `metadata` is logged.
 
   `job` bounds the snooze loops by how often it has run
-  (`SnoozePolicy.executions/1`), waits for a slot excepted: those have a bound
-  of their own, and are recorded on the job here.
+  (`SnoozePolicy.executions/1`), waits for the operator, for a slot and for
+  guests excepted: those have bounds of their own, and are recorded on the job.
   """
   @spec handle_failure(term(), String.t(), Oban.Job.t(), keyword()) :: failure()
   def handle_failure(reason, failure_message, job, metadata \\ [])
@@ -148,6 +207,22 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
         )
 
         {:error, "Email circuit breaker did not recover after the maximum wait"}
+    end
+  end
+
+  def handle_failure(:oauth_client_rejected, _failure_message, job, metadata) do
+    case SnoozePolicy.wait_for_operator(job) do
+      {:snooze, snooze_seconds} ->
+        Logger.warning(
+          "OAuth app refused by the provider, email waits for the operator to fix it",
+          Keyword.put(metadata, :snooze_seconds, snooze_seconds)
+        )
+
+        {:snooze, snooze_seconds}
+
+      :exhausted ->
+        Logger.error("OAuth app still refused after the maximum wait, failing the job", metadata)
+        {:error, "OAuth app still refused by the provider after the maximum wait"}
     end
   end
 
@@ -193,7 +268,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
           Keyword.merge(metadata, snooze_seconds: snooze_seconds, slot_waits: wait)
         )
 
-        wait_for_slot(job, wait, snooze_seconds)
+        recorded_wait(job, @slot_waits_key, wait, snooze_seconds, "No free sending slot")
 
       :exhausted ->
         Logger.error(
@@ -202,6 +277,31 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
         )
 
         {:error, "No free sending slot after the maximum wait"}
+    end
+  end
+
+  def handle_failure({:guest_emails_failed, count}, _failure_message, job, metadata) do
+    retries = waits(job, @guest_retries_key)
+    metadata = Keyword.put(metadata, :guests, count)
+
+    case Enum.at(@guest_retry_seconds, retries) do
+      nil ->
+        Logger.error("Guest emails still failing after the last retry, giving them up", metadata)
+        {:discard, @guests_given_up_reason}
+
+      seconds ->
+        Logger.warning(
+          "Guest emails failed, trying those guests again later",
+          Keyword.put(metadata, :snooze_seconds, seconds)
+        )
+
+        recorded_wait(
+          job,
+          @guest_retries_key,
+          retries + 1,
+          seconds,
+          "#{count} guest email(s) failed"
+        )
     end
   end
 
@@ -229,29 +329,35 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
 
   # A wait that cannot be recorded would not count towards its bound, so the
   # job spends an ordinary attempt on it instead.
-  defp wait_for_slot(job, wait, snooze_seconds) do
-    case Oban.update_job(job, &%{meta: Map.put(&1.meta, @slot_waits_key, wait)}) do
+  defp recorded_wait(job, key, wait, snooze_seconds, failure) do
+    case Oban.update_job(job, &%{meta: Map.put(&1.meta, key, wait)}) do
       {:ok, _job} ->
         {:snooze, snooze_seconds}
 
       {:error, reason} ->
-        Logger.warning("Failed to record a wait for a sending slot",
+        Logger.warning("Failed to record a wait of an email job",
+          wait: key,
           reason: LogFormat.reason(reason)
         )
 
-        {:error, "No free sending slot"}
+        {:error, failure}
     end
   end
 
-  defp slot_waits(%Oban.Job{meta: %{@slot_waits_key => waits}})
-       when is_integer(waits) and waits > 0,
-       do: waits
+  defp slot_waits(job), do: waits(job, @slot_waits_key)
 
-  defp slot_waits(_job), do: 0
+  defp waits(%Oban.Job{meta: meta}, key) do
+    case meta do
+      %{^key => waits} when is_integer(waits) and waits > 0 -> waits
+      _none -> 0
+    end
+  end
 
   # A wait recorded by a run that then died never became a snooze, so it is not
   # among the executions; the floor keeps this run counted.
-  defp provider_executions(job), do: max(1, SnoozePolicy.executions(job) - slot_waits(job))
+  defp provider_executions(job) do
+    max(1, SnoozePolicy.executions(job) - slot_waits(job) - waits(job, @guest_retries_key))
+  end
 
   # `Delivery` attaches the masked recipients to the provider's reason, which
   # does not reliably name the refused address itself; a rejection raised

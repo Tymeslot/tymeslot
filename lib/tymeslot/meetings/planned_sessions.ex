@@ -222,8 +222,8 @@ defmodule Tymeslot.Meetings.PlannedSessions do
 
   Once it is stored, its calendar event, reminders and video room are
   scheduled exactly as for a slot a first booking created, and a one-off
-  event archived once its sessions were over comes back
-  (`Tymeslot.MeetingTypes.OneOffEvents.reopen/1`).
+  event archived once its sessions were over is back with it, the calendar it
+  books into blocking again (`Tymeslot.MeetingTypes.OneOffEvents.reopen/1`).
   """
   @spec add(map(), integer(), DateTime.t(), keyword()) ::
           {:ok, Meeting.t()} | {:error, :not_found | add_error()}
@@ -249,7 +249,6 @@ defmodule Tymeslot.Meetings.PlannedSessions do
            meeting_type
            |> session_attrs(starts_at, duration, closes_at)
            |> store(meeting_type, now) do
-      :ok = OneOffEvents.reopen(meeting_type)
       schedule_session_effects(session)
       Telemetry.created_by_host(:planned_session)
       {:ok, session}
@@ -267,6 +266,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
       with {:ok, stored} <- stored_type(meeting_type),
            :ok <- check_fixed_dates(stored),
            :ok <- PackageDates.check_can_add(stored, now),
+           :ok <- OneOffEvents.reopen(stored),
            {:ok, session} <-
              Scheduling.create_group_meeting_with_conflict_check(attrs,
                enforce_booking_limits: false

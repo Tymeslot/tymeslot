@@ -47,6 +47,7 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationSchema do
           token_expires_at: DateTime.t() | nil,
           oauth_scope: String.t() | nil,
           provider_account_id: String.t() | nil,
+          account_changed_at: DateTime.t() | nil,
           provider_account_email: String.t() | nil,
           is_active: boolean(),
           needs_reauth: boolean(),
@@ -83,6 +84,8 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationSchema do
     field(:token_expires_at, :utc_datetime)
     field(:oauth_scope, :string)
     field(:provider_account_id, :string)
+    # See `stamp_account_change/1`, which alone writes it.
+    field(:account_changed_at, :utc_datetime)
     field(:provider_account_email, :string)
     field(:is_active, :boolean, default: true)
     field(:needs_reauth, :boolean, default: false)
@@ -195,6 +198,20 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationSchema do
     else
       changeset
     end
+  end
+
+  @doc """
+  Records on a write of new credentials that they may belong to another
+  account than the stored ones: the account key differs, or either side has
+  none to compare. A room made before then may be on that other account, or
+  on another server, so an answer "not found" from this one does not say the
+  room is gone (`Tymeslot.Meetings.VideoRoomReplacement`).
+  """
+  @spec stamp_account_change(Ecto.Changeset.t()) :: Ecto.Changeset.t()
+  def stamp_account_change(%Ecto.Changeset{data: %{provider_account_id: stored}} = changeset) do
+    if is_binary(stored) and get_field(changeset, :provider_account_id) == stored,
+      do: changeset,
+      else: put_change(changeset, :account_changed_at, DateTime.utc_now(:second))
   end
 
   # Shared by `changeset/2` and `activation_changeset/2`: both partial indexes

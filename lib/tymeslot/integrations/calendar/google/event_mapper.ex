@@ -136,7 +136,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.EventMapper do
   @instance_id ~r/\A[a-v0-9]{5,1024}_\d{8}(T\d{6}Z)?\z/
 
   @doc """
-  Converts a UID to a Google Calendar compatible event ID.
+  The Google event id an event of Tymeslot's own is created under, derived from
+  its UID. Not for an id read from Google, which goes back as it came: ids of
+  other forms, such as those of imported events, would be hashed into the id of
+  no event.
 
   Google iCalUIDs have the format `{event_id}@google.com` — the domain is
   stripped. UUIDs may contain hyphens — those are stripped too. The result

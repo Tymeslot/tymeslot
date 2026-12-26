@@ -188,7 +188,7 @@ defmodule Tymeslot.Integrations.Calendar.RemovedCalendarsPathsTest do
     end
 
     test "records a collection answered 404 and emails about it", %{integration: integration} do
-      assert :ok = sync_paths(integration, integration, :not_found)
+      assert {:ok, _reads} = sync_paths(integration, integration, :not_found)
 
       assert reload(integration).calendar_paths == ["/dav/home/"]
       refute selected?(integration, "/dav/team/")
@@ -197,12 +197,14 @@ defmodule Tymeslot.Integrations.Calendar.RemovedCalendarsPathsTest do
     end
 
     test "deselects nothing when a collection's read fails", %{integration: integration} do
-      assert {:error, :timeout} = sync_paths(integration, integration, {:error, :timeout})
+      assert {{:error, :timeout}, _reads} =
+               sync_paths(integration, integration, {:error, :timeout})
+
       assert_untouched(integration, "/dav/team/")
     end
 
     test "deselects nothing when there are no paths to read", %{integration: integration} do
-      assert {:error, :no_calendar_paths} =
+      assert {{:error, :no_calendar_paths}, _reads} =
                sync_paths(integration, %{calendar_paths: []}, :not_found)
 
       assert_untouched(integration, "/dav/team/")

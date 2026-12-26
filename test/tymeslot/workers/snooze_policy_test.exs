@@ -1,9 +1,13 @@
 defmodule Tymeslot.Workers.SnoozePolicyTest do
-  use ExUnit.Case, async: true
+  use Tymeslot.DataCase, async: true
 
   @moduletag :workers
 
+  import Tymeslot.WorkerTestHelpers, only: [persisted_job: 3]
+
+  alias Ecto.UUID
   alias Oban.Job
+  alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.SnoozePolicy
 
   describe "executions/1" do
@@ -25,6 +29,20 @@ defmodule Tymeslot.Workers.SnoozePolicyTest do
       # `meta` is a JSONB map any caller may write, and a job that cannot be
       # counted must still run rather than die on an ArithmeticError.
       assert SnoozePolicy.executions(%Job{attempt: 2, meta: %{"snoozed" => "lots"}}) == 2
+    end
+
+    test "leaves out the waits for the operator, which have a bound of their own" do
+      meta = %{"snoozed" => 9, "operator_waits" => 7}
+      assert SnoozePolicy.executions(%Job{attempt: 2, meta: meta}) == 4
+    end
+
+    test "leaves out the waits of a day, which have a bound of their own" do
+      meta = %{"snoozed" => 9, "operator_waits" => 2, "day_waits" => 5}
+      assert SnoozePolicy.executions(%Job{attempt: 2, meta: meta}) == 4
+    end
+
+    test "still counts a run whose predecessor died after recording its wait" do
+      assert SnoozePolicy.executions(%Job{attempt: 1, meta: %{"operator_waits" => 1}}) == 1
     end
   end
 
@@ -57,6 +75,94 @@ defmodule Tymeslot.Workers.SnoozePolicyTest do
     end
   end
 
+  describe "wait_for_operator/2" do
+    test "waits longer each time, for over a day in all, then gives up" do
+      waits =
+        for waited <- 0..10 do
+          assert {:snooze, seconds} =
+                   SnoozePolicy.wait_for_operator(stored_job(%{"operator_waits" => waited}))
+
+          seconds
+        end
+
+      assert hd(waits) in 300..360
+      assert List.last(waits) in 21_600..21_660
+      assert Enum.sum(waits) > 24 * 60 * 60
+
+      spent = stored_job(%{"operator_waits" => 11})
+      assert SnoozePolicy.wait_for_operator(spent) == :exhausted
+    end
+
+    test "records each wait on the job, so that the next one is longer" do
+      job = stored_job(%{"snoozed" => 9})
+
+      assert {:snooze, first} = SnoozePolicy.wait_for_operator(job)
+      assert first in 300..360
+
+      stored = Repo.reload!(job)
+      assert stored.meta["operator_waits"] == 1
+
+      assert {:snooze, second} = SnoozePolicy.wait_for_operator(stored)
+      assert second in 600..660
+    end
+
+    test "does not wait when the wait cannot be recorded, as it could not be bounded" do
+      deleted = %Job{id: 9_000_000_000, attempt: 1, meta: %{}}
+      assert SnoozePolicy.wait_for_operator(deleted) == :exhausted
+    end
+
+    test "neither waits nor records a wait there is no time for" do
+      job = stored_job(%{"operator_waits" => 1})
+
+      assert SnoozePolicy.wait_for_operator(job, &(&1 < 600)) == :exhausted
+      assert Repo.reload!(job).meta["operator_waits"] == 1
+
+      assert {:snooze, _seconds} = SnoozePolicy.wait_for_operator(job, &(&1 < 700))
+    end
+  end
+
+  describe "wait_for_days/1" do
+    test "waits a day at a time for two weeks, recording each wait, then gives up" do
+      job = stored_job(%{"snoozed" => 9, "operator_waits" => 9})
+
+      last =
+        Enum.reduce(1..14, job, fn wait, job ->
+          assert {:snooze, 86_400} = SnoozePolicy.wait_for_days(job)
+          stored = Repo.reload!(job)
+          assert stored.meta["day_waits"] == wait
+          stored
+        end)
+
+      assert SnoozePolicy.wait_for_days(last) == :exhausted
+      assert last.meta["operator_waits"] == 9
+    end
+
+    test "does not wait when the wait cannot be recorded, as it could not be bounded" do
+      deleted = %Job{id: 9_000_000_000, attempt: 1, meta: %{}}
+      assert SnoozePolicy.wait_for_days(deleted) == :exhausted
+    end
+  end
+
+  describe "wait_in_line/2" do
+    test "counts its waits apart from every other snooze" do
+      job = stored_job(%{"snoozed" => 9})
+      opts = [max_snoozes: 3, base_seconds: 10]
+
+      assert {:snooze, 10} = SnoozePolicy.wait_in_line(job, opts)
+      assert {:snooze, 10} = job |> Repo.reload!() |> SnoozePolicy.wait_in_line(opts)
+
+      last = Repo.reload!(job)
+      assert last.meta["in_line_waits"] == 2
+      assert SnoozePolicy.wait_in_line(last, opts) == :exhausted
+
+      assert SnoozePolicy.executions(%Job{
+               attempt: 1,
+               meta: %{"snoozed" => 9, "in_line_waits" => 2}
+             }) ==
+               8
+    end
+  end
+
   describe "bound/3" do
     @opts [max_snoozes: 12, reason: "gave up"]
 
@@ -85,5 +191,10 @@ defmodule Tymeslot.Workers.SnoozePolicyTest do
       assert {:error, :boom} = SnoozePolicy.bound({:error, :boom}, job, @opts)
       assert {:discard, "x"} = SnoozePolicy.bound({:discard, "x"}, job, @opts)
     end
+  end
+
+  defp stored_job(meta) do
+    args = %{"action" => "create", "meeting_id" => UUID.generate()}
+    persisted_job(CalendarEventWorker, args, meta: meta)
   end
 end

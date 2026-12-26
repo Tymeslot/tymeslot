@@ -4,6 +4,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
   @moduletag :workers
 
   use Oban.Testing, repo: Tymeslot.Repo
+  import ExUnit.CaptureLog
   import Mox
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
@@ -15,10 +16,12 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
+  setup {CalDAVAccountStub, :stub_without_events}
 
   describe "perform/1 - create action" do
     test "successfully creates a calendar event" do
@@ -123,11 +126,91 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
                })
     end
 
-    test "discards on unauthorized" do
+    # The provider refuses this deployment's own OAuth app until the operator
+    # fixes it, after which the event is written by itself.
+    test "waits out a refusal of the OAuth app without telling the owner" do
+      meeting = insert(:meeting)
+
+      stub(Tymeslot.CalendarMock, :create_event, fn _event_data, _user_id ->
+        {:error, :oauth_client_rejected}
+      end)
+
+      waits =
+        for waited <- [0, 4] do
+          # Recorded on the job, so the job has to exist.
+          job =
+            persisted_job(
+              CalendarEventWorker,
+              %{"action" => "create", "meeting_id" => meeting.id},
+              meta: %{"operator_waits" => waited, "snoozed" => waited + 11},
+              unique: false
+            )
+
+          assert {:snooze, seconds} = CalendarEventWorker.perform(job)
+
+          seconds
+        end
+
+      assert [first, fifth] = waits
+      assert first in 300..360
+      assert fifth in 4800..4860
+      refute_enqueued(worker: EmailWorker)
+    end
+
+    test "tells the owner once the wait for the operator and the attempts are spent" do
+      meeting = insert(:meeting)
+      args = %{"action" => "create", "meeting_id" => meeting.id}
+      waited = %{"operator_waits" => 11, "snoozed" => 11}
+
+      stub(Tymeslot.CalendarMock, :create_event, fn _event_data, _user_id ->
+        {:error, :oauth_client_rejected}
+      end)
+
+      assert {:error, reason} =
+               perform_job(CalendarEventWorker, args, attempt: 4, max_attempts: 5, meta: waited)
+
+      refute_enqueued(worker: EmailWorker)
+
+      # The refusal is recorded where it is met, so a job failing with it is
+      # not; the booking given up on has to be.
+      log =
+        capture_log(fn ->
+          assert {:error, ^reason} =
+                   perform_job(CalendarEventWorker, args,
+                     attempt: 5,
+                     max_attempts: 5,
+                     meta: waited
+                   )
+        end)
+
+      assert log =~ "JobDiscardedError"
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_calendar_sync_error", "meeting_id" => meeting.id}
+      )
+    end
+
+    test "a server's outage after a long wait for the operator is still waited out" do
       meeting = insert(:meeting)
 
       expect(Tymeslot.CalendarMock, :create_event, fn _event_data, _user_id ->
-        {:error, :unauthorized}
+        {:error, :circuit_open}
+      end)
+
+      assert {:snooze, _seconds} =
+               perform_job(
+                 CalendarEventWorker,
+                 %{"action" => "create", "meeting_id" => meeting.id},
+                 meta: %{"operator_waits" => 11, "snoozed" => 11}
+               )
+    end
+
+    test "discards on unauthorized" do
+      %{integration: integration, meeting: meeting} = setup_calendar_scenario(provider: "google")
+
+      expect(Tymeslot.CalendarMock, :create_event, fn _event_data, _user_id ->
+        {:error, {:unauthorized, sent_to(integration)}}
       end)
 
       assert {:discard, "Authentication failed"} =
@@ -159,7 +242,8 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
     # A read-only grant (Google's "insufficient authentication scopes") can
     # never write the event: the owner is asked to reconnect, once.
     test "flags the integration for reconnection when a write is unauthorised, emailing once" do
-      %{integration: integration, meeting: meeting, user: user} = setup_calendar_scenario()
+      %{integration: integration, meeting: meeting, user: user} =
+        setup_calendar_scenario(provider: "google")
 
       second_meeting =
         insert(:meeting,
@@ -171,7 +255,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
         )
 
       expect(Tymeslot.CalendarMock, :create_event, 2, fn _event_data, _ctx ->
-        {:error, :unauthorized}
+        {:error, {:unauthorized, sent_to(integration)}}
       end)
 
       for %{id: meeting_id} <- [meeting, second_meeting] do
@@ -194,6 +278,32 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
                    "integration_id" => integration.id
                  }
                )
+    end
+
+    test "tells the owner of a password calendar once its login was refused on every attempt" do
+      %{integration: integration, meeting: meeting} = setup_calendar_scenario()
+
+      expect(Tymeslot.CalendarMock, :create_event, 2, fn _event_data, _ctx ->
+        {:error, {:unauthorized, sent_to(integration)}}
+      end)
+
+      args = %{"action" => "create", "meeting_id" => meeting.id}
+
+      assert {:error, :login_refused} = perform_job(CalendarEventWorker, args, attempt: 4)
+      refute_enqueued(worker: EmailWorker)
+
+      assert {:error, :login_refused} = perform_job(CalendarEventWorker, args, attempt: 5)
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{
+          "action" => "send_calendar_sync_error",
+          "meeting_id" => meeting.id,
+          "error_reason" => "login_refused"
+        }
+      )
+
+      refute Repo.get!(CalendarIntegrationSchema, integration.id).needs_reauth
     end
 
     test "sends notification on final failure" do

@@ -12,8 +12,10 @@ defmodule Tymeslot.Meetings.CalendarEventReplacementTest do
   alias Tymeslot.Meetings.CalendarEventReplacement
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Test.CalDAVAccountStub
 
   setup :verify_on_exit!
+  setup {CalDAVAccountStub, :stub_without_events}
 
   describe "replace/3" do
     setup do
@@ -33,7 +35,7 @@ defmodule Tymeslot.Meetings.CalendarEventReplacementTest do
 
       expect(Tymeslot.CalendarMock, :delete_event, fn "teams-event", _ctx, _opts -> :ok end)
 
-      assert :ok = CalendarEventReplacement.replace(meeting.id, "teams-event", 2)
+      assert :skipped = CalendarEventReplacement.replace(meeting.id, "teams-event", 2)
       assert Repo.get!(MeetingSchema, meeting.id).provider_event_id == "replacement-event"
     end
 
@@ -57,6 +59,28 @@ defmodule Tymeslot.Meetings.CalendarEventReplacementTest do
                CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
 
       assert Repo.get!(MeetingSchema, meeting.id).provider_event_id == "replacement-event"
+    end
+
+    test "retries once the server accepts the login again, whichever write it refused", %{
+      integration: integration,
+      meeting: meeting
+    } do
+      expect(Tymeslot.CalendarMock, :create_event, fn _data, _ctx ->
+        {:error, {:unauthorized, sent_to(integration)}}
+      end)
+
+      assert {:error, :login_refused} =
+               CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
+
+      {:ok, meeting} =
+        MeetingQueries.update_meeting(meeting, %{provider_event_id: "replacement-event"})
+
+      expect(Tymeslot.CalendarMock, :delete_event, fn "teams-event", _ctx, _opts ->
+        {:error, :unauthorized}
+      end)
+
+      assert {:error, :login_refused} =
+               CalendarEventReplacement.replace(meeting.id, "teams-event", 2)
     end
 
     test "records the new event even with no booking integration to name", %{meeting: meeting} do
@@ -112,8 +136,9 @@ defmodule Tymeslot.Meetings.CalendarEventReplacementTest do
       end)
 
       expect(Tymeslot.CalendarMock, :delete_event, fn "replacement-event", _ctx, _opts -> :ok end)
+      expect(Tymeslot.CalendarMock, :delete_event, fn "teams-event", _ctx, _opts -> :ok end)
 
-      assert :ok = CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
+      assert :skipped = CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
       assert Repo.get!(MeetingSchema, meeting.id).provider_event_id == "teams-event"
     end
 
@@ -139,7 +164,7 @@ defmodule Tymeslot.Meetings.CalendarEventReplacementTest do
         {:error, :not_found}
       end)
 
-      assert :ok = CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
+      assert :skipped = CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
       assert Repo.get!(MeetingSchema, meeting.id).provider_event_id == "replacement-event"
     end
 
@@ -149,13 +174,19 @@ defmodule Tymeslot.Meetings.CalendarEventReplacementTest do
                CalendarEventReplacement.replace(UUID.generate(), "teams-event", 1)
     end
 
-    test "leaves the event of a meeting cancelled in the meantime to its delete job", %{
-      meeting: meeting
-    } do
+    test "writes nothing for a meeting cancelled in the meantime, and deletes what it may have",
+         %{
+           meeting: meeting
+         } do
       {:ok, meeting} = MeetingQueries.update_meeting(meeting, %{status: :cancelled})
+      key = "#{meeting.id}:teams-event"
 
-      # Any calendar call would fail the test: none is expected.
-      assert :ok = CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
+      expect(Tymeslot.CalendarMock, :delete_event, fn "teams-event", _ctx, opts ->
+        assert opts[:creation_key] == key
+        {:error, :not_found}
+      end)
+
+      assert :skipped = CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
       assert Repo.get!(MeetingSchema, meeting.id).provider_event_id == "teams-event"
     end
   end

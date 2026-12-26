@@ -11,7 +11,8 @@ defmodule Tymeslot.Workers.SlackWorker do
     * rate limiting (HTTP 429 from the Web API or hooks.slack.com, or the
       `ok:false ratelimited` body) → `{:snooze, retry_after}`, without counting
       toward the auto-disable failure budget
-    * Anything else → `{:error, reason}` and Oban retries with backoff
+    * Anything else → `{:error, reason}` and Oban retries for about 42 minutes
+      (`Tymeslot.Workers.ChatMessageJob`)
 
   Failures are recorded against the integration only on the genuinely final
   attempt, which is `max_attempts`: a snooze costs the job no attempt, so it
@@ -20,7 +21,9 @@ defmodule Tymeslot.Workers.SlackWorker do
   The post is claimed through `Tymeslot.Jobs.DeliveryClaims` before it is
   sent, so a job the Oban lifeline rescues after the message reached Slack
   does not post it to the channel a second time. Only a successful post keeps
-  the claim; every retry, snooze and discard path above releases it.
+  the claim; every retry, snooze and discard path above releases it. The claim
+  covers the post alone: the delivery log is written once it has settled, so a
+  log write that fails cannot have the message posted again.
   """
 
   use Oban.Worker,
@@ -39,6 +42,7 @@ defmodule Tymeslot.Workers.SlackWorker do
   alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Slack
   alias Tymeslot.Slack.{API, MessageBuilder, SlackIntegrationSchema, SlackQueries}
+  alias Tymeslot.Workers.ChatMessageJob
   alias Tymeslot.Workers.MeetingNotificationJob
   alias Tymeslot.Workers.RetryHelpers
 
@@ -48,6 +52,7 @@ defmodule Tymeslot.Workers.SlackWorker do
   # was switched off. Missing parameters are recorded.
   @gone "Integration or meeting not found"
   @disabled "Integration is disabled"
+  @overtaken "Overtaken by a later change"
   @insufficient_plan "Insufficient plan"
   @feature_disabled "Automations are switched off"
   @webhook_revoked "webhook_url_revoked"
@@ -57,8 +62,14 @@ defmodule Tymeslot.Workers.SlackWorker do
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
     do:
-      reason in [@gone, @disabled, @insufficient_plan, @feature_disabled, @webhook_revoked] or
-        reason in @auto_disable_errors
+      reason in [
+        @gone,
+        @disabled,
+        @overtaken,
+        @insufficient_plan,
+        @feature_disabled,
+        @webhook_revoked
+      ] or reason in @auto_disable_errors
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args} = job) do
@@ -70,7 +81,7 @@ defmodule Tymeslot.Workers.SlackWorker do
            args:
              %{
                "integration_id" => integration_id,
-               "event_type" => event_type,
+               "event_type" => _event_type,
                "meeting_id" => meeting_id
              } = args,
            attempt: attempt
@@ -82,25 +93,13 @@ defmodule Tymeslot.Workers.SlackWorker do
          :ok = ErrorTracking.put_context(user_id: integration.user_id),
          :ok <- MeetingNotificationJob.feature_gate(integration.user_id),
          :ok <- check_active(integration),
-         {:ok, meeting} <- MeetingNotificationJob.load_meeting(meeting_id, args["participant_id"]) do
-      timezone = Recipients.get_organizer_timezone(meeting)
-
-      blocks =
-        MessageBuilder.build_blocks(
-          event_type,
-          meeting,
-          timezone,
-          args["series"],
-          Actor.from_args(args)
-        )
-
-      DeliveryClaims.once(job, "slack_message", fn ->
-        result = deliver(integration, blocks)
-        handle_result(integration, event_type, meeting_id, blocks, job, result)
-      end)
+         {:ok, meeting} <- MeetingNotificationJob.load_meeting(meeting_id, args["participant_id"]),
+         :ok <- ChatMessageJob.still_owed(args, meeting, integration.events) do
+      post_once(job, integration, meeting)
     else
       {:error, :not_found} -> {:discard, @gone}
       {:error, :disabled} -> {:discard, @disabled}
+      {:error, :overtaken} -> {:discard, @overtaken}
       {:revoked, _reason} -> {:discard, @insufficient_plan}
       {:discard, :feature_disabled} -> {:discard, @feature_disabled}
       {:error, :feature_access_checker_failed} = error -> error
@@ -120,57 +119,32 @@ defmodule Tymeslot.Workers.SlackWorker do
   @doc """
   Schedules a message for a meeting event.
 
-  `participant_id` names the seat of a group meeting the event is about (see
-  `Tymeslot.Meetings.SeatView`), or is `nil` for a solo meeting; the seat is
-  part of the uniqueness key (see
-  `Tymeslot.Workers.MeetingNotificationJob.schedule/5`).
-
-  `series` is the event's `series` object
-  (`Tymeslot.BookingSeries.Automation`), stored with the job for the
-  message of a series event.
-
-  `acted_by` is who cancelled or moved the meeting, for the message to say
-  so. It is part of the uniqueness key: a move by the host is not absorbed
-  by one of the attendee's still waiting to be sent.
+  See `Tymeslot.Workers.ChatMessageJob.schedule/5` for `participant_id` and
+  `opts`.
   """
   @spec schedule_delivery(
           integer(),
           String.t(),
           binary(),
           binary() | nil,
-          map() | nil,
-          Actor.t() | nil
+          ChatMessageJob.opts()
         ) :: :ok | {:error, term()}
-  def schedule_delivery(
-        integration_id,
-        event_type,
-        meeting_id,
-        participant_id \\ nil,
-        series \\ nil,
-        acted_by \\ nil
-      ) do
-    MeetingNotificationJob.schedule(
+  def schedule_delivery(integration_id, event_type, meeting_id, participant_id \\ nil, opts \\ []) do
+    ChatMessageJob.schedule(
       __MODULE__,
+      :slack_messages,
       %{
         "integration_id" => integration_id,
         "event_type" => event_type,
         "meeting_id" => meeting_id
-      }
-      |> put_series(series)
-      |> Actor.put_arg(acted_by),
+      },
       participant_id,
-      [:integration_id, :event_type, :meeting_id, :acted_by],
-      queue: :slack_messages
+      opts
     )
   end
 
   @impl Oban.Worker
-  defdelegate backoff(job), to: MeetingNotificationJob, as: :chat_backoff
-
-  # The event's `series` object (`Tymeslot.BookingSeries.Automation`), which
-  # a series event's message counts its sessions from.
-  defp put_series(args, nil), do: args
-  defp put_series(args, series) when is_map(series), do: Map.put(args, "series", series)
+  defdelegate backoff(job), to: ChatMessageJob
 
   # ============================================================================
   # Private helpers
@@ -180,6 +154,23 @@ defmodule Tymeslot.Workers.SlackWorker do
     if SlackIntegrationSchema.status(integration) == :active,
       do: :ok,
       else: {:error, :disabled}
+  end
+
+  defp post_once(%Oban.Job{args: args} = job, integration, meeting) do
+    blocks =
+      MessageBuilder.build_blocks(
+        args["event_type"],
+        meeting,
+        Recipients.get_organizer_timezone(meeting),
+        args["series"],
+        Actor.from_args(args)
+      )
+
+    # A bare `:ok` is a post an earlier run of the job made.
+    case DeliveryClaims.once(job, "slack_message", fn -> deliver(integration, blocks) end) do
+      :ok -> :ok
+      result -> handle_result(integration, blocks, job, result)
+    end
   end
 
   defp deliver(%SlackIntegrationSchema{app_mode: :oauth} = integration, blocks) do
@@ -196,11 +187,11 @@ defmodule Tymeslot.Workers.SlackWorker do
     end
   end
 
-  defp handle_result(integration, event_type, meeting_id, blocks, %Oban.Job{} = job, result) do
+  defp handle_result(integration, blocks, %Oban.Job{args: args} = job, result) do
     delivery_attrs = %{
       integration_id: integration.id,
-      event_type: event_type,
-      meeting_id: to_string(meeting_id),
+      event_type: args["event_type"],
+      meeting_id: to_string(args["meeting_id"]),
       message_blocks: %{"blocks" => blocks},
       attempt_count: job.attempt
     }

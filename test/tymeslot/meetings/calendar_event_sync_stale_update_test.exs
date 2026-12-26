@@ -23,6 +23,6 @@ defmodule Tymeslot.Meetings.CalendarEventSyncStaleUpdateTest do
     {:ok, _cancelled} = MeetingQueries.update_meeting(meeting, %{status: :cancelled})
 
     # Any calendar call would fail the test: none is expected.
-    assert :ok = CalendarEventSync.update(meeting.id, 1)
+    assert :skipped = CalendarEventSync.update(meeting.id, 1)
   end
 end

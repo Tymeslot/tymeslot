@@ -23,6 +23,7 @@ defmodule Tymeslot.Dashboard.DashboardContext do
            has_calendar: boolean(),
            calendar_ready: boolean(),
            refused_calendars: [String.t()],
+           unreadable_calendars: [String.t()],
            has_calendar_connection: boolean(),
            has_video: boolean(),
            has_meeting_types: boolean()
@@ -38,6 +39,7 @@ defmodule Tymeslot.Dashboard.DashboardContext do
       has_calendar: false,
       calendar_ready: false,
       refused_calendars: [],
+      unreadable_calendars: [],
       has_calendar_connection: false,
       has_video: false,
       has_meeting_types: false
@@ -50,8 +52,10 @@ defmodule Tymeslot.Dashboard.DashboardContext do
 
   `has_calendar` says only that such a calendar is connected (polls gate on
   it). `calendar_ready` says the booking page can actually offer times, which
-  it cannot while any calendar's credentials are refused; those calendars are
-  named in `refused_calendars`. See `Calendar.booking_page_health/1`.
+  it cannot while any calendar's credentials are refused, named in
+  `refused_calendars`, or while a server will not let a calendar that blocks
+  times be read, named in `unreadable_calendars`. See
+  `Calendar.booking_page_health/1`.
   `has_calendar_connection` says whether any calendar integration exists at
   all, active or not, so a host whose calendar stopped working can be told to
   repair it rather than to connect one; it is only read when no bookable
@@ -101,6 +105,7 @@ defmodule Tymeslot.Dashboard.DashboardContext do
       has_calendar: true,
       calendar_ready: true,
       refused_calendars: [],
+      unreadable_calendars: [],
       has_calendar_connection: true
     }
 
@@ -111,6 +116,7 @@ defmodule Tymeslot.Dashboard.DashboardContext do
       has_calendar: false,
       calendar_ready: false,
       refused_calendars: [],
+      unreadable_calendars: [],
       has_calendar_connection: Calendar.has_any_integration?(user_id)
     }
 
@@ -121,6 +127,16 @@ defmodule Tymeslot.Dashboard.DashboardContext do
       has_calendar: Calendar.has_bookable_integration?(user_id),
       calendar_ready: false,
       refused_calendars: names,
+      unreadable_calendars: [],
+      has_calendar_connection: true
+    }
+
+  defp calendar_status({:calendars_refused, names}, user_id),
+    do: %{
+      has_calendar: Calendar.has_bookable_integration?(user_id),
+      calendar_ready: false,
+      refused_calendars: [],
+      unreadable_calendars: names,
       has_calendar_connection: true
     }
 

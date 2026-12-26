@@ -232,6 +232,18 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   end
 
   @doc """
+  Deletes the jobs of `worker_module` whose args contain `args_match`, that
+  are waiting to run and were inserted before `inserted_before`, on any queue.
+  """
+  @spec delete_older_jobs(module(), map(), DateTime.t()) :: {non_neg_integer(), nil}
+  def delete_older_jobs(worker_module, args_match, %DateTime{} = inserted_before) do
+    worker_module
+    |> pending_jobs_query(args_match)
+    |> where([j], j.inserted_at < ^inserted_before)
+    |> Repo.delete_all()
+  end
+
+  @doc """
   Deletes every pending job `worker_module` holds for one group-meeting seat,
   by its `"participant_id"` argument.
   """
@@ -349,8 +361,8 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   end
 
   @doc """
-  Whether another job of `worker` for `meeting_id` started executing before
-  `job` did and is executing still.
+  Whether another job of `worker` whose args contain `args` (`@>`) started
+  executing before `job` did and is executing still.
 
   "Before" is the order the jobs were fetched in, `attempted_at` with the id as
   a tie-break, not the order they were enqueued in. Enqueue order is not start
@@ -362,9 +374,9 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   Oban's `unique` cannot express this: it decides whether a job is inserted at
   all, whereas this is about when an inserted job may run.
   """
-  @spec earlier_job_executing?(module() | String.t(), term(), Job.t()) :: boolean()
-  def earlier_job_executing?(worker, meeting_id, %Job{id: id, attempted_at: %DateTime{} = started})
-      when is_integer(id) do
+  @spec earlier_job_executing?(module() | String.t(), map(), Job.t()) :: boolean()
+  def earlier_job_executing?(worker, args, %Job{id: id, attempted_at: %DateTime{} = started})
+      when is_map(args) and is_integer(id) do
     worker_name = normalize_worker_name(worker)
 
     Repo.exists?(
@@ -372,11 +384,32 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
         where: j.id != ^id,
         where: j.state == "executing",
         where: j.worker == ^worker_name,
-        where: fragment("?->>'meeting_id' = ?", j.args, ^to_string(meeting_id)),
+        where: fragment("? @> ?", j.args, ^args),
         where: j.attempted_at < ^started or (j.attempted_at == ^started and j.id < ^id)
       )
     )
   end
+
+  @doc """
+  Whether `worker` has a job inserted after `job` whose args contain `args`
+  (`@>`), in any state but given up on: one that has done, is doing or will do
+  the same work from a later reading. A job that was never stored has none.
+  """
+  @spec newer_job?(module() | String.t(), map(), Job.t()) :: boolean()
+  def newer_job?(worker, args, %Job{id: id}) when is_map(args) and is_integer(id) do
+    worker_name = normalize_worker_name(worker)
+
+    Repo.exists?(
+      from(j in Job,
+        where: j.id > ^id,
+        where: j.worker == ^worker_name,
+        where: j.state not in ["cancelled", "discarded"],
+        where: fragment("? @> ?", j.args, ^args)
+      )
+    )
+  end
+
+  def newer_job?(_worker, args, %Job{id: nil}) when is_map(args), do: false
 
   @doc """
   Whether a job of `worker` for `meeting_id` has not finished yet, that is, is
@@ -417,6 +450,27 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
       from(j in Job,
         where: j.worker == ^worker_name,
         where: fragment("?->>'meeting_id' = ?", j.args, ^to_string(meeting_id)),
+        where:
+          j.state in ^@incomplete_states or
+            (j.state == "completed" and j.completed_at >= ^since)
+      )
+    )
+  end
+
+  @doc """
+  Whether a job of `worker` whose args contain `args` is still pending,
+  however long ago it was inserted, or completed at or after `since`. A
+  worker's own `unique` period cannot ask this: it measures every state from
+  one timestamp, and a job kept waiting by snoozes outlives the period.
+  """
+  @spec job_since?(module(), map(), DateTime.t()) :: boolean()
+  def job_since?(worker, args, %DateTime{} = since) when is_map(args) do
+    worker_name = normalize_worker_name(worker)
+
+    Repo.exists?(
+      from(j in Job,
+        where: j.worker == ^worker_name,
+        where: fragment("? @> ?", j.args, ^args),
         where:
           j.state in ^@incomplete_states or
             (j.state == "completed" and j.completed_at >= ^since)

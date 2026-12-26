@@ -6,12 +6,40 @@ defmodule Tymeslot.Notifications.Email.GuestConfirmationTest do
   import Mox
   import Tymeslot.Factory
   alias Tymeslot.EmailServiceMock
+  alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Notifications.EmailHandlers
+  alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
+
+  @refused {:error, {:recipient_rejected, "550 no such user"}}
+
+  defp meeting_with_guests do
+    meeting = insert(:meeting, organizer_email_sent: false, attendee_email_sent: false)
+    {:ok, _guests} = Guests.create_for_meeting(meeting.id, ["a@example.com", "b@example.com"])
+    meeting
+  end
+
+  # Once each: a retry that wrote to either again would fail the test.
+  defp expect_participant_confirmations do
+    expect(EmailServiceMock, :send_appointment_confirmation_to_organizer, fn _email, _details ->
+      {:ok, "sent"}
+    end)
+
+    expect(EmailServiceMock, :send_appointment_confirmation_to_attendee, fn _email, _details ->
+      {:ok, "sent"}
+    end)
+  end
+
+  defp confirm(meeting) do
+    EmailHandlers.execute_email_action("send_confirmation_emails", %{"meeting_id" => meeting.id})
+  end
+
+  defp unsent(meeting),
+    do: meeting.id |> GuestQueries.list_unsent_for_meeting() |> Enum.map(& &1.email)
 
   describe "send_guest_confirmations (via send_confirmation_emails)" do
     # Guest confirmations are triggered as a side-effect whenever the attendee
@@ -110,32 +138,109 @@ defmodule Tymeslot.Notifications.Email.GuestConfirmationTest do
                })
     end
 
-    test "a guest-send failure is swallowed and does not affect the overall job result" do
-      meeting = insert(:meeting, organizer_email_sent: false, attendee_email_sent: false)
-      {:ok, [_g1]} = Guests.create_for_meeting(meeting.id, ["a@example.com"])
+    test "a guest's failed send fails the job, and the retry invites only that guest" do
+      meeting = meeting_with_guests()
+      expect_participant_confirmations()
 
-      expect(EmailServiceMock, :send_appointment_confirmation_to_organizer, fn _email, _details ->
+      expect(EmailServiceMock, :send_guest_confirmation, 2, fn
+        "a@example.com", _details -> {:error, "smtp timeout"}
+        "b@example.com", _details -> {:ok, "sent"}
+      end)
+
+      assert {:error, {:guest_emails_failed, 1}} = confirm(meeting)
+      assert unsent(meeting) == ["a@example.com"]
+
+      expect(EmailServiceMock, :send_guest_confirmation, fn "a@example.com", _details ->
         {:ok, "sent"}
       end)
+
+      assert :ok = confirm(meeting)
+      assert unsent(meeting) == []
+    end
+
+    test "the job waits out a breaker that opens partway through the guests" do
+      meeting = meeting_with_guests()
+      expect_participant_confirmations()
+
+      expect(EmailServiceMock, :send_guest_confirmation, 2, fn
+        "a@example.com", _details -> {:ok, "sent"}
+        "b@example.com", _details -> {:error, :circuit_open}
+      end)
+
+      {:ok, job} =
+        %{"action" => "send_confirmation_emails", "meeting_id" => meeting.id}
+        |> EmailWorker.new()
+        |> Oban.insert()
+
+      assert {:snooze, seconds} = EmailWorker.perform(%{job | attempt: 1})
+      assert seconds >= CircuitBreakerSupervisor.email_breaker_recovery_seconds()
+
+      expect(EmailServiceMock, :send_guest_confirmation, fn "b@example.com", _details ->
+        {:ok, "sent"}
+      end)
+
+      assert :ok = EmailWorker.perform(%{job | attempt: 1})
+      assert unsent(meeting) == []
+    end
+
+    test "a refused guest address neither retries nor discards a job that reached the rest" do
+      meeting = meeting_with_guests()
+      expect_participant_confirmations()
+
+      expect(EmailServiceMock, :send_guest_confirmation, 2, fn
+        "a@example.com", _details -> @refused
+        "b@example.com", _details -> {:ok, "sent"}
+      end)
+
+      assert :ok = confirm(meeting)
+      assert unsent(meeting) == ["a@example.com"]
+    end
+
+    test "a refused guest address does not cost another guest their retry" do
+      meeting = meeting_with_guests()
+      expect_participant_confirmations()
+
+      expect(EmailServiceMock, :send_guest_confirmation, 2, fn
+        "a@example.com", _details -> @refused
+        "b@example.com", _details -> {:error, :rate_limited}
+      end)
+
+      assert {:error, :rate_limited} = confirm(meeting)
+    end
+
+    test "a group seat's job retries for its guest, and not for a refused address" do
+      meeting = insert(:group_meeting)
+      seat = insert(:participant, meeting: meeting)
+
+      {:ok, _guests} =
+        Guests.create_for_participant(meeting.id, seat.id, ["a@example.com", "b@example.com"])
 
       expect(EmailServiceMock, :send_appointment_confirmation_to_attendee, fn _email, _details ->
         {:ok, "sent"}
       end)
 
-      # The guest send fails.
-      expect(EmailServiceMock, :send_guest_confirmation, fn "a@example.com", _details ->
-        {:error, "smtp timeout"}
+      expect(EmailServiceMock, :send_seat_update_to_organizer, fn :booked, _email, _details ->
+        {:ok, "sent"}
       end)
 
-      # The overall job must still return :ok — guest failures must not bubble up.
-      assert :ok =
-               EmailHandlers.execute_email_action("send_confirmation_emails", %{
-                 "meeting_id" => meeting.id
-               })
+      expect(EmailServiceMock, :send_guest_confirmation, 2, fn
+        "a@example.com", _details -> @refused
+        "b@example.com", _details -> {:error, :smtp_down}
+      end)
 
-      # The guest should NOT be stamped since the send failed.
-      unsent = GuestQueries.list_unsent_for_meeting(meeting.id)
-      assert length(unsent) == 1
+      args = %{"meeting_id" => meeting.id, "participant_id" => seat.id}
+      action = "send_seat_confirmation_emails"
+
+      assert {:error, {:guest_emails_failed, 1}} =
+               EmailHandlers.execute_email_action(action, args)
+
+      expect(EmailServiceMock, :send_guest_confirmation, 2, fn
+        "a@example.com", _details -> @refused
+        "b@example.com", _details -> {:ok, "sent"}
+      end)
+
+      assert :ok = EmailHandlers.execute_email_action(action, args)
+      assert unsent(meeting) == ["a@example.com"]
     end
 
     test "no guest emails are sent when the meeting has no guests" do

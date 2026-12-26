@@ -39,6 +39,54 @@ defmodule Tymeslot.Mailer.SMTPResultTest do
     end
   end
 
+  test "a recipient the relay puts off for now is waited for, without the reply's text" do
+    reason = {:send, {:temporary_failure, ~c"relay", "452 4.2.2 Mailbox full secret"}}
+    assert SMTPResult.classify(reason) == :rate_limited
+  end
+
+  test "a recipient refused over their mailbox is told apart from the relay's own refusals" do
+    for reply <- ["552 5.2.2 Mailbox full secret", "550 5.1.4 Ambiguous address secret"] do
+      reason = {:send, {:permanent_failure, ~c"relay", reply}}
+
+      refute SMTPResult.permanent_rejection?(reason)
+      assert SMTPResult.classify(reason) == :recipient_refused
+    end
+  end
+
+  test "an unknown user a relay names without a status is a refusal of the recipient" do
+    for reply <- [
+          "550 No such user here",
+          "550 <guest@example.com>: User unknown",
+          "550-Requested action not taken\r\n550 mailbox not found",
+          "550 Unknown recipient guest@example.com",
+          "553 sorry, no mailbox here by that name",
+          "550 guest@example.com... Recipient does not exist"
+        ] do
+      reason = {:send, {:permanent_failure, ~c"relay", reply}}
+
+      refute SMTPResult.permanent_rejection?(reason), reply
+      assert SMTPResult.classify(reason) == :recipient_refused, reply
+    end
+  end
+
+  test "a refusal without a status that every message could meet stays the relay's" do
+    for reply <- [
+          "550 Requested action not taken: mailbox unavailable",
+          "550 Sender address rejected: User unknown in virtual mailbox table",
+          "550 Sender verify failed: no such user",
+          "550 Verification failed for <noreply@example.com>: unknown user",
+          "550 relay not permitted for unknown user",
+          "553 Authentication required, unknown user",
+          "550 Access denied, no such user",
+          "550 5.7.1 No such user",
+          "554 No such user here",
+          "450 User unknown"
+        ] do
+      reason = {:send, {:permanent_failure, ~c"relay", reply}}
+      assert SMTPResult.classify(reason) == :delivery_failed, reply
+    end
+  end
+
   test "authentication and TLS requirements have safe operational categories" do
     assert SMTPResult.classify({:retries_exceeded, {:missing_requirement, ~c"relay", :auth}}) ==
              :authentication_failed

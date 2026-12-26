@@ -891,3 +891,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Wrong address? Start again"
 msgstr ""
+
+#: lib/tymeslot_web/controllers/auth/account_restore_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Welcome back. Your account has been restored, but your booking page offers no times, because the calendar server refuses access to %{names}."
+msgstr ""

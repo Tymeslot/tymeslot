@@ -126,6 +126,24 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesTest do
       assert Enum.count(result, &(&1 == "BEGIN:VEVENT")) == 1
     end
 
+    test "a document in lower case loses the slot like any other" do
+      document =
+        calendar(
+          @vtimezone <>
+            master("DTSTART;TZID=Europe/Berlin:20260504T100000") <>
+            override("RECURRENCE-ID;TZID=Europe/Berlin:20260511T100000", "Gone") <>
+            override("RECURRENCE-ID;TZID=Europe/Berlin:20260518T100000", "Kept")
+        )
+
+      exclude = &exclude!(&1, "20260511T100000", "Europe/Berlin")
+      result = document |> in_lower_case() |> exclude.()
+
+      assert Enum.map(lines(result), &String.upcase/1) ==
+               document |> exclude.() |> lines() |> Enum.map(&String.upcase/1)
+
+      assert "summary:Kept" in lines(result)
+    end
+
     test "a resource holding only that override is left empty" do
       document =
         calendar(@vtimezone <> override("RECURRENCE-ID;TZID=Europe/Berlin:20260511T100000"))

@@ -621,3 +621,8 @@ msgstr "Ваш обліковий запис %{provider} від'єднано, а
 #, elixir-autogen, elixir-format
 msgid "Your %{provider} account has reached its sending limit. It can send again once %{provider} lifts the limit, which can take several hours."
 msgstr "Ваш обліковий запис %{provider} досяг ліміту надсилання. Знову надсилати листи через нього можна буде, коли сервіс %{provider} зніме ліміт, а на це може знадобитися кілька годин."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{provider} is refusing this Tymeslot instance, not your account. Ask whoever runs this instance to put it right. You do not need to connect your account again."
+msgstr "Сервіс %{provider} відмовляє в доступі цьому екземпляру Tymeslot, а не вашому обліковому запису. Попросіть того, хто підтримує цей екземпляр, усунути проблему. Підключати обліковий запис знову не потрібно."

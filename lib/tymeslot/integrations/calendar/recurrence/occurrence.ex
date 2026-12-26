@@ -69,13 +69,16 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Occurrence do
   end
 
   @doc """
-  Whether every occurrence of `event`'s series is cached under the same uid
-  (the CalDAV family, which holds a series in one resource), so anything
-  keyed by uid applies to all of them. Google and Outlook give each
-  occurrence a uid of its own.
+  The UID the whole series of `event` shares, for a CalDAV series: its dates
+  are cached under that UID and a key of their own each, so the UID names every
+  one of them, those not cached yet included. `nil` for an event of no series,
+  and for a provider that gives a date no such UID.
   """
-  @spec uid_shared_by_series?(map()) :: boolean()
-  def uid_shared_by_series?(event), do: series_family(event) == :caldav
+  @spec shared_uid(map()) :: String.t() | nil
+  def shared_uid(event) do
+    if series_family(event) == :caldav,
+      do: MapKeys.get_binary(Map.get(event, :provider_metadata), :uid) || event.uid
+  end
 
   @doc """
   How the provider of `stored`, a member of a series, addresses the whole

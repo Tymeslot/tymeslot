@@ -23,12 +23,14 @@ defmodule Tymeslot.Bookings.RescheduleSeatEmailsIntegrationTest do
 
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.Bookings.{CancelSeat, Create, RescheduleSeat}
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
+  alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
@@ -204,6 +206,72 @@ defmodule Tymeslot.Bookings.RescheduleSeatEmailsIntegrationTest do
     end)
 
     assert :ok = perform_job(EmailWorker, reschedule_args(new_meeting, moved, mover))
+  end
+
+  # A job held back long enough can run after either time. What is over needs
+  # neither an invitation nor a cancellation.
+  describe "a move whose emails run late" do
+    setup %{mover: mover} do
+      {:ok, %{meeting: new_meeting, participant: moved}} = move(mover, new_slot_params())
+      %{new_meeting: new_meeting, args: reschedule_args(new_meeting, moved, mover)}
+    end
+
+    test "after the new time but before the old one only cancels the old seat", context do
+      end_now(context.new_meeting)
+      mover_id = context.mover.id
+
+      expect(EmailServiceMock, :send_seat_update_to_organizer, fn :moved, _email, _details ->
+        {:ok, "sent"}
+      end)
+
+      expect(EmailServiceMock, :send_cancellation_email_to_attendee, fn "mover@example.com",
+                                                                        %{uid: ^mover_id} ->
+        {:ok, "sent"}
+      end)
+
+      assert :ok = perform_job(EmailWorker, context.args)
+    end
+
+    test "after both times sends nothing", context do
+      end_now(context.new_meeting)
+      end_now(context.old_meeting)
+
+      assert {:discard, reason} = perform_job(EmailWorker, context.args)
+      assert EmailHandlers.expected_discard?(reason)
+    end
+
+    test "after the old time does not cancel it for the guests", context do
+      {:ok, [guest]} =
+        Guests.create_for_participant(context.old_meeting.id, context.mover.id, [
+          "guest@example.com"
+        ])
+
+      {:ok, _guest} = GuestQueries.mark_confirmation_sent(guest, DateTime.utc_now(:second))
+      end_now(context.old_meeting)
+
+      expect(EmailServiceMock, :send_seat_update_to_organizer, fn :moved, _email, _details ->
+        {:ok, "sent"}
+      end)
+
+      expect(EmailServiceMock, :send_seat_reschedule_to_participant, fn _email, _details, _old ->
+        {:ok, "sent"}
+      end)
+
+      expect(EmailServiceMock, :send_guest_cancellation, 0, fn _email, _details ->
+        {:ok, "sent"}
+      end)
+
+      assert :ok = perform_job(EmailWorker, context.args)
+    end
+  end
+
+  defp end_now(meeting) do
+    ended_at = DateTime.add(DateTime.utc_now(:second), -1, :minute)
+
+    MeetingSchema
+    |> Repo.get!(meeting.id)
+    |> Changeset.change(start_time: DateTime.add(ended_at, -30, :minute), end_time: ended_at)
+    |> Repo.update!()
   end
 
   test "a move's emails retry only what did not go out",

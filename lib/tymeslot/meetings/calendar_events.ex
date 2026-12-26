@@ -43,7 +43,7 @@ defmodule Tymeslot.Meetings.CalendarEvents do
   Deletes the calendar event of a meeting that is about to stop carrying it.
 
   Pass the meeting as it was *before* its event mapping was cleared: the
-  event's identifier is copied into the job, since the meeting will not name
+  event's identifiers are copied into the job, since the meeting will not name
   it when the job runs. The job is a replacement of an event the meeting no
   longer carries, which only deletes it
   (`Tymeslot.Meetings.CalendarEventReplacement.replace/3`), whatever the meeting has
@@ -57,7 +57,11 @@ defmodule Tymeslot.Meetings.CalendarEvents do
   def release_calendar_event(meeting) do
     case CalendarEventMapping.event_identifier(meeting) do
       event_id when is_binary(event_id) ->
-        case CalendarEventScheduler.schedule_calendar_replacement(meeting.id, event_id) do
+        case CalendarEventScheduler.schedule_calendar_replacement(
+               meeting.id,
+               event_id,
+               meeting.provider_event_ical_uid
+             ) do
           {:ok, _job} -> :ok
           {:error, reason} -> ErrorTracking.report_error(reason, nil, %{meeting_id: meeting.id})
         end

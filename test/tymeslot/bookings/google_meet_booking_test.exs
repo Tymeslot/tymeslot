@@ -246,17 +246,21 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingTest do
     booked = Repo.get!(MeetingSchema, meeting.id)
     assert {:ok, _cancelled} = Cancel.execute(booked)
     run_calendar_jobs()
-    assert %{failure: 0, discard: 0} = Oban.drain_queue(queue: :video_rooms)
+
+    # The booking's own room job, still queued, finds it cancelled.
+    assert %{failure: 0, discard: 1} = Oban.drain_queue(queue: :video_rooms)
 
     requests = GoogleMeetFake.requests()
 
     assert for({_method, %URI{host: "meet.googleapis.com"} = uri, _body} <- requests, do: uri) ==
              []
 
-    assert [{:delete, delete_uri, _body}] =
+    # The second is for an event a create that lost its answer may have left.
+    assert [{:delete, delete_uri, _body}, {:delete, spare_uri, _spare_body}] =
              for({method, _uri, _body} = req <- requests, method != :get, do: req)
 
     assert delete_uri.path =~ "/events/#{booked.provider_event_id}"
+    refute spare_uri.path =~ "/events/#{booked.provider_event_id}"
   end
 
   test "a calendar refusing the Meet still gets the booking's event, without it", %{
@@ -308,7 +312,6 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingTest do
     assert :ok = CalendarEventSync.update(meeting.id, 1)
 
     assert [
-             {:put, _missing, _update},
              {:post, _refused, %{"conferenceData" => _asked}},
              {:post, _created, created}
            ] =

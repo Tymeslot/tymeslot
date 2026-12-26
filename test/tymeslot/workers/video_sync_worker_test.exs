@@ -12,6 +12,7 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
 
   import Mox
   import Tymeslot.MeetingTestHelpers
+  import Tymeslot.WorkerTestHelpers, only: [persisted_job: 2]
 
   alias Ecto.Changeset
   alias Ecto.UUID
@@ -299,8 +300,8 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
       # Silence here is the original defect: an unreachable room must be visible.
       # `LogCapture` sees the metadata the JSON formatter ships in production
       # and the test formatter's whitelist would drop.
-      assert logged =~ "no video integration can reach it"
-      assert logged =~ "reason: :no_active_integration"
+      assert logged =~ "Giving up on a provider video room nothing could reach"
+      assert logged =~ ~s(reason: ":no_active_integration")
       assert logged =~ "meeting_id: \"#{meeting.id}\""
 
       # The room the job could not reach is still identified, but by a
@@ -484,6 +485,50 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
     end
   end
 
+  describe "perform/1, OAuth app refused" do
+    test "waits for the operator, asking no host to reconnect" do
+      %{user: user} = create_user_with_profile()
+      integration = insert(:zoom_video_integration, user: user)
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          video_integration_id: integration.id,
+          video_room_id: "777"
+        })
+
+      stub(ZoomOAuthHelperMock, :validate_token, fn _config -> {:ok, :needs_refresh} end)
+
+      stub(ZoomOAuthHelperMock, :refresh_access_token, fn _refresh, _scope, _opts ->
+        {:error, "Token refresh failed: invalid_client"}
+      end)
+
+      # The stored token counts as expired, so the change needs a refresh.
+      integration
+      |> Changeset.change(token_expires_at: DateTime.add(DateTime.utc_now(:second), -60))
+      |> Repo.update!()
+
+      for action <- ["update", "delete"] do
+        # Recorded on the job, so the job has to exist.
+        job =
+          persisted_job(VideoSyncWorker, %{"meeting_id" => meeting.id, "action" => action})
+
+        assert {:snooze, seconds} = VideoSyncWorker.perform(job)
+        assert seconds in 300..360
+      end
+
+      # The refusal itself is recorded where it is met; the job given up on is
+      # worded apart from it, so that it is recorded too.
+      assert {:error, "Video provider still refuses the app after the maximum wait"} =
+               perform_job(
+                 VideoSyncWorker,
+                 %{"meeting_id" => meeting.id, "action" => "update"},
+                 meta: %{"operator_waits" => 11, "snoozed" => 11}
+               )
+
+      refute Repo.reload!(integration).needs_reauth
+    end
+  end
+
   describe "perform/1, circuit open" do
     test "discards once the snooze budget for an open breaker is spent" do
       host = "breaker.example.com"
@@ -495,6 +540,10 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
       args = %{"meeting_id" => meeting.id, "action" => "delete"}
 
       assert {:snooze, _seconds} = perform_job(VideoSyncWorker, args)
+
+      # A long wait for the operator took none of that budget.
+      waited = %{"operator_waits" => 11, "snoozed" => 11}
+      assert {:snooze, _seconds} = perform_job(VideoSyncWorker, args, meta: waited)
 
       assert {:discard, reason} =
                perform_job(VideoSyncWorker, args, meta: %{"snoozed" => 9})

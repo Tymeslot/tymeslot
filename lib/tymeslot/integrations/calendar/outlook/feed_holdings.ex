@@ -491,6 +491,20 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
     |> Enum.sort_by(&elem(&1, 0))
   end
 
+  @doc """
+  The uids of the meetings a selected calendar that blocks availability,
+  other than `calendar_ids`, holds a copy of while the row is filed
+  elsewhere: with that row gone, their time would still be taken.
+  """
+  @spec held_elsewhere(CalendarIntegrationSchema.t(), [String.t()]) :: MapSet.t(String.t())
+  def held_elsewhere(integration, calendar_ids) do
+    for {{rank, _order}, _calendar, yielded} <- holders(integration, calendar_ids),
+        rank < @places,
+        uid <- Map.keys(yielded),
+        into: MapSet.new(),
+        do: uid
+  end
+
   defp yielded(integration, calendar),
     do: get_in(Map.get(integration, :graph_calendar_feeds) || %{}, [calendar, "yielded"]) || %{}
 

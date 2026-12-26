@@ -1043,3 +1043,13 @@ msgid_plural "Group session: you have %{taken} of %{count} spots."
 msgstr[0] "Skupinové setkání: máte %{taken} z %{count} místa."
 msgstr[1] "Skupinové setkání: máte %{taken} ze %{count} míst."
 msgstr[2] "Skupinové setkání: máte %{taken} z %{count} míst."
+
+#: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
+#, elixir-autogen, elixir-format
+msgid "See what to do"
+msgstr "Zjistit, co dělat"
+
+#: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Visitors see no times here, because the calendar server refuses access to %{names}."
+msgstr "Návštěvníci tu nevidí žádné termíny, protože kalendářový server odmítá přístup (%{names})."

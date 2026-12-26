@@ -99,6 +99,24 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Format do
   end
 
   @doc """
+  Quotes text for a property parameter, such as the name in `CN`.
+
+  A parameter value has no escapes: one holding a comma, a colon or a semicolon
+  is written in double quotes, and none can hold a double quote or a line break
+  (RFC 5545 §3.2). The first becomes a single quote, the second a space.
+  """
+  @spec quote_parameter(String.t()) :: String.t()
+  def quote_parameter(text) when is_binary(text) do
+    text =
+      text
+      |> String.replace(~r/[\r\n]+/, " ")
+      |> String.replace("\"", "'")
+      |> sanitize_ical_value()
+
+    "\"#{text}\""
+  end
+
+  @doc """
   Strips CR, LF, and C0 control characters from a value destined for a
   non-text iCal property (URI, mailto), preventing property injection.
 

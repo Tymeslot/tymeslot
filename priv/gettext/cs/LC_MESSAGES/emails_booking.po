@@ -760,3 +760,28 @@ msgstr "Váš odkaz na videoschůzku je připraven."
 #, elixir-autogen, elixir-format
 msgid "Manage your package"
 msgstr "Spravovat balíček"
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{guest} - the video link you had for the meeting with %{organizer} no longer works. Please use this one instead."
+msgstr "Dobrý den, %{guest}, původní odkaz na videoschůzku s uživatelem %{organizer} už nefunguje. Použijte prosím místo něj tento."
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{name} - the video link you had for our meeting no longer works. Please use this one instead."
+msgstr "Dobrý den, %{name}, původní odkaz na naši videoschůzku už nefunguje. Použijte prosím místo něj tento."
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "New video link - %{date} with %{name}"
+msgstr "Nový odkaz na videoschůzku: %{date} – %{name}"
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Only the link is new. Open the attached calendar file to replace the old one in your calendar entry."
+msgstr "Nový je jen odkaz. Chcete-li jím nahradit ten původní v události ve svém kalendáři, otevřete přiložený soubor kalendáře."
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Your video link has changed."
+msgstr "Váš odkaz na videoschůzku se změnil."

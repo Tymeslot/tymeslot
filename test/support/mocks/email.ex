@@ -27,6 +27,7 @@ defmodule Tymeslot.Mocks.Email do
     |> stub(:send_reschedule_email_to_attendee, fn _email, _details -> send_result end)
     |> stub(:send_video_link_to_attendee, fn _email, _details -> send_result end)
     |> stub(:send_guest_video_link, fn _email, _details -> send_result end)
+    |> stub(:send_video_room_out_of_reach, fn _user, _provider, _meetings -> send_result end)
     |> stub(:send_end_change_to_attendee, fn _email, _details -> send_result end)
     |> stub(:send_guest_end_change, fn _email, _details -> send_result end)
     |> stub(:send_end_change_to_organizer, fn _meeting, _email, _notice -> send_result end)
@@ -35,6 +36,7 @@ defmodule Tymeslot.Mocks.Email do
     |> stub(:send_cancellation_email_to_organizer, fn _email, _details -> send_result end)
     |> stub(:send_cancellation_email_to_attendee, fn _email, _details -> send_result end)
     |> stub(:send_calendar_sync_error, fn _meeting, _error -> send_result end)
+    |> stub(:send_calendar_change_error, fn _meeting, _change, _error -> send_result end)
     |> stub(:send_reschedule_request, fn _meeting -> send_result end)
   end
 
@@ -50,8 +52,6 @@ defmodule Tymeslot.Mocks.Email do
     |> stub(:send_booking_link, fn _user, _url -> send_result end)
     |> stub(:send_email_change_verification, fn _user, _email, _url -> send_result end)
     |> stub(:send_email_change_notification, fn _user, _email -> send_result end)
-    |> stub(:send_email_change_confirmations, fn _user, _old, _new ->
-      {send_result, send_result}
-    end)
+    |> stub(:send_email_change_confirmation, fn _role, _user, _old, _new -> send_result end)
   end
 end

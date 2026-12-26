@@ -25,24 +25,34 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   a check outstanding snoozes and runs once more, with the same args. What that
   run leaves open is left to the poll.
 
+  A calendar that was refused, or whose busy times could not be read, does not
+  stand in the way: the repeat meets it again and reports it. Any other failure
+  is reported at once, and the check left to the poll.
+
+  ## Unread events
+
+  A sync that met events it could not read is a completed cycle with a notice
+  for the owner (`Tymeslot.Integrations.Calendar.UnreadEvents`), unless a
+  refused calendar, below, needs the notice.
+
   ## Auth errors (REQ-012)
 
-  A 401 or 403 always discards the cycle, since retrying it seconds later
-  re-sends the same credentials to the same server. Whether it also flags the
-  integration's `needs_reauth` field depends on how long the rejection has
-  lasted: only the cycle that makes it
-  `ReauthHandling.password_rejection_threshold/0` consecutive rejected cycles
-  (three by default) flags; see that function for why one 401 is not believed.
-  Any cycle that ends otherwise, a timeout or server error included, breaks
-  the streak `HealthCheck.record_credential_rejection/2` counts, so a server
-  recovering from an outage is not believed on its first stray 401 either.
+  A 401 or 403 always discards the cycle, and flags the integration's
+  `needs_reauth` field only once the rejection has lasted a few cycles
+  (`Tymeslot.Workers.PasswordRejection`).
 
-  Flagging on that one answer would be unrecoverable without the owner: the
-  sweep stops scheduling a flagged integration, so the successful sync that
-  would clear the flag (`SyncHealth.record_outcome/2`) never comes. Below the
-  threshold the cycle still counts toward the failed-sync badge like any
-  other failure, and the next scheduled sync tries again; a credential that
-  really was revoked is flagged a few cycles later.
+  A 403 for one calendar while the server lets others be read is not about the
+  credentials. The rest go on syncing, so it is recorded as a completed cycle
+  with a notice naming the calendar (`{:completed, notice}`,
+  `Tymeslot.Workers.SyncHealth`), as another person's mailbox that refuses an
+  Exchange login is: a share withdrawn for good is not a failing connection,
+  to be reported unhealthy and in the end paused.
+
+  When bookings are written to that calendar, by default or because a meeting
+  type names it, the owner is asked to choose another, under the same count of
+  cycles, since bookings cannot be written to it and none is chosen in its
+  place. Such a cycle never counts as completed, so nothing clears the flag
+  while the refusal lasts.
 
   Once flagged, the owner has to reconnect. If writing the flag fails the
   worker returns `{:error, …}` so Oban retries and takes another shot at
@@ -64,6 +74,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  import Tymeslot.Workers.PasswordRejection.Reasons, only: [is_rejection: 1]
+
   require Logger
 
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
@@ -72,10 +84,13 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
-  alias Tymeslot.Integrations.HealthCheck
+  alias Tymeslot.Integrations.Calendar.ReadRefusal
+  alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.MeetingTypes.BookingCalendar
   alias Tymeslot.Workers.CalendarSyncJob
+  alias Tymeslot.Workers.PasswordRejection
   alias Tymeslot.Workers.ReauthOutcome
   alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.SyncRequest
@@ -110,11 +125,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # sync, as is a listing the deletion circuit breaker refused, and a refusal
   # (`@server_refused`) is the owner's server configuration.
   @integration_gone "Integration not found"
-  @rejections [:unauthorized, :forbidden]
 
   @credentials_rejected "CalDAV server rejected credentials — reauthentication required"
   @credentials_rejected_unconfirmed "CalDAV server rejected credentials; retrying next sync before reauth"
   @calendar_gone "CalDAV booking calendar not found — user action required"
+  @booking_calendar_refused "CalDAV server refuses access to the booking calendar: user action required"
+  @booking_calendar_refused_unconfirmed "CalDAV server refused access to the booking calendar; retrying next sync before reauth"
   @no_calendar "CalDAV integration has no calendar selected — user action required"
   @server_error "CalDAV server returned a server error; the next scheduled sync will retry"
   @server_unreachable "CalDAV server did not respond; the next scheduled sync will retry"
@@ -142,6 +158,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
         @credentials_rejected,
         @credentials_rejected_unconfirmed,
         @calendar_gone,
+        @booking_calendar_refused,
+        @booking_calendar_refused_unconfirmed,
         @no_calendar,
         @server_error,
         @server_unreachable,
@@ -168,23 +186,40 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   end
 
   defp sync(integration, job, force_full_fetch?) do
-    integration
-    |> Sync.run(force_full_fetch?)
+    {result, reads} = Sync.run(integration, force_full_fetch?)
+
+    # A blocking calendar the server refuses closes the booking page, which
+    # its host is emailed about, whatever else came of the sync.
+    ReadRefusal.settle(integration, reads)
+
+    result
     |> tap(&record_failure(integration, &1))
-    |> tap(&break_rejection_streak(integration, &1))
-    |> check_bookings_again(job)
+    |> tap(&PasswordRejection.break_streak(integration, &1))
+    |> check_bookings_again(reads, job)
     |> handle_sync_result(integration)
   end
 
   # One early repeat per job: a check still outstanding after it is waiting for
   # a server that does not answer, or for its turn among many.
-  defp check_bookings_again({:error, :booking_checks_outstanding} = result, job) do
-    if SnoozePolicy.executions(job) == 1,
+  defp check_bookings_again({:error, reason} = result, %{checks_outstanding?: true}, job) do
+    if repeatable?(reason) and SnoozePolicy.executions(job) == 1,
       do: {:snooze, MissingBookings.settle_seconds() + @booking_check_margin_seconds},
       else: result
   end
 
-  defp check_bookings_again(result, _job), do: result
+  defp check_bookings_again(result, _reads, _job), do: result
+
+  # The results of a sync that applied the events of every calendar it was let
+  # read, so that a repeat has only the check, and the same report, to add.
+  defp repeatable?(reason)
+       when reason in [:booking_checks_outstanding, :booking_calendar_refused],
+       do: true
+
+  defp repeatable?({kind, _detail})
+       when kind in [:calendar_refused, :meeting_type_calendar_refused, :free_busy_unreadable],
+       do: true
+
+  defp repeatable?(_reason), do: false
 
   # Every clause below that discards is a failure no operator or user would
   # otherwise hear about, which is why the verdict they produce is fed to
@@ -194,46 +229,24 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # tier step: a healthy first calendar would wipe the streak a failing second
   # calendar was accumulating, and the badge would stay green through an
   # indefinite outage.
-  defp handle_sync_result(:ok, _integration), do: :ok
+  defp handle_sync_result(:ok, integration), do: UnreadEvents.verdict(integration)
   defp handle_sync_result({:snooze, _seconds} = snooze, _integration), do: snooze
 
   # The server was read and everything it returned is cached; only whether a
   # missing booking was deleted or moved is still open, and the sync token
   # held back makes the next cycle ask again. The connection works, so this is
   # no failure to count towards the unhealthy badge and the pause behind it.
-  defp handle_sync_result({:error, :booking_checks_outstanding}, _integration), do: :ok
+  defp handle_sync_result({:error, :booking_checks_outstanding}, integration),
+    do: UnreadEvents.verdict(integration)
 
-  # The server rejected the stored credentials. The cycle is discarded either
-  # way; the streak of rejected cycles decides whether the rejection is
-  # believed yet (see "Auth errors" in the moduledoc). Below the threshold no
-  # `sync_error` is recorded either (`@recorded_elsewhere`): the sentence for a
-  # rejection asks the owner to reconnect, which one 401 does not justify.
-  defp handle_sync_result({:error, reason}, integration)
-       when reason in @rejections do
-    rejected_cycles = HealthCheck.record_credential_rejection(:calendar, integration)
-    threshold = ReauthHandling.password_rejection_threshold()
-
-    if rejected_cycles >= threshold do
-      Logger.warning("CalDAV sync unauthorised; flagging for reauth",
-        calendar_integration_id: integration.id,
-        rejected_cycles: rejected_cycles
-      )
-
-      ReauthOutcome.flag_for_reconnection(
-        integration,
-        rejected_credentials_reason(integration.provider),
-        @credentials_rejected,
-        :rejected_credentials
-      )
-    else
-      Logger.warning("CalDAV sync unauthorised; not flagging for reauth yet",
-        calendar_integration_id: integration.id,
-        rejected_cycles: rejected_cycles,
-        threshold: threshold
-      )
-
-      {:discard, @credentials_rejected_unconfirmed}
-    end
+  # The server rejected the stored credentials. The streak of rejected cycles
+  # decides whether the rejection is believed yet.
+  defp handle_sync_result({:error, reason}, integration) when is_rejection(reason) do
+    PasswordRejection.settle(integration,
+      message: rejected_credentials_reason(integration.provider),
+      confirmed: @credentials_rejected,
+      unconfirmed: @credentials_rejected_unconfirmed
+    )
   end
 
   # The calendar bookings are written to is gone. Nothing can be synced into it
@@ -253,6 +266,61 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
       @calendar_gone,
       :calendar_gone
     )
+  end
+
+  # The server reads other calendars with these credentials but refuses the one
+  # bookings are written to. Its owner has to choose another: bookings are
+  # never moved to a calendar nobody picked for them.
+  defp handle_sync_result({:error, :booking_calendar_refused}, integration) do
+    PasswordRejection.settle(integration,
+      message:
+        dgettext_noop(
+          "integrations_calendar",
+          "The CalDAV server refuses access to the booking calendar. Please reconnect the integration and select a different calendar."
+        ),
+      confirmed: @booking_calendar_refused,
+      unconfirmed: @booking_calendar_refused_unconfirmed,
+      cause: :calendar_refused
+    )
+  end
+
+  # The same, for a calendar only meeting types book into. With none left by
+  # now, it is refused like any other calendar.
+  defp handle_sync_result({:error, {:meeting_type_calendar_refused, path}}, integration) do
+    case BookingCalendar.meeting_types_booking_into(integration, path) do
+      [] ->
+        handle_sync_result({:error, {:calendar_refused, path}}, integration)
+
+      meeting_types ->
+        reason =
+          {:meeting_type_calendar_refused, ReadRefusal.calendar_name(integration, path),
+           meeting_types}
+
+        PasswordRejection.settle(integration,
+          message: CalDAVErrors.describe_error(reason),
+          confirmed: @booking_calendar_refused,
+          unconfirmed: @booking_calendar_refused_unconfirmed,
+          cause: :calendar_refused
+        )
+    end
+  end
+
+  # Another calendar's share was withdrawn or narrowed. Every calendar the
+  # server lets this account read was synced, so the cycle is complete but
+  # for the notice.
+  defp handle_sync_result({:error, {:calendar_refused, path}}, integration) do
+    Logger.warning("CalDAV server refused access to one calendar",
+      calendar_integration_id: integration.id,
+      calendar_path: path
+    )
+
+    refused =
+      if ReadRefusal.blocks?(integration, path),
+        do: :blocking_calendar_refused,
+        else: :calendar_refused
+
+    {:completed,
+     CalDAVErrors.describe_error({refused, ReadRefusal.calendar_name(integration, path)})}
   end
 
   # No calendar is selected, so there is nothing to sync into. Returning :ok
@@ -376,16 +444,19 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   end
 
   # The failures that flag the integration for reconnection record their own
-  # reason with the flag, and the deletion breaker's refusal resolves itself
-  # without the owner, as do an outstanding booking check, an open host breaker,
-  # which sent nothing to learn from, and a node busy with other calendars. Every other failure is stored
-  # as the owner-facing sentence, which the integration card shows while the
-  # sync is unhealthy. A successful cycle clears it in
+  # reason with the flag (a rejection or a refused booking calendar once it is
+  # believed), a refused calendar nothing books into is a completed cycle's
+  # notice, and the deletion breaker's refusal resolves itself without the
+  # owner, as do an outstanding booking check, an open host breaker, which sent
+  # nothing to learn from, and a node busy with other calendars. Every other failure is
+  # stored as the owner-facing sentence, which the integration card shows while
+  # the sync is unhealthy. A successful cycle clears it in
   # `SyncHealth.record_outcome/2`.
   @recorded_elsewhere [
     :unauthorized,
     :forbidden,
     :booking_calendar_missing,
+    :booking_calendar_refused,
     :no_calendar_paths,
     :suspicious_bulk_deletion,
     :booking_checks_outstanding,
@@ -393,21 +464,15 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
     :busy
   ]
 
+  defp record_failure(_integration, {:error, {refused, _path}})
+       when refused in [:calendar_refused, :meeting_type_calendar_refused],
+       do: :ok
+
   defp record_failure(integration, {:error, reason}) when reason not in @recorded_elsewhere do
     CalendarIntegrationQueries.mark_sync_error(integration, CalDAVErrors.describe_error(reason))
   end
 
   defp record_failure(_integration, _result), do: :ok
-
-  # A cycle that synced, or failed any other way, ends the run of rejections
-  # the threshold counts: a 401 after it starts a new run rather than
-  # confirming the old one.
-  defp break_rejection_streak(_integration, {:error, reason})
-       when reason in [:circuit_open | @rejections],
-       do: :ok
-
-  defp break_rejection_streak(integration, _result),
-    do: HealthCheck.clear_credential_rejections(:calendar, integration.id)
 
   # Long enough to clear the longest `recovery_timeout` any CalDAV-based
   # breaker has (see `ProviderBreakers`), so the snoozed job wakes to a breaker

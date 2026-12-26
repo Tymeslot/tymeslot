@@ -19,7 +19,9 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   The meeting is re-read on every attempt so the provider always receives the
   current times — never stale args captured at enqueue time. A meeting that no
   longer carries a video room (or vanished entirely) is treated as already
-  synced and the job is discarded.
+  synced and the job is discarded. A change made while a job is running gets a
+  job of its own, which waits for that one to finish
+  (`Tymeslot.Workers.VideoSync.InFlight`).
 
   The same sync serves the rooms of events created on the dashboard calendar
   grid, which no meeting holds. Those are recorded by
@@ -46,9 +48,15 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   not reach its provider is retried nightly by
   `Tymeslot.Workers.OrphanedVideoRoomScanWorker`, because the meeting row still
   holds the room; a released room has no row to scan. So where a delete would
-  discard an unreachable room, a release waits for the user to reconnect the
-  provider instead, snoozing a day at a time for up to two weeks before it
-  gives up loudly.
+  give up, a release snoozes a day at a time for up to two weeks before it
+  gives up loudly: when no integration is left to reach the room with, when
+  the provider refuses the one there is, and when an outage of the provider
+  outlasts the job's ordinary retries and waits
+  (`Tymeslot.Workers.VideoSync.Persistence`).
+
+  A room deleted by its provider id is in the same position, and so are the
+  update and delete of a grid event's room, which nothing queues again. They
+  wait in the same way.
   """
 
   use Oban.Worker,
@@ -63,20 +71,27 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Video
-  alias Tymeslot.Integrations.Video.EventDetails
   alias Tymeslot.Integrations.Video.IntegrationResolver
-  alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.VideoRoom.ErrorPolicy
   alias Tymeslot.Workers.VideoSync.Discards
+  alias Tymeslot.Workers.VideoSync.InFlight
+  alias Tymeslot.Workers.VideoSync.Persistence
+  alias Tymeslot.Workers.VideoSync.Target
 
   require Logger
 
-  # How long a released room waits for an integration that can reach it.
-  @release_snooze_seconds 86_400
-  @release_max_snoozes 14
+  # The `Discards` key for each refusal only a reconnection puts right.
+  @refusal_discards %{
+    insufficient_scope: :scope_insufficient,
+    unauthorized: :credentials_refused
+  }
+
+  # A room left out of step for good. Worded apart from the refusal itself,
+  # which no job is recorded for (`ErrorTracking.ObanOutcomes`).
+  @operator_wait_exhausted "Video provider still refuses the app after the maximum wait"
 
   # The actions that delete the provider room.
   @removals ["delete", "release"]
@@ -151,6 +166,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
         "action" => "release",
         "meeting_id" => meeting_id,
         "room_id" => room_id,
+        "room_ical_uid" => Map.get(meeting, :video_room_ical_uid),
         "video_provider" => meeting.video_provider,
         "video_integration_id" => meeting.video_integration_id,
         "organizer_user_id" => meeting.organizer_user_id
@@ -163,6 +179,10 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   # `meeting_id`, every event room's jobs for one action would count as
   # duplicates, a released room is keyed by the room itself, and a room
   # deleted by its provider id is keyed by that id and its integration.
+  #
+  # A job already running is no duplicate: it read the times it sends as it
+  # started, so a change made since needs a job of its own
+  # (`VideoSync.InFlight`).
   defp insert_job(args, unique_keys) do
     job_changeset =
       new(args,
@@ -172,7 +192,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
           period: 300,
           fields: [:args, :queue],
           keys: unique_keys,
-          states: [:available, :scheduled, :executing, :retryable]
+          states: [:available, :scheduled, :retryable]
         ]
       )
 
@@ -192,23 +212,25 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   def backoff(%Oban.Job{attempt: attempt}), do: Backoff.ladder(attempt, [30, 60, 120, 180])
 
   @impl Oban.Worker
+  def perform(%Oban.Job{} = job) do
+    log_execution(job)
+    with :go <- InFlight.wait(job), do: run(job)
+  end
+
   # Matched first: a release job also carries the `meeting_id` it came from.
-  def perform(%Oban.Job{args: %{"action" => "release"} = args} = job) do
-    executions = start_execution(job)
-    target = released_target(args)
+  defp run(%Oban.Job{args: %{"action" => "release"} = args} = job) do
+    target = Target.released(args)
 
     case IntegrationResolver.resolve_for_meeting(released_resolvable(args)) do
-      {:ok, integration_id} -> perform_action("release", target, integration_id, executions)
-      {:error, reason} -> await_reachable_integration(target, reason, executions)
+      {:ok, integration_id} -> perform_action("release", target, integration_id, job)
+      {:error, reason} -> Persistence.wait_a_day(target, "release", reason, job)
     end
   end
 
-  def perform(%Oban.Job{args: %{"event_room_id" => room_id, "action" => action}} = job) do
-    executions = start_execution(job)
-
+  defp run(%Oban.Job{args: %{"event_room_id" => room_id, "action" => action}} = job) do
     case CalendarGrid.get_event_video_room(room_id) do
       {:ok, room} ->
-        dispatch_event_room(action, room, executions)
+        dispatch_event_room(action, room, job)
 
       {:error, :not_found} ->
         Logger.info("Calendar event video room gone before video sync, discarding",
@@ -219,33 +241,19 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
     end
   end
 
-  def perform(
-        %Oban.Job{
-          args: %{
-            "user_id" => user_id,
-            "video_integration_id" => video_integration_id,
-            "room_id" => room_id,
-            "action" => "delete"
-          }
-        } = job
-      ) do
-    executions = start_execution(job)
-
+  defp run(
+         %Oban.Job{
+           args: %{
+             "user_id" => user_id,
+             "video_integration_id" => video_integration_id,
+             "room_id" => room_id,
+             "action" => "delete"
+           }
+         } = job
+       ) do
     case Video.fetch_integration_for_user(video_integration_id, user_id) do
       {:ok, integration} ->
-        target = %{
-          kind: :room,
-          record: nil,
-          user_id: user_id,
-          room_id: room_id,
-          provider: integration.provider,
-          log: [
-            video_integration_id: video_integration_id,
-            room_ref: Redactor.fingerprint(room_id)
-          ]
-        }
-
-        perform_action("delete", target, video_integration_id, executions)
+        perform_action("delete", Target.room(integration, room_id), video_integration_id, job)
 
       {:error, :not_found} ->
         Logger.info("Video integration gone before a room delete, discarding",
@@ -257,12 +265,10 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
     end
   end
 
-  def perform(%Oban.Job{args: %{"meeting_id" => meeting_id, "action" => action}} = job) do
-    executions = start_execution(job)
-
+  defp run(%Oban.Job{args: %{"meeting_id" => meeting_id, "action" => action}} = job) do
     case MeetingQueries.get_meeting(meeting_id) do
       {:ok, meeting} ->
-        dispatch(action, meeting, executions)
+        dispatch(action, meeting, job)
 
       {:error, :not_found} ->
         Logger.info("Meeting gone before video sync, discarding", meeting_id: meeting_id)
@@ -272,45 +278,13 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
 
   # Snoozes are paced and bounded by how many times the job has run, which
   # `job.attempt` stopped counting in Oban 2.24.
-  defp start_execution(job) do
-    executions = SnoozePolicy.executions(job)
-    Logger.metadata(job_id: job.id, attempt: job.attempt, execution: executions)
-    executions
+  defp log_execution(job) do
+    Logger.metadata(
+      job_id: job.id,
+      attempt: job.attempt,
+      execution: SnoozePolicy.executions(job)
+    )
   end
-
-  # What syncing a room needs, whichever record holds it: a booking, or the
-  # record of a calendar grid event's room.
-  defp meeting_target(meeting),
-    do: %{
-      kind: :meeting,
-      record: meeting,
-      user_id: meeting.organizer_user_id,
-      room_id: meeting.video_room_id,
-      provider: meeting.video_provider,
-      log: [meeting_id: meeting.id]
-    }
-
-  defp event_room_target(room),
-    do: %{
-      kind: :event_room,
-      record: room,
-      user_id: room.user_id,
-      room_id: room.room_id,
-      provider: room.provider,
-      log: [calendar_event_video_room_id: room.id]
-    }
-
-  # A released room is held by nothing but the job's args: the meeting it
-  # came from let go of it before the job was enqueued.
-  defp released_target(args),
-    do: %{
-      kind: :released,
-      record: nil,
-      user_id: args["organizer_user_id"],
-      room_id: args["room_id"],
-      provider: args["video_provider"],
-      log: [meeting_id: args["meeting_id"]]
-    }
 
   # The integration id captured at enqueue time is only a hint. The row can be
   # deleted while the job waits, and unlike a meeting's foreign key nothing
@@ -336,25 +310,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
 
   defp live_integration_id(_id, _user_id), do: nil
 
-  defp await_reachable_integration(target, reason, executions) do
-    case SnoozePolicy.snooze_or_exhaust(executions,
-           max_snoozes: @release_max_snoozes,
-           base_seconds: @release_snooze_seconds
-         ) do
-      {:snooze, _seconds} = snooze ->
-        Logger.info(
-          "Released video room has no reachable integration yet, waiting",
-          target.log ++ [provider: target.provider, reason: reason]
-        )
-
-        snooze
-
-      :exhausted ->
-        Discards.unreachable(target, "release", reason)
-    end
-  end
-
-  defp dispatch_event_room(action, room, executions) when action in ["expire", "orphan"] do
+  defp dispatch_event_room(action, room, job) when action in ["expire", "orphan"] do
     confirmed =
       if action == "expire",
         do: CalendarGrid.confirm_event_video_room_expired(room),
@@ -365,7 +321,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
         calendar_event_video_room_id: room.id
       )
     else
-      dispatch_event_room("delete", room, executions)
+      dispatch_event_room("delete", room, job)
     end
   end
 
@@ -374,12 +330,12 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   defp dispatch_event_room(
          action,
          %{room_id: room_id, provider_event_id: event_id} = room,
-         executions
+         job
        )
        when is_event_room(room_id, event_id),
-       do: handle_result(:ok, action, event_room_target(room), executions)
+       do: handle_result(:ok, action, Target.event_room(room), job)
 
-  defp dispatch_event_room(action, room, executions) do
+  defp dispatch_event_room(action, room, job) do
     resolvable = %{
       video_integration_id: room.video_integration_id,
       organizer_user_id: room.user_id,
@@ -388,7 +344,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
 
     case IntegrationResolver.resolve_for_meeting(resolvable) do
       {:ok, integration_id} ->
-        perform_action(action, event_room_target(room), integration_id, executions)
+        perform_action(action, Target.event_room(room), integration_id, job)
 
       {:error, reason} ->
         Logger.warning(
@@ -406,8 +362,8 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   # Clause order matters: a meeting with no room at all is an ordinary no-op and
   # stays silent, whereas a meeting that holds a room nothing can reach is a
   # problem worth surfacing. Testing for the room first keeps the two apart.
-  defp dispatch(_action, %{video_room_id: nil}, _executions), do: Discards.discard(:no_room)
-  defp dispatch(_action, %{organizer_user_id: nil}, _executions), do: Discards.discard(:no_room)
+  defp dispatch(_action, %{video_room_id: nil}, _job), do: Discards.discard(:no_room)
+  defp dispatch(_action, %{organizer_user_id: nil}, _job), do: Discards.discard(:no_room)
 
   # A room that is the booking's own calendar event moves and goes with that
   # event, through calendar sync. Updating it here would race the calendar's
@@ -416,57 +372,51 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   defp dispatch(
          action,
          %{video_room_id: room_id, provider_event_id: event_id} = meeting,
-         executions
+         job
        )
        when is_event_room(room_id, event_id),
-       do: handle_result(:ok, action, meeting_target(meeting), executions)
+       do: handle_result(:ok, action, Target.meeting(meeting), job)
 
-  defp dispatch(action, meeting, executions) do
+  defp dispatch(action, meeting, job) do
     case IntegrationResolver.resolve_for_meeting(meeting) do
       {:ok, integration_id} ->
-        perform_action(action, meeting_target(meeting), integration_id, executions)
+        perform_action(action, Target.meeting(meeting), integration_id, job)
 
       {:error, reason} ->
-        Discards.unreachable(meeting_target(meeting), action, reason)
+        Discards.unreachable(Target.meeting(meeting), action, reason)
     end
   end
 
-  defp perform_action("update", target, integration_id, executions) do
+  defp perform_action("update", target, integration_id, job) do
     result =
       Video.update_meeting_room(
         target.user_id,
-        [integration_id: integration_id, room_id: target.room_id] ++ room_changes(target)
+        room_opts(target, integration_id) ++ Target.changes(target)
       )
 
-    handle_result(result, "update", target, executions)
+    # A delete sees neither of the first two: `ProviderAdapter` counts a room
+    # already gone as deleted.
+    case result do
+      {:error, :meeting_not_found} -> Target.not_found(target, integration_id)
+      {:error, :meeting_unaccounted_for} -> Target.unaccounted_for(target)
+      _other -> handle_result(result, "update", target, job)
+    end
   end
 
   # A release is the same provider call as a delete; only what happens to the
-  # local record afterwards differs (see `clear_room/1`).
-  defp perform_action(action, target, integration_id, executions) when action in @removals do
-    result =
-      Video.delete_meeting_room(target.user_id,
-        integration_id: integration_id,
-        room_id: target.room_id
-      )
-
-    handle_result(result, action, target, executions)
+  # local record afterwards differs (see `Target.clear/1`).
+  defp perform_action(action, target, integration_id, job) when action in @removals do
+    target.user_id
+    |> Video.delete_meeting_room(room_opts(target, integration_id))
+    |> handle_result(action, target, job)
   end
 
-  defp room_changes(%{kind: :meeting, record: meeting}),
+  defp room_opts(target, integration_id),
     do: [
-      # The name the room was created with, so a reschedule renames it to the
-      # same value creation would have used.
-      topic: EventDetails.from_meeting(meeting).summary,
-      start_time: meeting.start_time,
-      end_time: meeting.end_time
+      integration_id: integration_id,
+      room_id: target.room_id,
+      room_ical_uid: target.room_ical_uid
     ]
-
-  # A grid event's room keeps its name: only its timing follows the event. For
-  # Talk that is the lobby; a separate Teams event records the event's own
-  # start as its lobby time, so the event itself moves.
-  defp room_changes(%{kind: :event_room, record: room}),
-    do: [start_time: room.lobby_opens_at, end_time: room.ends_at]
 
   # `ProviderAdapter` treats a missing remote meeting as deleted, so a delete
   # and the idempotent not-found case both arrive here as :ok. Anything else
@@ -477,47 +427,35 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   # `Tymeslot.Workers.OrphanedVideoRoomScanWorker` (released meetings) and
   # `Tymeslot.Workers.ExpiredVideoRoomCleanupWorker` (meetings that ended a while
   # ago) rely on to converge instead of re-deleting the same rooms nightly.
-  defp handle_result(:ok, action, target, _executions) when action in @removals,
-    do: clear_room(target)
+  defp handle_result(:ok, action, target, _job) when action in @removals,
+    do: Target.clear(target)
 
-  defp handle_result(:ok, _action, _target, _executions), do: :ok
+  defp handle_result(:ok, _action, target, _job), do: Target.reached(target)
 
-  # A room gone before its update has nothing left to move. (A delete never
-  # sees this: `ProviderAdapter` counts a room already gone as deleted.)
-  defp handle_result({:error, :meeting_not_found}, action, target, _executions) do
-    Logger.info(
-      "Provider video meeting already gone, treating as synced",
-      target.log ++ [action: action]
-    )
+  # The integration's OAuth grant lacks the scope this action needs, or the
+  # provider refused the stored credentials. Only the user reconnecting can fix
+  # either, and the integration has been flagged for that, so retrying would
+  # replay a guaranteed refusal, and on a self-hosted server such as Nextcloud
+  # each one also counts against the server's brute-force protection for
+  # Tymeslot's address. The job waits for the reconnection when nothing else
+  # would do its work afterwards, and is discarded when something does.
+  defp handle_result({:error, reason}, action, target, job)
+       when reason in [:insufficient_scope, :unauthorized] do
+    if Persistence.redone_elsewhere?(target, job) do
+      Logger.error(
+        "Video provider refused the integration, discarding job",
+        target.log ++ [action: action, reason: reason]
+      )
 
-    :ok
+      Discards.discard(@refusal_discards[reason])
+    else
+      Persistence.wait_a_day(target, action, reason, job)
+    end
   end
 
-  # The integration's OAuth grant lacks the scope this action needs. Only the
-  # user reconnecting can fix that, and the provider has already flagged the
-  # integration for reauth, so retrying would just replay a guaranteed failure
-  # until the job exhausts its attempts and pages an admin.
-  defp handle_result({:error, :insufficient_scope}, action, target, _executions) do
-    Logger.error(
-      "Video provider scope insufficient, discarding job",
-      target.log ++ [action: action]
-    )
-
-    Discards.discard(:scope_insufficient)
-  end
-
-  # The provider refused the stored credentials and has flagged the integration
-  # for reconnection. Retrying would replay a guaranteed refusal, and on a
-  # self-hosted server such as Nextcloud each refusal also counts against the
-  # server's brute-force protection for Tymeslot's address.
-  defp handle_result({:error, :unauthorized}, action, target, _executions) do
-    Logger.error(
-      "Video provider refused the stored credentials, discarding job",
-      target.log ++ [action: action]
-    )
-
-    Discards.discard(:credentials_refused)
-  end
+  # Teams and Google Meet have flagged the integration for the 401 already.
+  defp handle_result({:error, {:http_error, 401, _message}}, action, target, job),
+    do: handle_result({:error, :unauthorized}, action, target, job)
 
   # The provider refused the change for a reason that repeats on every attempt,
   # such as a server that redirects or an account no longer allowed to change
@@ -526,7 +464,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
          {:error, {:configuration_error, _details} = reason},
          action,
          target,
-         _executions
+         _job
        ) do
     Logger.error(
       "Video provider refused the change for good, discarding job",
@@ -541,43 +479,53 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   # recovers is refused instantly. Snooze past the recovery window, the same
   # policy `VideoRoomWorker` already applies, rather than burning one of this
   # job's five attempts on a call known to be refused.
-  defp handle_result({:error, :circuit_open}, _action, target, executions) do
-    ErrorPolicy.to_result(:circuit_open, executions, target.provider)
+  defp handle_result({:error, :circuit_open}, action, target, job) do
+    :circuit_open
+    |> ErrorPolicy.to_result(SnoozePolicy.executions(job), target.provider)
+    |> Persistence.outlast(:circuit_open, action, target, job)
   end
 
-  defp handle_result({:error, reason}, action, target, executions) do
+  # The provider refuses this deployment's own OAuth app, which the operator
+  # has been told of. The room's grant still stands, so the change waits.
+  defp handle_result({:error, :oauth_client_rejected}, action, target, job) do
+    case SnoozePolicy.wait_for_operator(job) do
+      {:snooze, seconds} = snooze ->
+        Logger.warning(
+          "Video provider refused the OAuth app, snoozing",
+          target.log ++ [action: action, snooze_seconds: seconds]
+        )
+
+        snooze
+
+      :exhausted ->
+        Persistence.outlast(
+          {:error, @operator_wait_exhausted},
+          :oauth_client_rejected,
+          action,
+          target,
+          job
+        )
+    end
+  end
+
+  defp handle_result({:error, reason}, action, target, job) do
     case ErrorPolicy.categorize(reason) do
       # The provider is throttling Tymeslot. Retrying at once would only extend
       # the throttle, so the job snoozes on the growing interval room creation
       # uses, which costs no attempt, until the snooze budget is spent.
       # `categorize/1` recognises each shape providers report a 429 in.
       {:error, :rate_limited} ->
-        ErrorPolicy.to_result(:rate_limited, executions)
+        :rate_limited
+        |> ErrorPolicy.to_result(SnoozePolicy.executions(job))
+        |> Persistence.outlast(:rate_limited, action, target, job)
 
       _other ->
         Logger.warning(
-          "Provider video sync failed, will retry",
+          "Provider video sync failed",
           target.log ++ [action: action, reason: LogFormat.reason(reason)]
         )
 
-        {:error, reason}
+        Persistence.outlast({:error, reason}, reason, action, target, job)
     end
   end
-
-  # The booking's join links are dead and go with the room. Its calendar event
-  # is left alone: every booking whose room this job deletes was released or
-  # has ended (see `Tymeslot.Meetings.VideoRoomAttachment.forget/2`).
-  defp clear_room(%{kind: :meeting, record: meeting}), do: Meetings.forget_video_room(meeting)
-
-  # A room no record holds: once it is gone there is nothing left to clear.
-  defp clear_room(%{kind: :room}), do: :ok
-
-  # A grid event's room exists only as this record, so once the room is gone
-  # the record goes too, and nothing scans for it again.
-  defp clear_room(%{kind: :event_room, record: room}),
-    do: CalendarGrid.forget_event_video_room(room)
-
-  # The meeting let go of a released room before the job was enqueued, so
-  # there is nothing left to clear.
-  defp clear_room(%{kind: :released}), do: :ok
 end

@@ -1,7 +1,7 @@
 defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationActivationQueries do
   @moduledoc """
-  Pausing, switching off and reactivating calendar integrations, and the check
-  that keeps a reactivated row clear of the `is_active`-predicated unique
+  Pausing, switching off and reactivating calendar integrations, having one
+  that was off read again in full, and the check that keeps a reactivated row clear of the `is_active`-predicated unique
   indexes.
   """
 
@@ -53,6 +53,59 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationActivationQueries do
           err
       end
     end
+  end
+
+  # Old enough for every provider's sync to be due a full read.
+  @long_ago ~U[1970-01-01 00:00:00Z]
+
+  @doc """
+  Has the next sync of an integration switched on again read its calendars in
+  full: its cached events may be gone (`CalendarCachePruneWorker`), and
+  following the changes since its last sync would bring back only the ones that
+  changed.
+
+  Its last full read is dated long ago, and each Outlook calendar feed's
+  bootstrap too (`Outlook.CalendarFeed`), rather than forgotten: a calendar
+  with no recorded read counts as never read, and what its next read finds
+  changed is then not acted on. The sync positions stay, since the changes
+  pending on them report the events deleted while it was off.
+
+  One never read in full stays so, but for a Google integration, which without a
+  recorded listing would wait up to a week for one (`Google.FullListing.due?/2`).
+  """
+  @spec require_full_read(CalendarIntegrationSchema.t()) :: :ok
+  def require_full_read(%CalendarIntegrationSchema{id: id}) do
+    query =
+      from(ci in CalendarIntegrationSchema,
+        where: ci.id == ^id,
+        update: [
+          set: [
+            last_full_sync_at:
+              fragment(
+                "CASE WHEN ? IS NOT NULL OR ? = 'google' THEN ? END",
+                ci.last_full_sync_at,
+                ci.provider,
+                type(^@long_ago, ci.last_full_sync_at)
+              ),
+            graph_calendar_feeds:
+              fragment(
+                """
+                COALESCE((SELECT jsonb_object_agg(feed.key,
+                    CASE WHEN feed.value \\? 'bootstrapped_at'
+                    THEN feed.value || jsonb_build_object('bootstrapped_at', ?::text)
+                    ELSE feed.value END)
+                  FROM jsonb_each(?) AS feed), ?)
+                """,
+                ^DateTime.to_iso8601(@long_ago),
+                ci.graph_calendar_feeds,
+                ci.graph_calendar_feeds
+              )
+          ]
+        ]
+      )
+
+    Repo.update_all(query, [])
+    :ok
   end
 
   # Every uniqueness index here is predicated on `is_active = true`, so

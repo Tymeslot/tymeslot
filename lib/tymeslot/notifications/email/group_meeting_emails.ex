@@ -13,7 +13,7 @@ defmodule Tymeslot.Notifications.Email.GroupMeetingEmails do
   already went out. Instead, the meeting-level job here is a dispatcher: it
   enqueues one independently-retryable per-seat job per participant (unique
   per seat and per logical email, see
-  `Tymeslot.Emails.EmailScheduler.SeatScheduler.schedule_seat_email/5`)
+  `Tymeslot.Emails.EmailScheduler.SeatScheduler.schedule_seat_email/6`)
   plus sends the single organiser email inline, and returns `:ok`. A failed
   organiser send retries the whole dispatch, which is safe because
   re-enqueuing an already-unique per-seat job is a no-op.
@@ -344,10 +344,10 @@ defmodule Tymeslot.Notifications.Email.GroupMeetingEmails do
         end)
       end
 
-    guests = DeliveryOutcome.from_results("session moved guest", metadata, guest_results)
+    guests = DeliveryOutcome.from_guest_results("session moved guest", metadata, guest_results)
 
     # Every copy is claimed as it goes out, so a retry writes only to whoever
-    # was missed, and a guest's failed copy retries like the participant's.
+    # was missed.
     DeliveryOutcome.combine("session moved", metadata, [attendee, guests])
   end
 

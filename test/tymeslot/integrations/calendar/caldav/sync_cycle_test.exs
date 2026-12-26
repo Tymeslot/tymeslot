@@ -56,7 +56,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
   test "a full fetch caches every calendar path", %{integration: integration} do
     ReqTest.stub(:tymeslot_http, &respond_to_dual_paths/1)
 
-    assert :ok = CalDAVSync.run(integration, true)
+    assert {:ok, _reads} = CalDAVSync.run(integration, true)
     assert cached_uids(integration) == ["event-from-path1@test", "event-from-path2@test"]
   end
 
@@ -65,7 +65,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
   } do
     ReqTest.stub(:tymeslot_http, &Conn.send_resp(&1, 401, "Unauthorized"))
 
-    assert {:error, :unauthorized} = CalDAVSync.run(integration, true)
+    assert {{:error, :unauthorized}, _reads} = CalDAVSync.run(integration, true)
 
     assert {:ok, %{needs_reauth: false, sync_error: nil}} =
              CalendarIntegrationQueries.get(integration.id)
@@ -158,7 +158,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
       integration = sharing([{path1(), false}, {path2(), true}])
       serve(answer_periods([period(9), period(14)]))
 
-      assert :ok = CalDAVSync.run(integration, true)
+      assert {:ok, _reads} = CalDAVSync.run(integration, true)
 
       assert busy_rows(integration) == [
                {"busy_only", tomorrow_at(9)},
@@ -179,22 +179,24 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
     test "an answer with no busy periods clears them" do
       integration = sharing([{path2(), true}])
       serve(answer_periods([period(9)]))
-      assert :ok = CalDAVSync.run(integration, false)
+      assert {:ok, _reads} = CalDAVSync.run(integration, false)
       assert [_busy] = busy_rows(integration)
 
       serve(answer_periods([]))
-      assert :ok = CalDAVSync.run(integration, false)
+      assert {:ok, _reads} = CalDAVSync.run(integration, false)
       assert busy_rows(integration) == []
     end
 
     test "a refused read keeps the last periods and asks for no reconnect" do
       integration = sharing([{path2(), true}])
       serve(answer_periods([period(9)]))
-      assert :ok = CalDAVSync.run(integration, false)
+      assert {:ok, _reads} = CalDAVSync.run(integration, false)
 
       serve(&Conn.send_resp(&1, 403, "Forbidden"))
 
-      assert {:error, {:free_busy_unreadable, _reason}} = CalDAVSync.run(integration, false)
+      assert {{:error, {:free_busy_unreadable, _reason}}, _reads} =
+               CalDAVSync.run(integration, false)
+
       assert [{"busy_only", _start}] = busy_rows(integration)
 
       assert {:ok, %{needs_reauth: false}} = CalendarIntegrationQueries.get(integration.id)
@@ -218,7 +220,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
     test "widened to a full share, its busy periods go and its events come" do
       integration = sharing([{path1(), false}, {path2(), true}])
       serve(answer_periods([period(9)]))
-      assert :ok = CalDAVSync.run(integration, true)
+      assert {:ok, _reads} = CalDAVSync.run(integration, true)
       assert [{"busy_only", _start}] = busy_rows(integration)
 
       {:ok, widened} =
@@ -230,7 +232,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
 
       ReqTest.stub(:tymeslot_http, &respond_to_dual_paths/1)
 
-      assert :ok = CalDAVSync.run(widened, true)
+      assert {:ok, _reads} = CalDAVSync.run(widened, true)
       refute Enum.any?(busy_rows(widened), &match?({"busy_only", _start}, &1))
       assert "event-from-path2@test" in cached_uids(widened)
     end
@@ -238,11 +240,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
     test "refused credentials ask for a reconnect, as on any other read" do
       integration = sharing([{path2(), true}])
       serve(answer_periods([period(9)]))
-      assert :ok = CalDAVSync.run(integration, false)
+      assert {:ok, _reads} = CalDAVSync.run(integration, false)
 
       serve(&Conn.send_resp(&1, 401, "Unauthorized"))
 
-      assert {:error, :unauthorized} = CalDAVSync.run(integration, false)
+      assert {{:error, :unauthorized}, _reads} = CalDAVSync.run(integration, false)
       assert [{"busy_only", _start}] = busy_rows(integration)
 
       perform_job(SyncCalDavCalendarWorker, %{"calendar_integration_id" => integration.id})
@@ -264,7 +266,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
         answer_periods([period(9)]).(conn)
       end)
 
-      assert {:error, reason} = CalDAVSync.run(integration, false)
+      assert {{:error, reason}, _reads} = CalDAVSync.run(integration, false)
       refute match?({:free_busy_unreadable, _reason}, reason)
     end
 
@@ -293,7 +295,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
         end
       end)
 
-      assert :ok = CalDAVSync.run(integration, false)
+      assert {:ok, _reads} = CalDAVSync.run(integration, false)
       assert_received :flushed
       assert Repo.reload!(queued).sync_state == "synced"
     end
@@ -333,7 +335,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
       cache_unconfirmed_for_two_days(integration, ["a@test", "b@test"])
       ReqTest.stub(:tymeslot_http, &withhold_path1/1)
 
-      assert {:error, :unreadable_calendar_data} = CalDAVSync.run(integration, true)
+      assert {{:error, :unreadable_calendar_data}, _reads} = CalDAVSync.run(integration, true)
       assert cached_uids(integration) == ["a@test", "b@test", "event-from-path2@test"]
     end
 
@@ -360,7 +362,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
         end
       end)
 
-      assert :ok = CalDAVSync.run(integration, true)
+      assert {:ok, _reads} = CalDAVSync.run(integration, true)
       assert cached_uids(integration) == ["a@test", "b@test", "event-from-path2@test"]
     end
 
@@ -434,9 +436,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
 
     # A booking is cancelled by the second sync to find its event gone.
     defp run_until_settled(integration) do
-      assert {:error, :booking_checks_outstanding} = CalDAVSync.run(integration, true)
+      assert {{:error, :booking_checks_outstanding}, _reads} = CalDAVSync.run(integration, true)
       freeze_clock(DateTime.add(DateTime.utc_now(), 2, :minute))
-      assert :ok = CalDAVSync.run(integration, true)
+      assert {:ok, _reads} = CalDAVSync.run(integration, true)
     end
 
     defp meeting_for(integration, uid, days_ahead) do
@@ -519,7 +521,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
          String.replace(future_ical("only@test"), ~r/DTSTART:.*/, "DTSTART:whenever")}
       ])
 
-      assert :ok = CalDAVSync.run(integration, true)
+      assert {:ok, _reads} = CalDAVSync.run(integration, true)
       assert cached_uids(integration) == ["event-from-path2@test", "only@test"]
     end
 
@@ -538,7 +540,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
         """
       )
 
-      assert {:error, :unreadable_calendar_data} = CalDAVSync.run(integration, true)
+      assert {{:error, :unreadable_calendar_data}, _reads} = CalDAVSync.run(integration, true)
       assert cached_uids(integration) == Enum.sort(["event-from-path2@test" | uids])
       assert Repo.reload!(meeting).status == :confirmed
     end
@@ -558,7 +560,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
         {"#{path1()}series.ics", ""}
       ])
 
-      assert :ok = CalDAVSync.run(integration, true)
+      assert {:ok, _reads} = CalDAVSync.run(integration, true)
 
       assert cached_uids(integration) ==
                ["a@test", "event-from-path2@test", "s@test_1", "s@test_2"]
@@ -568,7 +570,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
   test "a server that does not answer is the cycle's outcome", %{integration: integration} do
     ReqTest.stub(:tymeslot_http, &ReqTest.transport_error(&1, :timeout))
 
-    assert {:error, reason} = CalDAVSync.run(integration, true)
+    assert {{:error, reason}, _reads} = CalDAVSync.run(integration, true)
     assert reason in [:timeout, :server_unresponsive, :network_error]
     assert cached_uids(integration) == []
   end

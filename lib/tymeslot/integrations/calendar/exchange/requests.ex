@@ -18,7 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
   `IncludeMimeContent` is deliberately never requested. It returns a base64
   MIME multipart message whose `text/calendar` part is quoted-printable
   encoded, so reaching the iCalendar inside costs a MIME parse and a QP decode
-  to obtain fields that `BaseShape=Default` already returns as typed XML.
+  to obtain fields that `GetItem` answers as typed XML when they are named.
 
   ## Busy time comes from a different operation
 
@@ -30,17 +30,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
   `Exchange.FreeBusy` reads its answer; the item path feeds the dashboard grid
   rather than availability.
 
-  ## Paging is not implemented
+  ## A calendar view cannot be paged
 
-  Neither builder requests an indexed page view, so `FindItem` returns at most
-  the server's `FindCountLimit` worth of items and truncates the rest, marking
-  the response `IncludesLastItemInRange="false"`. The sync does not read the
-  attribute, so a folder or sync window larger than that limit is silently
-  short rather than an error, and the events past the cut never reach it.
-  `Exchange.EventLookup`, which reads absence from the answer, refuses a view
-  cut short (`ItemDiscovery.all_item_ids/1`). Paging is not implemented; it
-  would need an `m:IndexedPageItemView` on `find_item/3` and a loop driven by
-  that attribute.
+  `FindItem` answers at most the server's `EWSFindCountLimit` worth of items,
+  and takes an `m:CalendarView` or an `m:IndexedPageItemView`, never both. So
+  `find_item/3` asks for no pages, and a view fuller than that is asked for
+  again as two shorter ones (`Exchange.ItemDiscovery`).
   """
 
   alias Tymeslot.Integrations.Calendar.Utils.XmlEscape
@@ -126,6 +121,45 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
       <m:ParentFolderIds>#{folder_element(folder)}</m:ParentFolderIds>
     </m:FindItem>
     """
+  end
+
+  @doc """
+  Looks in a calendar folder for the item a create marked with `creation_key`
+  (`creation_key_uri/0`), and asks for the mark back, so that the reader can
+  tell the item from one a server that ignored the restriction answered with.
+
+  There is no `CalendarView`, so the item is found whatever time it is at.
+  `creation_key` marks one item, so one is all the page asks for.
+  """
+  @spec find_created_item(:calendar | String.t(), String.t()) :: String.t()
+  def find_created_item(folder, creation_key)
+      when (folder == :calendar or is_binary(folder)) and is_binary(creation_key) do
+    """
+    <m:FindItem Traversal="Shallow">
+      <m:ItemShape>
+        <t:BaseShape>IdOnly</t:BaseShape>
+        <t:AdditionalProperties>#{creation_key_uri()}</t:AdditionalProperties>
+      </m:ItemShape>
+      <m:IndexedPageItemView MaxEntriesReturned="1" Offset="0" BasePoint="Beginning"/>
+      <m:Restriction>
+        <t:IsEqualTo>
+          #{creation_key_uri()}
+          <t:FieldURIOrConstant><t:Constant Value="#{XmlEscape.escape(creation_key)}"/></t:FieldURIOrConstant>
+        </t:IsEqualTo>
+      </m:Restriction>
+      <m:ParentFolderIds>#{folder_element(folder)}</m:ParentFolderIds>
+    </m:FindItem>
+    """
+  end
+
+  @doc """
+  Names the extended property a create marks its item with, a named string in
+  the public property set. Shared with `Exchange.WriteRequests`.
+  """
+  @spec creation_key_uri() :: String.t()
+  def creation_key_uri do
+    ~s(<t:ExtendedFieldURI PropertySetId="00020329-0000-0000-C000-000000000046" ) <>
+      ~s(PropertyName="tymeslotCreationKey" PropertyType="String"/>)
   end
 
   @doc """

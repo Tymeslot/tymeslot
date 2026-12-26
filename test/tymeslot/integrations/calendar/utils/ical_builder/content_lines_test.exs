@@ -41,10 +41,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.ContentLinesTest do
     end
   end
 
-  test "a slot is written in the form of a start whose zone name holds a colon and no quotes" do
+  test "a slot is not written in the form of a start whose zone only its calendar knows" do
     reference = "DTSTART;TZID=(UTC+01:00) Amsterdam, Berlin:20260504T100000"
 
     assert Timing.line("RECURRENCE-ID", ~U[2026-05-11 08:00:00Z], reference, "Europe/Berlin") ==
-             {:ok, "RECURRENCE-ID;TZID=(UTC+01:00) Amsterdam, Berlin:20260511T100000"}
+             {:error, :unknown_timezone}
   end
 end

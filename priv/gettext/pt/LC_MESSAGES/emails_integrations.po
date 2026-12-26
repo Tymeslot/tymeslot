@@ -21,17 +21,21 @@ msgstr "%{provider} se recusou a criar uma sala de vídeo. Tudo seguiu sem ela: 
 msgid "A meeting could not be added to your calendar."
 msgstr "Não foi possível adicionar uma reunião ao seu calendário."
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "ACTION REQUIRED:"
 msgstr "AÇÃO NECESSÁRIA:"
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "Action Required"
 msgstr "Ação necessária"
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "Action required"
 msgstr "Ação necessária"
@@ -76,11 +80,13 @@ msgstr "Mude a configuração descrita acima, ou peça a quem administra o servi
 msgid "Common causes:"
 msgstr "Causas comuns:"
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "Date:"
 msgstr "Data:"
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "Duration:"
@@ -106,6 +112,7 @@ msgstr "Detalhes do erro"
 msgid "I was unable to add this meeting to your calendar. The appointment has been successfully confirmed in Tymeslot and both you and the attendee have received confirmation emails. However, you'll need to manually add it to your calendar."
 msgstr "Não consegui adicionar esta reunião ao seu calendário. O compromisso foi confirmado no Tymeslot e tanto você quanto o participante receberam os e-mails de confirmação. Mas você vai precisar adicioná-lo ao seu calendário manualmente."
 
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #: lib/tymeslot/emails/templates/calendars_removed.ex
 #: lib/tymeslot/emails/templates/integration_paused.ex
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
@@ -115,11 +122,13 @@ msgstr "Não consegui adicionar esta reunião ao seu calendário. O compromisso 
 msgid "Integration"
 msgstr "Integração"
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "Location:"
 msgstr "Local:"
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "MEETING DETAILS:"
@@ -130,6 +139,7 @@ msgstr "DETALHES DA REUNIÃO:"
 msgid "Maximum retries exceeded"
 msgstr "Número máximo de tentativas esgotado"
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting Details"
@@ -140,6 +150,7 @@ msgstr "Detalhes da reunião"
 msgid "Network connectivity issues"
 msgstr "Problemas de conectividade de rede"
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "Not specified"
@@ -165,6 +176,7 @@ msgstr "O agendamento está garantido, mas adicione-o ao seu calendário manualm
 msgid "This is an automated system notification. Please check your calendar sync settings if this issue persists."
 msgstr "Este é um aviso automático do sistema. Confira suas configurações de sincronização de calendário se o problema continuar."
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "Time:"
@@ -175,19 +187,23 @@ msgstr "Horário:"
 msgid "Video rooms not created"
 msgstr "Salas de vídeo não criadas"
 
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #: lib/tymeslot/emails/templates/calendars_removed.ex
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #: lib/tymeslot/emails/templates/integration_unhealthy.ex
 #: lib/tymeslot/emails/templates/video_room_creation_error.ex
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "What should I do?"
 msgstr "O que eu devo fazer?"
 
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #: lib/tymeslot/emails/templates/calendars_removed.ex
 #: lib/tymeslot/emails/templates/integration_paused.ex
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #: lib/tymeslot/emails/templates/integration_unhealthy.ex
 #: lib/tymeslot/emails/templates/video_room_creation_error.ex
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "What's happening?"
 msgstr "O que está acontecendo?"
@@ -213,6 +229,7 @@ msgid_plural "If you removed them on purpose, there is nothing to do. If not, re
 msgstr[0] "Se você o removeu de propósito, não precisa fazer nada. Caso contrário, restaure-o no seu servidor de calendário e depois selecione-o de novo nas configurações de calendário."
 msgstr[1] "Se você os removeu de propósito, não precisa fazer nada. Caso contrário, restaure-os no seu servidor de calendário e depois selecione-os de novo nas configurações de calendário."
 
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #: lib/tymeslot/emails/templates/calendars_removed.ex
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #, elixir-autogen, elixir-format
@@ -549,7 +566,7 @@ msgstr[1] "Sua integração %{integration} está falhando nas verificações de 
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar this booking uses is no longer in your calendar list, so Tymeslot did not add or change its event there. Add the calendar back, or update the event in that calendar yourself."
-msgstr "O calendário usado por esta reserva não está mais na sua lista de calendários, então o Tymeslot não adicionou nem alterou o evento nele. Adicione o calendário de volta ou atualize o evento nesse calendário você mesmo."
+msgstr "O calendário usado por este agendamento não está mais na sua lista de calendários, então o Tymeslot não adicionou nem alterou o evento nele. Adicione o calendário de volta ou atualize o evento manualmente nesse calendário."
 
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #, elixir-autogen, elixir-format
@@ -595,3 +612,198 @@ msgstr "O Tymeslot não conseguiu ler sua integração %{integration} e, por iss
 #, elixir-autogen, elixir-format
 msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page offers no times until you reconnect it, because Tymeslot will not offer a time it cannot check against this calendar. If you have another calendar connected, you can switch this one off or remove it instead. Nothing has been deleted, and your existing bookings are not affected."
 msgstr "O Tymeslot não conseguiu ler sua integração %{integration} e, por isso, parou de tentar. Sua página de agendamento não vai oferecer nenhum horário até você reconectar a integração, porque o Tymeslot não oferece um horário que não consegue conferir neste calendário. Se você tiver outro calendário conectado, pode, em vez disso, desativar ou remover este. Nada foi excluído, e seus agendamentos existentes não são afetados."
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar server refused Tymeslot's login, even after several attempts. If you changed your password there, reconnect the calendar in Tymeslot."
+msgstr "Seu servidor de calendário recusou o login do Tymeslot, mesmo após várias tentativas. Se você mudou sua senha lá, reconecte o calendário no Tymeslot."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar server behind %{integration} refuses Tymeslot access to the calendar “%{calendar}”."
+msgstr "O servidor de calendário da conexão %{integration} nega ao Tymeslot o acesso ao calendário “%{calendar}”."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "This calendar blocks times on your booking page. While Tymeslot cannot read it, it cannot tell when you are busy, so it offers no times rather than risk a double booking. This usually means that the calendar is no longer shared with you."
+msgstr "Este calendário bloqueia horários na sua página de agendamento. Enquanto não consegue lê-lo, o Tymeslot não tem como saber quais são seus horários ocupados, então não oferece nenhum horário para não correr o risco de um agendamento duplicado. Isso geralmente significa que o calendário não está mais compartilhado com você."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "You get this email once each time access to a calendar is refused. The notice in your calendar settings stays until it is resolved."
+msgstr "Cada vez que o acesso a um calendário é negado, você recebe um único e-mail sobre isso. O aviso nas configurações de calendário continua visível até o problema ser resolvido."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking page offers no times"
+msgstr "Sua página de agendamento não oferece nenhum horário"
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking page offers no times: “%{calendar}” cannot be read"
+msgstr "Sua página de agendamento não oferece nenhum horário: não é possível ler o calendário “%{calendar}”"
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Action required: remove \"%{title}\" from your calendar (%{date})"
+msgstr "Ação necessária: remova “%{title}” do seu calendário (%{date})"
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Action required: update \"%{title}\" in your calendar (%{date})"
+msgstr "Ação necessária: atualize “%{title}” no seu calendário (%{date})"
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "An event to remove from your calendar"
+msgstr "Um evento para remover do seu calendário"
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Open your calendar and set the event to the details above. If there is no event for this booking, add one."
+msgstr "Abra seu calendário e ajuste o evento de acordo com os detalhes acima. Se não houver um evento para este agendamento, adicione um."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "The booking \"%{title}\" changed, but Tymeslot could not change its event in your calendar. The event may still show the earlier time or details, or be missing."
+msgstr "O agendamento “%{title}” foi alterado, mas o Tymeslot não conseguiu alterar o evento correspondente no seu calendário. O evento ainda pode mostrar o horário ou os detalhes anteriores, ou pode não estar lá."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "The booking \"%{title}\" no longer takes place at the time below, but Tymeslot could not remove its event from your calendar."
+msgstr "O agendamento “%{title}” não acontece mais no horário abaixo, mas o Tymeslot não conseguiu remover o evento correspondente do seu calendário."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "The booking in Tymeslot is up to date. Only your calendar needs changing."
+msgstr "O agendamento no Tymeslot está atualizado. Só seu calendário precisa ser alterado."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Why this happened"
+msgstr "Por que isso aconteceu"
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar declined the change. Tymeslot may only be allowed to read it, or the calendar service rejected the event."
+msgstr "Seu calendário recusou a alteração. Talvez o Tymeslot só tenha permissão para lê-lo, ou o serviço de calendário tenha rejeitado o evento."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar is out of date"
+msgstr "Seu calendário está desatualizado"
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot no longer has permission to change this calendar. Reconnect the calendar in Tymeslot and allow it to create and edit events."
+msgstr "O Tymeslot não tem mais permissão para alterar este calendário. Reconecte o calendário no Tymeslot e autorize a criação e a edição de eventos."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "A duplicate event in your calendar"
+msgstr "Um evento duplicado no seu calendário"
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Action required: remove the old event of \"%{title}\" from your calendar (%{date})"
+msgstr "Ação necessária: remova o evento antigo de “%{title}” do seu calendário (%{date})"
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Open your calendar. If it shows two events for this booking, delete the one that does not match the details above and keep the other."
+msgstr "Abra seu calendário. Se ele mostrar dois eventos para este agendamento, exclua o que não corresponde aos detalhes acima e mantenha o outro."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "The booking \"%{title}\" has a new event in your calendar, but Tymeslot could not remove the old one, so the booking may appear twice."
+msgstr "O agendamento “%{title}” tem um novo evento no seu calendário, mas o Tymeslot não conseguiu remover o antigo. Por isso, o agendamento pode aparecer duas vezes."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Open your calendar and delete the event if it is still there. If the booking had been moved, the event may still be at its previous time. Until you delete it, that time may stay blocked on your booking page."
+msgstr "Abra seu calendário e exclua o evento, se ele ainda estiver lá. Se o agendamento tiver sido remarcado, o evento ainda pode estar no horário anterior. Até você excluí-lo, esse horário pode continuar bloqueado na sua página de agendamento."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "A video meeting to check"
+msgid_plural "%{count} video meetings to check"
+msgstr[0] "Uma reunião por vídeo para conferir"
+msgstr[1] "%{count} reuniões por vídeo para conferir"
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Check the video link of \"%{title}\" (%{date})"
+msgstr "Confira o link de vídeo de “%{title}” (%{date})"
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "If it does not, send your attendees another link yourself."
+msgstr "Se não funcionar, envie outro link aos participantes por conta própria."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Open the booking and try its video link."
+msgid_plural "Open each booking and try its video link."
+msgstr[0] "Abra o agendamento e teste o link de vídeo."
+msgstr[1] "Abra cada agendamento e teste o link de vídeo."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "The booking itself is up to date in Tymeslot. Only its video meeting needs a look."
+msgid_plural "The bookings themselves are up to date in Tymeslot. Only their video meetings need a look."
+msgstr[0] "O agendamento em si está atualizado no Tymeslot. Só a reunião por vídeo precisa ser conferida."
+msgstr[1] "Os agendamentos em si estão atualizados no Tymeslot. Só as reuniões por vídeo precisam ser conferidas."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} more booking"
+msgid_plural "%{count} more bookings"
+msgstr[0] "mais %{count} agendamento"
+msgstr[1] "mais %{count} agendamentos"
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Check the video link of %{count} booking"
+msgid_plural "Check the video links of %{count} bookings"
+msgstr[0] "Confira o link de vídeo de %{count} agendamento"
+msgstr[1] "Confira os links de vídeo de %{count} agendamentos"
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "If a meeting is on another account or calendar, its link still works but the meeting may show an old time. If it was deleted, the link your attendees have no longer works. Tymeslot cannot tell which, and has not written to them about it."
+msgstr "Se uma reunião estiver em outra conta ou em outro calendário, o link dela continua funcionando, mas a reunião pode mostrar um horário antigo. Se ela tiver sido excluída, o link que os participantes têm não funciona mais. O Tymeslot não tem como saber qual é o caso e não escreveu aos participantes sobre isso."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "If the link works, check in %{provider} that the meeting is at the time of the booking."
+msgstr "Se o link funcionar, confira em %{provider} se a reunião está no horário do agendamento."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Open your bookings"
+msgstr "Abrir seus agendamentos"
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot did not find the video meeting of the booking \"%{title}\" on the %{provider} account you have connected, so it cannot keep the meeting up to date."
+msgstr "O Tymeslot não encontrou a reunião por vídeo do agendamento “%{title}” na conta %{provider} que você conectou, por isso não consegue manter a reunião atualizada."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot did not find the video meetings of these bookings on the %{provider} account you have connected, so it cannot keep the meetings up to date:"
+msgstr "O Tymeslot não encontrou as reuniões por vídeo destes agendamentos na conta %{provider} que você conectou, por isso não consegue manter as reuniões atualizadas:"
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "The event is no longer where Tymeslot added it. It may be in another of your calendars, but not all of them could be searched for it, so Tymeslot left them unchanged."
+msgstr "O evento não está mais onde o Tymeslot o adicionou. Ele pode estar em outro dos seus calendários, mas não foi possível procurar em todos, então o Tymeslot não alterou nada neles."
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "The event is no longer where Tymeslot added it. A copy was found in a calendar that may belong to somebody else, so Tymeslot left it there. Remove it only if that calendar is yours."
+msgstr "O evento não está mais onde o Tymeslot o adicionou. Uma cópia foi encontrada em um calendário que pode ser de outra pessoa, então o Tymeslot a deixou lá. Exclua-a somente se esse calendário for seu."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or “Off” in your calendar settings; its events then no longer block any times."
+msgstr "Peça à pessoa responsável pelo calendário que o compartilhe com você novamente. Para oferecer horários sem ele, defina-o como “Só mostrar” ou “Desativado” nas suas configurações de calendário; assim, os eventos dele não bloqueiam mais nenhum horário."

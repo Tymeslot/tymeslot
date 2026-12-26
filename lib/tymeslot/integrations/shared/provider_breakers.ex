@@ -59,10 +59,26 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
     half_open_requests: 2
   }
 
-  # OAuth providers are more lenient (rate limits and API quotas produce
-  # bursts of failures that are not outages); Nextcloud slightly so, for its
-  # heavier server operations. Every other provider takes the defaults.
+  # OAuth providers are more lenient, since every account shares the one
+  # breaker; Nextcloud slightly so, for its heavier server operations. Every
+  # other provider takes the defaults.
   @lenient %{failure_threshold: 5, recovery_timeout: :timer.minutes(5)}
+
+  # The rate limits of the OAuth providers are each account's own, while every
+  # account shares their breaker, so it does not count them:
+  #
+  #   * Google Calendar: per user or per calendar. The limits on the whole
+  #     project that name themselves still count.
+  #     https://developers.google.com/workspace/calendar/api/guides/errors
+  #   * Outlook, and Teams rooms, which are Outlook events: per mailbox.
+  #     https://learn.microsoft.com/en-us/graph/throttling-limits
+  #   * Google Meet: per user, and per project. Its answers do not say which.
+  #     https://developers.google.com/workspace/meet/api/guides/limits
+  #   * Zoom: per account.
+  #
+  # The provider-wide limits that cannot be told apart go uncounted too: a job
+  # that meets one waits or backs off by itself.
+  @per_account_limits &BreakerOutcome.classify_per_account_limits/1
 
   @kinds %{
     calendar: %{
@@ -73,7 +89,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
         outlook: @lenient,
         nextcloud: %{failure_threshold: 4, recovery_timeout: :timer.minutes(3)}
       },
-      classifiers: %{}
+      classifiers: %{google: @per_account_limits, outlook: @per_account_limits}
     },
     video: %{
       label: "Video",
@@ -91,9 +107,11 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
           into: %{},
           do: {provider, @lenient}
         ),
-      # Zoom's rate limits are each account's own, so its breaker does not
-      # count them (see `BreakerOutcome.classify_per_account_limits/1`).
-      classifiers: %{zoom: &BreakerOutcome.classify_per_account_limits/1}
+      classifiers: %{
+        google_meet: @per_account_limits,
+        teams: @per_account_limits,
+        zoom: @per_account_limits
+      }
     }
   }
 

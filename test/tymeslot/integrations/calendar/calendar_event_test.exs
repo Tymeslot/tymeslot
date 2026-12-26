@@ -302,7 +302,33 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventTest do
     test "keeps each occurrence of a series" do
       later = copy(%{start_time: ~U[2026-06-22 10:00:00Z], end_time: ~U[2026-06-22 11:00:00Z]})
 
-      assert CalendarEvent.unique_copies([copy(%{}), later, later]) == [copy(%{}), later]
+      copies = CalendarEvent.unique_copies([copy(%{}), later, later])
+      assert Enum.sort_by(copies, & &1.start_time, DateTime) == [copy(%{}), later]
+    end
+
+    test "keeps the one that ends last of those that block" do
+      day = ~D[2026-06-15]
+
+      for {shorter, longer} <- [
+            {copy(%{}), copy(%{end_time: ~U[2026-06-15 12:00:00Z]})},
+            # An end that comes later in time and earlier field by field.
+            {copy(%{end_time: ~U[2026-06-30 11:00:00Z]}),
+             copy(%{end_time: ~U[2026-07-01 10:00:00Z]})},
+            {copy(%{start_time: day, end_time: ~D[2026-06-30]}),
+             copy(%{start_time: day, end_time: ~D[2026-07-01]})},
+            {copy(%{end_time: nil}), copy(%{})}
+          ] do
+        assert CalendarEvent.unique_copies([shorter, longer]) == [longer]
+        assert CalendarEvent.unique_copies([longer, shorter]) == [longer]
+      end
+    end
+
+    test "keeps a shorter copy that blocks over a longer one that does not" do
+      busy = copy(%{})
+      declined = copy(%{end_time: ~U[2026-06-15 12:00:00Z], status: "declined"})
+
+      assert CalendarEvent.unique_copies([declined, busy]) == [busy]
+      assert CalendarEvent.unique_copies([busy, declined]) == [busy]
     end
   end
 

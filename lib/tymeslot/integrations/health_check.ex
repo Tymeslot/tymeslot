@@ -40,7 +40,9 @@ defmodule Tymeslot.Integrations.HealthCheck do
 
   require Logger
 
+  alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
+  alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema
   alias Tymeslot.Integrations.Shared.IntegrationTypes
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Repo
@@ -155,7 +157,10 @@ defmodule Tymeslot.Integrations.HealthCheck do
 
   @doc """
   Records that a sync cycle ended with the server rejecting the stored
-  credentials, and returns how many consecutive cycles have now done so.
+  credentials, or access to the booking calendar, and returns how many
+  consecutive cycles have now done so. `:cause` says which of the two it was,
+  and a change of it starts the count again; a cycle within
+  `:apart_seconds` of the last one counted is not counted.
 
   A separate streak from the one `record_sync_failure/2` keeps, because it
   answers a narrower question: not whether the integration is syncing, but
@@ -163,13 +168,22 @@ defmodule Tymeslot.Integrations.HealthCheck do
   otherwise breaks it (`clear_credential_rejections/2`), and so does the owner
   reconnecting (`mark_user_recovered/2`).
   """
-  @spec record_credential_rejection(integration_type(), map()) :: pos_integer()
-  def record_credential_rejection(type, %{id: integration_id, user_id: user_id}) do
-    IntegrationHealthStateQueries.record_credential_rejection(type, integration_id, user_id)
+  @spec record_credential_rejection(integration_type(), map(),
+          cause: IntegrationHealthStateSchema.rejection_cause(),
+          apart_seconds: non_neg_integer()
+        ) :: pos_integer()
+  def record_credential_rejection(type, %{id: integration_id, user_id: user_id}, opts) do
+    IntegrationHealthStateQueries.record_credential_rejection(
+      type,
+      integration_id,
+      user_id,
+      Keyword.fetch!(opts, :cause),
+      Keyword.fetch!(opts, :apart_seconds)
+    )
   end
 
   @doc """
-  Breaks the streak `record_credential_rejection/2` counts. Idempotent and
+  Breaks the streak `record_credential_rejection/3` counts. Idempotent and
   safe to call when no row exists.
   """
   @spec clear_credential_rejections(integration_type(), integer()) :: :ok
@@ -268,7 +282,7 @@ defmodule Tymeslot.Integrations.HealthCheck do
             :ok
 
           _other ->
-            update_health_state(type, id, integration, check_result)
+            settle_probe(type, id, integration, check_result)
         end
 
       {:error, :not_found} ->
@@ -280,9 +294,29 @@ defmodule Tymeslot.Integrations.HealthCheck do
     end
   end
 
+  # The provider refused this deployment's own OAuth app, so the probe learnt
+  # nothing about the integration, whose grant may be fine. Counted, it would
+  # email every owner that their integration is unhealthy and in the end pause
+  # it; left alone, the integration is as it was once the app is fixed.
+  defp settle_probe(type, id, integration, {:error, reason} = check_result) do
+    if BreakerOutcome.client_rejected?(reason) do
+      Logger.info("Skipping health state update for a probe the OAuth app was refused for",
+        type: type,
+        integration_id: id
+      )
+
+      :ok
+    else
+      update_health_state(type, id, integration, check_result)
+    end
+  end
+
+  defp settle_probe(type, id, integration, check_result),
+    do: update_health_state(type, id, integration, check_result)
+
   # Steps 1, 3-8 of the orchestration flow described in the moduledoc, run
-  # for every check result except a probe that was never sent (see
-  # `orchestrate_health_check/2`).
+  # for every check result that says something about the integration (see
+  # `orchestrate_health_check/2` and `settle_probe/4`).
   @spec update_health_state(integration_type(), integer(), map(), {:ok, any()} | {:error, any()}) ::
           :ok | {:error, any()}
   defp update_health_state(type, id, integration, check_result) do

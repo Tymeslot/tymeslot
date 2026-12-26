@@ -20,39 +20,57 @@ defmodule Tymeslot.Notifications.Email.CancellationEmails do
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.HostManaged
+  alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.GroupMeetingEmails
   alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.Email.ParticipantLegs
   alias Tymeslot.Notifications.GuestNotifications
+  alias Tymeslot.Notifications.Relevance
 
   @behaviour Handler
 
-  # The meeting was restored or moved on since the email was scheduled.
+  # The meeting was restored or moved on since the email was scheduled, or its
+  # time is over and nobody can turn up for it any more.
   @meeting_not_cancelled "Meeting not cancelled"
+  @meeting_over "Meeting already over"
 
   # The seats past the refund window of a job that names none.
   @no_seats %{"count" => 0, "totals" => []}
 
   @impl Handler
-  def expected_discard?(reason), do: reason == @meeting_not_cancelled
+  def expected_discard?(reason), do: reason in [@meeting_not_cancelled, @meeting_over]
 
+  @doc """
+  Sends the cancellation while the meeting is cancelled and that is still news
+  (`Tymeslot.Notifications.Relevance.cancellation/1`).
+  """
   @spec handle_cancellation_emails(%{String.t() => term()}, DeliveryClaims.job_id()) ::
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_cancellation_emails(%{"meeting_id" => meeting_id} = args, job_id) do
     MeetingEmails.with_meeting(meeting_id, "cancellation emails", fn meeting ->
-      if meeting.status == :cancelled do
-        send_cancellation_emails_for_meeting(meeting, seat_refund(args), job_id)
-      else
-        Logger.info("Skipping cancellation emails - meeting is not cancelled",
-          meeting_id: meeting_id,
-          status: meeting.status
-        )
+      cond do
+        not MeetingState.cancelled?(meeting) ->
+          skip(meeting, @meeting_not_cancelled)
 
-        {:discard, @meeting_not_cancelled}
+        not Relevance.relevant?(Relevance.cancellation(meeting)) ->
+          skip(meeting, @meeting_over)
+
+        true ->
+          send_cancellation_emails_for_meeting(meeting, seat_refund(args), job_id)
       end
     end)
+  end
+
+  defp skip(meeting, reason) do
+    Logger.info("Skipping cancellation emails",
+      meeting_id: meeting.id,
+      status: meeting.status,
+      reason: reason
+    )
+
+    {:discard, reason}
   end
 
   # What the host's cancellation of a group meeting did with its paid seats'

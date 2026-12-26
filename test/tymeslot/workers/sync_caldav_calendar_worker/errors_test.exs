@@ -21,6 +21,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.ErrorsTest do
   alias Req.Test, as: ReqTest
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.Runtime.ClientManager
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
@@ -462,6 +463,30 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.ErrorsTest do
       # The next cycle asks for what changed since, not for the same delta.
       assert :ok = sync(integration)
       assert [{:delta, "new-token"} | _rest] = requests()
+    end
+
+    test "drops a cached event the resource read by href no longer holds, once it is read whole",
+         %{integration: integration, href: href} do
+      cached = fn -> ProviderCalendarEventQueries.get_by_uid(integration.id, "former@test") end
+      insert_confirmed_events(integration, path1(), ["former@test"])
+
+      Repo.update_all(
+        from(e in ProviderCalendarEventSchema, where: e.uid == "former@test"),
+        set: [provider_event_id: href]
+      )
+
+      unreadable = "BEGIN:VEVENT\nUID:former@test\nDTSTART:garbage\nEND:VEVENT\nEND:VCALENDAR"
+      partly = String.replace(ical_path1(), "END:VCALENDAR", unreadable)
+      serve_withheld_delta(href, &multistatus(&1, caldav_report_xml(href, partly)))
+
+      assert :ok = sync(integration)
+      assert_event_cached(integration)
+      assert {:ok, _event} = cached.()
+
+      serve_withheld_delta(href, &multistatus(&1, caldav_report_xml(href, ical_path1())))
+
+      assert :ok = sync(integration)
+      assert {:error, :not_found} = cached.()
     end
 
     for {answer, label} <- [

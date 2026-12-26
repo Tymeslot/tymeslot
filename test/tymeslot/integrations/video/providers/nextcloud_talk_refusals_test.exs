@@ -52,7 +52,10 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkRefusalsTest do
           {"a refusal without an error key", 400,
            ~s({"ocs":{"meta":{"status":"failure","statuscode":400,"message":""},"data":[]}}),
            :conversation_refused},
-          {"Talk missing", 404, "", :talk_not_found}
+          {"Talk missing", 404, "", :talk_not_found},
+          {"Talk switched off", 404,
+           ~s({"ocs":{"meta":{"status":"failure","statuscode":998,"message":""},"data":[]}}),
+           :talk_not_found}
         ] do
       test "a server with #{setting} is a configuration error coded #{code}" do
         expect(HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->

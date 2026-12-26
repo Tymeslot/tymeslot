@@ -50,15 +50,20 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   end
 
   @doc """
-  The user's active integrations out of use until their owner acts, by name:
-  those flagged `needs_reauth` and those paused by the system
-  (`SystemPause`). Credentials are left encrypted.
+  The user's active integrations that need their owner to act, by name:
+  those flagged `needs_reauth`, those paused by the system (`SystemPause`)
+  and those with a calendar their server will not let be read
+  (`ReadRefusal`). Credentials are left encrypted.
   """
   @spec list_active_awaiting_owner(integer()) :: [CalendarIntegrationSchema.t()]
   def list_active_awaiting_owner(user_id) do
     CalendarIntegrationSchema
     |> where([c], c.user_id == ^user_id and c.is_active == true)
-    |> where([c], c.needs_reauth == true or not is_nil(c.paused_by_system_at))
+    |> where(
+      [c],
+      c.needs_reauth == true or not is_nil(c.paused_by_system_at) or
+        not is_nil(c.reads_refused_calendar_id)
+    )
     |> order_by([c], asc: c.name)
     |> Repo.all()
   end
@@ -129,6 +134,22 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   def not_paused_by_system(query), do: where(query, [c], is_nil(c.paused_by_system_at))
 
   @doc """
+  Leaves out of `query` the integrations not synced until they are
+  reconnected. One flagged only because its provider refused a booking
+  (`WriteRefusal.only_problem?/1`) stays: it still reads, and its events still
+  block its owner's time.
+  """
+  @spec still_reading(Ecto.Queryable.t()) :: Ecto.Query.t()
+  def still_reading(query) do
+    where(
+      query,
+      [c],
+      not c.needs_reauth or
+        (c.reauth_cause == :write_unauthorized and not is_nil(c.writes_refused_at))
+    )
+  end
+
+  @doc """
   Leaves out of `query` the Google integrations awaiting reconnection because
   Google said their grant has expired or was revoked. Google never accepts such
   a grant again, so asking it brings the same refusal every time until the
@@ -149,10 +170,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   end
 
   @doc """
-  The next page of active integrations neither waiting to be reconnected nor
-  paused by the system (`SystemPause`), in id order: at most `limit` of them
-  with an id above `after_id` (`0` for the first page). Credentials are left
-  encrypted, as for `list_all_active/0`.
+  The next page of active integrations that still read (`still_reading/1`)
+  and are not paused by the system (`SystemPause`), in id order: at most
+  `limit` of them with an id above `after_id` (`0` for the first page).
+  Credentials are left encrypted, as for `list_all_active/0`.
 
   An account waiting to be deleted is left out until restored, so nothing
   flags its calendars or emails its owner meanwhile.
@@ -165,8 +186,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   def list_active_page(after_id, limit) do
     CalendarIntegrationSchema
     |> not_paused_by_system()
+    |> still_reading()
     |> join(:inner, [c], u in UserSchema, on: u.id == c.user_id)
-    |> where([c], c.is_active == true and c.needs_reauth == false and c.id > ^after_id)
+    |> where([c], c.is_active == true and c.id > ^after_id)
     |> where([_c, u], is_nil(u.deletion_scheduled_at))
     |> order_by([c], asc: c.id)
     |> limit(^limit)
@@ -382,8 +404,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
 
   @doc """
   Updates a calendar integration with credentials its owner has just supplied,
-  clearing `needs_reauth`, its cause, the `sync_error` that explained it and a
-  pause by the system (`SystemPause`). A
+  clearing `needs_reauth`, its cause, the `sync_error` that explained it, a
+  refused booking (`WriteRefusal`) and a pause by the system (`SystemPause`). A
   failure after the reconnect that records no reason of its own (a refused
   bulk deletion, or any failure of a provider whose sync workers do not write
   one) would otherwise show the old reason on the card again.
@@ -404,6 +426,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     |> CalendarIntegrationSchema.changeset(attrs)
     |> Changeset.put_change(:needs_reauth, false)
     |> Changeset.put_change(:reauth_cause, nil)
+    |> Changeset.put_change(:writes_refused_at, nil)
+    |> Changeset.put_change(:writes_refused_calendar_id, nil)
     |> Changeset.put_change(:sync_error, nil)
     |> Changeset.put_change(:paused_by_system_at, nil)
     |> Repo.update()
@@ -422,9 +446,11 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   Clears the reconnection flag and the error that accompanied it, for a sync
   cycle that read from the provider.
 
-  A cycle that completed disproves every condition that sets the flag: rejected
-  credentials, a booking calendar deleted at the provider, a CalDAV integration
-  with no calendar selected. Left set, the flag keeps the integration out of
+  A cycle that completed disproves every condition that sets the flag but one:
+  rejected credentials, a booking calendar deleted at the provider, a CalDAV
+  integration with no calendar selected. The exception is a booking Google or
+  Outlook refused, which `WriteRefusal.uphold/1` answers for before this is
+  called. Left set, the flag keeps the integration out of
   booking indefinitely (`BookingIntegrationResolver.booking_target?/1` requires
   `needs_reauth: false`) however well it is syncing, and nothing but the owner
   reconnecting by hand ever clears it.
@@ -482,6 +508,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   `newly_flagged?` true. Only a new flag stamps `reauth_flagged_at`, so
   re-flagging is not counted again by `count_reauth_flagged_by_provider/2`;
   the struct returned for it carries the time the row was first flagged.
+  A Google or Outlook booking refused as `:write_unauthorized` is recorded in
+  `writes_refused_at` as well, with the `writes_refused_calendar_id` that
+  `integration` carries, and a later cause leaves both alone
+  (`WriteRefusal.flag/1`).
   `{:error, :not_found}` when the row is gone.
   """
   @spec flag_needs_reauth(CalendarIntegrationSchema.t(), String.t(), Telemetry.reauth_cause()) ::
@@ -494,7 +524,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
       ) do
     now = DateTime.truncate(Clock.utc_now(), :second)
     row = where(CalendarIntegrationSchema, id: ^id)
-    flag = [needs_reauth: true, reauth_cause: cause, sync_error: message, updated_at: now]
+
+    flag =
+      [needs_reauth: true, reauth_cause: cause, sync_error: message, updated_at: now] ++
+        write_refusal(integration, cause, now)
 
     case Repo.update_all(where(row, needs_reauth: false), set: [reauth_flagged_at: now] ++ flag) do
       {1, _rows} ->
@@ -505,11 +538,30 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     end
   end
 
+  defp write_refusal(%{provider: provider} = integration, :write_unauthorized, now) do
+    if ProviderConfig.oauth_provider?(provider),
+      do: [
+        writes_refused_at: now,
+        writes_refused_calendar_id: integration.writes_refused_calendar_id
+      ],
+      else: []
+  end
+
+  defp write_refusal(_integration, _cause, _now), do: []
+
   defp reflag(integration, row, flag) do
     diagnosable =
       if flag[:reauth_cause] == :expired_grant, do: row, else: without_expired_google_grants(row)
 
-    recorded = [:needs_reauth, :reauth_cause, :sync_error, :reauth_flagged_at, :updated_at]
+    recorded = [
+      :needs_reauth,
+      :reauth_cause,
+      :writes_refused_at,
+      :writes_refused_calendar_id,
+      :sync_error,
+      :reauth_flagged_at,
+      :updated_at
+    ]
 
     Repo.update_all(diagnosable, set: flag)
 
@@ -529,7 +581,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   explains no refusal; deactivating keeps the flag, and counting it would
   hide its organiser for as long as it stays paused. A flag raised at or
   after `since` explains the refusals made while it was still read, and
-  stops counting once `since` passes it.
+  stops counting once `since` passes it. One flagged only because its
+  provider refused a booking (`WriteRefusal.only_problem?/1`) still reads, so
+  it explains none.
   """
   @spec user_ids_flagged_for_reauth([pos_integer()], DateTime.t()) :: MapSet.t(pos_integer())
   def user_ids_flagged_for_reauth([], _since), do: MapSet.new()
@@ -539,7 +593,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     |> where([c], c.user_id in ^user_ids)
     |> where(
       [c],
-      (c.needs_reauth and c.is_active) or c.reauth_flagged_at >= ^since or
+      (((c.needs_reauth and c.is_active) or c.reauth_flagged_at >= ^since) and
+         (is_nil(c.writes_refused_at) or is_nil(c.reauth_cause) or
+            c.reauth_cause != :write_unauthorized)) or
         (c.is_active and not is_nil(c.paused_by_system_at) and
            c.provider not in ^ProviderConfig.cached_availability_provider_strings())
     )

@@ -11,10 +11,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   Each row in `provider_calendar_events` carries a `sync_state` column
   set by the code that writes the row:
 
-    * `"synced"`           — no pending work, skipped by the flush
-    * `"locally_created"`  — PUT with `If-None-Match: *`
-    * `"locally_modified"` — PUT with `If-Match: <cached etag>`
-    * `"locally_deleted"`  — DELETE
+    * `"synced"`: no pending work, skipped by the flush
+    * `"locally_created"`: PUT with `If-None-Match: *`
+    * `"locally_modified"`: PUT with `If-Match: <cached etag>`
+    * `"locally_deleted"`: DELETE, which cancels the booking the event was
+      the copy of when the host asked for that (`CalDAV.QueuedBooking`)
 
   ## Success / failure
 
@@ -71,8 +72,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   A `locally_modified` flush that finds no resource at all is the one case
   the policies cannot express, since none of them has a server copy to
   reconcile against. When a meeting that still expects its calendar event
-  claims the row, the queue creates the event instead; see
-  `recreate_missing/5`.
+  claims the row, the queue looks for the event in the account's other
+  calendars, and creates it when none has it; see `recreate_missing/5`.
 
   ## Rows that belong to a repeating series
 
@@ -101,6 +102,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   alias Tymeslot.Integrations.Calendar.CalDAV.Base, as: CalDAVBase
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors, as: CalDAVErrors
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
+  alias Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueQueries
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
@@ -108,7 +110,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   alias Tymeslot.Integrations.Calendar.Recurrence.Series
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Meetings.ExternalCalendar
-  alias Tymeslot.Meetings.MeetingState
 
   # `sync_last_error` is meant for the account owner, so every value written to
   # it is a sentence. Transport failures get theirs from
@@ -187,8 +188,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
          {:ok, event_data} <- sendable_event_data(row) do
       case Events.create_calendar_event(client, path, event_data, events_opts()) do
         {:ok, created} ->
-          QueueQueries.mark_replayed(row, created.etag)
-          log_success(row, :created)
+          written(integration, row, created.etag, :created)
 
         {:error, :precondition_failed} ->
           update_arrived(row, integration, client, path, event_data)
@@ -218,8 +218,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
 
       case Events.update_calendar_event(client, path, row.uid, event_data, opts) do
         :ok ->
-          QueueQueries.mark_replayed(row, nil)
-          log_success(row, :modified)
+          written(integration, row, nil, :modified)
 
         {:error, :not_found} ->
           recreate_missing(row, integration, client, path, event_data)
@@ -239,13 +238,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
        ) do
     with :ok <- ensure_single_event(row),
          {:ok, path} <- collection_path(row, integration) do
-      case Events.delete_calendar_event(client, path, row.uid, delete_opts(row)) do
+      case QueuedBooking.delete(row, client, path, delete_opts(row)) do
         :ok ->
           ProviderCalendarEventQueries.delete_unchanged(row)
           log_success(row, :deleted)
 
-        {:error, :not_found} ->
-          handle_missing_on_delete(row)
+        {:refused, reason} ->
+          record_skip(integration, row, reason)
 
         {:error, reason} ->
           record_failure(integration, row, :deleted, reason)
@@ -276,16 +275,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   defp delete_opts(%ProviderCalendarEventSchema{provider_event_id: href}),
     do: events_opts() ++ [provider_event_id: href]
 
-  # Already gone on the server — finish the local delete regardless. This is
-  # only a safe reading because `collection_path/2` addresses the collection
-  # the event was actually written to and an href, when the row has one,
-  # overrides it: the same 404 against a URL guessed from the wrong collection
-  # would report a delete that never happened.
-  defp handle_missing_on_delete(row) do
-    ProviderCalendarEventQueries.delete_unchanged(row)
-    log_success(row, :deleted)
-  end
-
   # No ETag is known for an event whose create went unanswered, so the update
   # finds the server's own.
   defp update_arrived(row, integration, client, path, event_data) do
@@ -293,8 +282,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
 
     case Events.update_calendar_event(client, path, row.uid, event_data, opts) do
       :ok ->
-        QueueQueries.mark_replayed(row, nil)
-        log_success(row, :created)
+        written(integration, row, nil, :created)
 
       {:error, reason} ->
         record_failure(integration, row, :created, reason)
@@ -304,6 +292,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   # ---------------------------------------------------------------------------
   # Helpers
   # ---------------------------------------------------------------------------
+
+  # The event stands from now on, so a booking whose earlier one Tymeslot
+  # deleted, under the same UID, no longer counts it as deleted.
+  defp written(integration, row, etag, operation) do
+    QueueQueries.mark_replayed(row, etag)
+
+    :ok =
+      ExternalCalendar.record_event_standing(
+        integration.id,
+        ExternalCalendar.calendar_event_identifiers(row)
+      )
+
+    log_success(row, operation)
+  end
 
   # Asked of the stored row, which is all the queue holds and the only copy
   # that carries the series markers: an override's recurrence id lives in
@@ -328,47 +330,69 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   # missing resource was handled at all: those had retried every cycle and
   # were, by construction, the ones outside the window.
   #
-  # A live event is recreated only when a meeting that still expects its
+  # A live event is written only when a meeting that still expects its
   # calendar event claims the row. The `created_by_tymeslot` flag cannot gate
   # this: it is also set on an event the organiser created from the grid, and
   # on one a sync once read as Tymeslot's, so recreating on the flag would
   # resurrect a deletion nobody here asked to undo. Resolving against the
-  # meeting itself is the rule the grid and the reconciler already use. A
-  # create racing another writer comes back `:precondition_failed`, which
-  # records a failure and leaves the row queued — the next cycle then finds
-  # the resource present and the ordinary update succeeds.
+  # meeting itself is the rule the grid and the reconciler already use.
+  #
+  # And it is written anew only when no calendar of the account has it. The host
+  # may have moved it to another one, and a second event would leave the first at
+  # the old time, so it is looked for there and changed where it is found
+  # (`QueuedBooking.whereabouts/1`). A calendar that does not answer leaves the
+  # row queued. A create racing another writer comes back
+  # `:precondition_failed`, which records a failure and leaves the row queued.
+  # The next cycle then finds the resource present and the ordinary update
+  # succeeds.
   defp recreate_missing(row, integration, client, path, event_data) do
-    cond do
-      elapsed?(event_data.end_time) ->
-        ProviderCalendarEventQueries.delete_unchanged(row)
-        log_success(row, :dropped_elapsed)
+    if elapsed?(event_data.end_time) do
+      ProviderCalendarEventQueries.delete_unchanged(row)
+      log_success(row, :dropped_elapsed)
+    else
+      with %{} = meeting <- QueuedBooking.claiming(row),
+           :gone <- QueuedBooking.whereabouts(meeting) do
+        create_missing(row, integration, client, path, event_data)
+      else
+        nil ->
+          record_failure(integration, row, :modified, :not_found)
 
-      expects_calendar_event?(row, integration) ->
-        case Events.create_calendar_event(client, path, event_data, events_opts()) do
-          {:ok, created} ->
-            QueueQueries.mark_replayed(row, created.etag)
-            log_success(row, :recreated)
+        {:document, event, calendar_id} ->
+          update_moved(row, integration, client, {event, calendar_id}, event_data)
 
-          {:error, reason} ->
-            record_failure(integration, row, :recreated, reason)
-        end
+        {:error, reason} ->
+          record_failure(integration, row, :modified, reason)
+      end
+    end
+  end
 
-      true ->
-        record_failure(integration, row, :modified, :not_found)
+  defp create_missing(row, integration, client, path, event_data) do
+    case Events.create_calendar_event(client, path, event_data, events_opts()) do
+      {:ok, created} -> written(integration, row, created.etag, :recreated)
+      {:error, reason} -> record_failure(integration, row, :recreated, reason)
+    end
+  end
+
+  # The booking follows its event at the next read of the calendars, which
+  # refiles the cached row as well (`CalDAV.MissingBookings`).
+  defp update_moved(row, integration, client, {event, calendar_id}, event_data) do
+    found = Map.take(event, [:provider_event_id, :raw_ical, :etag])
+    opts = events_opts() ++ [etag: event.etag, conflict_resolution: :keep_local]
+
+    case Events.update_calendar_event(
+           client,
+           calendar_id,
+           row.uid,
+           Map.merge(event_data, found),
+           opts
+         ) do
+      :ok -> written(integration, row, nil, :modified)
+      {:error, reason} -> record_failure(integration, row, :modified, reason)
     end
   end
 
   defp elapsed?(%DateTime{} = end_time), do: DateTime.before?(end_time, DateTime.utc_now())
   defp elapsed?(%Date{} = end_date), do: Date.before?(end_date, Date.utc_today())
-
-  defp expects_calendar_event?(row, integration) do
-    integration.id
-    |> ExternalCalendar.list_meetings_by_calendar_identifiers(
-      ExternalCalendar.calendar_event_identifiers(row)
-    )
-    |> Map.values()
-    |> Enum.any?(&MeetingState.expects_calendar_event?/1)
-  end
 
   defp row_to_event_data(%ProviderCalendarEventSchema{} = row) do
     event = ProviderCalendarEventSchema.to_calendar_event(row)
@@ -513,6 +537,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   defp skip_message(:no_primary_path), do: no_primary_path_message()
   defp skip_message(:incomplete_event_data), do: incomplete_event_message()
   defp skip_message(:recurring_event), do: recurring_event_message()
+  defp skip_message(:package_booked), do: unsendable_change_message()
+  defp skip_message(:package_held), do: unsendable_change_message()
 
   # The log keeps the raw term for diagnosis; `sync_last_error` is a
   # user-facing column, so it gets the sentence from `CalDAVErrors.describe_error/1`

@@ -105,8 +105,10 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
         do: Profiles.get_user_timezone(integration.user_id)
 
     for cal_event <- calendar_events,
-        meeting <- List.wrap(booking_meeting(cal_event, meetings_by_identifier)),
-        do: fun.(meeting, cal_event, host_zone)
+        meeting <- List.wrap(booking_meeting(cal_event, meetings_by_identifier)) do
+      ExternalCalendar.withdraw_missing_notice(meeting, cal_event.provider_calendar_id)
+      fun.(meeting, cal_event, host_zone)
+    end
 
     :ok
   end
@@ -197,9 +199,10 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
      `Repo.transaction` (e.g. the CalDAV atomic reconciler) and only the
      post-commit reconciliation side effects remain.
   2. The linked meeting (if any) is reconciled with `:deleted`. Reconcile
-     failures are logged as warnings and do not abort the remaining refs —
-     a failed auto-cancellation reverts its own sync status and is retried
-     by the next sync run.
+     failures are logged as warnings and do not abort the remaining refs. A
+     cancellation that failed is tried again by a job of its own, as a
+     provider may never report the deletion again
+     (`Tymeslot.Meetings.ExternalDeletion`).
 
   Both steps are batched: the whole list costs two `DELETE`s and one `SELECT`
   rather than roughly three round-trips per ref, which matters because the

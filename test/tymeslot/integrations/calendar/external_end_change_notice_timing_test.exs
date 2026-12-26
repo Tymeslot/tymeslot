@@ -257,6 +257,11 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeNoticeTimingTest do
         {:error, :timeout}
       end)
 
+      expect(EmailServiceMock, :send_end_change_to_organizer, fn _meeting, _email, _notice ->
+        {:error, :timeout}
+      end)
+
+      # The host's own notice is retried like an attendee's.
       assert {:error, _reason} = run(job)
 
       expect(EmailServiceMock, :send_guest_end_change, fn _email, _details -> {:ok, :sent} end)
@@ -264,6 +269,46 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeNoticeTimingTest do
       assert :ok = run(job, attempt: 2)
 
       assert_host_heard(at(ctx.meeting, ~T[10:30:00]))
+    end
+
+    # The guest's retries can end with them given up, or the meeting started.
+    test "does not wait for a guest still to be reached, and goes out once", ctx do
+      {:ok, _guests} = Guests.create_for_meeting(ctx.meeting.id, ["guest@example.com"])
+      change_end(ctx.meeting, ~T[11:30:00])
+      [job] = end_change_jobs()
+      use_mock_emails()
+
+      expect(EmailServiceMock, :send_end_change_to_attendee, fn _email, _details ->
+        {:ok, :sent}
+      end)
+
+      expect(EmailServiceMock, :send_guest_end_change, 2, fn _email, _details ->
+        {:error, :timeout}
+      end)
+
+      expect_host_notice()
+
+      assert {:snooze, _seconds} = run(job)
+      assert_host_heard(at(ctx.meeting, ~T[10:30:00]))
+
+      # The last retry: the guest is given up, and nobody hears twice.
+      given_up = %{job | meta: Map.put(job.meta, "guest_retries", 3)}
+      assert {:discard, _reason} = run(given_up, attempt: 2)
+    end
+
+    test "waits for the booker when they were missed along with a guest", ctx do
+      {:ok, _guests} = Guests.create_for_meeting(ctx.meeting.id, ["guest@example.com"])
+      change_end(ctx.meeting, ~T[11:30:00])
+      [job] = end_change_jobs()
+      use_mock_emails()
+
+      expect(EmailServiceMock, :send_end_change_to_attendee, fn _email, _details ->
+        {:error, :timeout}
+      end)
+
+      expect(EmailServiceMock, :send_guest_end_change, fn _email, _details -> {:ok, :sent} end)
+
+      assert {:error, _reason} = run(job)
     end
 
     test "keeps the end replaced when the host's own notice failed", ctx do

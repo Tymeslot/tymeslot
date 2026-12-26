@@ -235,7 +235,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.CalendarEventEmailContentTest 
                )
 
       assert [email] = deliver_all("send_calendar_invitation")
-      assert calendar_attachment(email).data =~ "SEQUENCE:3"
+      assert calendar_attachment(email).data =~ "SEQUENCE:4"
     end
 
     test "states the description without its join line, and the title as the event", %{

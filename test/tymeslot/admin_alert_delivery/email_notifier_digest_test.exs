@@ -131,9 +131,7 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierDigestTest do
 
   test "a warning alert is still emailed at once" do
     assert :ok =
-             AdminAlerts.send_alert(:invalid_calendar_event, %{
-               summary: "Event evt_digest_001 is invalid"
-             })
+             AdminAlerts.send_alert(:calendar_channels_silent, %{calendar_integration_ids: [1]})
 
     assert [_job] = all_enqueued(worker: EmailWorker)
     assert Repo.all(DigestEntrySchema) == []

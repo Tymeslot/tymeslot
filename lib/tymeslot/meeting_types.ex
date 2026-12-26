@@ -364,9 +364,18 @@ defmodule Tymeslot.MeetingTypes do
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t() | term()}
   def delete_meeting_type(meeting_type) do
     with :ok <- cancel_planned_sessions(meeting_type),
-         {:ok, deleted} <- MeetingTypeQueries.delete_meeting_type(meeting_type) do
+         {:ok, deleted} <- Repo.transaction(fn -> do_delete_meeting_type(meeting_type) end) do
       Telemetry.changed(:deleted, deleted)
       {:ok, deleted}
+    end
+  end
+
+  defp do_delete_meeting_type(meeting_type) do
+    with :ok <- BookingCalendar.leave(meeting_type),
+         {:ok, deleted} <- MeetingTypeQueries.delete_meeting_type(meeting_type) do
+      deleted
+    else
+      {:error, reason} -> Repo.rollback(reason)
     end
   end
 

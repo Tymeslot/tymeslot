@@ -271,29 +271,77 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries do
 
   @doc """
   Adds one sync cycle to the integration's streak of rejected credentials and
-  returns the streak including it, in one statement: a missing row is created
-  with the streak at 1.
+  returns the streak, in one statement: a missing row is created with the
+  streak at 1.
+
+  A cycle less than `apart_seconds` after the last one counted leaves the
+  streak and that time as they are. One refused for another `cause` than the
+  streak was starts it again at 1.
 
   Only the sync worker writes this streak. It is broken by
   `clear_credential_rejections/2` and by `reset/2`.
   """
-  @spec record_credential_rejection(IntegrationTypes.kind(), integer(), integer()) ::
-          pos_integer()
-  def record_credential_rejection(type, integration_id, user_id) do
+  @spec record_credential_rejection(
+          IntegrationTypes.kind(),
+          integer(),
+          integer(),
+          IntegrationHealthStateSchema.rejection_cause(),
+          non_neg_integer()
+        ) :: pos_integer()
+  def record_credential_rejection(type, integration_id, user_id, cause, apart_seconds) do
+    now = Clock.utc_now()
+
     {:ok, %{consecutive_credential_rejections: streak}} =
       type
       |> seed_changeset(integration_id, user_id)
-      |> Changeset.put_change(:consecutive_credential_rejections, 1)
+      |> Changeset.change(
+        consecutive_credential_rejections: 1,
+        credential_rejection_counted_at: now,
+        credential_rejection_cause: cause
+      )
       |> Repo.insert(
-        on_conflict: [
-          inc: [consecutive_credential_rejections: 1],
-          set: [updated_at: Clock.utc_now()]
-        ],
+        on_conflict: count_rejection(cause, now, DateTime.add(now, -apart_seconds, :second)),
         conflict_target: [:integration_type, :integration_id],
         returning: [:consecutive_credential_rejections]
       )
 
     streak
+  end
+
+  # In SQL, so that two cycles ending together cannot both count.
+  defp count_rejection(cause, now, counted_before) do
+    cause = Atom.to_string(cause)
+
+    from(s in IntegrationHealthStateSchema,
+      update: [
+        set: [
+          consecutive_credential_rejections:
+            fragment(
+              "CASE WHEN ? = 0 OR ? IS DISTINCT FROM ? THEN 1 WHEN ? > ? THEN ? ELSE ? + 1 END",
+              s.consecutive_credential_rejections,
+              s.credential_rejection_cause,
+              type(^cause, :string),
+              s.credential_rejection_counted_at,
+              type(^counted_before, :utc_datetime_usec),
+              s.consecutive_credential_rejections,
+              s.consecutive_credential_rejections
+            ),
+          credential_rejection_counted_at:
+            fragment(
+              "CASE WHEN ? > 0 AND ? = ? AND ? > ? THEN ? ELSE ? END",
+              s.consecutive_credential_rejections,
+              s.credential_rejection_cause,
+              type(^cause, :string),
+              s.credential_rejection_counted_at,
+              type(^counted_before, :utc_datetime_usec),
+              s.credential_rejection_counted_at,
+              type(^now, :utc_datetime_usec)
+            ),
+          credential_rejection_cause: ^cause,
+          updated_at: ^now
+        ]
+      ]
+    )
   end
 
   @doc """

@@ -530,3 +530,13 @@ msgstr "Ваш календар не підтвердив цю зміну, то�
 #, elixir-autogen, elixir-format
 msgid "The new calendar didn't confirm the move. The series is still on its original calendar, but a copy may appear on the new one. If it does, please delete the copy before moving the series again."
 msgstr "Новий календар не підтвердив переміщення. Серія залишається в початковому календарі, але в новому може з'явитися її копія. Якщо так станеться, видаліть копію, перш ніж переміщувати серію ще раз."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This event's series has changed. Open the event again to keep editing it."
+msgstr "Серію цієї події змінено. Відкрийте подію ще раз, щоб продовжити редагування."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This series uses a time zone that only your calendar app knows, so it cannot be changed like this here. Please make this change in your calendar app."
+msgstr "Ця серія використовує часовий пояс, який знає лише ваш календарний застосунок, тому тут її не можна так змінити. Внесіть цю зміну у своєму календарному застосунку."

@@ -144,7 +144,7 @@ defmodule Tymeslot.Meetings.SessionMove do
            _seats = ParticipantQueries.bump_ical_sequence_for_meeting(moved.id),
            _guests = GuestQueries.reset_for_moved_session(moved.id),
            released_holds = SeatHolds.release_open_for_meeting(moved.id, :session_moved),
-           {:ok, _job} <- CalendarJobs.schedule_job(moved, "update") do
+           {:ok, _job} <- CalendarJobs.schedule_move(moved) do
         {moved, released_holds}
       else
         {:error, {:refused, reason}} -> Repo.rollback(reason)

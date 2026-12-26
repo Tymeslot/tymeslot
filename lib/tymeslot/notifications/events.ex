@@ -17,6 +17,7 @@ defmodule Tymeslot.Notifications.Events do
   alias Tymeslot.Notifications.Events.Guard
   alias Tymeslot.Notifications.Events.Seats
   alias Tymeslot.Notifications.Orchestrator
+  alias Tymeslot.Notifications.Recipients
   alias Tymeslot.Repo
 
   @doc """
@@ -44,9 +45,10 @@ defmodule Tymeslot.Notifications.Events do
   the new time still gets the invitee their emails and reminders. To the
   integration channels that booking is not new, so webhooks, Telegram and
   Slack receive `meeting.rescheduled` for it instead, and `meeting.created`
-  fires once per meeting across its whole life. The emails are the same either
-  way: the confirmation is suppressed by its sent flags, and
-  `Tymeslot.Meetings.Approval` sends the reschedule notice itself.
+  fires once per meeting across its whole life. Nor is it confirmed a second
+  time: only its reminders are scheduled here, and
+  `Tymeslot.Meetings.Approval` sends the reschedule notice, which stands in
+  for a confirmation that had not gone out.
   """
   @spec meeting_created(term()) :: {:ok, term()} | {:error, term()}
   def meeting_created(meeting) do
@@ -105,10 +107,48 @@ defmodule Tymeslot.Notifications.Events do
 
     case MeetingDeliveryQueries.claim_announcement(Map.get(meeting, :id)) do
       {:ok, :first_announcement} -> announce_meeting_created(meeting, created, emails?)
-      {:ok, :re_announcement} -> announce_meeting_created(meeting, :meeting_rescheduled, emails?)
+      # The reschedule notice tells its people (`meeting_created/1`).
+      {:ok, :re_announcement} -> announce_meeting_created(meeting, :meeting_rescheduled, false)
       :already_announced -> {already_announced(meeting), []}
     end
   end
+
+  @doc """
+  Takes over the announcement of a confirmed booking that moves before it was
+  announced, while the job making its video room still holds that
+  announcement (`Tymeslot.Workers.VideoRoom.Announcement`). The notice of
+  the move tells its people all a confirmation would, and a confirmation
+  beside it would name the new time as if nothing had moved.
+
+  Claims the announcement, so that the job raises none, and returns the
+  `meeting.created` still owed to the integrations: given to
+  `dispatch_deferred/1` once the caller's transaction has committed, and
+  before the move's own `meeting.rescheduled`, they hear of a booking before
+  they hear that it moved. Nothing is owed for a booking announced before.
+
+  `booked_for` is the start the booking had before the move. The
+  `meeting.created` is dispatched with it, so that a chat integration which
+  hears of moves too is sent the move alone, and one which does not is still
+  sent the booking (`Tymeslot.Workers.ChatMessageJob.still_owed/3`).
+
+  For the transaction that writes the new time and its reminders, holding the
+  meeting's row lock, so that the job announces either the old booking before
+  the move or nothing.
+  """
+  @spec take_over_announcement(MeetingSchema.t(), DateTime.t()) :: pending()
+  def take_over_announcement(
+        %MeetingSchema{status: :confirmed, announced_at: nil} = meeting,
+        %DateTime{} = booked_for
+      ) do
+    with false <- MeetingSchema.group?(meeting),
+         {:ok, :first_announcement} <- MeetingDeliveryQueries.claim_announcement(meeting.id) do
+      [{:meeting_created, %{meeting | start_time: booked_for}, :per_seat}]
+    else
+      _announced_or_per_seat -> []
+    end
+  end
+
+  def take_over_announcement(%MeetingSchema{}, %DateTime{}), do: []
 
   defp integrations?(opts), do: Keyword.get(opts, :integrations, true)
 
@@ -336,16 +376,9 @@ defmodule Tymeslot.Notifications.Events do
   def meeting_cancelled(meeting, opts \\ []) do
     # Send email notifications
     result =
-      if Keyword.get(opts, :emails, true) do
-        Guard.send_notifications(:meeting_cancelled, meeting, fn ->
-          Orchestrator.send_cancellation_notifications(
-            meeting,
-            Keyword.take(opts, [:seat_refund])
-          )
-        end)
-      else
-        {:ok, :announced_with_series}
-      end
+      if Keyword.get(opts, :emails, true),
+        do: cancellation_emails(meeting, opts),
+        else: {:ok, :announced_with_series}
 
     # Cancel pending reminders — a cancellation event already tells us the
     # slot is void, so call the canceller directly. Failures are logged but
@@ -356,6 +389,40 @@ defmodule Tymeslot.Notifications.Events do
       do: dispatch_integrations(:meeting_cancelled, meeting, opts[:acted_by])
 
     result
+  end
+
+  @doc """
+  The email step of `meeting_cancelled/2` alone, for the transaction that
+  cancels `meeting`: the emails are then owed once the cancellation is, whatever
+  becomes of the process. The rest is owed after the commit, by
+  `meeting_cancelled/2` with `emails: false`.
+
+  An error is one a retry can help, for the caller to roll back. A meeting that
+  can never be emailed answers `{:ok, :not_sendable}`.
+  """
+  @spec schedule_cancellation_emails(MeetingSchema.t(), keyword()) ::
+          {:ok, term()} | {:error, term()}
+  def schedule_cancellation_emails(meeting, opts \\ []) do
+    case Recipients.validate(meeting, :recipients) do
+      :ok ->
+        meeting
+        |> cancellation_emails(opts)
+        |> Guard.retryable_only(:meeting_cancelled, meeting)
+
+      {:error, reason} ->
+        Logger.error("Cancelled meeting cannot be emailed",
+          meeting_id: meeting.id,
+          reason: reason
+        )
+
+        {:ok, :not_sendable}
+    end
+  end
+
+  defp cancellation_emails(meeting, opts) do
+    Guard.send_notifications(:meeting_cancelled, meeting, fn ->
+      Orchestrator.send_cancellation_notifications(meeting, Keyword.take(opts, [:seat_refund]))
+    end)
   end
 
   @doc """

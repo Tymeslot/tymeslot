@@ -19,8 +19,9 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   An imported event keeps its title, description, location, timing,
   recurrence and free/busy flag. A floating time (one with no zone) is read
   as a wall-clock time in the zone the file states for itself
-  (`X-WR-TIMEZONE`), or else in the importing user's, and a zone the time-zone
-  database does not know is not passed on to the provider. Its organiser and
+  (`X-WR-TIMEZONE`), or else in the importing user's, and an event in a zone only
+  the file knows is written in one with the same clock (`IcsImport.OwnZones`).
+  Its organiser and
   attendees are dropped: an import must never send invitations on someone
   else's behalf, and the attendees of a meeting the user was invited to are not
   theirs to invite.
@@ -28,13 +29,18 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   A series' cancelled occurrences, and those moved by an override, are carried
   across as exclusions on the series, and each moved occurrence is written as
   an event of its own at its new time; a change to an occurrence and every
-  later one splits the series there (see `IcsImport.Series`). Outlook takes no exclusions when a
-  series is created, so `run/3` reports how many series it wrote without them.
+  later one splits the series there. The dates an event lists to repeat on are
+  written as an event each (see `IcsImport.Series`). Outlook takes no
+  exclusions when a series is created, so `run/3` reports how many series it
+  wrote without them.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.CalendarGrid.IcsImport.Cutoff
+  alias Tymeslot.CalendarGrid.IcsImport.OwnZones
   alias Tymeslot.CalendarGrid.IcsImport.Series
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -58,6 +64,9 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   # from a date on (`IcsImport.Cutoff`). Past this many VEVENTs, about as many
   # as `@max_bytes` holds, it is refused unread.
   @max_file_events 20_000
+  # The backstop for a file whose cost no other limit foresees. Well beyond the
+  # half a minute a large file may wait for its turn to be parsed.
+  @max_plan_ms :timer.minutes(2)
   # A timed event is never written without a zone: Google requires one on a
   # series, and a UTC instant is exactly what a zoneless time was read as.
   @utc "Etc/UTC"
@@ -83,6 +92,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
           events: [event_data()],
           series: non_neg_integer(),
           cancelled: non_neg_integer(),
+          unreadable: non_neg_integer(),
           from: Date.t() | nil,
           left_out: non_neg_integer()
         }
@@ -98,6 +108,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
           | :busy
           | :invalid_file
           | :no_events
+          | :unreadable_events
           | :too_many_events
           | {:too_many_events, Cutoff.overview()}
 
@@ -132,14 +143,21 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   any floating time as a wall-clock time in the zone the document states for
   itself, or else in `timezone`.
 
-  Cancelled events are left out and counted under `:cancelled`; `:series`
-  counts the recurring ones among `:events`.
+  Cancelled events are left out and counted under `:cancelled`, and events
+  without a UID or a readable start, or in a time zone they cannot be written in,
+  under `:unreadable`; `:series` counts the
+  recurring ones among `:events`. A file whose events are all unreadable is
+  `{:error, :unreadable_events}`.
 
   A plan holds at most `max_events/0` events. A file with more is
   `{:error, {:too_many_events, overview}}`, where the overview
   (`IcsImport.Cutoff.overview/3`) says how many events each suggested cutoff
   would keep; one with more than `max_file_events/0` is refused unread, as
   `{:error, :too_many_events}`.
+
+  A file over `max_bytes/0` is `{:error, :too_large}`, and so is one whose
+  repeat rules cost too much to follow (`IcsImport.Series.resolve/2`) or that
+  takes longer than #{div(@max_plan_ms, 60_000)} minutes to plan.
 
   Options:
 
@@ -160,22 +178,46 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
     if vevent_count(content) > @max_file_events do
       {:error, :too_many_events}
     else
-      build_plan(content, timezone, Keyword.get(opts, :from))
+      within_time_limit(fn -> build_plan(content, timezone, Keyword.get(opts, :from)) end)
     end
   end
 
+  # The task is linked, so it stops with a caller that is itself stopped, as when
+  # the organiser closes the import while the file is read.
+  defp within_time_limit(plan) do
+    task = Tasks.async(plan)
+
+    case Task.yield(task, max_plan_ms()) || Task.shutdown(task, :brutal_kill) do
+      {:ok, result} ->
+        result
+
+      {:exit, reason} ->
+        exit(reason)
+
+      nil ->
+        Logger.warning("Planning an .ics import stopped at its time limit")
+        {:error, :too_large}
+    end
+  end
+
+  defp max_plan_ms, do: AppEnv.get_env(:tymeslot, :ics_import_max_plan_ms, @max_plan_ms)
+
   defp build_plan(content, timezone, from) do
-    with {:ok, raw_events} <- parse(content) do
-      zone = if Timezones.valid?(timezone), do: timezone, else: @utc
+    zone = if Timezones.valid?(timezone), do: timezone, else: @utc
 
-      raw_events =
-        Enum.map(raw_events, &FloatingTimes.place(&1, FloatingTimes.stated_zone(&1, zone)))
-
-      {cancelled, live} = Enum.split_with(raw_events, &cancelled?/1)
-      events = build_events(live, cancelled)
+    with {:ok, raw_events, unreadable} <- parse(content),
+         {raw_events, unplaced} = OwnZones.settle(raw_events, zone),
+         raw_events =
+           Enum.map(raw_events, &FloatingTimes.place(&1, FloatingTimes.stated_zone(&1, zone))),
+         {cancelled, live} = Enum.split_with(raw_events, &cancelled?/1),
+         {:ok, events} <- build_events(live, cancelled) do
+      unreadable = unreadable + unplaced
       {kept, left_out} = Cutoff.narrow(events, from, zone)
 
       cond do
+        raw_events == [] and unreadable > 0 ->
+          {:error, :unreadable_events}
+
         kept == [] ->
           {:error, :no_events}
 
@@ -188,6 +230,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
              events: kept,
              series: count_series(kept),
              cancelled: length(cancelled),
+             unreadable: unreadable,
              from: from,
              left_out: left_out
            }}
@@ -195,7 +238,8 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
     end
   end
 
-  defp vevent_count(content), do: length(:binary.matches(content, "BEGIN:VEVENT"))
+  defp vevent_count(content),
+    do: length(Regex.scan(~r/^BEGIN:VEVENT/im, content, return: :index))
 
   @doc """
   Resolves where an import is written: `calendar_id` on the user's active,
@@ -313,7 +357,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   defp parse(content) do
     if String.valid?(content) do
       case ICalParser.parse_document(content) do
-        {:ok, raw_events} -> {:ok, raw_events}
+        {:ok, raw_events, skipped} -> {:ok, raw_events, length(skipped)}
         {:error, reason} when reason in [:too_large, :busy] -> {:error, reason}
         {:error, _reason} -> {:error, :invalid_file}
       end
@@ -326,10 +370,23 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
 
   # See `IcsImport.Series` for how overrides change the series they belong to.
   defp build_events(live, cancelled) do
-    live
-    |> Series.resolve(cancelled)
-    |> Enum.map(fn {raw, rule, exclusions} -> event_data(raw, rule, exclusions) end)
+    with {:ok, writes} <- Series.resolve(live, cancelled),
+         do: {:ok, Enum.flat_map(writes, &events_of/1)}
   end
+
+  defp events_of({raw, {:series, rule, exclusions}}), do: [event_data(raw, rule, exclusions)]
+
+  # What the event says is read once: it may be long, and the dates many.
+  defp events_of({raw, {:on, starts}}) do
+    event = event_data(raw, nil, [])
+    Enum.map(starts, &on(event, &1))
+  end
+
+  defp on(%{start_time: %Date{} = from, end_time: to} = event, start),
+    do: %{event | start_time: start, end_time: Date.add(start, Date.diff(to, from))}
+
+  defp on(%{start_time: from, end_time: to} = event, start),
+    do: %{event | start_time: start, end_time: DateTime.add(start, DateTime.diff(to, from))}
 
   defp event_data(raw, rule, exclusions) do
     all_day = is_struct(raw.start_time, Date)
@@ -360,9 +417,9 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   defp clean_text(nil), do: nil
   defp clean_text(text), do: String.replace(text, "\x00", "")
 
-  # The parser keeps a TZID the database does not know, resolved through the
-  # file's own VTIMEZONE; the times are already UTC, and a provider would only
-  # refuse the name.
+  # An event keeps the name of a zone only the file knows when no other has the
+  # same clock (`OwnZones`); its time is already in UTC, and a provider would
+  # only refuse the name.
   defp known_zone(zone) when is_binary(zone), do: if(Timezones.valid?(zone), do: zone)
   defp known_zone(_zone), do: nil
 

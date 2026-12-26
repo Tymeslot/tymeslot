@@ -86,7 +86,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
           | {:blocked, term()}
 
   @doc """
-  Fetches `url` and parses it as iCalendar, returning raw parser events.
+  Fetches `url` and parses it as iCalendar, returning raw parser events, and
+  those that could not be read (`parse/1`).
 
   The events are the same shape `ICalParser` produces for CalDAV payloads, so
   `Tymeslot.Integrations.Calendar.ICalNormaliser` turns them into
@@ -97,7 +98,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   the rule (`CalendarIntegrationSchema`'s `redirect_port_rule_exempt`). Every
   hop is checked against private addresses either way.
   """
-  @spec fetch_events(String.t(), keyword()) :: {:ok, [map()]} | {:error, error()}
+  @spec fetch_events(String.t(), keyword()) :: {:ok, [map()], [map()]} | {:error, error()}
   def fetch_events(url, opts \\ []) when is_binary(url) do
     with {:ok, response} <- fetch(url, opts) do
       parse(response)
@@ -207,11 +208,15 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   translated, and an exception's own text is not written for the owner (the
   worker logs it). That is why the status is left out here while
   `error_message/1` names it for the connect form, which shows it at once.
-  A rescued exception and the guarded empty-feed refusal are outside the
-  fetch vocabulary, so each gets a sentence of its own.
+  A rescued exception, the guarded empty-feed refusal and a run stopped at its
+  time limit are outside the fetch vocabulary, so each gets a sentence of its own.
   """
-  @spec sync_error_message(error() | :empty_feed_with_populated_cache | Exception.t()) ::
-          String.t()
+  @spec sync_error_message(
+          error()
+          | :empty_feed_with_populated_cache
+          | :took_too_long
+          | Exception.t()
+        ) :: String.t()
   def sync_error_message(exception) when is_exception(exception) do
     dgettext_noop(
       "integrations_calendar",
@@ -226,6 +231,13 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
     dgettext_noop(
       "integrations_calendar",
       "The calendar feed came back empty, but the cache still holds previously synced events. Keeping the cache in place and retrying rather than emptying your diary."
+    )
+  end
+
+  def sync_error_message(:took_too_long) do
+    dgettext_noop(
+      "integrations_calendar",
+      "Reading that calendar feed took too long, so Tymeslot stopped. It will try again on the next sync. If this keeps happening, subscribe to a calendar with fewer events."
     )
   end
 
@@ -405,14 +417,23 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
   defp within_size_limit(_response), do: {:error, :invalid_ics}
 
-  @doc "The events of a feed `fetch_if_changed/3` fetched."
-  @spec parse(Response.t()) :: {:ok, [map()]} | {:error, error()}
+  @doc """
+  The events of a feed `fetch_if_changed/3` fetched, and those that could not
+  be read (`ICalParser.parse_with_skipped/1`).
+
+  An event without a UID is among the first when its start can be read. RFC 5545
+  §3.8.4.7 requires one, but a feed is only read, so all a UID does here is tell
+  its events apart from one refresh to the next, and one made from the event
+  itself does that.
+  """
+  @spec parse(Response.t()) :: {:ok, [map()], [map()]} | {:error, error()}
   def parse(%Response{body: body} = response) do
     case body
          |> FeedText.clean(header(response, "content-type"))
          |> ICalParser.parse_document() do
-      {:ok, events} ->
-        {:ok, events}
+      {:ok, events, skipped} ->
+        {nameless, unreadable} = Enum.split_with(skipped, & &1.start_time)
+        {:ok, events ++ Enum.map(nameless, &put_uid/1), unreadable}
 
       {:error, reason} when reason in [:too_large, :busy] ->
         {:error, reason}
@@ -424,5 +445,27 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
         {:error, :invalid_ics}
     end
+  end
+
+  # Two events alike in all of these take the same time in the same way, so
+  # they may share a UID and become one. One written for a date of a series has
+  # a UID no series has, and so stands on its own.
+  @identifying [
+    :start_time,
+    :end_time,
+    :recurrence_rule,
+    :rdates,
+    :exdates,
+    :summary,
+    :location,
+    :status,
+    :transparency
+  ]
+
+  defp put_uid(event) do
+    content = :erlang.term_to_binary(Map.take(event, @identifying), [:deterministic])
+    digest = Base.encode16(:crypto.hash(:sha256, content), case: :lower)
+
+    %{event | uid: "tymeslot-feed-event-#{digest}"}
   end
 end

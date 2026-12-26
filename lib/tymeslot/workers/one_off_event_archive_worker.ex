@@ -5,6 +5,12 @@ defmodule Tymeslot.Workers.OneOffEventArchiveWorker do
   counting towards their host's total of meeting types. It only sets a
   flag: nobody is emailed and no calendar is written, so its first run
   archives every event already past at once without anyone noticing.
+
+  An event may have been the last to book into a calendar that refused a
+  booking, whose connection then takes bookings again
+  (`Tymeslot.Integrations.Calendar.WriteRefusalRelease`). Every standing
+  refusal is looked at, not only those of the events just archived, so that a
+  run cut short is made up for by its retry.
   """
 
   use Oban.Worker,
@@ -14,12 +20,15 @@ defmodule Tymeslot.Workers.OneOffEventArchiveWorker do
 
   require Logger
 
+  alias Tymeslot.Integrations.Calendar.WriteRefusalRelease
   alias Tymeslot.MeetingTypes.OneOffEvents
 
   @impl Oban.Worker
   def perform(_job) do
     count = OneOffEvents.archive_finished()
-    Logger.info("Finished one-off events archived", archived: count)
+    released = WriteRefusalRelease.release_all_unused()
+
+    Logger.info("Finished one-off events archived", archived: count, refusals_ended: released)
     :ok
   end
 end

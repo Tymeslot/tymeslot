@@ -17,6 +17,7 @@ defmodule Tymeslot.Emails.Delivery do
   require Logger
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Emails.DeliveryFailure
   alias Tymeslot.Emails.DeliveryOutsideJobError
   alias Tymeslot.Emails.Shared.Sanitise
   alias Tymeslot.EmailSending
@@ -37,14 +38,6 @@ defmodule Tymeslot.Emails.Delivery do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Mailer
-  alias Tymeslot.Mailer.SMTPResult
-
-  # Postmark reports an API-level rejection as `{422, %{"ErrorCode" => code}}`.
-  # 300 (invalid email address) and 406 (inactive recipient — a prior hard
-  # bounce, spam complaint, or manual suppression) can never succeed on retry.
-  # Server, auth, and configuration codes are deliberately excluded so genuine
-  # operational problems still surface as retryable failures.
-  @permanent_rejection_codes [300, 406]
 
   # gen_smtp waits a fixed 20 minutes for each reply once connected, and Oban
   # workers kill a job that outlives their own budget from the outside,
@@ -57,16 +50,17 @@ defmodule Tymeslot.Emails.Delivery do
   @ambiguous_policy {__MODULE__, :ambiguous_timeouts}
   @email_job {__MODULE__, :email_job}
   @ambiguous_seen {__MODULE__, :ambiguous_timeout_seen}
+  @doubt_counted {__MODULE__, :recipient_in_doubt_counted}
 
   @doc """
   Delivers an email using the configured mailer, wrapped in a circuit breaker.
 
   Retries are delegated to Oban (a single retry authority) rather than retried
   here — re-sending the same message on a flaky transport is what produces
-  duplicate emails. A timeout that may have come after the message was
-  handed over is treated as delivered for the same reason (see
-  `timeout_error?/1`). Display names and the subject are stripped of control
-  characters before the adapter sees them.
+  duplicate emails. A timeout that may have come after the message was handed
+  over is treated as delivered for the same reason (see
+  `DeliveryFailure.timeout_error?/1`). Display names and the subject are
+  stripped of control characters before the adapter sees them.
 
   Returns `{:error, {:recipient_rejected, %{reason: reason, recipients_masked: masked}}}`
   when the provider rejects the address permanently; callers should give up
@@ -82,9 +76,19 @@ defmodule Tymeslot.Emails.Delivery do
   Scheduling and test sends share a per-owner connection cap on each node;
   contention returns `{:error, :no_free_slot}` before the breaker is reached,
   while `{:error, :rate_limited}` is a refusal by the provider, which the
-  breaker ignores.
+  breaker ignores. An outage met while loading a connected account's token
+  returns `{:error, :circuit_open}`, as an outage of its mail service does, and
+  a provider that refuses this deployment's OAuth app
+  `{:error, :oauth_client_rejected}`.
   It never falls back to another identity on failure. Omitting the option or
   passing a platform sender retains the platform mailer path.
+
+  `recipient: :guest` says that somebody else gave the address, which may well
+  be dead. Some providers answer for a dead address as they do in an outage
+  (`DeliveryFailure.recipient_in_doubt?/1`), so of the guests' copies one run
+  of a job sends, only the first such answer counts towards the breaker. An
+  outage still opens it: it fails other jobs' copies too, and a provider that
+  cannot be reached counts every time.
   """
   @spec deliver(Swoosh.Email.t(), keyword()) :: {:ok, any()} | {:error, any()}
   def deliver(email, opts \\ []) do
@@ -98,7 +102,7 @@ defmodule Tymeslot.Emails.Delivery do
     end
   end
 
-  defp deliver_selected(email, %Sender{kind: :custom_sender} = sender, _opts) do
+  defp deliver_selected(email, %Sender{kind: :custom_sender} = sender, opts) do
     with :ok <- check_sender_identity(email, sender) do
       Connections.with_owner(
         sender.owner_id,
@@ -112,13 +116,13 @@ defmodule Tymeslot.Emails.Delivery do
                   EmailSending.record_delivery_outcome(sender, result)
                   user_delivery_result(result, email)
                 end,
-                classify: &classify_outcome/1
+                classify: classifier(opts)
               )
               |> delivery_result()
 
-            {:error, _reason} = error ->
+            {:error, reason} = error ->
               EmailSending.record_delivery_outcome(sender, error)
-              error
+              credentials_refusal(reason)
           end
         end,
         sender.method
@@ -129,6 +133,19 @@ defmodule Tymeslot.Emails.Delivery do
   defp deliver_selected(email, nil, opts), do: deliver_platform(email, opts)
   defp deliver_selected(email, %Sender{kind: :platform}, opts), do: deliver_platform(email, opts)
   defp deliver_selected(_email, _invalid_sender, _opts), do: {:error, :invalid_sender}
+
+  # Without a token nothing can be sent, so an outage of the provider's sign-in
+  # is waited out as one of its mail service is, spending no attempt.
+  defp credentials_refusal(reason)
+       when reason in [:provider_unavailable, :connection_unavailable] do
+    Logger.warning("Sending account's credentials unavailable for now, email held back",
+      reason: reason
+    )
+
+    {:error, :circuit_open}
+  end
+
+  defp credentials_refusal(reason), do: {:error, reason}
 
   defp check_sender_identity(%Swoosh.Email{from: from}, sender) do
     # Header cleanup canonicalizes whitespace in an otherwise valid saved name.
@@ -143,7 +160,7 @@ defmodule Tymeslot.Emails.Delivery do
     breaker
     |> CircuitBreaker.call(
       fn -> email |> deliver_within_deadline() |> handle_delivery_result(email) end,
-      classify: &classify_outcome/1
+      classify: classifier(opts)
     )
     |> delivery_result()
   end
@@ -186,10 +203,12 @@ defmodule Tymeslot.Emails.Delivery do
 
   defp marked(mark, fun) do
     previous = Process.put(@email_job, mark)
+    Process.delete(@doubt_counted)
 
     try do
       fun.()
     after
+      Process.delete(@doubt_counted)
       if previous, do: Process.put(@email_job, previous), else: Process.delete(@email_job)
     end
   end
@@ -239,21 +258,43 @@ defmodule Tymeslot.Emails.Delivery do
     end
   end
 
+  # What the breaker hears of a delivery, judged in the process that sends.
+  defp classifier(opts) do
+    case Keyword.get(opts, :recipient) do
+      :guest -> &classify_guest_outcome/1
+      nil -> &classify_outcome/1
+    end
+  end
+
+  defp classify_guest_outcome({:error, reason} = result) do
+    if DeliveryFailure.recipient_in_doubt?(reason) and Process.put(@doubt_counted, true),
+      do: :ignore,
+      else: classify_outcome(result)
+  end
+
+  defp classify_guest_outcome(result), do: classify_outcome(result)
+
   # `BreakerOutcome`'s default classifier only recognises a narrow set of
   # transport/HTTP error shapes; Tymeslot supports several mail adapters
   # (Postmark, SendGrid, Mailgun, AhaSend, SMTP) whose error reasons don't
   # share one shape (Postmark's is a bare `{status, body}`, not the
   # `{:http_error, status, body}` tuple the default classifier looks for).
-  # `handle_delivery_error/2` already sorts every failure into permanent/timeout/transient
-  # via `classify/1` before it gets here, so that triage is reused directly
+  # `handle_delivery_error/2` has already sorted every failure with
+  # `DeliveryFailure.classify/1` before it gets here, so that triage is reused
   # instead of guessing again from the raw reason.
   defp classify_outcome({:error, {:recipient_rejected, _reason}}), do: :ignore
+  # The same refusal `DeliveryFailure.recipient_refusal?/1` finds in a raw
+  # reason, already reduced to a category for an owner's own sender.
+  defp classify_outcome({:error, :recipient_refused}), do: :ignore
   # An answer from a working provider: one mailbox sending too fast, or a token
   # the next attempt replaces. Opening the breaker would hold back, for
   # minutes, email that a retry can deliver in seconds.
   defp classify_outcome({:error, :rate_limited}), do: :ignore
   defp classify_outcome({:error, :access_token_rejected}), do: :ignore
-  defp classify_outcome({:error, _reason}), do: :failure
+
+  defp classify_outcome({:error, reason}),
+    do: if(DeliveryFailure.recipient_refusal?(reason), do: :ignore, else: :failure)
+
   # An ambiguous timeout is reported to the caller as `:assumed_delivered` or,
   # under `with_ambiguous_timeouts(:retry_once, _)`, as `{:error, {:ambiguous, _}}`
   # (see `handle_delivery_error/3` below), but either way it is evidence the
@@ -317,7 +358,7 @@ defmodule Tymeslot.Emails.Delivery do
   defp handle_delivery_result({:error, reason}, email), do: handle_delivery_error(email, reason)
 
   defp handle_delivery_error(email, reason),
-    do: handle_delivery_error(classify(reason), email, reason)
+    do: handle_delivery_error(DeliveryFailure.classify(reason), email, reason)
 
   # The provider has permanently rejected the address. Reported to the caller
   # as an error, but `BreakerOutcome.classify/1` leaves the breaker untouched
@@ -331,6 +372,18 @@ defmodule Tymeslot.Emails.Delivery do
 
     {:error,
      {:recipient_rejected, %{reason: reason, recipients_masked: masked_recipients(email)}}}
+  end
+
+  # The relay put this recipient off for now and takes everybody else's email.
+  # To the job it is one more rate limit: waited out, for longer than its
+  # attempts would last, and nothing the breaker should hear of.
+  defp handle_delivery_error(:deferred, email, reason) do
+    Logger.warning("Email put off by the recipient's mailbox for now",
+      recipient_domains: recipient_domains(email),
+      reason: LogFormat.reason(reason)
+    )
+
+    {:error, :rate_limited}
   end
 
   # A timeout after the message may have been handed over is ambiguous: the
@@ -378,14 +431,6 @@ defmodule Tymeslot.Emails.Delivery do
     end
   end
 
-  defp classify(reason) do
-    cond do
-      permanent_rejection?(reason) -> :permanent
-      timeout_error?(reason) -> :timeout
-      true -> :transient
-    end
-  end
-
   @doc """
   The email circuit breaker's configuration, for a worker that delivers email
   through a breaker of its own and should trip on the same terms.
@@ -411,64 +456,9 @@ defmodule Tymeslot.Emails.Delivery do
   def email_breaker_refusing?,
     do: CircuitBreaker.refusing?(CircuitBreakerSupervisor.email_breaker_name())
 
-  @doc """
-  Returns true when a delivery error reason is a permanent recipient rejection.
-
-  A permanent rejection means the address itself is undeliverable — an invalid
-  address, or one the provider has suppressed after a hard bounce or spam
-  complaint. No number of retries can succeed, so callers should stop rather
-  than back off.
-
-  Accepts both the raw provider reason and the `{:recipient_rejected, reason}`
-  tuple `deliver/1` returns, so it can be applied at either layer.
-  """
+  @doc "See `Tymeslot.Emails.DeliveryFailure.permanent_rejection?/1`."
   @spec permanent_rejection?(term()) :: boolean()
-  def permanent_rejection?({422, %{"ErrorCode" => code}})
-      when code in @permanent_rejection_codes,
-      do: true
-
-  def permanent_rejection?({:recipient_rejected, _reason}), do: true
-
-  def permanent_rejection?(reason), do: SMTPResult.permanent_rejection?(reason)
-
-  @doc """
-  Returns true when a delivery error reason is a timeout that may have come
-  after the message was handed over, so the email may have gone out.
-
-  Each adapter's shape is matched explicitly:
-
-    * our own send deadline (`{:send_deadline_exceeded, _}`) and a bare
-      `:timeout`: the adapter was mid-send, ambiguous;
-    * gen_smtp timing out after the session opened
-      (`{:send, {:network_failure, _host, {:error, :timeout}}}`): ambiguous.
-      A connection it lost there (`{:error, :closed}`) is not: gen_smtp
-      reports it alike for MAIL FROM, RCPT TO and DATA, so it cannot say
-      whether anything was sent, and a duplicate is preferred to a loss;
-    * gen_smtp failing while opening the session (`{:retries_exceeded, _}`,
-      `{:no_more_hosts, _}`): before any message data, so certainly not sent,
-      and retryable. Treating it as delivered is how an unreachable relay
-      once silently swallowed every email;
-    * an API adapter's transport timeout (`%Finch.TransportError{}`, or
-      `%Mint.TransportError{}` from an older client), and a gateway's 504:
-      ambiguous. Finch wraps a connect timeout and a receive timeout in the
-      same struct, with nothing saying which phase failed, so a connect
-      timeout cannot be told apart and is treated as ambiguous too: under
-      the bounded retry it gets one more attempt;
-    * anything else, including other HTTP statuses and transport errors:
-      not a timeout, so retryable.
-
-  A reason that only mentions a timeout somewhere in its text is not one.
-  """
-  @spec timeout_error?(term()) :: boolean()
-  def timeout_error?(:timeout), do: true
-  def timeout_error?({:send_deadline_exceeded, _deadline_ms}), do: true
-
-  def timeout_error?({:send, {:network_failure, _host, {:error, :timeout}}}), do: true
-
-  def timeout_error?(%Finch.TransportError{reason: :timeout}), do: true
-  def timeout_error?(%Mint.TransportError{reason: :timeout}), do: true
-  def timeout_error?({504, _body}), do: true
-  def timeout_error?(_reason), do: false
+  defdelegate permanent_rejection?(reason), to: DeliveryFailure
 
   @doc """
   `email` as `deliver/2` hands it to the adapter: every display name and the
