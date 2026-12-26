@@ -78,6 +78,52 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState do
 
   def to_event(state, _current) when is_map(state), do: to_event(state)
 
+  @doc """
+  `state` once an email about `event` alone reached the guests at `addresses`:
+  `{:sent, addresses}` for an invitation, after which they are told of changes
+  like the guests before them, or `{:cancelled, addresses}`, after which they
+  are not. An empty state stays empty, since it retains whoever is on the event
+  (`to_event/2`).
+
+  What an invitation said is kept beside the baseline, which is older, for
+  `invited/1`.
+  """
+  @spec guests_told(map, map, {:sent | :cancelled, [String.t()]}) :: map
+  def guests_told(state, _event, _told) when map_size(state) == 0, do: state
+
+  def guests_told(state, event, {told, addresses}) do
+    addresses = normalise_emails(Enum.map(addresses, &%{email: &1}))
+    others = state |> Map.get("attendees") |> restore_attendees() |> normalise_emails()
+
+    invited =
+      for %{"to" => to} = invitation <- Map.get(state, "invited", []),
+          [_one | _more] = to <- [to -- addresses],
+          do: %{invitation | "to" => to}
+
+    case told do
+      :sent ->
+        said = event |> serialise([]) |> Map.delete("attendees")
+
+        Map.merge(state, %{
+          "attendees" => Enum.uniq(others ++ addresses),
+          "invited" => [%{"to" => addresses, "said" => said} | invited]
+        })
+
+      :cancelled ->
+        Map.merge(state, %{"attendees" => others -- addresses, "invited" => invited})
+    end
+  end
+
+  @doc """
+  The guests invited since the baseline was written, each invitation as its
+  addresses and the event as it described it.
+  """
+  @spec invited(map) :: [{[String.t()], map}]
+  def invited(state) when is_map(state) do
+    for %{"to" => addresses, "said" => said} <- Map.get(state, "invited", []),
+        do: {addresses, to_event(said)}
+  end
+
   defp normalise_text(nil), do: ""
   defp normalise_text(value) when is_binary(value), do: String.trim(value)
 

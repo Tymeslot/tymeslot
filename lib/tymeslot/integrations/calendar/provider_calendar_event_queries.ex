@@ -405,6 +405,19 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
     |> Repo.update()
   end
 
+  @doc """
+  Replaces the `last_notified_state` of the cached event with the id `id`,
+  leaving its `ical_sequence` alone. Does nothing when the row is gone.
+  """
+  @spec put_last_notified_state(integer(), map()) :: :ok
+  def put_last_notified_state(id, state) when is_integer(id) and is_map(state) do
+    ProviderCalendarEventSchema
+    |> where([e], e.id == ^id)
+    |> Repo.update_all(set: [last_notified_state: state, updated_at: DateTime.utc_now()])
+
+    :ok
+  end
+
   @doc "Fetches a single cached event by integration ID and UID."
   @spec get_by_uid(integer(), String.t()) ::
           {:ok, ProviderCalendarEventSchema.t()} | {:error, :not_found}

@@ -57,6 +57,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeDetector
+  alias Tymeslot.Meetings.AttendeeNotifications.ChangeNotice
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeSummary
   alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
@@ -423,6 +424,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
             told = if method == :cancel, do: :cancelled, else: :sent
             addresses = Enum.map(attendees, &Recipients.email/1)
             SeriesEntries.record(event, [entry | others], {told, addresses})
+            ChangeNotice.guests_told(event, {told, addresses})
 
           _failed ->
             :ok
