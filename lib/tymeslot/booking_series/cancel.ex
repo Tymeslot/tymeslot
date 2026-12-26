@@ -346,7 +346,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
   end
 
   # One `meeting.series_cancelled` for the host's automations, in place of
-  # a `meeting.cancelled` per session (`after_commit/2`).
+  # a `meeting.cancelled` per session, which `@told_with_series` leaves out.
   defp schedule_automation(series, cancelled, by) do
     series
     |> Automation.cancelled_job(Enum.map(cancelled, & &1.id), Actor.from_caller(by))

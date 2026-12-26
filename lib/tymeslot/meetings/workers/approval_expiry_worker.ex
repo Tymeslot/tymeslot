@@ -112,12 +112,10 @@ defmodule Tymeslot.Meetings.Workers.ApprovalExpiryWorker do
         {:error, reason}
     end
   rescue
-    # Unlike `ApprovalSweepWorker`, this job has no rescue of its own to fall
-    # back on: `max_attempts: 1` means an unrescued raise here is discarded
-    # by Oban with no further attempt and no domain-specific log line, and
-    # the sweep will not revisit a row that never changed status. Catching it
-    # here at least surfaces the meeting it happened to, the same way the
-    # sweep already does for its own batch.
+    # Nothing was released here either, and `max_attempts: 1` leaves the
+    # request to the sweep, which finds it still held past its deadline. An
+    # unrescued raise would be discarded by Oban without naming the meeting it
+    # happened to.
     exception ->
       Logger.error("Approval expiry could not release a request",
         meeting_id: meeting.id,
