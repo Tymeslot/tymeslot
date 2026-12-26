@@ -480,7 +480,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
          changed? \\ false
        ) do
     {_cancelled, active} = split_cancelled(raw_events)
-    context = normalisation_context(integration, calendar_id)
+    context = normalisation_context(copies, calendar_id)
 
     with {:ok, calendar_events} <- GoogleProvider.normalise_events(active, context),
          :ok =
@@ -498,11 +498,14 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   defp split_cancelled(raw_events),
     do: Enum.split_with(raw_events, &(&1["status"] == "cancelled"))
 
-  defp normalisation_context(integration, calendar_id) do
+  # Stamped with the start of the run, before Google was asked anything: what
+  # Tymeslot has written to an event since may not be in the read
+  # (`SyncReconciliation`).
+  defp normalisation_context(copies, calendar_id) do
     %{
-      calendar_integration_id: integration.id,
+      calendar_integration_id: copies.integration.id,
       provider_calendar_id: calendar_id,
-      synced_at: DateTime.utc_now(:microsecond)
+      synced_at: copies.started_at
     }
   end
 

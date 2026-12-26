@@ -103,7 +103,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
         calendar_path,
         opts \\ []
       ) do
-    context = normalisation_context(integration)
+    context = normalisation_context(integration, sync_started_at)
 
     with {:ok, calendar_events, invalid_hrefs} <-
            LargeReads.run(events, fn -> EventProcessor.normalise_listing(events, context) end) do
@@ -164,12 +164,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   Options:
 
     * `:read_at`: when the server was asked, by default now. A cached row
-      written since may hold a change the read predates, and is kept.
+      written since may hold a change the read predates, and is kept, and a
+      booking's event written since is not compared with the booking.
   """
   @spec process_tier1(map(), list(map()), list(String.t()), keyword()) :: :ok | {:error, term()}
   def process_tier1(integration, events, deleted_hrefs, opts \\ []) do
-    context = normalisation_context(integration)
-    read_at = Keyword.get(opts, :read_at, context.synced_at)
+    read_at = Keyword.get_lazy(opts, :read_at, fn -> DateTime.utc_now(:microsecond) end)
+    context = normalisation_context(integration, read_at)
 
     with {:ok, calendar_events, invalid_hrefs} <-
            LargeReads.run(events, fn -> EventProcessor.normalise_listing(events, context) end) do
@@ -316,7 +317,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   # Private helpers
   # ---------------------------------------------------------------------------
 
-  defp normalisation_context(integration) do
+  # `read_at` is when the server was asked: what Tymeslot has written to an
+  # event since is not in the read (`SyncReconciliation`).
+  defp normalisation_context(integration, read_at) do
     calendar_paths = integration.calendar_paths || []
 
     %{
@@ -329,7 +332,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
       calendar_paths: calendar_paths,
       host_addresses: HostAddresses.for_integration(integration),
       owner_timezone: Profiles.get_user_timezone(integration.user_id),
-      synced_at: DateTime.utc_now(:microsecond)
+      synced_at: read_at
     }
   end
 

@@ -129,10 +129,8 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
     case TimingChange.classify(meeting, cal_event, host_zone) do
       :moved ->
         # A Tymeslot write to the event that finished at or after the
-        # event's `synced_at` may be missing from it. The Outlook sweep and
-        # re-bootstrap stamp `synced_at` with when their read began; other
-        # paths stamp it just after the read, leaving only the read itself
-        # uncovered.
+        # event's `synced_at` may be missing from it, so every read stamps
+        # its events with when it began, not with when it was answered.
         reconcile(integration.id, cal_event.provider_event_id, cal_event.uid, :modified,
           snapshot_at: cal_event.synced_at
         )

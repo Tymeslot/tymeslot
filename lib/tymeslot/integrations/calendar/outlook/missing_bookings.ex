@@ -158,6 +158,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
   def check(integration, %{event_id: event_id} = missing, opts \\ []) do
     case live_bookings(integration, [%{provider_event_id: event_id}]) do
       %{^event_id => meeting} ->
+        missing = Map.put(missing, :asked_at, DateTime.utc_now(:microsecond))
+
         integration
         |> look_up(meeting, missing)
         |> settle(integration, meeting, missing, Keyword.get(opts, :last?, false))
@@ -185,7 +187,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
     do: drop_row(integration, missing)
 
   defp settle({:ok, {raw, {:moved, calendar_id}}}, integration, meeting, missing, _last?) do
-    record_move(integration, meeting, raw, calendar_id)
+    record_move(integration, meeting, raw, calendar_id, missing.asked_at)
     drop_row(integration, missing)
   end
 
@@ -261,7 +263,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
   defp passing?(reason) when is_exception(reason), do: true
   defp passing?(reason), do: CancellationCheck.passing_failure?(reason)
 
-  defp record_move(integration, meeting, %{"id" => event_id} = raw, calendar_id) do
+  # `asked_at` is when the lookup began: what Tymeslot has written to the event
+  # since may not be in `raw`.
+  defp record_move(integration, meeting, %{"id" => event_id} = raw, calendar_id, asked_at) do
     :ok = ExternalCalendar.record_moved_event(meeting, event_id, calendar_id)
 
     Logger.info("A booking's Outlook event is in another calendar; keeping the booking",
@@ -275,7 +279,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
       EventNormaliser.normalise_events([raw], %{
         calendar_integration_id: integration.id,
         provider_calendar_id: calendar_id,
-        synced_at: DateTime.utc_now(:microsecond)
+        synced_at: asked_at
       })
 
     Sync.post_commit_reconciliation(integration, events)
