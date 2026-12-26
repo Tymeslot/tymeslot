@@ -78,7 +78,7 @@
 
 /* Glass morphism for the step navigation pill — high-specificity selector. */
 .quill-theme-wrapper .step-navigation-card {
-  background: linear-gradient(135deg, var(--surface-dark-strong) 0%, var(--surface-dark-medium) 100%);
+  background: var(--glass-surface);
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
   border: var(--border-width-thin) solid var(--glass-border);
