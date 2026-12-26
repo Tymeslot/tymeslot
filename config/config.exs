@@ -264,6 +264,12 @@ config :tymeslot,
   # overlay with its own repo adds it here.
   pool_pressure_repos: [Tymeslot.Repo],
 
+  # Processes a downstream overlay's own jobs and pages rely on (its repo,
+  # caches, circuit breakers), as child specs - none by default. They start
+  # before Oban and the endpoint and stop after them, which the overlay's own
+  # supervision tree, started once this application is up, cannot do.
+  additional_service_children: [],
+
   # Dashboard Extensions
   dashboard_sidebar_extensions: [],
   dashboard_action_components: %{},
