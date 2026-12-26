@@ -270,5 +270,36 @@ defmodule TymeslotWeb.Dashboard.PollsCalendarRequiredTest do
       assert has_element?(view, "[data-testid='poll-form-calendar-unknown']")
       refute has_element?(view, "[data-testid='poll-slot-conflict-warning']")
     end
+
+    test "a check that fails once its last time is removed says nothing", %{conn: conn} do
+      test_pid = self()
+
+      stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _from, _to ->
+        send(test_pid, {:fetching, self()})
+
+        receive do
+          :fail -> {:error, :all_calendars_unavailable}
+        end
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/polls")
+      view |> element("button", "New poll") |> render_click()
+      view |> element("button", "Add time") |> render_click()
+
+      date = Date.utc_today() |> Date.add(7) |> Date.to_iso8601()
+
+      view
+      |> form("form[phx-submit='create_poll']", %{"poll" => %{"title" => "Sync"}})
+      |> render_change(%{"poll" => %{"slots" => %{"0" => "#{date}T09:00"}}})
+
+      assert_receive {:fetching, fetcher}, 5_000
+
+      view |> element("button[phx-click='remove_slot']") |> render_click()
+      send(fetcher, :fail)
+      render_async(view)
+
+      refute has_element?(view, "button[phx-click='remove_slot']")
+      refute has_element?(view, "[data-testid='poll-form-calendar-unknown']")
+    end
   end
 end

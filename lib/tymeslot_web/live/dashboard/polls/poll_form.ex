@@ -390,7 +390,12 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
     end
   end
 
+  # A check can outlast the last time it was asked about; with no time on the
+  # form, neither its answer nor its failure says anything.
   @impl Phoenix.LiveComponent
+  def handle_async(:calendar_conflicts, _result, %{assigns: %{checked_ranges: []}} = socket),
+    do: {:noreply, socket}
+
   def handle_async(:calendar_conflicts, {:ok, check}, socket),
     do:
       {:noreply,
