@@ -39,7 +39,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   nothing on the booking page, which reads CalDAV live: while a calendar that
   blocks refuses to be read, the page offers no times at all
   (`Calendar.ReadRefusal`). The walk therefore returns which calendars were
-  refused beside its result (`Sync.Reads`), also when another calendar failed
+  refused beside its result (`ReadRefusal.Reads`), also when another calendar failed
   and the result names that.
   """
 
@@ -49,10 +49,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.CalDAV.Events, as: CalDAVEvents
-  alias Tymeslot.Integrations.Calendar.CalDAV.Sync.Reads
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.State
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler
   alias Tymeslot.Integrations.Calendar.ReadRefusal
+  alias Tymeslot.Integrations.Calendar.ReadRefusal.Reads
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Sync
@@ -153,29 +153,24 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
     booking_path = CalendarPathResolver.resolve(integration)
     status = with_refusals(walk, integration, booking_path)
 
-    reads = reads(walk, client.calendar_paths, integration, booking_path)
+    reads = reads(walk, client.calendar_paths, integration)
 
     {handle_missing_paths(integration, booking_path, walk.missing, status),
      %{reads | checks_outstanding?: walk.checks_outstanding?}}
   end
 
   # A refusal is the calendar's own only once another was read.
-  defp reads(%{status: status, read: read}, paths, _integration, _booking_path)
+  defp reads(%{status: status, read: read}, paths, _integration)
        when read == [] or status == {:error, :unauthorized},
        do: Reads.unanswered(paths)
 
-  defp reads(walk, paths, integration, booking_path) do
-    {bookings, refused} =
-      Enum.split_with(
+  defp reads(walk, paths, integration),
+    do:
+      Reads.new(
+        integration,
         walk.refused,
-        &(among?([booking_path], &1) or Blocking.booking_calendar?(integration, &1))
+        paths -- (walk.read ++ walk.missing ++ walk.refused)
       )
-
-    %Reads{
-      refused: refused,
-      unanswered: (paths -- (walk.read ++ walk.missing ++ walk.refused)) ++ bookings
-    }
-  end
 
   defp with_refusals(%{halted?: true, status: status}, _integration, _path), do: status
   defp with_refusals(%{refused: [], status: status}, _integration, _path), do: status

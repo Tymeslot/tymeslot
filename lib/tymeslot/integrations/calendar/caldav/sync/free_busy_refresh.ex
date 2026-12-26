@@ -12,7 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.FreeBusyRefresh do
   fix. The booking page reads the calendar itself, and offers no times while
   it cannot (`Runtime.EventFetcher`). A 403 here means the share narrowed or
   was revoked, not that the credentials are bad, so it is reported as a
-  refused calendar too (`Sync.Reads`). A 401 is the account's credentials, as
+  refused calendar too (`ReadRefusal.Reads`). A 401 is the account's credentials, as
   on any other read, and a cache write that fails is this sync's own failure;
   both travel back as they are.
 
@@ -27,8 +27,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.FreeBusyRefresh do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalDAV.Events, as: CalDAVEvents
   alias Tymeslot.Integrations.Calendar.CalDAV.FreeBusy
-  alias Tymeslot.Integrations.Calendar.CalDAV.Sync.Reads
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.ReadRefusal.Reads
   alias Tymeslot.Integrations.Calendar.Sync, as: CalendarSync
   alias Tymeslot.Integrations.Shared.FailureLevel
 

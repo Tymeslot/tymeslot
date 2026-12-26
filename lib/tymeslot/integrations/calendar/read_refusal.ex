@@ -26,9 +26,9 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Integrations.Calendar.CalDAV.Sync.Reads
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.ReadRefusal.Reads
   alias Tymeslot.Integrations.Calendar.ReadRefusalQueries
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Repo

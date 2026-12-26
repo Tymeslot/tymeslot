@@ -17,8 +17,8 @@ defmodule TymeslotWeb.Dashboard.UnreadableCalendarJourneyTest do
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors
-  alias Tymeslot.Integrations.Calendar.CalDAV.Sync.Reads
   alias Tymeslot.Integrations.Calendar.ReadRefusal
+  alias Tymeslot.Integrations.Calendar.ReadRefusal.Reads
   alias Tymeslot.Onboarding
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks

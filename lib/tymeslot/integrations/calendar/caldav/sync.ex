@@ -54,13 +54,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   alias Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.FreeBusyRefresh
-  alias Tymeslot.Integrations.Calendar.CalDAV.Sync.Reads
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.State
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler
   alias Tymeslot.Integrations.Calendar.CalDAV.TierDetector
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
   alias Tymeslot.Integrations.Calendar.Providers.CaldavCommon
+  alias Tymeslot.Integrations.Calendar.ReadRefusal.Reads
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.Calendar.UnreadEvents
@@ -89,7 +89,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   Syncs one integration, broadcasting completion to the owner's dashboard.
 
   Beside the result it returns which calendars the server refused
-  and whether a missing booking's check is still outstanding (`Sync.Reads`),
+  and whether a missing booking's check is still outstanding (`ReadRefusal.Reads`),
   whatever else failed: the result names one failure at most.
 
   Pending local changes are replayed *before* remote changes are fetched. That
