@@ -32,6 +32,18 @@ defmodule TymeslotWeb.Dashboard.PollEventHandlers do
   end
 
   @doc """
+  The host's availability changed, which a booking made or released does.
+  Routes it to the Polls component, which refreshes the bookings on the
+  candidate times on screen.
+  """
+  @spec handle_availability_changed(Phoenix.LiveView.Socket.t()) ::
+          {:noreply, Phoenix.LiveView.Socket.t()}
+  def handle_availability_changed(socket) do
+    send_update(PollsComponent, id: component_id(), availability_changed: true)
+    {:noreply, socket}
+  end
+
+  @doc """
   The Polls component's deadline timer fired (see `PollDeadlineTimer`);
   this routes it to the component, which reloads and re-arms.
   """
