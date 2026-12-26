@@ -156,6 +156,105 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLiveTest do
     end
   end
 
+  describe "comparison with the previous period" do
+    # The page opens on 30 days, so the previous period is 60 to 30 days ago.
+    setup %{user: user} do
+      user |> Changeset.change(inserted_at: days_ago(400, :second)) |> Repo.update!()
+      :ok
+    end
+
+    test "says under each figure how it moved, for the chosen range", %{conn: conn, user: user} do
+      seed_visit(insert(:user), nil, "elsewhere", inserted_at: days_ago(80))
+
+      # Previous 30 days: 1 visit, 1 visitor of whom 1 booked (100.0%), 2 bookings.
+      seed_visit(user, "linkedin", "old", inserted_at: days_ago(45))
+      seed_booking(user, "old", days_ago(45, :second))
+      seed_booking(user, nil, days_ago(40, :second))
+
+      # Last 30 days: 3 visits, 2 visitors of whom 1 booked (50.0%), 1 booking.
+      seed_visit(user, "linkedin", "new-1", inserted_at: days_ago(10))
+      seed_visit(user, "linkedin", "new-1", inserted_at: days_ago(10))
+      seed_visit(user, "linkedin", "new-2", inserted_at: days_ago(9))
+      seed_booking(user, "new-1", days_ago(10, :second))
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/analytics")
+
+      assert has_element?(view, trend("visits-card"), "2 more than in the previous period")
+
+      assert has_element?(
+               view,
+               trend("unique-visitors-card"),
+               "1 more than in the previous period"
+             )
+
+      assert has_element?(view, trend("bookings-card"), "1 fewer than in the previous period")
+
+      assert has_element?(
+               view,
+               trend("conversion-card"),
+               "50.0 percentage points lower than in the previous period"
+             )
+
+      # The last 7 days and the 7 before them: nothing against the visits above.
+      view |> element(~s(button[phx-value-range="7d"])) |> render_click()
+
+      assert has_element?(view, trend("visits-card"), "3 fewer than in the previous period")
+    end
+
+    test "says so when a figure did not move", %{conn: conn, user: user} do
+      seed_visit(user, "linkedin", "old", inserted_at: days_ago(61))
+      seed_booking(user, nil, days_ago(45, :second))
+      seed_booking(user, nil, days_ago(10, :second))
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/analytics")
+
+      assert has_element?(view, trend("bookings-card"), "Same as in the previous period")
+    end
+
+    test "compares only the bookings when the visits do not reach back far enough", %{
+      conn: conn,
+      user: user
+    } do
+      seed_visit(user, "linkedin", "new", inserted_at: days_ago(10))
+      seed_booking(user, "new", days_ago(10, :second))
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/analytics")
+
+      assert has_element?(view, trend("bookings-card"), "1 more than in the previous period")
+      refute has_element?(view, trend("visits-card"), "previous period")
+      refute has_element?(view, trend("conversion-card"), "previous period")
+    end
+
+    test "says nothing in an organiser's first period", %{conn: conn, user: user} do
+      user |> Changeset.change(inserted_at: days_ago(20, :second)) |> Repo.update!()
+      seed_visit(insert(:user), nil, "elsewhere", inserted_at: days_ago(80))
+      seed_visit(user, "linkedin", "new", inserted_at: days_ago(10))
+      seed_booking(user, "new", days_ago(10, :second))
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/analytics")
+
+      assert has_element?(view, "[data-testid='visits-card']", "1")
+      refute has_element?(view, "[data-testid$='-card'] p")
+    end
+
+    defp trend(card), do: "[data-testid='#{card}'] p"
+
+    defp days_ago(days, precision \\ :microsecond),
+      do: precision |> DateTime.utc_now() |> DateTime.add(-days, :day)
+
+    defp seed_booking(user, visitor_hash, inserted_at) do
+      start_time = DateTime.add(inserted_at, 90, :day)
+
+      insert(:meeting,
+        organizer_user_id: user.id,
+        visitor_hash: visitor_hash,
+        start_time: start_time,
+        end_time: DateTime.add(start_time, 60, :minute),
+        inserted_at: inserted_at
+      )
+    end
+  end
+
   describe "attribution table with real booking data" do
     test "shows linkedin visit count, booking count, and conversion rate", %{
       conn: conn,
@@ -398,7 +497,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLiveTest do
   end
 
   defp seed_visit(user, utm_source, visitor_hash, opts \\ []) do
-    {:ok, _event} =
+    {:ok, event} =
       EventQueries.insert(%{
         event_type: "booking_page_view",
         path: "/u/#{user.id}",
@@ -408,5 +507,10 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLiveTest do
         device_type: Keyword.get(opts, :device_type),
         tracking_params: %{}
       })
+
+    case Keyword.fetch(opts, :inserted_at) do
+      {:ok, at} -> event |> Changeset.change(inserted_at: at) |> Repo.update!()
+      :error -> event
+    end
   end
 end

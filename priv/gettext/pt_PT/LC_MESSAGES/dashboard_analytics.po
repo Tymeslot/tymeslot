@@ -170,3 +170,32 @@ msgstr "As análises estão temporariamente indisponíveis. Tente atualizar a p�
 #, elixir-autogen, elixir-format
 msgid "Sign-ups"
 msgstr "Inscrições"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} fewer than in the previous period"
+msgid_plural "%{count} fewer than in the previous period"
+msgstr[0] "Menos %{count} do que no período anterior"
+msgstr[1] "Menos %{count} do que no período anterior"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} more than in the previous period"
+msgid_plural "%{count} more than in the previous period"
+msgstr[0] "Mais %{count} do que no período anterior"
+msgstr[1] "Mais %{count} do que no período anterior"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{points} percentage points higher than in the previous period"
+msgstr "Mais %{points} pontos percentuais do que no período anterior"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{points} percentage points lower than in the previous period"
+msgstr "Menos %{points} pontos percentuais do que no período anterior"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "Same as in the previous period"
+msgstr "Igual ao período anterior"

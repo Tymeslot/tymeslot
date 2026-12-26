@@ -13,6 +13,7 @@ defmodule Tymeslot.Analytics do
   alias Tymeslot.Analytics.EventSchema
   alias Tymeslot.Analytics.Fingerprint
   alias Tymeslot.Analytics.MetricsCache
+  alias Tymeslot.Analytics.PreviousPeriod
   alias Tymeslot.Analytics.SaltQueries
   alias Tymeslot.Analytics.Telemetry
   alias Tymeslot.Analytics.UtmExtractor
@@ -133,6 +134,29 @@ defmodule Tymeslot.Analytics do
     do: Float.round(min(100.0, converting_visitors / unique_visitors * 100), 1)
 
   @doc """
+  How many percentage points the conversion rate moved between two periods, to
+  one decimal place, or `nil` when either had no visitors or is not on record:
+  there is no rate to compare then.
+
+  The difference is taken between the rounded rates, so it always agrees with
+  the ones `conversion_rate/2` gives.
+  """
+  @spec conversion_change(
+          %{converting_visitors: non_neg_integer(), unique_visitors: non_neg_integer()},
+          PreviousPeriod.counts()
+        ) :: float() | nil
+  def conversion_change(%{unique_visitors: 0}, _previous), do: nil
+
+  def conversion_change(_current, %{unique_visitors: unique}) when unique in [nil, 0], do: nil
+
+  def conversion_change(current, previous) do
+    rate = conversion_rate(current.converting_visitors, current.unique_visitors)
+    before = conversion_rate(previous.converting_visitors, previous.unique_visitors)
+
+    Float.round(rate - before, 1)
+  end
+
+  @doc """
   Extracts UTM parameters, custom tracking params, and referrer host from a
   request, returning the canonical attribution map used throughout the
   booking flow.
@@ -169,6 +193,7 @@ defmodule Tymeslot.Analytics do
           unique_visitors: non_neg_integer(),
           bookings: non_neg_integer(),
           converting_visitors: non_neg_integer(),
+          previous: PreviousPeriod.counts(),
           visits_by_day: [map()],
           sources: [map()],
           devices: [map()]
@@ -188,6 +213,12 @@ defmodule Tymeslot.Analytics do
   The bundle is cached for a short TTL per organizer, range and time zone; the
   zone is part of the key because `visits_by_day` is bucketed in it. The
   returned `from` and `to` are the window the cached numbers were computed for.
+  That window is counted back in seconds from now rather than cut at midnight, so
+  neither it nor the one before it depends on the zone.
+
+  `previous` holds the summary counts of the equally long period just before it,
+  each `nil` where that period is not fully on record
+  (`Tymeslot.Analytics.PreviousPeriod`).
   """
   @spec dashboard_metrics(integer(), pos_integer(), String.t()) ::
           {:ok, dashboard_metrics()} | {:error, dashboard_error()}
@@ -230,7 +261,7 @@ defmodule Tymeslot.Analytics do
 
   defp compute_dashboard_metrics(user_id, range_days, time_zone) do
     to = Clock.utc_now()
-    from = DateTime.add(to, -range_days * 86_400, :second)
+    from = to |> DateTime.add(-range_days * 86_400, :second) |> DateTime.truncate(:second)
 
     %{
       from: from,
@@ -239,6 +270,7 @@ defmodule Tymeslot.Analytics do
       unique_visitors: count_unique_visitors(user_id, from, to),
       bookings: count_bookings(user_id, from, to),
       converting_visitors: count_converting_visitors(user_id, from, to),
+      previous: PreviousPeriod.counts(user_id, from, range_days),
       visits_by_day: visits_by_day(user_id, from, to, time_zone),
       sources: attribution_table(user_id, from, to),
       devices: device_breakdown(user_id, from, to)

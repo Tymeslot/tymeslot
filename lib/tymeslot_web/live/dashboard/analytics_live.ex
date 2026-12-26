@@ -189,6 +189,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive do
           unique_visitors={@unique_visitors}
           bookings={@bookings}
           converting_visitors={@converting_visitors}
+          previous={@previous}
           loading?={!@loaded?}
         />
 
@@ -238,6 +239,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive do
       unique_visitors: 0,
       bookings: 0,
       converting_visitors: 0,
+      previous: nil,
       sources: [],
       visits_by_day: [],
       devices: []

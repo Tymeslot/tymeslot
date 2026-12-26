@@ -170,3 +170,32 @@ msgstr "Le statistiche non sono temporaneamente disponibili. Riprova ad aggiorna
 #, elixir-autogen, elixir-format
 msgid "Sign-ups"
 msgstr "Iscrizioni"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} fewer than in the previous period"
+msgid_plural "%{count} fewer than in the previous period"
+msgstr[0] "%{count} in meno rispetto al periodo precedente"
+msgstr[1] "%{count} in meno rispetto al periodo precedente"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} more than in the previous period"
+msgid_plural "%{count} more than in the previous period"
+msgstr[0] "%{count} in più rispetto al periodo precedente"
+msgstr[1] "%{count} in più rispetto al periodo precedente"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{points} percentage points higher than in the previous period"
+msgstr "%{points} punti percentuali in più rispetto al periodo precedente"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{points} percentage points lower than in the previous period"
+msgstr "%{points} punti percentuali in meno rispetto al periodo precedente"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "Same as in the previous period"
+msgstr "Come nel periodo precedente"
