@@ -31,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   alias Tymeslot.Infrastructure.RedirectLocation
   alias Tymeslot.Infrastructure.RequestDeadline
   alias Tymeslot.Infrastructure.ResponseTooLargeError
+  alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.Ics.FeedText
@@ -432,7 +433,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   for booking. Those are the events that neither repeat nor replace a date of a
   series, and start at different times; none of them keeps the UID, as it names
   no single one. A series does: its dates are told apart by their own starts,
-  and its changed dates are found by it.
+  and its changed dates are found by it. Those that start at the same time are
+  copies of one event, reduced to one by `CalendarEvent.unique_copies/1`.
   """
   @spec parse(Response.t()) :: {:ok, [map()], [map()]} | {:error, error()}
   def parse(%Response{body: body} = response) do
@@ -456,24 +458,24 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   end
 
   defp tell_apart(events) do
-    starts =
-      for event <- events, single?(event), reduce: %{} do
-        starts ->
-          Map.update(starts, event.uid, event.start_time, fn start ->
-            if start == event.start_time, do: start, else: :several
-          end)
-      end
+    {singles, others} = Enum.split_with(events, &single?/1)
+    kept = singles |> CalendarEvent.unique_copies() |> Map.new(&{slot(&1), &1})
+    sharing = Enum.frequencies_by(kept, fn {{uid, _start}, _event} -> uid end)
 
-    # The start alone is added to the UID, so that an event keeps its own when
-    # its title changes, and two copies of it stay one.
-    for event <- events do
-      if single?(event) and starts[event.uid] == :several,
-        do: %{event | uid: made_uid({event.uid, event.start_time})},
-        else: event
-    end
+    # In the order of the feed.
+    singles =
+      for slot <- singles |> Enum.map(&slot/1) |> Enum.uniq(),
+          event = Map.fetch!(kept, slot),
+          do: if(sharing[event.uid] > 1, do: %{event | uid: made_uid(slot)}, else: event)
+
+    others ++ singles
   end
 
   defp single?(event), do: not (Expansion.override?(event) or Expansion.series?(event))
+
+  # The start alone is added to the UID, so that an event keeps its own when its
+  # title or its length changes.
+  defp slot(event), do: {event.uid, event.start_time}
 
   # Two events alike in all of these take the same time in the same way, so
   # they may share a UID and become one. One written for a date of a series has

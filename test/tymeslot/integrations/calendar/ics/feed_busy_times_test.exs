@@ -231,6 +231,26 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
       assert [%{uid: "shift"}] = Repo.all(ProviderCalendarEventSchema)
     end
 
+    test "block the time of the copy that takes most of it, whichever comes last",
+         %{date: date} = ctx do
+      short = event(date, "shift")
+      long = List.replace_at(short, 2, "DTEND:#{stamp(date, ~T[17:00:00])}")
+      cancelled = List.replace_at(long, 2, "DTEND:#{stamp(date, ~T[18:00:00])}")
+      cancelled = cancelled ++ ["STATUS:CANCELLED"]
+      elsewhere = event(Date.add(date, 1), "shift")
+
+      for copies <- [[long, short, cancelled], [cancelled, short, long]],
+          others <- [[], [elsewhere]] do
+        assert :ok = sync_feed(ctx, document(copies ++ others))
+
+        slots = offered(ctx, date)
+        refute "2:00 PM" in slots
+        refute "4:00 PM" in slots
+        assert "12:00 PM" in slots
+        assert {:error, :slot_taken} = book(ctx, date, "16:00")
+      end
+    end
+
     test "leave a series, its changed dates and an event of its UID as they are",
          %{date: date} = ctx do
       changed_date = [
