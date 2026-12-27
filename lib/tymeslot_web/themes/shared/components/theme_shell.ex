@@ -76,9 +76,10 @@ defmodule TymeslotWeb.Themes.Shared.Components.ThemeShell do
     default: nil,
     doc: "the locales the switcher lists (`%{code:, name:}`), every supported one when nil"
 
-  attr :refused_calendars, :list,
-    default: [],
-    doc: "names of the organiser's refused calendars, given only when the organiser is viewing"
+  attr :calendar_refusal, :any,
+    default: nil,
+    doc:
+      "what `CalendarRefusedNotice` tells the organiser about their refused calendars, given only when the organiser is viewing"
 
   @doc """
   The owner-preview notice, the organiser's refused-calendar notice and the
@@ -90,7 +91,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.ThemeShell do
   def chrome(assigns) do
     ~H"""
     <.banner owner_preview={@owner_preview} />
-    <CalendarRefusedNotice.notice names={@refused_calendars} />
+    <CalendarRefusedNotice.notice refusal={@calendar_refusal} />
     <%= if @locale && @language_dropdown_open != nil do %>
       <div class={[
         @language_class,

@@ -6,15 +6,22 @@ defmodule Tymeslot.Meetings.CalendarEventCache do
   """
 
   alias Tymeslot.Availability
+  alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CalDAV.QueueQueries
+  alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Google.ConferenceData
+  alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.Meetings.CalendarEventLink
+  alias Tymeslot.Repo
   require Logger
 
   @doc """
@@ -62,6 +69,89 @@ defmodule Tymeslot.Meetings.CalendarEventCache do
   end
 
   @doc """
+  Caches the event just written for `meeting` as `event_data`, when its
+  calendar is a CalDAV one. Does nothing for any other provider.
+
+  A CalDAV sync recognises a deleted event by its cached row: a delta names
+  only the address of what has gone, and a listing leaves it out. Without a row
+  an event its host deletes before the first sync goes unnoticed, and the
+  booking stands with no event. The other providers name a deleted event by the
+  id the meeting itself carries.
+
+  A row that has the event's address already is a sync's, which read more of the
+  event than was written, and is left to the syncs. One without it was queued
+  for a create that has now landed.
+
+  Always returns `:ok`, as `write_through_update/2` does and for its reason.
+  """
+  @spec cache_created(map(), CreatedEvent.t(), map()) :: :ok
+  def cache_created(
+        %{calendar_integration_id: integration_id} = meeting,
+        %CreatedEvent{uid: uid, provider_event_id: href, calendar_id: calendar_id} = created,
+        event_data
+      )
+      when is_integer(integration_id) and is_binary(uid) and is_binary(href) and
+             is_binary(calendar_id) do
+    with {:ok, integration} <- CalendarIntegrationQueries.get(integration_id),
+         true <- ProviderConfig.caldav_based?(integration.provider),
+         {:ok, :written} <- put_created(integration, created_event(created, meeting, event_data)) do
+      Availability.changed(meeting.organizer_user_id)
+      SyncBroadcast.broadcast_cache_update(meeting.organizer_user_id, [uid])
+    else
+      {:error, reason} -> log_write_through_failure(meeting, reason)
+      _another_provider_or_cached -> :ok
+    end
+  rescue
+    error ->
+      ErrorTracking.report_error(error, __STACKTRACE__, %{meeting_id: meeting.id})
+  end
+
+  def cache_created(_meeting, _created, _event_data), do: :ok
+
+  defp put_created(integration, event) do
+    IntegrationCacheQueries.under_lock(integration.id, fn ->
+      case ProviderCalendarEventQueries.get_by_uid(integration.id, event.uid) do
+        {:ok, %{provider_event_id: href}} when is_binary(href) ->
+          :cached
+
+        _queued_or_none ->
+          # The upsert keeps the content of a row whose change is still queued.
+          QueueQueries.mark_synced(integration.id, event.uid, event.etag)
+
+          case Sync.upsert_cache(integration, [event]) do
+            {:ok, _count} -> :written
+            {:error, reason} -> Repo.rollback(reason)
+          end
+      end
+    end)
+  end
+
+  # What a sync would read of it: `ICalBuilder` writes a booking's times in UTC,
+  # whatever zone `event_data` names. The document is left out, since only a read
+  # gives the server's (`CreatedEvent`).
+  defp created_event(created, meeting, event_data) do
+    CalendarEvent.new!(%{
+      uid: created.uid,
+      calendar_integration_id: meeting.calendar_integration_id,
+      provider: :caldav,
+      provider_calendar_id: created.calendar_id,
+      provider_event_id: created.provider_event_id,
+      etag: created.etag,
+      summary: event_data.summary,
+      description: event_data.description,
+      location: event_data.location,
+      status: event_data.status,
+      transparency: event_data.transparency,
+      all_day: false,
+      start_at: event_data.start_time,
+      end_at: event_data.end_time,
+      timezone: "Etc/UTC",
+      synced_at: Clock.utc_now(),
+      created_by_tymeslot: true
+    })
+  end
+
+  @doc """
   Asks for a sync after a write that took `meeting`'s event off a time it
   blocked, when its calendar is an Exchange one: the times a mailbox blocks are
   cached apart from its events (`Exchange.SyncCycle`), so the old one would
@@ -90,8 +180,10 @@ defmodule Tymeslot.Meetings.CalendarEventCache do
       not same_instant?(cached_event.end_at, event_data.end_time)
   end
 
-  # An event made all-day in Outlook has no instants cached.
+  # An event made all-day in Outlook has no instants cached, and is written
+  # with none while it keeps its host's time.
   defp same_instant?(nil, _written), do: false
+  defp same_instant?(_cached, %Date{}), do: false
   defp same_instant?(cached, written), do: DateTime.compare(cached, written) == :eq
 
   @doc """
@@ -108,6 +200,27 @@ defmodule Tymeslot.Meetings.CalendarEventCache do
   end
 
   def forget(_meeting, _event_id), do: :ok
+
+  @doc """
+  Drops the cached row of `meeting`'s own event, which Tymeslot has deleted,
+  when its calendar is a CalDAV one: the counterpart of `cache_created/3`. Does
+  nothing for any other provider, nor to a series the host made of the event,
+  whose occurrences go with the next sync.
+  """
+  @spec forget_created(map()) :: :ok
+  def forget_created(%{calendar_integration_id: integration_id, calendar_uid: uid} = meeting)
+      when is_integer(integration_id) and is_binary(uid) do
+    with {:ok, integration} <- CalendarIntegrationQueries.get(integration_id),
+         true <- ProviderConfig.caldav_based?(integration.provider),
+         {:ok, :deleted} <- ProviderCalendarEventQueries.delete_by_uid(integration_id, uid) do
+      Availability.changed(meeting.organizer_user_id)
+      SyncBroadcast.broadcast_cache_update(meeting.organizer_user_id, [uid])
+    end
+
+    :ok
+  end
+
+  def forget_created(_meeting), do: :ok
 
   defp log_write_through_failure(meeting, reason) do
     Logger.warning("Failed to write through outbound calendar update to local cache",
@@ -147,21 +260,26 @@ defmodule Tymeslot.Meetings.CalendarEventCache do
   # reports back and the next inbound sync clears again.
   defp update_cached_event(cached_event, event_data) do
     attrs =
-      Map.merge(
-        %{
-          start_at: event_data.start_time,
-          end_at: event_data.end_time,
-          summary: event_data.summary,
-          description: event_data.description,
-          location: event_data.location,
-          status: Atom.to_string(event_data.status),
-          transparency: Atom.to_string(event_data.transparency)
-        },
-        conference_attrs(cached_event, event_data)
-      )
+      %{
+        summary: event_data.summary,
+        description: event_data.description,
+        location: event_data.location,
+        status: Atom.to_string(event_data.status),
+        transparency: Atom.to_string(event_data.transparency)
+      }
+      |> Map.merge(timing_attrs(event_data))
+      |> Map.merge(conference_attrs(cached_event, event_data))
 
     ProviderCalendarEventQueries.update_after_outbound_push(cached_event, attrs)
   end
+
+  # An event the host made all-day and the write left so
+  # (`Tymeslot.Meetings.CalendarWriteTiming`) keeps the time it is cached with
+  # until a sync has read it.
+  defp timing_attrs(%{start_time: %DateTime{} = start_at, end_time: end_at}),
+    do: %{start_at: start_at, end_at: end_at}
+
+  defp timing_attrs(_all_day), do: %{}
 
   # A Google event's conference change goes onto the cached raw event, where
   # `MeetingProvisioning.booking_event_update_fields/1` looks for the Meet a

@@ -532,8 +532,8 @@ defmodule Tymeslot.Workers.TelegramWorkerTest do
       assert failure_count(integration) == 1
     end
 
-    test "auto-disables after 10 consecutive failures", %{user: user, meeting: meeting} do
-      integration = insert(:telegram_integration, user: user, failure_count: 9)
+    test "auto-disables at the failure limit", %{user: user, meeting: meeting} do
+      integration = insert(:telegram_integration, [user: user] ++ one_failure_from_switch_off())
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
         {:ok, %{status: 500, body: "Error"}}

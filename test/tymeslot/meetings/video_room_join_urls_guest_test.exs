@@ -96,7 +96,7 @@ defmodule Tymeslot.Meetings.VideoRoomJoinUrlsGuestTest do
       user: user
     } do
       assert {:ok, %{is_active: false}} =
-               Video.toggle_integration(user.id, meeting.video_integration_id)
+               Video.set_integration_active(user.id, meeting.video_integration_id, false)
 
       assert VideoRoomJoinUrls.guest_join_url(meeting) == @room_url
     end

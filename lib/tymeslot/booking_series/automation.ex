@@ -112,21 +112,23 @@ defmodule Tymeslot.BookingSeries.Automation do
   event is about. `occurrence_ids` names the sessions of every event but
   `meeting.series_created`, which names the sessions still booked.
 
-  `acted_by` is who cancelled the sessions of a `meeting.series_cancelled`.
+  `opts` are `ChannelFanout.dispatch/3`'s `:acted_by` (who cancelled the
+  sessions of a `meeting.series_cancelled`) and `:job_id`.
 
   `:ok` when there is nothing to announce: a series cancelled before it was
   confirmed, or no session left to name; and when the host's plan has no
-  automations, as for any event. Only a failed check of that plan is
-  returned, `{:error, :feature_access_checker_failed}`, for the job to
-  retry.
+  automations, as for any event. An error is one for the job to retry
+  (`ChannelFanout.retryable_only/1`).
   """
-  @spec announce(SeriesSchema.t(), String.t(), [binary()] | nil, Actor.t() | nil) ::
-          :ok | {:error, :feature_access_checker_failed}
-  def announce(series, event_type, occurrence_ids, acted_by \\ nil)
+  @spec announce(SeriesSchema.t(), String.t(), [binary()] | nil,
+          acted_by: Actor.t() | nil,
+          job_id: integer() | nil
+        ) :: :ok | {:error, ChannelFanout.error()}
+  def announce(series, event_type, occurrence_ids, opts \\ [])
 
-  def announce(%SeriesSchema{cancelled_at: %DateTime{}}, @created, _ids, _acted_by), do: :ok
+  def announce(%SeriesSchema{cancelled_at: %DateTime{}}, @created, _ids, _opts), do: :ok
 
-  def announce(%SeriesSchema{} = series, event_type, occurrence_ids, acted_by)
+  def announce(%SeriesSchema{} = series, event_type, occurrence_ids, opts)
       when event_type in [@created | @by_ids] do
     occurrences = SeriesQueries.list_occurrences(series)
 
@@ -138,14 +140,28 @@ defmodule Tymeslot.BookingSeries.Automation do
         meeting = as_booking(first)
 
         event_type
-        |> ChannelFanout.dispatch(meeting,
-          series: summary(series, meeting, sessions, occurrences),
-          relevant_until: relevant_until(event_type, meeting, sessions),
-          acted_by: acted_by
+        |> ChannelFanout.dispatch(
+          meeting,
+          [
+            series: summary(series, meeting, sessions, occurrences),
+            relevant_until: relevant_until(event_type, meeting, sessions)
+          ] ++ Keyword.take(opts, [:acted_by, :job_id])
         )
-        |> retry_only_unchecked()
+        |> ChannelFanout.retryable_only()
     end
   end
+
+  @doc """
+  Whether `event_type` still holds of the series its `series` object names, for
+  a message that had to wait: a booked series is news only until it is
+  cancelled, as in `announce/4`. Any other event, one about a single session
+  included, does not depend on the series.
+  """
+  @spec stands?(String.t(), summary() | place() | nil) :: boolean()
+  def stands?(@created, %{"id" => series_id}),
+    do: match?({:ok, %SeriesSchema{cancelled_at: nil}}, SeriesQueries.get(series_id))
+
+  def stands?(_event_type, _series), do: true
 
   @doc """
   The `series` object of an event about one session: the series' id, the
@@ -168,9 +184,6 @@ defmodule Tymeslot.BookingSeries.Automation do
     do: {Map.get(seat, :series_id), Map.get(seat, :series_position)}
 
   defp membership(%Meeting{} = meeting), do: {meeting.series_id, meeting.series_position}
-
-  defp retry_only_unchecked({:error, :feature_access_checker_failed} = error), do: error
-  defp retry_only_unchecked(_outcome), do: :ok
 
   # A booked series names the sessions still booked; any other event, the
   # ones it was about.

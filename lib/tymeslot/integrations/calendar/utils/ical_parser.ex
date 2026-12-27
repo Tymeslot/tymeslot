@@ -5,13 +5,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   """
 
   require Logger
-  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Metrics
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
+  alias Tymeslot.Integrations.Calendar.LargeReads
   alias Tymeslot.Integrations.Calendar.VTimezone
-  alias Tymeslot.Integrations.Shared.Lock
   alias Tymeslot.Timezones
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.DateTimeUtils.Duration
@@ -27,11 +26,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # line limit does not bound them.
   @max_listed_dates 100_000
 
-  # The size from which a document waits its turn to be parsed. Below it, any
-  # number at once costs little.
-  @large_document_bytes 1_000_000
-  @large_document_lock {:ical_parser, :large_document}
-  @large_document_wait_ms 30_000
+  # What stands in lower case, in whole or in part, where RFC 5545 §2 ignores
+  # case: the name of a component after its BEGIN or END, and that of a
+  # property. Extension properties are left as they are: a calendar may be full
+  # of them, and none says when an event takes place.
+  @lower_case_name ~r/^(?:(?i:begin|end):(?=[A-Z0-9-]*+[a-z])[A-Za-z0-9-]++|(?!X-|x-)[A-Z0-9-]*+[a-z][A-Za-z0-9-]*+(?=[;:]))/m
 
   @doc """
   Parses iCal content and returns a list of events.
@@ -42,18 +41,18 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   """
   @spec parse(binary()) :: {:ok, list(map())} | {:error, :too_large | String.t()}
   def parse(ical_content) when is_binary(ical_content) do
-    with {:ok, events, _skipped} <- parse_counting_skipped(ical_content), do: {:ok, events}
+    with {:ok, events, _skipped} <- parse_with_skipped(ical_content), do: {:ok, events}
   end
 
   @doc """
-  As `parse/1`, with how many VEVENTs the content holds besides the events
-  returned: those without a UID or a start that can be read, which `parse/1`
-  leaves out in silence. For a caller to which such an event must not look
-  like one that is gone.
+  As `parse/1`, with the VEVENTs it leaves out: those without a UID or a start
+  that can be read (`skip_reason/1`). Each comes as the events do, with `nil`
+  for what could not be read. For a caller to which such an event must not look
+  like one that is gone, or that tells someone about it.
   """
-  @spec parse_counting_skipped(binary()) ::
-          {:ok, list(map()), non_neg_integer()} | {:error, :too_large | String.t()}
-  def parse_counting_skipped(ical_content) when is_binary(ical_content) do
+  @spec parse_with_skipped(binary()) ::
+          {:ok, list(map()), list(map())} | {:error, :too_large | String.t()}
+  def parse_with_skipped(ical_content) when is_binary(ical_content) do
     start_time = System.monotonic_time()
     size = byte_size(ical_content)
 
@@ -86,36 +85,30 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       {:error, "Parse error: #{inspect(error)}"}
   end
 
+  @doc "Why `parse_with_skipped/1` skipped `event`."
+  @spec skip_reason(map()) :: String.t()
+  def skip_reason(%{start_time: nil}), do: "missing or unreadable start"
+  def skip_reason(%{uid: nil}), do: "missing UID"
+
   @doc """
-  As `parse/1`, for a whole document from outside: an uploaded file or a
+  As `parse_with_skipped/1`, for a whole document from outside: an uploaded file or a
   published feed, which may be megabytes long and crafted to be costly.
 
   Parsing holds the document as lines, and as events and dates made from
   them, at many times its own size. So a document of more than
   #{@max_document_lines} lines is refused unread as `:too_large`, and
-  those over #{div(@large_document_bytes, 1_000_000)} MB are parsed one at a
-  time on each node. One kept waiting longer than
-  #{div(@large_document_wait_ms, 1_000)} seconds is `:busy`.
+  a large one waits its turn, and is `:busy` when that does not come
+  (`Tymeslot.Integrations.Calendar.LargeReads`).
   """
   @spec parse_document(binary()) ::
-          {:ok, list(map())} | {:error, :too_large | :busy | String.t()}
+          {:ok, list(map()), list(map())} | {:error, :too_large | :busy | String.t()}
   def parse_document(content) when is_binary(content) do
-    cond do
-      count_lines(content, 1) > @max_document_lines ->
-        {:error, :too_large}
-
-      byte_size(content) > @large_document_bytes ->
-        Lock.with_slot(@large_document_lock, large_document_wait_ms(), fn -> parse(content) end)
-
-      true ->
-        parse(content)
-    end
+    if count_lines(content, 1) > @max_document_lines,
+      do: {:error, :too_large},
+      else: LargeReads.run(content, fn -> parse_with_skipped(content) end)
   end
 
   # Private functions
-
-  defp large_document_wait_ms,
-    do: AppEnv.get_env(:tymeslot, :ical_large_document_wait_ms, @large_document_wait_ms)
 
   # Counts the line endings `LineFolder.unfold_lines/1` splits at.
   defp count_lines(<<"\r\n", rest::binary>>, count), do: count_lines(rest, count + 1)
@@ -131,7 +124,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     |> String.replace("\r\n", "\n")
     |> String.replace("\r", "\n")
     |> String.trim()
+    |> upcase_names()
   end
+
+  # Done once for the document, so that everything reading it can look for a
+  # name in upper case.
+  defp upcase_names(content), do: Regex.replace(@lower_case_name, content, &String.upcase/1)
 
   defp valid_ical_format?(content) do
     String.contains?(content, "BEGIN:VCALENDAR") &&
@@ -139,22 +137,50 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   end
 
   defp extract_events(content) do
-    # Build the embedded VTIMEZONE map once per VCALENDAR. It carries only the
-    # custom, non-IANA zones bundled in the payload (RFC 5545 §3.6.5) and is
-    # consulted by `parse_datetime_property/2` solely for TZIDs the configured
-    # time zone database can't resolve — IANA zones never touch it.
+    # The custom zones bundled in the payload (RFC 5545 §3.6.5), read once for
+    # the whole of it. Those of the time zone database are not among them, which
+    # has their full history.
     vtimezones = VTimezone.parse(content)
 
-    content
-    |> extract_vevent_blocks()
-    |> parse_event_blocks(vtimezones, @max_listed_dates, {[], 0})
+    blocks = extract_vevent_blocks(content)
+
+    with {:ok, events, skipped} <-
+           parse_event_blocks(blocks, vtimezones, @max_listed_dates, {[], []}) do
+      zone = calendar_timezone(content)
+      {:ok, put_calendar_timezone(events, zone), put_calendar_timezone(skipped, zone)}
+    end
+  end
+
+  # The zone the document states for the whole calendar. Not a property of RFC
+  # 5545, but what most publishers write, among the calendar's own properties
+  # ahead of its components.
+  defp calendar_timezone(content) do
+    [properties | _events] = String.split(content, "BEGIN:VEVENT", parts: 2)
+
+    with [_line, name] <- Regex.run(~r/^X-WR-TIMEZONE(?:;[^:\n]*)?:(.+)$/mi, properties),
+         zone when is_binary(zone) <- Timezones.sanitize(name),
+         true <- Timezones.valid?(zone) do
+      zone
+    else
+      _none -> nil
+    end
+  end
+
+  # Carried by the events it can say anything about: those that name no zone
+  # of their own.
+  defp put_calendar_timezone(events, nil), do: events
+
+  defp put_calendar_timezone(events, zone) do
+    Enum.map(events, fn event ->
+      if event.floating, do: Map.put(event, :calendar_timezone, zone), else: event
+    end)
   end
 
   # `dates_left` is what remains of `@max_listed_dates`. Going over it refuses
   # the whole content: with some of its exclusions dropped, a series would show
   # occurrences that were cancelled.
   defp parse_event_blocks([], _vtimezones, _dates_left, {events, skipped}),
-    do: {:ok, Enum.reverse(events), skipped}
+    do: {:ok, Enum.reverse(events), Enum.reverse(skipped)}
 
   defp parse_event_blocks([block | rest], vtimezones, dates_left, {events, skipped}) do
     {lines, subcomponents} = block |> LineFolder.unfold_lines() |> split_subcomponents()
@@ -163,11 +189,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     if dates_left < 0 do
       {:error, :too_large}
     else
+      event = parse_event(lines, subcomponents, vtimezones)
+
       read =
-        case parse_event(lines, subcomponents, vtimezones) do
-          nil -> {events, skipped + 1}
-          event -> {[event | events], skipped}
-        end
+        if event.uid && event.start_time,
+          do: {[event | events], skipped},
+          else: {events, [event | skipped]}
 
       parse_event_blocks(rest, vtimezones, dates_left, read)
     end
@@ -194,16 +221,19 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
   defp parse_event(lines, subcomponents, vtimezones) do
     # Extract properties
-    uid = extract_property(lines, "UID")
+    uid = extract_uid(lines)
     recurrence_rule = extract_property(lines, "RRULE")
     recurrence_id = extract_recurrence_id(lines)
-    exdates = extract_date_list(lines, "EXDATE", vtimezones)
 
     # Parse dates with timezone support
     dtstart = extract_datetime_property(lines, "DTSTART")
-    dtend = extract_datetime_property(lines, "DTEND")
-
+    dtend = lines |> extract_datetime_property("DTEND") |> in_zone_of(dtstart)
     start_time = parse_datetime_property(dtstart, vtimezones)
+
+    list_dates = &extract_date_list(lines, &1, dtstart, is_struct(start_time, Date), vtimezones)
+    exdates = list_dates.("EXDATE")
+    # Occurrences added beside the rule's (RFC 5545 §3.8.5.2).
+    rdates = list_dates.("RDATE")
 
     {end_time, duration_defaulted} =
       case parse_datetime_property(dtend, vtimezones) do
@@ -215,53 +245,60 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
           {dtend_time, false}
       end
 
-    if uid && start_time do
-      lines
-      |> descriptive_properties()
-      |> Map.merge(%{
-        uid: uid,
-        recurrence_rule: recurrence_rule,
-        recurrence_id: recurrence_id,
-        recurrence_id_range: extract_recurrence_id_range(lines),
-        # A RECURRENCE-ID carrying its own TZID, resolved to UTC as DTSTART is
-        # (through the file's VTIMEZONE for a zone the database lacks). `nil`
-        # for the UTC, floating and DATE forms, which `recurrence_id` above
-        # already says all there is to say about.
-        recurrence_id_at: zoned_recurrence_id(lines, vtimezones),
-        exdates: exdates,
-        # Occurrences added beside the rule's (RFC 5545 §3.8.5.2); a PERIOD
-        # value names no start this parser reads and is left out.
-        rdates: extract_date_list(lines, "RDATE", vtimezones),
-        start_time: start_time,
-        end_time: end_time,
-        # A DURATION that could not be read, so `end_time` is the default
-        # length instead: an hour for a timed event, a day for an all-day one.
-        # The normaliser reports it, as it reports the events it skips.
-        duration_defaulted: duration_defaulted,
-        # The DTSTART TZID as written on the wire, already sanitised to an IANA
-        # name. `start_time`/`end_time` above are converted to UTC, which throws
-        # the zone away — recurring events need it back to expand occurrences in
-        # local wall-clock time across a DST transition (see
-        # `Tymeslot.Integrations.Calendar.ICalNormaliser.expand_occurrences/3`).
-        # `nil` for UTC, floating, and DATE-valued events, none of which have a
-        # zone to restore.
-        timezone: dtstart_timezone(dtstart),
-        # A DTSTART with neither a TZID nor a `Z` is a floating wall-clock time,
-        # which `start_time`/`end_time` above read as UTC. Kept so a caller that
-        # knows whose wall clock it is can place it there.
-        floating: floating?(dtstart),
-        # The event's VALARMs, as written: each alarm's ACTION and TRIGGER,
-        # which the normaliser maps to the reminders it can represent.
-        valarm: extract_alarms(subcomponents)
-      })
-    else
-      Logger.debug("Skipping event with missing required fields",
-        uid: uid,
-        summary: extract_property(lines, "SUMMARY"),
-        has_start: !is_nil(start_time)
-      )
+    lines
+    |> descriptive_properties()
+    |> Map.merge(%{
+      uid: uid,
+      recurrence_rule: recurrence_rule,
+      recurrence_id: recurrence_id,
+      recurrence_id_range: extract_recurrence_id_range(lines),
+      # A RECURRENCE-ID carrying its own TZID, as an instant in UTC. `nil` for
+      # the UTC, floating and DATE forms, which `recurrence_id` above already
+      # says all there is to say about.
+      recurrence_id_at: zoned_recurrence_id(lines, vtimezones),
+      exdates: dates(exdates),
+      rdates: dates(rdates),
+      start_time: start_time,
+      end_time: end_time,
+      # A DURATION that could not be read or an end before the start, so
+      # `end_time` is the default length instead: an hour for a timed event,
+      # a day for an all-day one. The normaliser reports it, as it reports
+      # the events it skips.
+      duration_defaulted: duration_defaulted,
+      # The DTSTART TZID as written on the wire, already sanitised to an IANA
+      # name. `start_time`/`end_time` above are converted to UTC, which throws
+      # the zone away. Recurring events need it back to expand occurrences in
+      # local wall-clock time across a DST transition (see
+      # `Tymeslot.Integrations.Calendar.ICalNormaliser.expand_occurrences/3`).
+      # `nil` for UTC, floating, and DATE-valued events, none of which have a
+      # zone to restore.
+      timezone: dtstart_timezone(dtstart),
+      # That zone's definition, when only this file knows it: the zone database
+      # cannot restore it, so `ICalNormaliser.OwnClock` expands the series by it.
+      vtimezone: own_zone(start_time, dtstart, vtimezones),
+      zone_gap: zone_gap([dtstart, dtend], vtimezones),
+      # A DTSTART with neither a TZID nor a `Z` is a floating wall-clock time,
+      # which `start_time`/`end_time` above read as UTC.
+      # `ICalNormaliser.FloatingTimes` places it on the clock it belongs to.
+      floating: floating?(dtstart),
+      # An end counted from the start floats with it.
+      floating_end: is_nil(dtend) or floating?(dtend),
+      # The dates among a floating event's `exdates` and `rdates` that name
+      # their own instant, and so do not float with it.
+      fixed_dates: if(floating?(dtstart), do: fixed_dates(exdates ++ rdates), else: []),
+      # The event's VALARMs, as written: each alarm's ACTION and TRIGGER,
+      # which the normaliser maps to the reminders it can represent.
+      valarm: extract_alarms(subcomponents)
+    })
+    |> settle_placed_end()
+    |> put_rdate_gap(rdates)
+  end
 
-      nil
+  # An empty UID names no event, just as a missing one does.
+  defp extract_uid(lines) do
+    case extract_property(lines, "UID") do
+      "" -> nil
+      uid -> uid
     end
   end
 
@@ -274,9 +311,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       organizer: extract_organizer(lines),
       attendees: extract_attendees(lines),
       contacts: extract_contacts(lines),
-      transparency: normalize_transp(extract_property(lines, "TRANSP")),
-      status: extract_property(lines, "STATUS"),
-      class: extract_property(lines, "CLASS"),
+      transparency: normalize_transp(enumerated_property(lines, "TRANSP")),
+      status: enumerated_property(lines, "STATUS"),
+      class: enumerated_property(lines, "CLASS"),
       colour:
         extract_property(lines, "COLOR") || extract_property(lines, "X-APPLE-CALENDAR-COLOR")
     }
@@ -326,7 +363,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
   defp extract_alarms(components) do
     for [first | _rest] = lines <- components, String.upcase(first) == "BEGIN:VALARM" do
-      parse_alarm(lines)
+      read_alarm(lines)
     end
   end
 
@@ -336,7 +373,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   with the trigger's `RELATED` and `VALUE` parameters.
   """
   @spec parse_alarm([String.t()]) :: map()
-  def parse_alarm(lines) when is_list(lines) do
+  def parse_alarm(lines) when is_list(lines),
+    do: lines |> Enum.map(&upcase_names/1) |> read_alarm()
+
+  defp read_alarm(lines) do
     trigger = extract_datetime_property(lines, "TRIGGER")
 
     %{
@@ -351,8 +391,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # and a duration unless VALUE=DATE-TIME.
   defp trigger_param(lines, param, default) do
     with line when is_binary(line) <- Enum.find(lines, &property_line?(&1, "TRIGGER")),
-         [params | _value] <- String.split(line, ":", parts: 2),
-         [_match, value] <- Regex.run(~r/;#{param}=([^;]+)/i, params) do
+         {name_and_params, _value} = ContentLines.split_value(line),
+         value when is_binary(value) <- ContentLines.parameter(name_and_params, param) do
       String.upcase(value)
     else
       _absent -> default
@@ -371,6 +411,35 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     do: Regex.match?(~r/T\d{6}$/, String.trim(value))
 
   defp floating?(_dtstart), do: false
+
+  # RFC 5545 has the end and the listed dates of an event take the form of its
+  # DTSTART, but some producers write its zone on the start alone. Such a value
+  # is meant on the same clock.
+  defp in_zone_of(property, %{timezone: zone}) when is_binary(zone),
+    do: if(floating?(property), do: %{property | timezone: zone}, else: property)
+
+  defp in_zone_of(property, _dtstart), do: property
+
+  # A floating start and an end in a zone cannot be compared until the start is
+  # placed, which `ICalNormaliser.FloatingTimes` does.
+  defp settle_placed_end(%{floating: true, floating_end: false} = event), do: event
+  defp settle_placed_end(event), do: settle_end(event)
+
+  @doc """
+  A timed event as parsed, given an hour when its end comes before its start.
+  Nobody can say how long it was meant to be, and left as it is it would take
+  up no time at all.
+  """
+  @spec settle_end(map()) :: map()
+  def settle_end(%{start_time: %DateTime{} = starts, end_time: %DateTime{} = ends} = event) do
+    if DateTime.before?(ends, starts),
+      do: Map.merge(event, %{end_time: default_end(starts), duration_defaulted: true}),
+      else: event
+  end
+
+  def settle_end(event), do: event
+
+  defp default_end(starts), do: DateTime.add(starts, 1, :hour)
 
   defp extract_attendees(lines) do
     lines
@@ -446,33 +515,40 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   end
 
   defp calendar_user_address(line) do
-    case Regex.run(~r/:mailto:(.+)$/i, line) do
+    {_name_and_params, value} = ContentLines.split_value(line)
+
+    case Regex.run(~r/(?:^|:)mailto:(.+)$/i, value) do
       [_match, addr] -> String.trim(addr)
       nil -> nil
     end
   end
 
+  # A parameter value has no escapes (RFC 5545 §3.2), but calendars hold names
+  # whose commas are escaped as in a text, some of them written by Tymeslot.
   defp common_name(line) do
-    case Regex.run(~r/(?:^|;)CN=([^;:]+)/i, line) do
-      [_match, cn] -> cn |> String.trim() |> String.trim("\"")
-      nil -> nil
+    case user_parameter(line, "CN") do
+      name when name in [nil, ""] -> nil
+      name -> String.replace(name, "\\,", ",")
     end
   end
+
+  defp user_parameter(line, name),
+    do: line |> ContentLines.split_value() |> elem(0) |> ContentLines.parameter(name)
 
   # RFC 5545 §3.2.17. Only an explicit `RSVP=FALSE` reads as `false`: the
   # standard makes it the default, but many organisers who do expect a reply
   # leave the parameter out, so an absent one says nothing either way.
   defp rsvp(line) do
-    case Regex.run(~r/(?:^|;)RSVP=([^;:]+)/i, line) do
-      [_match, value] -> if String.upcase(String.trim(value)) == "FALSE", do: false, else: true
+    case user_parameter(line, "RSVP") do
       nil -> nil
+      value -> String.upcase(value) != "FALSE"
     end
   end
 
   defp partstat(line) do
-    case Regex.run(~r/(?:^|;)PARTSTAT=([^;:]+)/i, line) do
-      [_match, status] -> status |> String.trim() |> String.downcase()
+    case user_parameter(line, "PARTSTAT") do
       nil -> nil
+      status -> String.downcase(status)
     end
   end
 
@@ -485,14 +561,29 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
     case line do
       nil -> nil
-      line -> line |> String.split(":", parts: 2) |> List.last() |> String.trim()
+      line -> line |> ContentLines.split_value() |> elem(1) |> String.trim()
     end
   end
 
   defp zoned_recurrence_id(lines, vtimezones) do
-    case extract_datetime_property(lines, "RECURRENCE-ID") do
-      %{timezone: zone} = rid when is_binary(zone) -> parse_datetime_property(rid, vtimezones)
-      _no_zone -> nil
+    line = Enum.find(lines, &property_line?(&1, "RECURRENCE-ID"))
+    line && zoned_instant(line, vtimezones)
+  end
+
+  @doc """
+  The instant in UTC that the date property `line` names on the clock of its
+  `TZID`: by the time zone database, or for a zone it lacks by `vtimezones`, those
+  the document defines (`VTimezone.parse/1`). `nil` for a line without a `TZID`
+  or with one that neither explains, and for a value that is no date-time.
+  """
+  @spec zoned_instant(String.t(), %{optional(String.t()) => VTimezone.t()}) :: DateTime.t() | nil
+  def zoned_instant(line, vtimezones) do
+    with %{timezone: zone} = property when is_binary(zone) <- datetime_property(line),
+         nil <- zone_unread(property, vtimezones),
+         %DateTime{} = at <- parse_datetime_property(property, vtimezones) do
+      at
+    else
+      _no_instant -> nil
     end
   end
 
@@ -505,12 +596,20 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     line = Enum.find(lines, &String.starts_with?(&1, "RECURRENCE-ID;"))
 
     with line when is_binary(line) <- line,
-         params = line |> String.split(":", parts: 2) |> List.first(),
-         true <- Regex.match?(~r/(?:^|;)RANGE=THISANDFUTURE/i, params) do
+         {name_and_params, _value} = ContentLines.split_value(line),
+         range when is_binary(range) <- ContentLines.parameter(name_and_params, "RANGE"),
+         "THISANDFUTURE" <- String.upcase(range) do
       :this_and_future
     else
       _no_range -> nil
     end
+  end
+
+  # A property whose value is one of a set of names, which RFC 5545 §3.1 has
+  # read in any case.
+  defp enumerated_property(lines, property_name) do
+    with value when is_binary(value) <- extract_property(lines, property_name),
+         do: String.upcase(value)
   end
 
   defp normalize_transp("TRANSPARENT"), do: "transparent"
@@ -526,34 +625,18 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
         nil
 
       line ->
-        line
-        |> String.split(":", parts: 2)
-        |> List.last()
-        |> decode_value()
+        line |> ContentLines.split_value() |> elem(1) |> decode_value()
     end
   end
 
   defp extract_datetime_property(lines, property_name) do
-    line =
-      Enum.find(lines, &property_line?(&1, property_name))
+    line = Enum.find(lines, &property_line?(&1, property_name))
+    line && datetime_property(line)
+  end
 
-    case line do
-      nil ->
-        nil
-
-      line ->
-        # Extract timezone parameter if present
-        timezone = extract_timezone_param(line)
-
-        # Extract the datetime value
-        value =
-          line
-          |> String.split(":", parts: 2)
-          |> List.last()
-          |> String.trim()
-
-        %{value: value, timezone: timezone}
-    end
+  defp datetime_property(line) do
+    {name_and_params, value} = ContentLines.split_value(line)
+    %{value: String.trim(value), timezone: timezone_param(name_and_params)}
   end
 
   # RFC 5545 §3.2.18 permits both quoted (`TZID="Europe/Brussels"`) and
@@ -561,26 +644,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # Sabre/vobject, Radicale pass-through, and Tymeslot's own writer emit
   # unquoted. `Timezones.sanitize/1` handles both, plus Windows zone names
   # that can leak in through user-imported ICS files.
-  defp extract_timezone_param(line) do
-    case Regex.run(~r/TZID=([^;:]+)/, line) do
-      [_match, timezone] -> Timezones.sanitize(timezone)
-      nil -> nil
-    end
-  end
+  defp timezone_param(name_and_params),
+    do: name_and_params |> ContentLines.tzid() |> Timezones.sanitize()
 
-  # RFC 5545 §3.3.11, in one pass: each escape is read once, so the escaped
-  # backslash in `\\new` stays a backslash before "new" rather than becoming
-  # a line break, and an uppercase `\N` is a line break too.
-  defp decode_value(value), do: value |> String.trim() |> unescape_text("")
-
-  defp unescape_text(<<"\\", char, rest::binary>>, acc) when char in [?n, ?N],
-    do: unescape_text(rest, acc <> "\n")
-
-  defp unescape_text(<<"\\", char, rest::binary>>, acc) when char in [?\\, ?;, ?,],
-    do: unescape_text(rest, <<acc::binary, char>>)
-
-  defp unescape_text(<<char, rest::binary>>, acc), do: unescape_text(rest, <<acc::binary, char>>)
-  defp unescape_text(<<>>, acc), do: acc
+  defp decode_value(value), do: value |> String.trim() |> ContentLines.unescape()
 
   defp parse_datetime_property(nil, _vtimezones), do: nil
 
@@ -597,30 +664,30 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # A wall-clock time in a property's TZID, as a UTC DateTime: through the
   # file's VTIMEZONE when it overrides the zone, else the time zone database.
   defp wall_clock_to_utc(naive, timezone, vtimezones) do
-    if vtimezone_override?(timezone, vtimezones) do
-      VTimezone.to_utc(Map.fetch!(vtimezones, timezone), naive)
-    else
-      DateTimeUtils.convert_to_utc(naive, timezone)
+    case vtimezones do
+      %{^timezone => own} -> {:ok, VTimezone.to_utc(own, naive)}
+      _known_or_none -> DateTimeUtils.convert_to_utc(naive, timezone)
     end
   end
 
-  # A bundled VTIMEZONE only takes precedence when the TZID is one the
-  # configured time zone database cannot resolve. Genuine IANA zones (and the
-  # `Etc/GMT∓N` zones `Timezones.sanitize/1` maps offset TZIDs to) keep the
-  # richer database-backed conversion, including full DST history.
-  defp vtimezone_override?(timezone, vtimezones) when is_binary(timezone),
-    do: Map.has_key?(vtimezones, timezone) and not tz_database_known?(timezone)
+  defp own_zone(%DateTime{}, %{timezone: timezone}, vtimezones), do: vtimezones[timezone]
+  defp own_zone(_not_timed, _dtstart, _vtimezones), do: nil
 
-  defp vtimezone_override?(_timezone, _vtimezones), do: false
+  # Why the times of an event were read at a guess, or `nil`. The normaliser
+  # reports it, as it reports the events it skips.
+  defp zone_gap(properties, vtimezones),
+    do: Enum.find_value(properties, &zone_unread(&1, vtimezones))
 
-  # Probes the configured time zone database at a fixed, transition-free instant
-  # so a known zone never reports as unknown via a DST gap/ambiguity result.
-  defp tz_database_known?(timezone) do
-    case DateTime.from_naive(~N[2020-06-15 12:00:00], timezone) do
-      {:error, _reason} -> false
-      _resolved -> true
+  defp zone_unread(%{value: value, timezone: timezone}, vtimezones) when is_binary(timezone) do
+    cond do
+      not String.match?(value, ~r/T\d{6}$/) or VTimezone.database_knows?(timezone) -> nil
+      not is_map_key(vtimezones, timezone) -> "unknown time zone"
+      not vtimezones[timezone].readable? -> "unreadable time zone definition"
+      true -> nil
     end
   end
+
+  defp zone_unread(_no_zone, _vtimezones), do: nil
 
   defp all_day_date(value) do
     with true <- is_binary(value),
@@ -663,7 +730,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
         {end_time, false}
 
       {:error, _reason} ->
-        {DateTime.add(start_time, 3600, :second), true}
+        {default_end(start_time), true}
     end
   end
 
@@ -693,20 +760,90 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   end
 
   # EXDATE and RDATE: any number of lines, each a comma-separated list, each
-  # value read as DTSTART is (its TZID, VALUE=DATE, or UTC).
-  defp extract_date_list(lines, property, vtimezones) do
+  # value read as DTSTART is (its TZID, VALUE=DATE, or UTC), and in DTSTART's
+  # zone when it names none. Each date comes with whether it is floating, and is
+  # `nil` when it cannot be read. A period (RDATE) is read by its start, and
+  # comes with its length besides.
+  defp extract_date_list(lines, property, dtstart, all_day?, vtimezones) do
     lines
     |> Enum.filter(&property_line?(&1, property))
     |> Enum.flat_map(fn line ->
-      timezone = extract_timezone_param(line)
-      value = line |> String.split(":", parts: 2) |> List.last() |> String.trim()
+      {name_and_params, value} = ContentLines.split_value(line)
+      timezone = timezone_param(name_and_params)
 
       value
+      |> String.trim()
       |> String.split(",", trim: true)
       |> Enum.map(fn str ->
-        parse_datetime_property(%{value: String.trim(str), timezone: timezone}, vtimezones)
+        [value | period_end] = String.split(str, "/", parts: 2)
+        listed = in_zone_of(%{value: String.trim(value), timezone: timezone}, dtstart)
+        date = parse_datetime_property(listed, vtimezones)
+
+        %{
+          date: if(all_day?, do: written_date(date, listed), else: date),
+          floating?: floating?(listed),
+          length: period_length(date, period_end, listed, vtimezones)
+        }
       end)
-      |> Enum.reject(&is_nil/1)
     end)
   end
+
+  # An all-day event has no time in any zone, so a date-time listed for one
+  # names the day it is written with: midnight in Berlin is still the day before
+  # in UTC.
+  defp written_date(%DateTime{}, %{value: <<day::binary-size(8), _time::binary>>}),
+    do: all_day_date(day)
+
+  defp written_date(date, _listed), do: date
+
+  # The seconds from the start of a period to its end, which it gives as a
+  # date-time or as a duration (RFC 5545 §3.3.9), `:unreadable` when it cannot
+  # be told, and `nil` for a date that is no period.
+  defp period_length(_start, [], _listed, _vtimezones), do: nil
+
+  defp period_length(start, [value], listed, vtimezones) do
+    listed_end = %{listed | value: String.trim(value)}
+
+    with nil <- parse_datetime_property(listed_end, vtimezones),
+         {end_time, false} <- calculate_end_time(start, listed_end.value, listed, vtimezones) do
+      seconds_between(start, end_time)
+    else
+      {_default_end, true} -> :unreadable
+      end_time -> seconds_between(start, end_time)
+    end
+  end
+
+  defp seconds_between(%DateTime{} = from, %DateTime{} = to), do: DateTime.diff(to, from)
+
+  defp seconds_between(%Date{} = from, %Date{} = to),
+    do: Date.diff(to, from) * 86_400
+
+  defp seconds_between(_from, _to), do: :unreadable
+
+  # Why the RDATE lines are read only in part, or `nil`. The normaliser
+  # reports it, as it reports the events it skips. A period lasts as long as it
+  # says, and not as long as the event (RFC 5545 §5, item 2), but every
+  # occurrence of a series is given the event's length.
+  defp put_rdate_gap(event, rdates) do
+    lasts = [nil, seconds_between(event.start_time, event.end_time)]
+
+    gap =
+      cond do
+        Enum.any?(rdates, &is_nil(&1.date)) ->
+          "unreadable RDATE"
+
+        Enum.any?(rdates, &(&1.length not in lasts)) ->
+          "RDATE periods given the event's own length"
+
+        true ->
+          nil
+      end
+
+    Map.put(event, :rdate_gap, gap)
+  end
+
+  defp dates(listed), do: for(%{date: date} when date != nil <- listed, do: date)
+
+  defp fixed_dates(listed),
+    do: for(%{date: %DateTime{} = date, floating?: false} <- listed, do: date)
 end

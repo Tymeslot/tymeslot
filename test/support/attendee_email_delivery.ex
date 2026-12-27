@@ -68,6 +68,54 @@ defmodule Tymeslot.Test.AttendeeEmailDelivery do
     ics
   end
 
+  # The UID and SEQUENCE of every VEVENT in the email's attachment, the UID
+  # without the domain every Tymeslot UID ends in.
+  @spec entry_sequences(Swoosh.Email.t()) :: [{String.t(), non_neg_integer()}]
+  def entry_sequences(email) do
+    email
+    |> calendar_attachment()
+    |> Map.fetch!(:data)
+    |> String.split("BEGIN:VEVENT")
+    |> tl()
+    |> Enum.map(fn vevent ->
+      [_all, uid] = Regex.run(~r/\r\nUID:([^@\r]+)@/, vevent)
+      [_all, sequence] = Regex.run(~r/\r\nSEQUENCE:(\d+)\r\n/, vevent)
+      {uid, String.to_integer(sequence)}
+    end)
+  end
+
+  # The start of every timed VEVENT in the email's attachment, by its UID
+  # without the domain every Tymeslot UID ends in.
+  @spec entry_starts(Swoosh.Email.t()) :: %{String.t() => DateTime.t()}
+  def entry_starts(email) do
+    email
+    |> calendar_attachment()
+    |> Map.fetch!(:data)
+    |> String.split("BEGIN:VEVENT")
+    |> tl()
+    |> Map.new(fn vevent ->
+      [_all, uid] = Regex.run(~r/\r\nUID:([^@\r]+)@/, vevent)
+      [_all, start] = Regex.run(~r/\r\nDTSTART:(\d{8}T\d{6}Z)\r\n/, vevent)
+      {:ok, start, 0} = DateTime.from_iso8601(start, :basic)
+      # At the precision the cached rows have.
+      {uid, DateTime.add(start, 0, :microsecond)}
+    end)
+  end
+
+  # The UID of every VEVENT in the email's attachment, without the domain
+  # every Tymeslot UID ends in.
+  @spec entry_uids(Swoosh.Email.t()) :: [String.t()]
+  def entry_uids(email) do
+    email
+    |> calendar_attachment()
+    |> Map.fetch!(:data)
+    |> String.split("\r\n")
+    |> Enum.flat_map(fn
+      "UID:" <> uid -> [uid |> String.split("@") |> hd()]
+      _other -> []
+    end)
+  end
+
   @spec enqueued_jobs(String.t()) :: [Oban.Job.t()]
   def enqueued_jobs(action) do
     Repo

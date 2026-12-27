@@ -1,7 +1,7 @@
 defmodule Tymeslot.Workers.PollEmailPartialFailureTest do
   @moduledoc """
-  A poll email to several recipients reports a failed delivery, so the job is
-  retried, and the retry writes only to whoever was not reached. Runs the real
+  A poll email to several recipients reports a failed delivery, so the job
+  comes back later, and then writes only to whoever was not reached. Runs the real
   delivery through an adapter that fails for chosen addresses.
   """
 
@@ -44,7 +44,7 @@ defmodule Tymeslot.Workers.PollEmailPartialFailureTest do
   end
 
   describe "deadline reminders" do
-    test "fail the job when one delivery fails, and a rerun mails only that recipient", ctx do
+    test "wait when one delivery fails, and a rerun mails only that recipient", ctx do
       poll =
         insert(:poll,
           status: :open,
@@ -62,12 +62,12 @@ defmodule Tymeslot.Workers.PollEmailPartialFailureTest do
           "poll_id" => poll.id
         })
 
-      assert_failed_then_rerun_reaches_only_bob(job)
+      assert_waits_then_reaches_only_bob(job)
     end
   end
 
   describe "new times" do
-    test "fail the job when one delivery fails, and a rerun mails only that recipient", ctx do
+    test "wait when one delivery fails, and a rerun mails only that recipient", ctx do
       poll = insert(:poll, status: :open, user: ctx.user)
       slot = insert(:poll_time_slot, poll: poll, start_time: ~U[2030-03-04 10:00:00Z])
       invitee(poll, "ada@example.com", voted_at: DateTime.utc_now(:second))
@@ -80,12 +80,12 @@ defmodule Tymeslot.Workers.PollEmailPartialFailureTest do
           "slot_ids" => [slot.id]
         })
 
-      assert_failed_then_rerun_reaches_only_bob(job)
+      assert_waits_then_reaches_only_bob(job)
     end
   end
 
   describe "cancellation" do
-    test "fails the job when one delivery fails, and a rerun mails only that recipient", ctx do
+    test "waits when one delivery fails, and a rerun mails only that recipient", ctx do
       poll = insert(:poll, status: :cancelled, user: ctx.user)
       invitee(poll, "ada@example.com")
       invitee(poll, "bob@example.com")
@@ -93,10 +93,10 @@ defmodule Tymeslot.Workers.PollEmailPartialFailureTest do
       job =
         persisted_job(EmailWorker, %{"action" => "send_poll_cancelled", "poll_id" => poll.id})
 
-      assert_failed_then_rerun_reaches_only_bob(job)
+      assert_waits_then_reaches_only_bob(job)
     end
 
-    test "fails the job too when the recipients ride on the job", ctx do
+    test "waits too when the recipients ride on the job", ctx do
       recipients =
         for email <- ["ada@example.com", "bob@example.com"],
             do: %{
@@ -115,12 +115,12 @@ defmodule Tymeslot.Workers.PollEmailPartialFailureTest do
           "recipients" => recipients
         })
 
-      assert_failed_then_rerun_reaches_only_bob(job)
+      assert_waits_then_reaches_only_bob(job)
     end
   end
 
-  defp assert_failed_then_rerun_reaches_only_bob(job) do
-    assert {:error, _reason} = quietly(fn -> EmailWorker.perform(job) end)
+  defp assert_waits_then_reaches_only_bob(job) do
+    assert {:snooze, _seconds} = quietly(fn -> EmailWorker.perform(job) end)
     assert attempts() == ["ada@example.com", "bob@example.com"]
 
     setup_config(:tymeslot, :test_delivery_error, %{default: :ok})

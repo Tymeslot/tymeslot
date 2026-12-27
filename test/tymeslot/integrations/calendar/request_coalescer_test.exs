@@ -165,6 +165,78 @@ defmodule Tymeslot.Integrations.Calendar.RequestCoalescerTest do
     assert Enum.all?(results, &match?({:ok, {:result, _}}, &1))
   end
 
+  describe "detach_user/1 while a fetch is held open" do
+    # A caller whose fetch reports itself and then answers what it is sent.
+    defp held_request(user_id) do
+      test_pid = self()
+
+      Task.async(fn ->
+        RequestCoalescer.coalesce(user_id, ~D[2024-05-01], ~D[2024-05-07], fn ->
+          send(test_pid, {:fetching, user_id, self()})
+
+          receive do
+            {:answer, result} -> result
+          after
+            @receive_timeout -> {:error, :test_timeout}
+          end
+        end)
+      end)
+    end
+
+    defp key(user_id), do: {user_id, ~D[2024-05-01], ~D[2024-05-07]}
+
+    test "the next caller fetches afresh and those already waiting get the first answer" do
+      user_id = System.unique_integer([:positive])
+
+      first = held_request(user_id)
+      assert_receive {:fetching, ^user_id, old_fetch}, @receive_timeout
+      joined = held_request(user_id)
+      wait_for_waiters(key(user_id), 2)
+
+      assert RequestCoalescer.detach_user(user_id) == :ok
+
+      late = held_request(user_id)
+      assert_receive {:fetching, ^user_id, new_fetch}, @receive_timeout
+
+      # The older read answers first, so its result must not reach the late
+      # caller waiting under the same key.
+      send(old_fetch, {:answer, {:ok, [:old]}})
+      assert Task.await_many([first, joined], @await_timeout) == [{:ok, [:old]}, {:ok, [:old]}]
+
+      send(new_fetch, {:answer, {:ok, [:new]}})
+      assert Task.await(late, @await_timeout) == {:ok, [:new]}
+    end
+
+    test "a detached fetch that is killed still answers its callers" do
+      user_id = System.unique_integer([:positive])
+
+      waiting = held_request(user_id)
+      assert_receive {:fetching, ^user_id, fetch}, @receive_timeout
+
+      RequestCoalescer.detach_user(user_id)
+      Process.exit(fetch, :kill)
+
+      assert Task.await(waiting, @await_timeout) == {:error, :task_died}
+    end
+
+    test "leaves another user's fetch to be joined" do
+      user_id = System.unique_integer([:positive])
+      other_id = System.unique_integer([:positive])
+
+      first = held_request(other_id)
+      assert_receive {:fetching, ^other_id, fetch}, @receive_timeout
+
+      RequestCoalescer.detach_user(user_id)
+
+      joined = held_request(other_id)
+      wait_for_waiters(key(other_id), 2)
+      send(fetch, {:answer, {:ok, [:shared]}})
+
+      assert Task.await_many([first, joined], @await_timeout) ==
+               [{:ok, [:shared]}, {:ok, [:shared]}]
+    end
+  end
+
   test "runs the fetch with the caller's correlation id and error context" do
     ErrorTracking.put_context(correlation_id: "abc12345", user_id: 7)
     user_id = System.unique_integer([:positive])

@@ -22,9 +22,8 @@ defmodule Tymeslot.Webhooks.FailureRecordingTest do
       assert updated.failure_count == 1
     end
 
-    test "auto-disables webhook on the 10th failure" do
-      user = insert(:user)
-      webhook = insert(:webhook, user: user, failure_count: 9)
+    test "auto-disables the webhook at the failure limit" do
+      webhook = insert(:webhook, one_failure_from_switch_off())
 
       assert {:ok, updated} = Webhooks.record_delivery_failure(webhook, "timeout")
       assert updated.is_active == false

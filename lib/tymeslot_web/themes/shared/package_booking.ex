@@ -32,9 +32,13 @@ defmodule TymeslotWeb.Themes.Shared.PackageBooking do
 
   @doc "The start of every date on the page, in order: what a submission books."
   @spec starts(map()) :: [DateTime.t()]
-  def starts(assigns) do
+  def starts(assigns), do: assigns |> spans() |> Enum.map(&elem(&1, 0))
+
+  @doc "The start and end of every date on the page, in order: what its booker was shown."
+  @spec spans(map()) :: [{DateTime.t(), DateTime.t()}]
+  def spans(assigns) do
     case sessions(assigns) do
-      %{entries: entries} -> Enum.map(entries, & &1.starts_at)
+      %{entries: entries} -> Enum.map(entries, &{&1.starts_at, &1.ends_at})
       nil -> []
     end
   end
@@ -97,6 +101,7 @@ defmodule TymeslotWeb.Themes.Shared.PackageBooking do
       planned_sessions: keep_focus(sessions, assigns[:planned_sessions]),
       meeting_type: %{meeting_type | package_dates_count: length(sessions.entries)},
       month_availability_map: %{},
+      month_availability_error: nil,
       availability_status: :loaded,
       available_slots: [],
       loading_slots: false,

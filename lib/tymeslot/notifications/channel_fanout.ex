@@ -5,10 +5,11 @@ defmodule Tymeslot.Notifications.ChannelFanout do
 
   The organiser, the event's wire name and the organiser's access to
   automations are resolved once per event here, rather than once per
-  channel. Each channel is best-effort: one that raises is reported and the
-  remaining channels still run, and nothing escapes into the caller.
-  Scheduling failures are logged uniformly, except a channel's routine
-  `:integration_not_active` answer for an integration that cannot fire.
+  channel. Each channel's deliveries are scheduled in a transaction of their
+  own: one that raises, or cannot schedule every delivery, is reported and
+  schedules none, the remaining channels still run, and the caller, a job
+  (`Tymeslot.Workers.ChannelFanoutWorker`,
+  `Tymeslot.Workers.SeriesAutomationWorker`), is told to retry.
   """
 
   require Logger
@@ -18,9 +19,11 @@ defmodule Tymeslot.Notifications.ChannelFanout do
   alias Tymeslot.Features
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Notifications.EventTypes
   alias Tymeslot.Notifications.Relevance
+  alias Tymeslot.Repo
   alias Tymeslot.Slack
   alias Tymeslot.Telegram
   alias Tymeslot.Webhooks
@@ -31,6 +34,13 @@ defmodule Tymeslot.Notifications.ChannelFanout do
   # (`Tymeslot.Notifications.Relevance`). Webhooks always go: they keep an
   # integration in step with the meeting's state.
   @read_by_people [:telegram, :slack]
+
+  @typedoc "Why an event reached no channel, or not every channel."
+  @type error ::
+          :no_organizer
+          | :not_a_meeting
+          | {:channels_failed, [atom()]}
+          | term()
 
   @doc """
   Schedules `event` (an internal event atom or its wire name) about
@@ -48,10 +58,17 @@ defmodule Tymeslot.Notifications.ChannelFanout do
       (`Tymeslot.Notifications.Actor`), for the messages that say so.
     * `:relevant_until` — when Telegram and Slack stop being told: past it,
       only webhooks are scheduled. Defaults to
-      `Tymeslot.Notifications.Relevance.channel_event/2` for the event.
+      `Tymeslot.Notifications.Relevance.channel_event/2` for the event, which
+      each message is held to again as it is sent.
+    * `:job_id` — the job announcing the event. Each channel is claimed for
+      it (`Tymeslot.Jobs.DeliveryClaims`) with the deliveries it schedules, so
+      another run of the job skips the channels already told.
+
+  `{:error, {:channels_failed, channels}}` names the channels that scheduled
+  nothing.
   """
   @spec dispatch(atom() | String.t(), MeetingSchema.t() | term(), keyword()) ::
-          :ok | {:error, :no_organizer | :not_a_meeting | term()}
+          :ok | {:error, error()}
   def dispatch(event, meeting, opts \\ [])
 
   def dispatch(event, %MeetingSchema{organizer_user_id: nil} = meeting, _opts) do
@@ -76,15 +93,16 @@ defmodule Tymeslot.Notifications.ChannelFanout do
       opts
       |> Keyword.get(:channels, @channels)
       |> still_owed(relevant_until, event_type, meeting)
-      |> Enum.each(fn {channel, context} ->
+      |> Enum.reject(fn {channel, context} ->
         dispatch_channel(
-          channel,
-          context,
+          {channel, context},
           user_id,
           event_type,
-          {meeting, series, opts[:acted_by]}
-        )
+          {meeting, series, opts[:acted_by]},
+          opts[:job_id]
+        ) == :ok
       end)
+      |> outcome()
     end
   end
 
@@ -94,6 +112,19 @@ defmodule Tymeslot.Notifications.ChannelFanout do
     Logger.error("Cannot dispatch channel notifications for a non-meeting", event: event)
     {:error, :not_a_meeting}
   end
+
+  @doc """
+  What a job that ran `dispatch/3` returns: an error only where another run
+  can help. A host whose plan has no automations is owed nothing.
+  """
+  @spec retryable_only(:ok | {:error, error()}) ::
+          :ok | {:error, :feature_access_checker_failed | {:channels_failed, [atom()]}}
+  def retryable_only({:error, :feature_access_checker_failed} = error), do: error
+  def retryable_only({:error, {:channels_failed, _channels}} = error), do: error
+  def retryable_only(_settled), do: :ok
+
+  defp outcome([]), do: :ok
+  defp outcome(failed), do: {:error, {:channels_failed, Keyword.keys(failed)}}
 
   defp still_owed(channels, relevant_until, event_type, meeting) do
     if Relevance.relevant?(relevant_until, Clock.utc_now()) do
@@ -132,7 +163,7 @@ defmodule Tymeslot.Notifications.ChannelFanout do
         :ok
 
       {:error, :feature_access_checker_failed} = error ->
-        Logger.warning("Feature access check failed, skipping channel notifications",
+        Logger.warning("Feature access check failed, channel notifications not scheduled",
           user_id: user_id,
           event_type: event_type
         )
@@ -165,10 +196,27 @@ defmodule Tymeslot.Notifications.ChannelFanout do
       nil
   end
 
-  defp dispatch_channel(channel, context, user_id, event_type, {meeting, series, acted_by}) do
-    user_id
-    |> context.schedule_for_event(event_type, meeting, series, acted_by)
-    |> Enum.each(&log_outcome(&1, channel, event_type))
+  # The claim and the deliveries commit together, so no run of the job leaves
+  # a channel half told, or tells one twice.
+  defp dispatch_channel(
+         {channel, context},
+         user_id,
+         event_type,
+         {meeting, series, acted_by},
+         job_id
+       ) do
+    result =
+      Repo.transaction(fn ->
+        with :claimed <- claim(job_id, channel) do
+          outcomes = context.schedule_for_event(user_id, event_type, meeting, series, acted_by)
+          Enum.each(outcomes, &log_outcome(&1, channel, event_type))
+
+          if Enum.any?(outcomes, &match?({_id, {:error, _reason}}, &1)),
+            do: Repo.rollback(:not_scheduled)
+        end
+      end)
+
+    with {:ok, _scheduled} <- result, do: :ok
   rescue
     exception ->
       ErrorTracking.report_error(exception, __STACKTRACE__, %{
@@ -176,10 +224,14 @@ defmodule Tymeslot.Notifications.ChannelFanout do
         event: event_type,
         meeting_id: meeting.id
       })
+
+      {:error, exception}
   end
 
+  defp claim(nil, _channel), do: :claimed
+  defp claim(job_id, channel), do: DeliveryClaims.claim(job_id, "channel:#{channel}")
+
   defp log_outcome({_id, :ok}, _channel, _event_type), do: :ok
-  defp log_outcome({_id, {:error, :integration_not_active}}, _channel, _event_type), do: :ok
 
   defp log_outcome({id, {:error, reason}}, channel, event_type) do
     Logger.warning("Failed to schedule channel delivery",

@@ -11,7 +11,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelState do
   `panel` keeps the latest version of its event (`:event`), so a window
   reload that drops the event (a series write empties its cached rows) does
   not close the panel; the loaded event wins whenever it is there
-  (`current_event/1`).
+  (`current_event/1`). `:guest_entry` is the entry the event's guests hold
+  since the panel last wrote the whole series, for "Tell guests" alone.
   """
 
   import Phoenix.Component, only: [assign: 2, assign: 3]
@@ -30,6 +31,16 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelState do
   # The series questions the panel asks (see `SeriesScopeModal`), dropped
   # when it closes.
   @panel_prompts [:panel, :panel_repeat]
+
+  @doc """
+  `event` with the entry its guests hold after `panel`'s own write to its
+  series, which the event's row, once synced again, does not carry.
+  """
+  @spec with_guest_entry(map() | nil, map() | nil) :: map() | nil
+  def with_guest_entry(%{} = event, %{guest_entry: %{} = entry}),
+    do: Map.put(event, :guest_entry, entry)
+
+  def with_guest_entry(event, _panel), do: event
 
   @doc "Whether `prompt` is a series question the panel asked."
   @spec panel_prompt?(map() | nil) :: boolean()
@@ -214,6 +225,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelState do
       mode: :edit,
       event_id: EventPayload.id(event),
       event: event,
+      guest_entry: nil,
       draft: nil,
       draft_id: nil,
       form: %{},

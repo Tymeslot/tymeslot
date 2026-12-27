@@ -13,6 +13,7 @@ defmodule Tymeslot.Meetings.ParticipantSchema do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias Tymeslot.Meetings.Attribution
   alias Tymeslot.Meetings.BookerContact
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Security.EncryptedString
@@ -42,6 +43,15 @@ defmodule Tymeslot.Meetings.ParticipantSchema do
           verification_deadline_at: DateTime.t() | nil,
           email_verified_at: DateTime.t() | nil,
           verification_emails_sent: pos_integer() | nil,
+          utm_source: String.t() | nil,
+          utm_medium: String.t() | nil,
+          utm_campaign: String.t() | nil,
+          utm_content: String.t() | nil,
+          utm_term: String.t() | nil,
+          referrer_host: String.t() | nil,
+          tracking_params: map() | nil,
+          visitor_hash: String.t() | nil,
+          booked_at: DateTime.t() | nil,
           meeting: MeetingSchema.t() | Ecto.Association.NotLoaded.t() | nil,
           guests: [Tymeslot.Meetings.GuestSchema.t()] | Ecto.Association.NotLoaded.t(),
           inserted_at: DateTime.t() | nil,
@@ -86,6 +96,19 @@ defmodule Tymeslot.Meetings.ParticipantSchema do
     # sent with the booking. Written only by `ParticipantQueries.count_verification_email/3`.
     field(:verification_emails_sent, :integer)
 
+    # Where the booker came from; see `Tymeslot.Meetings.Attribution`.
+    field(:utm_source, :string)
+    field(:utm_medium, :string)
+    field(:utm_campaign, :string)
+    field(:utm_content, :string)
+    field(:utm_term, :string)
+    field(:referrer_host, :string)
+    field(:tracking_params, :map)
+    field(:visitor_hash, :string)
+    # When the seat was booked, where its row is younger than that: a moved
+    # seat, or one that was a paid hold first. Nil means `inserted_at`.
+    field(:booked_at, :utc_datetime)
+
     belongs_to(:meeting, MeetingSchema, type: :binary_id)
 
     # The booking series this seat is an occurrence of; read
@@ -122,6 +145,7 @@ defmodule Tymeslot.Meetings.ParticipantSchema do
   def creation_changeset(participant, attrs) do
     participant
     |> cast(attrs, [
+      :booked_at,
       :meeting_id,
       :name,
       :email,
@@ -137,9 +161,11 @@ defmodule Tymeslot.Meetings.ParticipantSchema do
       :email_verified_at,
       :series_id,
       :series_position
+      | Attribution.fields()
     ])
     |> validate_required([:meeting_id])
     |> BookerContact.validate()
+    |> Attribution.validate()
     |> validate_number(:unnamed_guests, greater_than_or_equal_to: 0)
     |> check_constraint(:unnamed_guests, name: :meeting_participants_unnamed_guests_not_negative)
     |> ensure_management_token()
@@ -178,6 +204,16 @@ defmodule Tymeslot.Meetings.ParticipantSchema do
   @spec cancel_changeset(t(), DateTime.t()) :: Ecto.Changeset.t()
   def cancel_changeset(participant, cancelled_at) do
     change(participant, cancelled_at: cancelled_at, ical_sequence: participant.ical_sequence + 1)
+  end
+
+  @doc """
+  `cancel_changeset/2` for the seat a participant has moved away from. The
+  booking carries on in the seat they moved to and takes its attribution
+  there, so the seat left behind credits nobody with a booking.
+  """
+  @spec move_away_changeset(t(), DateTime.t()) :: Ecto.Changeset.t()
+  def move_away_changeset(participant, moved_at) do
+    participant |> cancel_changeset(moved_at) |> change(Attribution.cleared())
   end
 
   @doc """

@@ -50,6 +50,11 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.MonthCalendar do
 
   attr :selected_date, :string, default: nil
   attr :availability_status, :atom, default: :not_loaded
+
+  attr :error, :string,
+    default: nil,
+    doc: "why the month could not be loaded, the flow's `month_availability_error`"
+
   attr :booking_window_days, :integer, default: nil
   attr :organizer_profile, :any, default: nil
   attr :month_availability_map, :any, default: nil
@@ -137,9 +142,9 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.MonthCalendar do
           <span aria-hidden="true">{day.day}</span>
         </button>
       </div>
-      <p :if={@availability_status == :error} class="month-calendar__notice" role="status">
-        {dgettext("booking", "Calendar is loading slowly")}
-        <.retry_availability target={@target} />
+      <p :if={@error} class="month-calendar__notice" role="status">
+        {@error}
+        <.retry_availability target={@target} message={@error} />
       </p>
     </div>
     """

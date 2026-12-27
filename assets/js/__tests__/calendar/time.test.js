@@ -243,3 +243,20 @@ describe("viewSwitchAnchor mirrors Period.view_switch_anchor/4", () => {
     }
   });
 });
+
+describe("makeScale with a taller folded night", () => {
+  test("draws and reads back the hours below the height it was given", () => {
+    const scale = makeScale(52, true, 44);
+    expect(scale.strip).toBe(44);
+    expect(scale.yOf(NIGHT_END)).toBe(44);
+    expect(scale.yOf(540)).toBe(44 + 2 * 52);
+    expect(scale.minuteOf(44 + 2 * 52)).toBe(540);
+    expect(scale.minuteOf(22)).toBe(NIGHT_END / 2);
+    expect(scale.height).toBe(44 + 17 * 52);
+  });
+
+  test("has no strip while the night is open", () => {
+    expect(makeScale(52, false, 44).strip).toBe(0);
+    expect(makeScale(52, false, 44).yOf(NIGHT_END)).toBe(7 * 52);
+  });
+});

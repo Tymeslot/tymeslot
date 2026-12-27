@@ -111,15 +111,17 @@ defmodule Tymeslot.EmailSending.Microsoft.DeliveryTest do
     stub_provider(%{@token_path => &refuse(&1, 401, %{"error" => "invalid_client"})})
     sender = sender(owner, token_expires_at: DateTime.utc_now())
 
-    assert {:error, :provider_unavailable} =
+    assert {:error, :oauth_client_rejected} =
              sender |> email() |> Delivery.deliver(sender: sender)
+
+    assert status(owner) == "provider_unavailable"
   end
 
   test "a failing token endpoint is an outage, not a reason to reconnect", %{owner: owner} do
     stub_provider(%{@token_path => &refuse(&1, 503, %{"error" => "temporarily_unavailable"})})
     sender = sender(owner, token_expires_at: DateTime.utc_now())
 
-    assert {:error, :provider_unavailable} =
+    assert {:error, :circuit_open} =
              sender |> email() |> Delivery.deliver(sender: sender)
 
     assert status(owner) == "provider_unavailable"

@@ -83,8 +83,9 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider.Reauth do
   @doc """
   Flags a grant revoked at zoom.us.
 
-  Called after a 401 that survived a forced token refresh, which is the point
-  at which server-side revocation is the only remaining explanation.
+  Called by `ProviderAdapter` for a refresh Zoom refused, and for a 401 that
+  survived a forced token refresh, which is the point at which server-side
+  revocation is the only remaining explanation.
   """
   @spec flag_revoked_token(config()) :: :ok
   def flag_revoked_token(config) do

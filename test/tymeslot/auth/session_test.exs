@@ -121,13 +121,16 @@ defmodule Tymeslot.Auth.SessionTest do
     end
   end
 
-  describe "revoke_all_sessions/1" do
+  describe "delete_session_rows/1 and disconnect_sessions/2" do
     test "deletes every session for the user" do
       user = insert(:user)
       insert(:user_session, user: user, token_hash: Token.hash_token("tok-a"))
       insert(:user_session, user: user, token_hash: Token.hash_token("tok-b"))
 
-      assert :ok == Session.revoke_all_sessions(user.id)
+      hashes = Session.delete_session_rows(user.id)
+
+      assert Enum.sort(hashes) ==
+               Enum.sort([Token.hash_token("tok-a"), Token.hash_token("tok-b")])
 
       assert nil == UserSessionQueries.get_user_by_session_token("tok-a")
       assert nil == UserSessionQueries.get_user_by_session_token("tok-b")
@@ -144,7 +147,7 @@ defmodule Tymeslot.Auth.SessionTest do
       Endpoint.subscribe(topic_a)
       Endpoint.subscribe(topic_b)
 
-      Session.revoke_all_sessions(user.id)
+      user.id |> Session.delete_session_rows() |> Session.disconnect_sessions()
 
       assert_receive %Broadcast{topic: ^topic_a, event: "disconnect"}
       assert_receive %Broadcast{topic: ^topic_b, event: "disconnect"}
@@ -158,7 +161,7 @@ defmodule Tymeslot.Auth.SessionTest do
 
       Endpoint.subscribe(live_socket_topic("theirs"))
 
-      Session.revoke_all_sessions(user.id)
+      user.id |> Session.delete_session_rows() |> Session.disconnect_sessions()
 
       refute_receive %Broadcast{event: "disconnect"}
       assert UserSessionQueries.get_user_by_session_token("theirs")

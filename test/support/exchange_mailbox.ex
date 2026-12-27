@@ -23,8 +23,11 @@ defmodule Tymeslot.ExchangeMailbox do
   item a new id and keeps its UID, as a live server does.
 
   `FindItem` answers the folder's items its `CalendarView` overlaps, earliest
-  first, all of them unless `limit_find/2` sets a `FindCountLimit`; a view cut
-  short says so with `IncludesLastItemInRange="false"`, as a live server does.
+  first, all of them unless `limit_find/3` sets a `FindCountLimit`; a view cut
+  short says so with `IncludesLastItemInRange="false"`, or is refused.
+  One with a restriction instead answers the items of the folder marked with the
+  creation key it names, whatever their times, and says what they are marked
+  with.
   """
 
   import Tymeslot.Factory
@@ -39,6 +42,7 @@ defmodule Tymeslot.ExchangeMailbox do
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.ClockHelpers
 
   @base_url "https://mail.example.com/EWS/Exchange.asmx"
 
@@ -59,7 +63,13 @@ defmodule Tymeslot.ExchangeMailbox do
              requests: [],
              fail: nil,
              dropped: nil,
+             failing: nil,
+             lost: nil,
+             faulted: nil,
+             restricts: true,
              find_limit: nil,
+             past_limit: :cut,
+             seconds_taken: 0,
              folders: %{"main-folder" => true, "second-folder" => true},
              calendars: %{"user@example.com" => "main-folder"}
            }
@@ -69,9 +79,19 @@ defmodule Tymeslot.ExchangeMailbox do
     ReqTest.stub(:tymeslot_http, fn conn ->
       {:ok, body, conn} = Conn.read_body(conn)
 
+      take_time(mailbox)
+
       case Agent.get_and_update(mailbox, &respond(record(&1, body), body)) do
         {:transport_error, reason} ->
           ReqTest.transport_error(conn, reason)
+
+        {:fault, message} ->
+          conn
+          |> Conn.put_resp_content_type("text/xml")
+          |> Conn.resp(500, ExchangeCase.fault_envelope(message))
+
+        {:status, status} ->
+          Conn.resp(conn, status, "<html><body>Error</body></html>")
 
         response ->
           conn |> Conn.put_resp_content_type("text/xml") |> Conn.resp(200, response)
@@ -142,12 +162,14 @@ defmodule Tymeslot.ExchangeMailbox do
   @doc """
   Puts `count` hour-long items in `folder`, ten days apart and the last ten
   days before `before`, which a `FindItem` reaching back before them answers
-  ahead of anything later.
+  ahead of anything later. With `:at_once` they all start at `before`.
   """
-  @spec crowd(pid(), String.t(), DateTime.t(), pos_integer()) :: :ok
-  def crowd(mailbox, folder, before, count) do
+  @spec crowd(pid(), String.t(), DateTime.t(), pos_integer(), :spread | :at_once) :: :ok
+  def crowd(mailbox, folder, before, count, times \\ :spread) do
+    days_apart = if times == :spread, do: 10, else: 0
+
     for step <- 1..count do
-      start = DateTime.add(before, -10 * step, :day)
+      start = DateTime.add(before, -days_apart * step, :day)
       finish = DateTime.add(start, 1, :hour)
 
       fields = %{
@@ -198,13 +220,43 @@ defmodule Tymeslot.ExchangeMailbox do
   def refuse(mailbox, operation, code, folder \\ nil),
     do: Agent.update(mailbox, &%{&1 | fail: {operation, code, folder}})
 
+  @doc "Answers every request naming `operation` with a bare HTTP `status`, as a proxy does."
+  @spec fail(pid(), String.t(), pos_integer()) :: :ok
+  def fail(mailbox, operation, status),
+    do: Agent.update(mailbox, &%{&1 | failing: {operation, status}})
+
+  @doc "Ends what `refuse/4` and `fail/3` began."
+  @spec recover(pid()) :: :ok
+  def recover(mailbox), do: Agent.update(mailbox, &%{&1 | fail: nil, failing: nil})
+
   @doc "Times out the next request naming `operation`, as a server that never answers."
   @spec drop(pid(), String.t()) :: :ok
   def drop(mailbox, operation), do: Agent.update(mailbox, &%{&1 | dropped: operation})
 
-  @doc "Answers at most `count` items to a `FindItem`, as a server's `FindCountLimit`."
-  @spec limit_find(pid(), pos_integer()) :: :ok
-  def limit_find(mailbox, count), do: Agent.update(mailbox, &%{&1 | find_limit: count})
+  @doc "Carries out the next request naming `operation`, and loses the answer to a timeout."
+  @spec lose_answer(pid(), String.t()) :: :ok
+  def lose_answer(mailbox, operation), do: Agent.update(mailbox, &%{&1 | lost: operation})
+
+  @doc "Answers every request naming `operation` with a fault, as one the server cannot read."
+  @spec fault(pid(), String.t()) :: :ok
+  def fault(mailbox, operation), do: Agent.update(mailbox, &%{&1 | faulted: operation})
+
+  @doc "Answers a restricted `FindItem` with every item of the folder."
+  @spec ignore_restrictions(pid()) :: :ok
+  def ignore_restrictions(mailbox), do: Agent.update(mailbox, &%{&1 | restricts: false})
+
+  @doc """
+  Answers at most `count` items to a `FindItem`, as a server's
+  `FindCountLimit`: a view that has more is cut short (`:cut`) or refused with
+  `ErrorExceededFindCountLimit` (`:refused`).
+  """
+  @spec limit_find(pid(), pos_integer(), :cut | :refused) :: :ok
+  def limit_find(mailbox, count, past_limit \\ :cut),
+    do: Agent.update(mailbox, &%{&1 | find_limit: count, past_limit: past_limit})
+
+  @doc "Moves the test's clock on by `seconds` with each request, as a slow server does."
+  @spec slow_down(pid(), pos_integer()) :: :ok
+  def slow_down(mailbox, seconds), do: Agent.update(mailbox, &%{&1 | seconds_taken: seconds})
 
   @doc "The mailbox's items by id, each a map of EWS element names."
   @spec items(pid()) :: %{String.t() => map()}
@@ -218,11 +270,39 @@ defmodule Tymeslot.ExchangeMailbox do
     |> Enum.filter(&(&1 =~ "<m:#{operation}"))
   end
 
+  defp take_time(mailbox) do
+    case Agent.get(mailbox, & &1.seconds_taken) do
+      0 -> :ok
+      seconds -> ClockHelpers.advance_clock(seconds)
+    end
+  end
+
   defp record(state, body), do: %{state | requests: [body | state.requests]}
+
+  defp respond(%{failing: {operation, status}} = state, body) do
+    if body =~ "<m:#{operation}",
+      do: {{:status, status}, state},
+      else: answer(state, body)
+  end
 
   defp respond(%{dropped: operation} = state, body) when is_binary(operation) do
     if body =~ "<m:#{operation}",
       do: {{:transport_error, :timeout}, %{state | dropped: nil}},
+      else: answer(state, body)
+  end
+
+  defp respond(%{lost: operation} = state, body) when is_binary(operation) do
+    if body =~ "<m:#{operation}" do
+      {_response, state} = answer(state, body)
+      {{:transport_error, :timeout}, %{state | lost: nil}}
+    else
+      answer(state, body)
+    end
+  end
+
+  defp respond(%{faulted: operation} = state, body) when is_binary(operation) do
+    if body =~ "<m:#{operation}",
+      do: {{:fault, "The request failed schema validation."}, state},
       else: answer(state, body)
   end
 
@@ -248,7 +328,8 @@ defmodule Tymeslot.ExchangeMailbox do
 
   defp handle("CreateItem", body, state) do
     [_match, folder] = Regex.run(~r/<m:SavedItemFolderId>.*? Id="([^"]+)"/s, body)
-    {id, state} = add(state, folder, sent_fields(body))
+    marked = Map.put(sent_fields(body), :creation_key, sent_creation_key(body))
+    {id, state} = add(state, folder, marked)
 
     {items_response("CreateItem", ~s(<t:CalendarItem><t:ItemId Id="#{id}"/></t:CalendarItem>)),
      state}
@@ -305,29 +386,9 @@ defmodule Tymeslot.ExchangeMailbox do
   end
 
   defp handle("FindItem", body, state) do
-    view = calendar_view(body)
-
-    in_view =
-      for {id, %{folder: folder} = item} <- state.items,
-          body =~ ~s(Id="#{folder}"),
-          overlaps?(item, view),
-          do: {id, item}
-
-    {answered, cut} =
-      in_view
-      |> Enum.sort_by(fn {_id, item} -> item["Start"] end)
-      |> Enum.split(state.find_limit || length(in_view))
-
-    items =
-      Enum.map_join(answered, fn {id, _item} ->
-        ~s(<t:CalendarItem><t:ItemId Id="#{id}" ChangeKey="ck"/></t:CalendarItem>)
-      end)
-
-    {ExchangeCase.response_envelope(
-       "FindItem",
-       ~s(<m:RootFolder IncludesLastItemInRange="#{cut == []}">) <>
-         "<t:Items>#{items}</t:Items></m:RootFolder>"
-     ), state}
+    if body =~ "<m:Restriction>",
+      do: {marked_items(body, state), state},
+      else: {items_in_view(body, state), state}
   end
 
   # The token is how much of the change log has been read.
@@ -356,6 +417,56 @@ defmodule Tymeslot.ExchangeMailbox do
           do: {i["Start"], i["End"]}
 
     {ExchangeSyncStubs.availability_response(body, busy), state}
+  end
+
+  defp marked_items(body, state) do
+    [_match, wanted] = Regex.run(~r/<t:Constant Value="([^"]+)"/, body)
+
+    items =
+      for {id, %{folder: folder} = item} <- state.items,
+          body =~ ~s(Id="#{folder}"),
+          key = item[:creation_key],
+          key == wanted or not state.restricts,
+          do:
+            ~s(<t:CalendarItem><t:ItemId Id="#{id}" ChangeKey="ck"/><t:ExtendedProperty>) <>
+              "<t:Value>#{key}</t:Value></t:ExtendedProperty></t:CalendarItem>"
+
+    ExchangeCase.response_envelope(
+      "FindItem",
+      "<m:RootFolder><t:Items>#{Enum.join(items)}</t:Items></m:RootFolder>"
+    )
+  end
+
+  defp items_in_view(body, state) do
+    view = calendar_view(body)
+
+    in_view =
+      for {id, %{folder: folder} = item} <- state.items,
+          body =~ ~s(Id="#{folder}"),
+          overlaps?(item, view),
+          do: {id, item}
+
+    {answered, cut} =
+      in_view
+      |> Enum.sort_by(fn {_id, item} -> item["Start"] end)
+      |> Enum.split(state.find_limit || length(in_view))
+
+    if cut != [] and state.past_limit == :refused,
+      do: ExchangeFixtures.failed_response("FindItem", "ErrorExceededFindCountLimit"),
+      else: find_item_answer(answered, cut == [])
+  end
+
+  defp find_item_answer(answered, whole?) do
+    items =
+      Enum.map_join(answered, fn {id, _item} ->
+        ~s(<t:CalendarItem><t:ItemId Id="#{id}" ChangeKey="ck"/></t:CalendarItem>)
+      end)
+
+    ExchangeCase.response_envelope(
+      "FindItem",
+      ~s(<m:RootFolder IncludesLastItemInRange="#{whole?}">) <>
+        "<t:Items>#{items}</t:Items></m:RootFolder>"
+    )
   end
 
   defp with_item(operation, body, state, fun) do
@@ -400,6 +511,13 @@ defmodule Tymeslot.ExchangeMailbox do
         [_match, value] <- [Regex.run(~r/<t:#{name}(?: [^>]*)?>([^<]*)<\/t:#{name}>/, body)],
         into: %{},
         do: {if(html_body?(name, body), do: "HtmlBody", else: name), value}
+  end
+
+  defp sent_creation_key(body) do
+    case Regex.run(~r/<t:ExtendedProperty>.*?<t:Value>([^<]+)</s, body) do
+      [_match, key] -> key
+      nil -> nil
+    end
   end
 
   defp html_body?(name, body), do: name == "Body" and body =~ ~s(<t:Body BodyType="HTML">)

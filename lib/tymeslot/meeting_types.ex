@@ -224,7 +224,11 @@ defmodule Tymeslot.MeetingTypes do
       end)
 
     with {:ok, {meeting_type, promotion}} <- result do
-      if promotion == :promoted, do: invalidate_after_commit(meeting_type.user_id)
+      # An active type can be booked further ahead than any other of the host's,
+      # past what their cached calendar events cover.
+      if promotion == :promoted or meeting_type.is_active,
+        do: invalidate_after_commit(meeting_type.user_id)
+
       Publication.maybe_publish(meeting_type.user_id)
       {:ok, meeting_type}
     end
@@ -322,24 +326,29 @@ defmodule Tymeslot.MeetingTypes do
     do: Meetings.broadcast_seat_change(updated.id)
 
   @doc """
-  Toggles the active status of a meeting type without validating video integration.
+  Switches a meeting type on or off without validating video integration. One
+  already in the state asked for is returned as it is, with nothing written,
+  published or reported.
   """
   @spec toggle_meeting_type_status(Ecto.Schema.t(), map()) ::
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t()}
+  def toggle_meeting_type_status(%{is_active: same} = meeting_type, %{is_active: same}),
+    do: {:ok, meeting_type}
+
   def toggle_meeting_type_status(meeting_type, attrs) do
     with {:ok, updated} <- MeetingTypeQueries.toggle_meeting_type_status(meeting_type, attrs) do
       Publication.maybe_publish(updated.user_id)
-      report_status_change(meeting_type, updated)
+      # As on a create: a type switched on can move the fetch window.
+      if updated.is_active, do: invalidate_after_commit(updated.user_id)
+      report_status_change(updated)
       {:ok, updated}
     end
   end
 
-  defp report_status_change(%{is_active: same}, %{is_active: same}), do: :ok
-
-  defp report_status_change(_before, %{is_active: true} = updated),
+  defp report_status_change(%{is_active: true} = updated),
     do: Telemetry.changed(:activated, updated)
 
-  defp report_status_change(_before, updated), do: Telemetry.changed(:deactivated, updated)
+  defp report_status_change(updated), do: Telemetry.changed(:deactivated, updated)
 
   @doc """
   Deletes a meeting type.
@@ -355,9 +364,18 @@ defmodule Tymeslot.MeetingTypes do
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t() | term()}
   def delete_meeting_type(meeting_type) do
     with :ok <- cancel_planned_sessions(meeting_type),
-         {:ok, deleted} <- MeetingTypeQueries.delete_meeting_type(meeting_type) do
+         {:ok, deleted} <- Repo.transaction(fn -> do_delete_meeting_type(meeting_type) end) do
       Telemetry.changed(:deleted, deleted)
       {:ok, deleted}
+    end
+  end
+
+  defp do_delete_meeting_type(meeting_type) do
+    with :ok <- BookingCalendar.leave(meeting_type),
+         {:ok, deleted} <- MeetingTypeQueries.delete_meeting_type(meeting_type) do
+      deleted
+    else
+      {:error, reason} -> Repo.rollback(reason)
     end
   end
 

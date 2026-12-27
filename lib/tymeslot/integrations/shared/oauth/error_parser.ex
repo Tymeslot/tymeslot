@@ -18,18 +18,47 @@ defmodule Tymeslot.Integrations.Shared.OAuth.ErrorParser do
   Whether `status` is one a token endpoint uses for an OAuth protocol-level
   failure, so the body should be read for an error code rather than the
   status treated as a transport problem. Google and Microsoft both answer
-  `invalid_client` with a 401, not a 400, so a client that only reads 400
-  bodies retries a dead credential instead of reporting it.
+  `invalid_client` with a 401, not a 400 (Zoom answers it with a 400), so a
+  client that only reads 400 bodies takes a refused app for an outage.
   """
   defguard is_oauth_error_status(status) when status in @oauth_error_statuses
+
+  @doc """
+  The OAuth error code a token endpoint's refusal carries, or `nil` for a
+  status it does not use for one, or a body without one.
+  """
+  @spec error_code(integer(), term()) :: String.t() | nil
+  def error_code(status, body) when is_oauth_error_status(status),
+    do: parse_oauth_error_type(body)
+
+  def error_code(_status, _body), do: nil
+
+  @doc """
+  Whether `message` is one `build_message/3` built from an OAuth error code,
+  so the provider answered the request and refused it, as opposed to a
+  message that only gives a status or describes a request that got no answer.
+
+  ## Examples
+
+      iex> ErrorParser.names_error_code?("Token refresh failed: invalid_scope")
+      true
+
+      iex> ErrorParser.names_error_code?("Token refresh failed: HTTP 503 (see logs for details)")
+      false
+  """
+  @spec names_error_code?(term()) :: boolean()
+  def names_error_code?(message) when is_binary(message),
+    do: message =~ ~r/\A[\w ]+ failed: (?!HTTP \d{3} \(see logs)./
+
+  def names_error_code?(_message), do: false
 
   @doc """
   Builds a human-readable error message from an HTTP error response.
 
   For 400/401 responses whose body contains a JSON `{"error": "..."}` field,
   the OAuth error code is embedded directly in the message so that
-  `ResponseHandler.permanent_auth_error?/1` can recognise permanent failures
-  (e.g. `invalid_grant`, `invalid_client`, `access_denied`).
+  `BreakerOutcome` can tell a grant its owner has to renew (`invalid_grant`)
+  from an app the operator has to fix (`invalid_client`).
 
   For all other statuses, or when the body does not contain an OAuth error
   code, a generic message is returned that will *not* trigger the
@@ -47,15 +76,11 @@ defmodule Tymeslot.Integrations.Shared.OAuth.ErrorParser do
       "Token refresh failed: HTTP 400 (see logs for details)"
   """
   @spec build_message(String.t(), integer(), term()) :: String.t()
-  def build_message(prefix, status, body) when is_oauth_error_status(status) do
-    case parse_oauth_error_type(body) do
+  def build_message(prefix, status, body) do
+    case error_code(status, body) do
       nil -> "#{prefix}: HTTP #{status} (see logs for details)"
-      error_type -> "#{prefix}: #{error_type}"
+      error_code -> "#{prefix}: #{error_code}"
     end
-  end
-
-  def build_message(prefix, status, _body) do
-    "#{prefix}: HTTP #{status} (see logs for details)"
   end
 
   # Returns the value of the `"error"` key from a JSON body, or nil.

@@ -549,6 +549,16 @@ defmodule Tymeslot.Profiles do
   def display_name(profile), do: presence(profile.full_name) || presence(user_name(profile))
 
   @doc """
+  The name a host's guests know them by: their `display_name/1`, else their
+  username, on the booking page and in every email and calendar entry alike.
+  Never the address of a page, which on one of the host's extra booking pages
+  is more than the username. nil for a host with neither.
+  """
+  @spec public_name(profile | nil) :: String.t() | nil
+  def public_name(nil), do: nil
+  def public_name(profile), do: display_name(profile) || presence(profile.username)
+
+  @doc """
   Gets a display name for greeting text, starting from the user side of the
   association.
 
@@ -604,20 +614,19 @@ defmodule Tymeslot.Profiles do
     end
   end
 
-  @doc """
-  Parses a comma-separated domain string, deduplicates against the profile's
-  existing whitelist, and returns the merged list ready for persistence.
-  """
+  @doc "Allows more sites to embed the booking page (`EmbedDomains.add/2`)."
   @spec add_embed_domains(profile, String.t()) ::
-          {:ok, [String.t()]} | {:error, :empty_input | {:duplicates, [String.t()]}}
-  defdelegate add_embed_domains(profile, domains_str), to: EmbedDomains
+          {:ok, profile}
+          | {:error, :empty_input | {:duplicates, [String.t()]} | Ecto.Changeset.t()}
+  defdelegate add_embed_domains(profile, domains_str), to: EmbedDomains, as: :add
 
-  @doc """
-  Updates the allowed embed domains for a profile.
-  """
+  @doc "Stops one site embedding the booking page (`EmbedDomains.remove/2`)."
+  @spec remove_embed_domain(profile, String.t()) :: result(profile)
+  defdelegate remove_embed_domain(profile, domain), to: EmbedDomains, as: :remove
+
+  @doc "Replaces the sites allowed to embed the booking page (`EmbedDomains.replace/2`)."
   @spec update_allowed_embed_domains(profile, String.t() | [String.t()]) :: result(profile)
-  def update_allowed_embed_domains(%ProfileSchema{} = profile, domains),
-    do: ProfileQueries.update_embed_domains(profile, EmbedDomains.normalize(domains))
+  defdelegate update_allowed_embed_domains(profile, domains), to: EmbedDomains, as: :replace
 
   @doc """
   Whether the host has allowed at least one site to embed their booking page.

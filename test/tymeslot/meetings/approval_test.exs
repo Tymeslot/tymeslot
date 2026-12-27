@@ -24,13 +24,29 @@ defmodule Tymeslot.Meetings.ApprovalTest do
   alias Tymeslot.MeetingPayments.RefundQueries
   alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.Meetings.Approval
+  alias Tymeslot.Meetings.ApprovalJobs
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.Workers.ApprovalExpiryWorker
+  alias Tymeslot.Notifications.Orchestrator
   alias Tymeslot.Repo
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Validation.Constraints
+  alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.ChannelFanoutWorker
+  alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SendBookingPaymentRefunded
+  alias Tymeslot.Workers.VideoSyncWorker
+
+  # Each job a release owes besides its refund, as a failure can strike it.
+  @release_jobs [
+    {"outcome email", :outcome_email},
+    {"calendar deletion", :calendar},
+    {"video room deletion", :video_sync},
+    {"channel announcement", :fanout}
+  ]
 
   setup :verify_on_exit!
 
@@ -487,6 +503,34 @@ defmodule Tymeslot.Meetings.ApprovalTest do
       assert BookingPaymentQueries.by_meeting_id(meeting.id).status == :refunded
     end
 
+    # The refund is recorded with the release, so a release that stands
+    # always has one, whatever stops the server after it.
+    for {exit, status} <- [decline: :cancelled, expire: :expired, withdraw: :cancelled] do
+      test "#{exit} releases a paid request with one refund and one job" do
+        meeting = paid_held_meeting()
+        payment = BookingPaymentQueries.by_meeting_id(meeting.id)
+
+        assert {:ok, %{status: unquote(status)}} = apply(Approval, unquote(exit), [meeting])
+
+        assert [%{status: :pending, amount_cents: 5000} = refund] =
+                 RefundQueries.list_for_payment(payment.id)
+
+        assert [%{args: %{"refund_id" => refund_id}}] = all_enqueued(worker: ExecuteRefund)
+        assert refund_id == refund.id
+      end
+
+      test "#{exit} keeps the request held when its refund cannot be recorded" do
+        meeting = paid_held_meeting()
+        payment = BookingPaymentQueries.by_meeting_id(meeting.id)
+        JobRefusal.refuse_inserts(JobRefusal.worker(ExecuteRefund))
+
+        assert catch_error(apply(Approval, unquote(exit), [meeting]))
+
+        assert reload(meeting).status == :awaiting_approval
+        assert RefundQueries.list_for_payment(payment.id) == []
+      end
+    end
+
     test "declining a paid request refunds the full remaining balance" do
       meeting = paid_held_meeting()
       payment = BookingPaymentQueries.by_meeting_id(meeting.id)
@@ -553,8 +597,6 @@ defmodule Tymeslot.Meetings.ApprovalTest do
       meeting = held_meeting()
       test_pid = self()
 
-      # A stub rather than a missing expectation: the release runs its refund
-      # step inside a rescue, so an unexpected Stripe call would be swallowed.
       StripeStub.stub(:create_refund, fn request ->
         send(test_pid, :refund_attempted)
         StripeStubResponses.refund(request, "re_unexpected")
@@ -615,6 +657,55 @@ defmodule Tymeslot.Meetings.ApprovalTest do
       assert reloaded_payment.refunded_amount_cents == 0
     end
   end
+
+  describe "releasing a request when a job it owes cannot be queued" do
+    for {job, kind} <- @release_jobs,
+        {exit, status, variant} <- [
+          {:decline, :cancelled, "declined"},
+          {:expire, :expired, "expired"}
+        ] do
+      test "#{exit} keeps the request held when its #{job} cannot be queued" do
+        meeting = paid_held_meeting(%{video_room_id: "room-1"})
+        payment = BookingPaymentQueries.by_meeting_id(meeting.id)
+        :ok = ApprovalJobs.schedule_expiry(meeting)
+        {:ok, _scheduled} = Orchestrator.schedule_request_notifications(meeting)
+
+        assert_enqueued(worker: ApprovalExpiryWorker)
+        assert_enqueued(worker: EmailWorker, args: %{"action" => "send_booking_approval_nudge"})
+        queued = queued_job_ids()
+
+        JobRefusal.with_refused_inserts(refusal(unquote(kind)), :queue_not_available, fn ->
+          assert {:error, :not_scheduled} = apply(Approval, unquote(exit), [meeting])
+        end)
+
+        assert %{status: :awaiting_approval, approval_resolved_at: nil, cancelled_at: nil} =
+                 reload(meeting)
+
+        assert RefundQueries.list_for_payment(payment.id) == []
+        assert queued_job_ids() == queued
+
+        assert {:ok, %{status: unquote(status)}} = apply(Approval, unquote(exit), [meeting])
+
+        assert [_email] =
+                 all_enqueued(worker: EmailWorker, args: %{"variant" => unquote(variant)})
+
+        assert [_delete] =
+                 all_enqueued(worker: CalendarEventWorker, args: %{"action" => "delete"})
+
+        assert [_room] = all_enqueued(worker: VideoSyncWorker, args: %{"action" => "delete"})
+        assert [_announcement] = all_enqueued(worker: ChannelFanoutWorker)
+        assert [_refund] = all_enqueued(worker: ExecuteRefund)
+        refute_enqueued(worker: ApprovalExpiryWorker)
+      end
+    end
+  end
+
+  defp refusal(:outcome_email), do: JobRefusal.action("send_booking_request_outcome")
+  defp refusal(:calendar), do: JobRefusal.worker(CalendarEventWorker)
+  defp refusal(:video_sync), do: JobRefusal.worker(VideoSyncWorker)
+  defp refusal(:fanout), do: JobRefusal.worker(ChannelFanoutWorker)
+
+  defp queued_job_ids, do: all_enqueued() |> Enum.map(& &1.id) |> Enum.sort()
 
   describe "MeetingQueries.list_expired_approval_requests/2" do
     test "selects held requests past their deadline, oldest first" do

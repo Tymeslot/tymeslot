@@ -228,10 +228,13 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderAdapter do
       case ProviderRegistry.get_provider(provider_type) do
         {:ok, provider_module} ->
           if callback_exported?(provider_module, :update_meeting_room, 2) do
-            with_breaker(provider_type, config, fn ->
-              # credo:disable-for-next-line Credo.Check.Refactor.Apply
-              apply(provider_module, :update_meeting_room, [room_id, config])
-            end)
+            result =
+              with_breaker(provider_type, config, fn ->
+                # credo:disable-for-next-line Credo.Check.Refactor.Apply
+                apply(provider_module, :update_meeting_room, [room_id, config])
+              end)
+
+            settle_refused_grant(result, provider_module, config)
           else
             Logger.debug("Provider does not support update_meeting_room; treating as no-op",
               provider: provider_type
@@ -271,7 +274,9 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderAdapter do
                 apply(provider_module, :delete_meeting_room, [room_id, config])
               end)
 
-            already_gone_is_deleted(result, provider_type, room_id)
+            result
+            |> settle_refused_grant(provider_module, config)
+            |> already_gone_is_deleted(provider_type, room_id)
           else
             Logger.debug("Provider does not support delete_meeting_room; treating as no-op",
               provider: provider_type
@@ -350,7 +355,9 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderAdapter do
   defp create_room(provider_type, provider_module, config) do
     if callback_exported?(provider_module, :precheck_create_meeting_room, 1) and
          callback_exported?(provider_module, :finish_create_meeting_room, 2) do
-      create_room_with_precheck(provider_type, provider_module, config)
+      provider_type
+      |> create_room_with_precheck(provider_module, config)
+      |> settle_refused_grant(provider_module, config)
     else
       with_breaker(provider_type, config, fn -> provider_module.create_meeting_room(config) end)
     end
@@ -372,24 +379,33 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderAdapter do
         # unwrap the tag back to a plain `{:error, reason}` for the caller.
         with_breaker(provider_type, config, fn -> {:provider_error, reason} end)
 
-      {:error, reason} = error ->
-        if BreakerOutcome.permanent_credential_error?(reason),
-          do: refuse_revoked_grant(provider_module, config),
-          else: error
+      {:error, _reason} = error ->
+        error
     end
   end
 
-  # The provider refused the grant for good while refreshing it: no retry
-  # will mint a token, and only the owner reconnecting fixes it. So the
-  # integration is flagged now (which also emails the owner, once), and the
-  # failure comes back as `:unauthorized`, the reason room creation treats as
-  # final, rather than as provider text it would retry as an outage.
-  defp refuse_revoked_grant(provider_module, config) do
-    if callback_exported?(provider_module, :flag_revoked_token, 1),
-      do: provider_module.flag_revoked_token(config)
-
-    {:error, :unauthorized}
+  # The provider refused the grant for good, or the refresh token it rotated
+  # could not be saved, which leaves the integration holding one it has
+  # already retired. Either way no retry will mint a token, and only the owner
+  # reconnecting fixes it. So whichever operation met it, the integration is
+  # flagged now (which also emails the owner, once), and the failure comes
+  # back as `:unauthorized`, the reason callers treat as final, rather than as
+  # provider text they would retry as an outage.
+  #
+  # A provider without `flag_revoked_token/1` flags its own refusals.
+  defp settle_refused_grant({:error, reason} = error, provider_module, config) do
+    if grant_refused?(reason) and callback_exported?(provider_module, :flag_revoked_token, 1) do
+      provider_module.flag_revoked_token(config)
+      {:error, :unauthorized}
+    else
+      error
+    end
   end
+
+  defp settle_refused_grant(result, _provider_module, _config), do: result
+
+  defp grant_refused?(:token_persist_failed), do: true
+  defp grant_refused?(reason), do: BreakerOutcome.permanent_credential_error?(reason)
 
   # `:meeting_not_found` stays an error for an update, where it tells the
   # caller the booking's room is gone.

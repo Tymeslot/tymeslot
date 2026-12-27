@@ -22,10 +22,19 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
   browser's session token, from the `session_token` assign, goes with each.
   A refusal keeps what was entered and hands over to
   `ConfirmIdentityComponent.request/2`, which carries on once confirmed.
+
+  The first phase waits for the calendar server in a `start_async` task. The
+  component stays mounted while its dialog is closed, so LiveView would not
+  stop that task: closing the dialog, opening it for another calendar and
+  checking again each cancel it.
   """
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
 
+  require Logger
+
+  alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.DisplayHelpers
   alias Tymeslot.Integrations.Calendar.ProviderConfig
@@ -63,7 +72,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
          {:ok, integration} <- Calendar.get_integration(int_id, user_id),
          true <-
            ConfirmIdentityComponent.recent_or_request(socket) do
-      {:noreply, open_with_integration(socket, integration)}
+      {:noreply, socket |> cancel_async(:check_credentials) |> open_with_integration(integration)}
     else
       false ->
         {:noreply, socket}
@@ -79,57 +88,28 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
   end
 
   def handle_event("close_reconnect_modal", _params, socket) do
-    {:noreply, reset_state(socket)}
+    {:noreply, socket |> cancel_async(:check_credentials) |> reset_state()}
   end
 
-  def handle_event("reconnect_caldav_discover", %{"reconnect" => params} = event_params, socket) do
-    integration = socket.assigns.integration
+  # The check talks to the calendar server, which can take as long as its
+  # client allows, once more per delegated mailbox, so it runs off this process.
+  # What was typed is kept meanwhile, for an error to show it again and for
+  # an identity check to repeat it.
+  def handle_event("reconnect_caldav_discover", %{"reconnect" => params}, socket) do
     user_id = socket.assigns.current_user.id
-    socket = assign(socket, :is_submitting, true)
+    integration_id = socket.assigns.integration.id
+    opts = [session_token: socket.assigns[:session_token]]
 
-    case Reconnection.reconnect_for_user(user_id, integration.id, params,
-           session_token: socket.assigns[:session_token]
-         ) do
-      {:ok, :needs_calendar_selection, payload} ->
-        {:noreply, open_selection(socket, integration, payload)}
-
-      {:error, :reauthentication_required} ->
-        {:noreply,
-         socket
-         |> assign(form_values: params, is_submitting: false)
-         |> ConfirmIdentityComponent.request({"reconnect_caldav_discover", event_params})}
-
-      {:error, :invalid_credentials} ->
-        {:noreply,
-         socket
-         |> assign(:form_errors, %{
-           generic: [
-             dgettext("dashboard_calendar_providers", "Could not sign in with those credentials")
-           ]
-         })
-         |> assign(:form_values, params)
-         |> assign(:is_submitting, false)}
-
-      {:error, :not_found} ->
-        Flash.error(dgettext("dashboard_calendar_providers", "Integration not found"))
-        {:noreply, reset_state(socket)}
-
-      {:error, reason} when is_binary(reason) ->
-        {:noreply,
-         socket
-         |> assign(:form_errors, %{generic: [reason]})
-         |> assign(:form_values, params)
-         |> assign(:is_submitting, false)}
-
-      {:error, reason} ->
-        {:noreply,
-         socket
-         |> assign(:form_errors, %{
-           generic: [DisplayHelpers.connection_error_message(reason, integration.provider)]
-         })
-         |> assign(:form_values, params)
-         |> assign(:is_submitting, false)}
-    end
+    {:noreply,
+     socket
+     |> cancel_async(:check_credentials)
+     |> assign(form_values: params, form_errors: %{}, is_submitting: true)
+     |> start_async(
+       :check_credentials,
+       Tasks.with_context(fn ->
+         Reconnection.reconnect_for_user(user_id, integration_id, params, opts)
+       end)
+     )}
   end
 
   def handle_event("reconnect_caldav_submit", _params, socket)
@@ -196,6 +176,56 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
         {:noreply, assign(socket, :is_submitting, false)}
     end
   end
+
+  # A check that answered just before it was cancelled still delivers its
+  # result. Nothing waits for one once the dialog was closed or opened for
+  # another calendar, whose connection it must not reach.
+  @impl Phoenix.LiveComponent
+  def handle_async(:check_credentials, _result, %{assigns: %{is_submitting: false}} = socket),
+    do: {:noreply, socket}
+
+  def handle_async(:check_credentials, {:ok, result}, socket),
+    do: {:noreply, apply_check(result, assign(socket, :is_submitting, false))}
+
+  def handle_async(:check_credentials, {:exit, reason}, socket) do
+    Logger.error("Calendar reconnection task crashed", reason: LogFormat.reason(reason))
+
+    {:noreply,
+     assign(socket,
+       form_errors: %{
+         generic: [
+           dgettext("dashboard_calendar_providers", "Something went wrong. Please try again.")
+         ]
+       },
+       is_submitting: false
+     )}
+  end
+
+  defp apply_check({:ok, :needs_calendar_selection, payload}, socket),
+    do: open_selection(socket, socket.assigns.integration, payload)
+
+  defp apply_check({:error, :reauthentication_required}, socket) do
+    ConfirmIdentityComponent.request(
+      socket,
+      {"reconnect_caldav_discover", %{"reconnect" => socket.assigns.form_values}}
+    )
+  end
+
+  defp apply_check({:error, :not_found}, socket) do
+    Flash.error(dgettext("dashboard_calendar_providers", "Integration not found"))
+    reset_state(socket)
+  end
+
+  defp apply_check({:error, reason}, socket),
+    do: assign(socket, :form_errors, %{generic: [check_error(reason, socket)]})
+
+  defp check_error(:invalid_credentials, _socket),
+    do: dgettext("dashboard_calendar_providers", "Could not sign in with those credentials")
+
+  defp check_error(reason, _socket) when is_binary(reason), do: reason
+
+  defp check_error(reason, socket),
+    do: DisplayHelpers.connection_error_message(reason, socket.assigns.integration.provider)
 
   @impl Phoenix.LiveComponent
   def render(assigns) do

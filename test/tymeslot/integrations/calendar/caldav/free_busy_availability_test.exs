@@ -14,11 +14,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusyAvailabilityTest do
   @moduletag :integration
 
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.BusyTimeHelpers, only: [book: 3, offered: 2]
   import Tymeslot.ConfigTestHelpers
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.Availability.Offer
+  alias Tymeslot.TestMocks
 
   @moduletag :capture_log
 
@@ -26,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusyAvailabilityTest do
   @shared "/calendars/colleague/availability/"
 
   setup do
+    TestMocks.setup_all_mocks()
     with_scoped_config(:tymeslot, :calendar_module, nil)
     with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
     with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
@@ -51,19 +54,29 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusyAvailabilityTest do
       ]
     )
 
-    %{profile: profile, date: next_bookable_weekday()}
+    %{
+      user: user,
+      profile: profile,
+      meeting_type: insert(:meeting_type, user: user, duration_minutes: 30),
+      date: next_bookable_weekday()
+    }
   end
 
-  # The own calendar holds nothing; the shared one is busy 14:00-15:00 and
-  # refuses calendar-query, as such a share does.
-  defp serve(test_pid, date, shared_status \\ 200) do
+  # The own calendar holds nothing; the shared one is busy 14:00-15:00, unless
+  # `periods` says otherwise, and refuses calendar-query, as such a share does.
+  defp serve(
+         test_pid,
+         date,
+         shared_status \\ 200,
+         periods \\ ["FREEBUSY;FBTYPE=BUSY:DAYT140000Z/PT1H"]
+       ) do
     ReqTest.stub(:tymeslot_http, fn conn ->
       {:ok, body, conn} = Conn.read_body(conn)
       send(test_pid, {:report, conn.request_path, query_kind(body)})
 
       case {conn.request_path, query_kind(body)} do
         {@shared, :free_busy} when shared_status == 200 ->
-          Conn.send_resp(conn, 200, vfreebusy(date))
+          Conn.send_resp(conn, 200, vfreebusy(date, periods))
 
         {@shared, _kind} ->
           Conn.send_resp(conn, max(shared_status, 403), "Forbidden")
@@ -76,20 +89,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusyAvailabilityTest do
 
   defp query_kind(body), do: if(body =~ "free-busy-query", do: :free_busy, else: :calendar)
 
-  defp vfreebusy(date) do
+  defp vfreebusy(date, periods) do
     day = Date.to_iso8601(date, :basic)
 
-    Enum.join(
-      [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "BEGIN:VFREEBUSY",
-        "FREEBUSY;FBTYPE=BUSY:#{day}T140000Z/PT1H",
-        "END:VFREEBUSY",
-        "END:VCALENDAR",
-        ""
-      ],
-      "\r\n"
+    Enum.map_join(
+      ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VFREEBUSY"] ++
+        Enum.map(periods, &String.replace(&1, "DAY", day)) ++
+        ["END:VFREEBUSY", "END:VCALENDAR"],
+      &(&1 <> "\r\n")
     )
   end
 
@@ -117,6 +124,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusyAvailabilityTest do
 
     assert_received {:report, @shared, :free_busy}
     refute_received {:report, @shared, :calendar}
+  end
+
+  test "a period of a type of the server's own is neither offered nor booked",
+       %{date: date} = ctx do
+    serve(self(), date, 200, [
+      "FREEBUSY;FBTYPE=X-TRAVEL:DAYT140000Z/+PT1H",
+      ~s(FREEBUSY;FBTYPE="FREE":DAYT120000Z/PT1H)
+    ])
+
+    slots = offered(ctx, date)
+    refute "2:00 PM" in slots
+    assert "12:00 PM" in slots
+
+    assert {:error, :slot_taken} = book(ctx, date, "14:00")
+    assert {:ok, _meeting} = book(ctx, date, "12:00")
   end
 
   test "an answer that is not free/busy refuses every slot", %{profile: profile, date: date} do

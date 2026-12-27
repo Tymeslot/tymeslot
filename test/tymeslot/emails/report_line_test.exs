@@ -27,8 +27,10 @@ defmodule Tymeslot.Emails.ReportLineTest do
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.Shared.ReportLine
   alias Tymeslot.Emails.Templates.BookingPaymentRefunded.RefundContext
+  alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.ParticipantSchema
+  alias Tymeslot.Notifications.GuestNotifications
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.EmailWorker
 
@@ -157,7 +159,7 @@ defmodule Tymeslot.Emails.ReportLineTest do
 
       series = build_series_details(3, %{abuse_report_url: ctx.meeting_url})
       meeting = held_meeting(ctx.host)
-      meeting_url = "#{ctx.page_url}?meeting=#{meeting.uid}"
+      meeting_url = "#{ctx.page_url}?meeting=#{meeting.id}"
 
       emails = [
         {"AppointmentConfirmation :attendee",
@@ -256,6 +258,58 @@ defmodule Tymeslot.Emails.ReportLineTest do
     end
   end
 
+  # The uid is the booker's own key to the booking: whoever holds it can
+  # cancel or move it.
+  describe "every email to a meeting's guest" do
+    test "keeps the booking's uid out of its bodies and attachments" do
+      enable_abuse_reports()
+      %{user: host} = create_user_with_profile(%{username: username()})
+
+      meeting =
+        insert_meeting_for_user(host, %{
+          uid: UUID.generate(),
+          meeting_url: "https://meet.example.com/room"
+        })
+
+      {:ok, [guest]} = Guests.create_for_meeting(meeting.id, [@guest])
+
+      details =
+        meeting
+        |> AppointmentBuilder.from_meeting()
+        |> Map.put(:original_end_time, DateTime.add(meeting.end_time, -15, :minute))
+        |> GuestNotifications.guest_details(guest)
+
+      templates = [
+        AppointmentConfirmation,
+        AppointmentReminder,
+        AppointmentRescheduled,
+        VideoLinkReady,
+        MeetingEndChanged,
+        AppointmentCancellation
+      ]
+
+      emails = for template <- templates, do: {template, template.render(:guest, @guest, details)}
+
+      assert Enum.reject(emails, fn {_template, email} ->
+               carries_line?(email, details.abuse_report_url)
+             end) == []
+
+      assert Enum.any?(emails, fn {_template, email} -> sent_text(email) =~ "BEGIN:VEVENT" end)
+
+      assert for({template, email} <- emails, sent_text(email) =~ meeting.uid, do: template) == []
+    end
+  end
+
+  # Everything readable in `email`. A calendar file folds its long lines,
+  # which would hide a value split over two.
+  defp sent_text(%Email{} = email) do
+    entries =
+      for %{content_type: "text/calendar" <> _rest} = file <- email.attachments,
+          do: [file.filename, " ", String.replace(file.data, "\r\n ", ""), " "]
+
+    IO.iodata_to_binary([email.subject, " ", email.html_body, " ", email.text_body, " ", entries])
+  end
+
   describe "the host's own copy" do
     test "carries no line, even with the URL in its payload" do
       enable_abuse_reports()
@@ -291,7 +345,7 @@ defmodule Tymeslot.Emails.ReportLineTest do
       enable_abuse_reports()
       {meeting, details} = booked("line-host")
 
-      assert details.abuse_report_url =~ ~r{/report/line-host\?meeting=#{meeting.uid}$}
+      assert details.abuse_report_url =~ ~r{/report/line-host\?meeting=#{meeting.id}$}
     end
 
     test "carry no line while reports are off" do
@@ -327,7 +381,7 @@ defmodule Tymeslot.Emails.ReportLineTest do
 
       assert carries_line?(
                by_recipient["booker@example.com"],
-               "#{app_url()}/report/#{name}?meeting=#{meeting.uid}"
+               "#{app_url()}/report/#{name}?meeting=#{meeting.id}"
              )
 
       refute carries_any_line?(by_recipient["host@example.com"])

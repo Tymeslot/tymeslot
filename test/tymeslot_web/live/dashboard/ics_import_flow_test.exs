@@ -60,9 +60,27 @@ defmodule TymeslotWeb.Dashboard.IcsImportFlowTest do
                events: 2,
                series: 1,
                cancelled: 1,
+               unreadable: 0,
                from: nil,
                left_out: 0
              }
+    end
+
+    test "counts the events that could not be read" do
+      unreadable =
+        @three_events
+        |> String.replace("DTSTART:20261105T090000Z", "DTSTART:tomorrow")
+        |> String.replace("UID:three@example.com", "UID:")
+
+      assert {:ok, plan} = IcsImportFlow.plan(unreadable, "Etc/UTC")
+      assert %{events: 1, cancelled: 0, unreadable: 2} = IcsImportFlow.summary(plan)
+    end
+
+    test "refuses a file of which no event could be read" do
+      unreadable = String.replace(@three_events, ~r/DTSTART:\w+/, "DTSTART:tomorrow")
+
+      assert {:error, reason} = IcsImportFlow.plan(unreadable, "Etc/UTC")
+      assert IcsImportFlow.plan_error(reason) == "None of the events in this file could be read."
     end
 
     test "refuses a file that is not a calendar" do

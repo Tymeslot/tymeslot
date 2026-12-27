@@ -20,6 +20,10 @@ defmodule Tymeslot.Integrations.Calendar.PushSilence do
   until its replacement is registered. Nor does a channel announce what
   changed before it was registered, which the first delta after a gap between
   two channels still returns.
+
+  Google also changes events without announcing it, so its sync hands over
+  only the changes a working channel announces
+  (`Tymeslot.Integrations.Calendar.Google.AnnouncedChanges`).
   """
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema

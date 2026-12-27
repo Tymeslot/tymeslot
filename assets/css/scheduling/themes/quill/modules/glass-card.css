@@ -8,7 +8,7 @@
 .glass-morphism-card {
   container-type: inline-size;
   container-name: scheduling;
-  background: linear-gradient(135deg, var(--surface-dark-strong) 0%, var(--surface-dark-medium) 100%);
+  background: var(--glass-surface);
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
   border-radius: var(--card-border-radius);
@@ -18,6 +18,8 @@
   max-width: 100%;
   overflow: hidden;
   color: var(--theme-text);
+  /* Set here for everything on the card, the shared components included. */
+  --theme-text-secondary: var(--glass-ink-secondary);
 }
 
 /* Calendar card needs more height for the month grid */

@@ -283,7 +283,7 @@ defmodule Tymeslot.Meetings.GroupSchedulingConvertHoldTest do
 
     test "converts onto its slot when the meeting emptied", ctx do
       {:ok, _left} = ParticipantQueries.cancel(ctx.participant)
-      assert {:ok, :meeting_cancelled} = SeatRelease.release(ctx.meeting)
+      assert {:ok, {:cancelled, _meeting}} = SeatRelease.cancel_if_emptied(ctx.meeting)
 
       assert {:ok, {:ok, booking}} =
                Repo.transaction(fn -> CreateGroup.complete_paid_hold(ctx.hold.id) end)

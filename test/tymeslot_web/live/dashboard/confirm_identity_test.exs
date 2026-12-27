@@ -318,6 +318,8 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
         }
       })
       |> render_submit()
+
+      render_async(view, 5_000)
     end
 
     test "steps aside while confirming, keeps what was typed, and tries it once confirmed",
@@ -361,6 +363,7 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
 
       submit_reconnect(view)
       confirm(view)
+      render_async(view, 5_000)
 
       refute has_element?(view, @dialog)
       assert_received {:probed, "https://dav.example.org" <> _path}
@@ -465,6 +468,21 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
       conn = get(conn, "/auth/google?redirect_to=%2Fdashboard%2Fintegrations%3Ftab%3Dvideo")
 
       assert %{"path" => "/dashboard/integrations?tab=video"} = get_session(conn, "return_to")
+    end
+
+    test "is told only the operator can help once that provider is switched off",
+         %{conn: conn, user: user} do
+      with_scoped_config(:tymeslot, :social_auth, google_enabled: false, github_enabled: false)
+      age_sessions(user)
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
+      view |> element("button[phx-click='show_picker']") |> render_click()
+
+      assert has_element?(view, @dialog, "has been switched off")
+      assert has_element?(view, @dialog, "Only the operator of this Tymeslot instance can help")
+      refute has_element?(view, @dialog, "Forgot password")
+      refute has_element?(view, ~s{#{@dialog} a[href^="/auth/"]})
+      refute has_element?(view, "#confirm-identity-form")
     end
 
     test "signing in again with the provider brings it back to the page, free to make the change",

@@ -37,7 +37,7 @@ defmodule Tymeslot.Emails.Templates.AccountEmailContractTest do
        "Passwort zurücksetzen"},
       {&AccountInvitation.render(&1, @url), "ada@example.com", "You're invited to Tymeslot",
        "Sie sind zu Tymeslot eingeladen"},
-      {&NoPasswordToReset.render(&1, @url), "ada@example.com",
+      {&NoPasswordToReset.render(&1, "google", @url), "ada@example.com",
        "Your Tymeslot account has no password", "Ihr Tymeslot-Konto hat kein Passwort"},
       {&SignupAttemptNotice.render(&1, @url, @url), "ada@example.com",
        "You already have a Tymeslot account", "Sie haben bereits ein Tymeslot-Konto"},

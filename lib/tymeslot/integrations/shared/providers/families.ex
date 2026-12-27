@@ -104,6 +104,16 @@ defmodule Tymeslot.Integrations.Shared.Providers.Families do
   @spec of(index(), atom() | String.t() | any()) :: t()
   def of(index, provider), do: Map.get(index, provider, :other)
 
+  @doc """
+  Whether a provider of `family` signs in with a stored password: the CalDAV
+  family and Exchange. Such a server can refuse a login it accepts again
+  minutes later, so one refusal is not believed
+  (`ReauthHandling.password_rejection_threshold/0`), where an OAuth provider's
+  refused grant is.
+  """
+  @spec password_login?(t()) :: boolean()
+  def password_login?(family), do: family in [:caldav, :ews]
+
   defp validate_vocabulary!(table) do
     case Map.keys(table) -- @families do
       [] ->

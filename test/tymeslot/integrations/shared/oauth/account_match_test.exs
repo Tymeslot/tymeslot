@@ -6,11 +6,12 @@ defmodule Tymeslot.Integrations.Shared.OAuth.AccountMatchTest do
   alias Tymeslot.Integrations.Shared.OAuth.AccountMatch
 
   describe "verify_account_match/3" do
-    test "allows update when both account IDs are nil" do
+    test "returns error when neither side has an account" do
       existing = %{id: 1, provider_account_id: nil}
-      update_fn = fn -> {:ok, :updated} end
+      update_fn = fn -> {:ok, :should_not_be_called} end
 
-      assert {:ok, :updated} = AccountMatch.verify_account_match(existing, nil, update_fn)
+      assert {:error, message} = AccountMatch.verify_account_match(existing, nil, update_fn)
+      assert message =~ "Could not verify your account identity"
     end
 
     test "allows update when existing is nil and new is present" do

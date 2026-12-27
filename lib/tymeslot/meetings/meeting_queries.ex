@@ -17,6 +17,7 @@ defmodule Tymeslot.Meetings.MeetingQueries do
   alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.Meetings.MeetingListQueries
+  alias Tymeslot.Meetings.MeetingLocation
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantSchema
@@ -59,6 +60,24 @@ defmodule Tymeslot.Meetings.MeetingQueries do
     with {:ok, meeting} <- get_meeting(id) do
       {:ok, Repo.preload(meeting, [:guests, booking_page: :profile])}
     end
+  end
+
+  @doc """
+  Locks the organiser's active one-to-one meetings (`MeetingState.active/0`),
+  a series' sessions in series order, the order every writer of a series
+  locks them in.
+  """
+  @spec lock_active_for_organizer(integer()) :: :ok
+  def lock_active_for_organizer(organizer_user_id) do
+    Meeting
+    |> where([m], m.organizer_user_id == ^organizer_user_id)
+    |> where([m], m.capacity <= 1 and m.status in ^MeetingState.active())
+    |> order_by([m], asc: m.series_id, asc: m.series_position, asc: m.id)
+    |> lock("FOR UPDATE")
+    |> select([m], m.id)
+    |> Repo.all()
+
+    :ok
   end
 
   @doc """
@@ -351,16 +370,9 @@ defmodule Tymeslot.Meetings.MeetingQueries do
     |> Repo.update()
   end
 
-  # What a booking keeps of a room that is gone: nothing.
-  @cleared_room %{
-    video_room_id: nil,
-    video_room_enabled: false,
-    organizer_video_url: nil,
-    attendee_video_url: nil
-  }
-
   @doc """
-  Clears a meeting's video room (its id and join links), writing nothing else.
+  Clears a meeting's video room, its id and every link to it
+  (`Tymeslot.Meetings.MeetingLocation.without_room/1`), writing nothing else.
 
   Narrower than `update_meeting/2` for the same reason as
   `update_meeting_status/2`. Rooms are cleared by system jobs (the video sync
@@ -369,11 +381,13 @@ defmodule Tymeslot.Meetings.MeetingQueries do
   which no longer carries the attendee fields `Meeting.changeset/2` demands.
   Through that changeset the clear would fail and leave a dead room id that
   the scans keep finding.
+
+  `also` are further changes written with it.
   """
-  @spec clear_video_room(Meeting.t()) :: {:ok, Meeting.t()} | {:error, Changeset.t()}
-  def clear_video_room(%Meeting{} = meeting) do
+  @spec clear_video_room(Meeting.t(), map()) :: {:ok, Meeting.t()} | {:error, Changeset.t()}
+  def clear_video_room(%Meeting{} = meeting, also \\ %{}) do
     meeting
-    |> Changeset.change(@cleared_room)
+    |> Changeset.change(Map.merge(MeetingLocation.without_room(meeting), also))
     |> Repo.update()
   end
 

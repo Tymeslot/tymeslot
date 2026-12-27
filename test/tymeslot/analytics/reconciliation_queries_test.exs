@@ -63,6 +63,30 @@ defmodule Tymeslot.Analytics.ReconciliationQueriesTest do
     assert totals.untracked_converting_visitors == 1
   end
 
+  test "each booker of a group meeting is matched to the visits of the day they booked",
+       %{user: user, from: from, to: to} do
+    slot = insert(:group_meeting, organizer_user: user, capacity: 5)
+    insert_event("v1")
+
+    insert(:participant, meeting: slot, visitor_hash: "v1")
+    insert(:participant, meeting: slot, visitor_hash: "v2")
+
+    # Booked on an earlier day nothing is known about, and moved since.
+    insert(:participant,
+      meeting: slot,
+      visitor_hash: "v3",
+      booked_at: DateTime.add(DateTime.utc_now(:second), -3, :day)
+    )
+
+    totals = ReconciliationQueries.instance_totals(from, to)
+    assert totals.converting_visitors == 2
+    assert totals.untracked_converting_visitors == 1
+
+    earlier = ReconciliationQueries.instance_totals(DateTime.add(from, -4, :day), to)
+    assert earlier.converting_visitors == 3
+    assert earlier.untracked_converting_visitors == 1
+  end
+
   test "untracked count ignores events outside the window when same-day tracking is active",
        %{user: user, from: from, to: to} do
     # v1 has a matching event only OUTSIDE the window. A second visitor (v2)

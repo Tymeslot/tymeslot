@@ -165,8 +165,8 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
     assert %{refunded_amount_cents: 2500, status: :partially_refunded} = Repo.reload!(payment)
 
     # The attendee is emailed once the refund went through.
-    assert [%{args: args}] = all_enqueued(worker: SendBookingPaymentRefunded)
-    assert :ok = perform_job(SendBookingPaymentRefunded, args)
+    assert [email_job] = all_enqueued(worker: SendBookingPaymentRefunded)
+    assert :ok = SendBookingPaymentRefunded.perform(%{email_job | attempt: 1})
     assert_received {:email, %{to: [{_name, "pat@example.com"}], subject: subject}}
     assert subject =~ "Partial Refund Issued"
 
@@ -287,8 +287,8 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
     assert form["charge"] == "ch_refund_journey"
     assert form["amount"] == "5000"
 
-    assert [%{args: args}] = all_enqueued(worker: SendBookingPaymentRefunded)
-    assert :ok = perform_job(SendBookingPaymentRefunded, args)
+    assert [email_job] = all_enqueued(worker: SendBookingPaymentRefunded)
+    assert :ok = SendBookingPaymentRefunded.perform(%{email_job | attempt: 1})
     assert_received {:email, %{to: [{_name, "pat@example.com"}], subject: subject}}
     assert subject =~ "Refund Issued"
   end

@@ -39,7 +39,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
     under the current encryption key.
   * `:expired_grant` — the OAuth grant has expired or the user revoked it.
   * `:rejected_credentials` — the provider rejected the credentials for some
-    other permanent reason (`invalid_client`, `access_denied`, a bare 401).
+    other permanent reason (`access_denied`, a bare 401).
   * `:refused_api_key`: the provider's server refused the API key the
     integration was saved with (`{:invalid_api_key, _}`), which a new key
     fixes, not a reconnection.
@@ -55,6 +55,9 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
           | :rejected_subscription_url
 
   @default_cause :credentials_undecryptable
+
+  # The OAuth error codes for a grant that is gone or waits for its owner.
+  @expired_grant_codes ~w(invalid_grant interaction_required consent_required)
 
   @discard_reason "Credentials require reauthentication"
   @default_password_rejection_threshold 3
@@ -132,22 +135,26 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   def discard_reason, do: @discard_reason
 
   @doc """
-  How many consecutive credential rejections a password-based (CalDAV-family)
-  integration must see before it is flagged for reconnection. Three by default; configurable via
-  `:caldav_reauth_after_failed_cycles`, where `1` restores flagging on the
-  first rejection.
+  How many consecutive credential rejections a password calendar (the CalDAV
+  family and Exchange) must see before it is flagged for reconnection. Three by
+  default; configurable via `:caldav_reauth_after_failed_cycles`, where `1`
+  restores flagging on the first rejection.
 
-  A CalDAV server can answer a single request with a 401 it does not mean: a
+  Such a server can answer a single request with a 401 it does not mean: a
   shared host under load or mid-maintenance briefly loses its authentication
-  backend, and every account on it gets one 401 at the same moment. A flag is
+  backend (for Exchange, a domain controller restarting), and every account on
+  it gets one 401 at the same moment. A flag is
   costly to raise by mistake, because a flagged integration is neither synced
   nor probed back to health, so only its owner reconnecting clears it, and
   bookings are not written to it in the meantime. An OAuth grant that is
   refused is a different matter (the grant really is gone), so this does not
   apply to OAuth providers.
 
-  Shared by the CalDAV sync worker, which counts consecutive rejected sync
-  cycles, and the health probe, which counts consecutive hard failures.
+  Shared by the CalDAV and Exchange sync workers, which count consecutive
+  rejected sync cycles some minutes apart
+  (`Tymeslot.Workers.PasswordRejection`), and the health probe, which counts
+  consecutive hard failures. A refused write of a booking neither flags such a
+  calendar nor counts.
   """
   @spec password_rejection_threshold() :: pos_integer()
   def password_rejection_threshold do
@@ -170,7 +177,9 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   Which `t:cause/0` a permanent credential failure describes.
 
   `invalid_grant` and `:token_expired` mean the grant itself is gone: expired,
-  or revoked by the user in their provider account. `{:invalid_api_key, _}` is
+  or revoked by the user in their provider account. `interaction_required` and
+  `consent_required` mean the same to its owner: the provider honours it again
+  only once they have signed in anew. `{:invalid_api_key, _}` is
   a refused API key, which the owner replaces in the integration's settings.
   Anything else the provider refused counts as rejected credentials. Each
   gets its own message because each sends the owner somewhere different.
@@ -184,7 +193,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   def rejection_cause({:invalid_api_key, _message}), do: :refused_api_key
 
   def rejection_cause(reason) when is_binary(reason) do
-    if "invalid_grant" in BreakerOutcome.error_tokens(reason),
+    if Enum.any?(BreakerOutcome.error_tokens(reason), &(&1 in @expired_grant_codes)),
       do: :expired_grant,
       else: :rejected_credentials
   end
@@ -232,7 +241,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
     if cause_key == :credentials_undecryptable,
       do: report_undecryptable(integration, log_name)
 
-    with {:ok, _updated, flag} <- write_flag(kind, integration, message, cause_key) do
+    with {:ok, _updated, flag} <- raise_flag(kind, integration, message, cause_key) do
       if flag == :new_flag do
         Logger.warning(log,
           integration_type: log_name,
@@ -275,11 +284,19 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
         ) ::
           {:ok, struct()} | {:error, :not_found | :notification_failed}
   def flag_and_notify(kind, integration, message, cause \\ :other) do
-    with {:ok, updated, _flag} <- write_flag(kind, integration, message, cause),
+    with {:ok, updated, _flag} <- raise_flag(kind, integration, message, cause),
          do: {:ok, updated}
   end
 
-  defp write_flag(kind, integration, message, cause) do
+  @doc """
+  `flag_and_notify/4` for a caller that has to know whether the owner was told:
+  `:new_flag` when this raised the flag and queued the email,
+  `:already_flagged` when the flag stood before and no email goes out.
+  """
+  @spec raise_flag(IntegrationTypes.kind(), struct(), String.t(), Telemetry.reauth_cause()) ::
+          {:ok, struct(), :new_flag | :already_flagged}
+          | {:error, :not_found | :notification_failed}
+  def raise_flag(kind, integration, message, cause) do
     result =
       Repo.transaction(fn ->
         case IntegrationTypes.queries(kind).flag_needs_reauth(integration, message, cause) do

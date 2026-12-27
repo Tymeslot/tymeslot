@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Video.RoomData do
             meeting_url: nil,
             provider_data: nil,
             provider_config: nil,
+            ical_uid: nil,
             adopted: false
 
   @typedoc """
@@ -24,12 +25,18 @@ defmodule Tymeslot.Integrations.Video.RoomData do
   booking rather than making one now (Nextcloud Talk does this when an earlier
   attempt's answer never arrived). Such a call proves nothing about what the
   server would do with a new room.
+
+  `ical_uid` is the iCalendar UID of a room that is a calendar event of its
+  own (a Teams meeting), by which the event is found again when its id no
+  longer does. `nil` for any other room, one on the booking's own calendar
+  event included.
   """
   @type t :: %__MODULE__{
           room_id: String.t() | nil,
           meeting_url: String.t() | nil,
           provider_data: map(),
           provider_config: map() | nil,
+          ical_uid: String.t() | nil,
           adopted: boolean()
         }
 end

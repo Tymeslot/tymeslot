@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsAttendeeWriteTest do
   alias Tymeslot.Integrations.Calendar.CalDAV.Client
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
+  alias Tymeslot.Integrations.Calendar.ICalParser
 
   @calendar_path "/calendars/user/personal/"
   @uid "booking-123"
@@ -85,9 +86,36 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsAttendeeWriteTest do
     test "writes the attendee as a real ATTENDEE on a server that honours SCHEDULE-AGENT" do
       lines = create_and_capture(client(:nextcloud, "https://cloud.example.com/remote.php/dav"))
 
-      assert "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN=Julian:mailto:julian@example.com" in lines
+      assert ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN="Julian":mailto:julian@example.com) in lines
 
       refute Enum.any?(lines, &String.starts_with?(&1, "CONTACT"))
+    end
+
+    test "writes names holding a comma, a colon or a semicolon so that they read back whole" do
+      stub_server(["owner@example.com"])
+
+      booking = %{
+        @booking
+        | attendee_name: "Smith, John: Sales; EMEA",
+          organizer_name: ~s(Dana "Dee" Roe, PhD)
+      }
+
+      client = client(:nextcloud, "https://cloud.example.com/remote.php/dav")
+
+      assert {:ok, _created} =
+               Events.create_calendar_event(client, @calendar_path, booking, skip_breaker: true)
+
+      assert_received {:body, body}
+
+      assert ~s(ORGANIZER;SCHEDULE-AGENT=CLIENT;CN="Dana 'Dee' Roe, PhD":mailto:owner@example.com) in LineFolder.unfold_lines(
+               body
+             )
+
+      assert {:ok, [event]} = ICalParser.parse(body)
+      assert event.organizer["name"] == "Dana 'Dee' Roe, PhD"
+
+      assert [%{"name" => "Smith, John: Sales; EMEA", "email" => "julian@example.com"}] =
+               event.attendees
     end
 
     test "marks its own ATTENDEE block so a later edit can tell it from the organiser's" do
@@ -117,9 +145,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsAttendeeWriteTest do
     test "lists the organiser as the accepted chair on mailbox.org" do
       lines = create_and_capture(client(:mailbox_org, "https://dav.mailbox.org"))
 
-      assert "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=CHAIR;PARTSTAT=ACCEPTED;RSVP=FALSE;CN=Owner:mailto:owner@example.com" in lines
+      assert ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=CHAIR;PARTSTAT=ACCEPTED;RSVP=FALSE;CN="Owner":mailto:owner@example.com) in lines
 
-      assert "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN=Julian:mailto:julian@example.com" in lines
+      assert ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN="Julian":mailto:julian@example.com) in lines
 
       assert "X-TYMESLOT-ATTENDEES:1" in lines
     end
@@ -148,12 +176,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsAttendeeWriteTest do
         )
 
       assert attendee_lines(lines) == [
-               "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=CHAIR;PARTSTAT=ACCEPTED;RSVP=FALSE;CN=Owner:mailto:login@mailbox.org",
-               "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN=Julian:mailto:julian@example.com"
+               ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=CHAIR;PARTSTAT=ACCEPTED;RSVP=FALSE;CN="Owner":mailto:login@mailbox.org),
+               ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN="Julian":mailto:julian@example.com)
              ]
 
       assert Enum.filter(lines, &String.starts_with?(&1, "ORGANIZER")) ==
-               ["ORGANIZER;SCHEDULE-AGENT=CLIENT;CN=Owner:mailto:login@mailbox.org"]
+               [~s(ORGANIZER;SCHEDULE-AGENT=CLIENT;CN="Owner":mailto:login@mailbox.org)]
     end
 
     test "lists an organiser writing from an alias the account owns under that alias" do
@@ -164,7 +192,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsAttendeeWriteTest do
         )
 
       assert hd(attendee_lines(lines)) ==
-               "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=CHAIR;PARTSTAT=ACCEPTED;RSVP=FALSE;CN=Owner:mailto:owner@example.com"
+               ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=CHAIR;PARTSTAT=ACCEPTED;RSVP=FALSE;CN="Owner":mailto:owner@example.com)
 
       refute Enum.any?(lines, &(&1 =~ "login@mailbox.org"))
     end
@@ -173,7 +201,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsAttendeeWriteTest do
       lines = create_and_capture(client(:mailbox_org, "https://dav.mailbox.org"), :unreadable)
 
       assert hd(attendee_lines(lines)) ==
-               "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=CHAIR;PARTSTAT=ACCEPTED;RSVP=FALSE;CN=Owner:mailto:owner@example.com"
+               ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=CHAIR;PARTSTAT=ACCEPTED;RSVP=FALSE;CN="Owner":mailto:owner@example.com)
     end
 
     test "writes an organiser who booked their own slot once, as the chair" do
@@ -195,7 +223,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsAttendeeWriteTest do
              |> LineFolder.unfold_lines()
              |> Enum.filter(&String.starts_with?(&1, "ATTENDEE")) ==
                [
-                 "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=CHAIR;PARTSTAT=ACCEPTED;RSVP=FALSE;CN=Owner:mailto:owner@example.com"
+                 ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=CHAIR;PARTSTAT=ACCEPTED;RSVP=FALSE;CN="Owner":mailto:owner@example.com)
                ]
     end
 

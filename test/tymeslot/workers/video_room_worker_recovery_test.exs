@@ -11,6 +11,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
   import Mox
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Oban.Job
   alias Tymeslot.Meetings.MeetingQueries
@@ -266,6 +267,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
                  attempt: 5
                )
 
+      run_channel_fanout()
       assert_enqueued(worker: WebhookWorker)
 
       # Recovery snoozes for hours, and every channel's Oban uniqueness window
@@ -286,6 +288,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
                  attempt: 6
                )
 
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
 
       # Its people are sent the link and nothing else.

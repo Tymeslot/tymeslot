@@ -8,9 +8,12 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerAlertTest do
 
   import Tymeslot.AdminAlertsCaptureHelpers
 
+  alias Tymeslot.EmailSending.Breakers, as: SenderBreakers
+  alias Tymeslot.EmailSending.Sender
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.Metrics
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
 
   setup :capture_admin_alerts
 
@@ -123,5 +126,110 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerAlertTest do
     assert {:ok, :fine} = CircuitBreaker.call(name, fn -> {:ok, :fine} end)
     assert %{status: :closed} = CircuitBreaker.status(name)
     refute_receive {:send_alert, _type, _payload}, 100
+  end
+
+  # Fails calls until the breaker opens. The status call is queued behind the
+  # outcomes, so its reply means the opening has been handled.
+  defp open(breaker, threshold, call) do
+    for _attempt <- 1..threshold, do: call.(fn -> {:error, :server_error} end)
+    assert %{status: :open} = CircuitBreaker.status(breaker)
+  end
+
+  # Moves the incident's start back and lets the next call through as a
+  # recovery probe, which fails.
+  defp fail_probe_after(breaker, minutes, call) do
+    :sys.replace_state(breaker, fn state ->
+      %{
+        state
+        | incident_started_at: DateTime.add(DateTime.utc_now(), -minutes, :minute),
+          last_failure_time: state.last_failure_time - :timer.hours(1)
+      }
+    end)
+
+    call.(fn -> {:error, :server_error} end)
+    assert %{status: :open} = CircuitBreaker.status(breaker)
+  end
+
+  for {kind, provider} <- [calendar: :google, calendar: :outlook, video: :teams, video: :zoom] do
+    test "the #{kind} breaker every #{provider} account shares alerts once it has failed for 15 minutes" do
+      kind = unquote(kind)
+      provider = unquote(provider)
+      call = &ProviderBreakers.call(kind, provider, &1)
+      threshold = ProviderBreakers.config(kind, provider).failure_threshold
+
+      # The first call starts the test's own breaker.
+      call.(fn -> :ok end)
+      breaker = ProviderBreakers.name(kind, provider)
+
+      open(breaker, threshold, call)
+      fail_probe_after(breaker, 14, call)
+      refute_receive {:send_alert, :circuit_breaker_open, _payload}, 100
+
+      fail_probe_after(breaker, 15, call)
+      assert_receive {:send_alert, :circuit_breaker_open, payload}
+      assert payload.breaker =~ to_string(provider)
+      assert payload.last_error == "server_error"
+    end
+  end
+
+  # The tests above run on breakers of their own; this one is started at boot.
+  test "a provider breaker started with the application waits out the 15 minutes too" do
+    breaker = :calendar_breaker_google
+    on_exit(fn -> CircuitBreaker.reset(breaker) end)
+    call = &CircuitBreaker.call(breaker, &1)
+
+    open(breaker, ProviderBreakers.config(:calendar, :google).failure_threshold, call)
+    refute_receive {:send_alert, :circuit_breaker_open, _payload}, 100
+
+    fail_probe_after(breaker, 15, call)
+    assert_receive {:send_alert, :circuit_breaker_open, %{breaker: "calendar_breaker_google"}}
+  end
+
+  for {kind, provider} <- [calendar: :mailbox_org, calendar: :caldav, video: :mirotalk] do
+    test "the #{kind} breaker of one #{provider} server never alerts" do
+      kind = unquote(kind)
+      provider = unquote(provider)
+      host = "alerts-#{System.unique_integer([:positive])}.example.com"
+      call = &ProviderBreakers.call_with_host(kind, provider, host, &1)
+      threshold = ProviderBreakers.config(kind, provider).failure_threshold
+
+      call.(fn -> :ok end)
+      breaker = ProviderBreakers.name(kind, provider, host)
+
+      open(breaker, threshold, call)
+      fail_probe_after(breaker, 24 * 60, call)
+      refute_receive {:send_alert, :circuit_breaker_open, _payload}, 100
+    end
+  end
+
+  test "the breaker of an owner's own email account never alerts" do
+    id = System.unique_integer([:positive])
+
+    sender = %Sender{
+      kind: :custom_sender,
+      owner_id: id,
+      settings_id: id,
+      revision: 1,
+      from_name: "Bookings",
+      from_address: "bookings@example.com"
+    }
+
+    call = &SenderBreakers.call(sender, &1, [])
+    call.(fn -> :ok end)
+    breaker = SenderBreakers.name(sender)
+    on_exit(fn -> stop_breaker(breaker) end)
+
+    open(breaker, :sys.get_state(breaker).config.failure_threshold, call)
+    fail_probe_after(breaker, 24 * 60, call)
+    refute_receive {:send_alert, :circuit_breaker_open, _payload}, 100
+  end
+
+  defp stop_breaker(breaker) do
+    if pid = GenServer.whereis(breaker) do
+      DynamicSupervisor.terminate_child(
+        Tymeslot.Infrastructure.DynamicCircuitBreakerSupervisor,
+        pid
+      )
+    end
   end
 end

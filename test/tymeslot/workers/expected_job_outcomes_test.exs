@@ -93,6 +93,7 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
     {Workers.VideoRoomWorker,
      expected: [
        "Meeting not found",
+       "Meeting cancelled or expired",
        "Meeting already started",
        "Video integration missing",
        "Video integration inactive",
@@ -123,8 +124,11 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
      expected: ["Integration already removed"], recorded: []},
     {Workers.VideoTranscoder,
      expected: ["Video source no longer present"], recorded: ["ffmpeg not available"]},
-    {Workers.CheckOutlookBookingWorker,
+    {Workers.CheckGoogleBookingWorker,
      expected: ["Integration not found"], recorded: ["Something else"]},
+    {Workers.CheckOutlookBookingWorker,
+     expected: ["Integration not found", "Integration connected to another account"],
+     recorded: ["Something else"]},
     {Workers.ColourWriteBackWorker,
      expected: [:event_not_cached, :raw_ical_never_synced, :provider_has_no_event_colour],
      recorded: []},
@@ -140,6 +144,7 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
      expected: [
        "connect_account not found",
        "user not found",
+       "restriction lifted",
        "Recipient permanently undeliverable"
      ],
      recorded: ["missing user_id", "missing connect_account_id", "user has no email"]},
@@ -183,6 +188,7 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
     {Workers.SyncOutlookCalendarWorker,
      expected: [
        "Integration not found",
+       "Integration connected to another account",
        "Credentials require reauthentication",
        "Microsoft Graph rejected credentials — reauthentication required"
      ],
@@ -228,7 +234,7 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
        "Credentials require reauthentication: invalid_grant: Token has been expired",
        "Another refresh held the integration's lock through every wait"
      ],
-     recorded: ["Credentials require reauthentication: invalid_client"]}
+     recorded: ["Credentials require reauthentication: access_denied"]}
   ]
 
   for {worker, expected: expected, recorded: recorded} <- @cases do

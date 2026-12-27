@@ -196,6 +196,33 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerTest do
     end
   end
 
+  describe "success_clears_failures" do
+    test "only failures in a row open the breaker" do
+      name = start_breaker(config: %{failure_threshold: 2, success_clears_failures: true})
+
+      for _round <- 1..3 do
+        CircuitBreaker.call(name, fn -> {:provider_error, :slow} end)
+        CircuitBreaker.call(name, fn -> {:ok, :good} end)
+      end
+
+      assert %{status: :closed, failure_count: 0} = CircuitBreaker.status(name)
+
+      CircuitBreaker.call(name, fn -> {:provider_error, :slow} end)
+      CircuitBreaker.call(name, fn -> {:provider_error, :slow} end)
+
+      assert %{status: :open} = CircuitBreaker.status(name)
+    end
+
+    test "a success leaves the count alone without it" do
+      name = start_breaker(config: %{failure_threshold: 2})
+
+      CircuitBreaker.call(name, fn -> {:provider_error, :slow} end)
+      CircuitBreaker.call(name, fn -> {:ok, :good} end)
+
+      assert %{status: :closed, failure_count: 1} = CircuitBreaker.status(name)
+    end
+  end
+
   describe "open state" do
     test "calls immediately return {:error, :circuit_open}" do
       name = start_breaker(config: %{failure_threshold: 1, recovery_timeout: 60_000})
@@ -405,7 +432,8 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerTest do
                failure_threshold: 5,
                time_window: :timer.minutes(1),
                recovery_timeout: :timer.minutes(5),
-               half_open_requests: 3
+               half_open_requests: 3,
+               success_clears_failures: false
              }
     end
   end

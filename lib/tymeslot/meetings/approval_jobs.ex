@@ -6,7 +6,7 @@ defmodule Tymeslot.Meetings.ApprovalJobs do
   `approval_deadline_at`. It is armed where a request is raised
   (`Tymeslot.Bookings.Activation`, `Tymeslot.Bookings.Reschedule`,
   `Tymeslot.BookingSeries.Approval.request_in_transaction/1`) and cancelled
-  where one is answered (`Tymeslot.Meetings.Approval.activate_confirmed/2`,
+  where one is answered (`Tymeslot.Meetings.Approval.settle_confirmation/2`,
   `Tymeslot.Meetings.ApprovalRelease.clear_released_request/1`). The nudge
   is an email job, scheduled and cancelled with the request's other
   notifications (`Tymeslot.Notifications.Orchestrator`).

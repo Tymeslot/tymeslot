@@ -64,7 +64,6 @@ defmodule Tymeslot.BookingSeries.Create do
   alias Tymeslot.Availability.Schedules
 
   alias Tymeslot.Bookings.{
-    Activation,
     BookerGuests,
     BuildParams,
     CreateGroup,
@@ -246,15 +245,11 @@ defmodule Tymeslot.BookingSeries.Create do
       :ok = ensure_current(plan)
       series = insert_series(plan, booking_data)
 
-      {booked, pending} =
-        Enum.map_reduce(attrs, [], fn meeting_attrs, pending ->
-          {one, owed} = book_one.(%{meeting_attrs | series_id: series.id})
-          {one, [owed | pending]}
-        end)
+      booked = Enum.map(attrs, &book_one.(%{&1 | series_id: series.id}))
 
       :ok = schedule_confirmation(series, booking_data)
 
-      {series, booked, pending |> Enum.reverse() |> Enum.concat()}
+      {series, booked}
     end)
   end
 
@@ -287,9 +282,8 @@ defmodule Tymeslot.BookingSeries.Create do
   defp settle_scheduled({:error, reason}), do: Repo.rollback(reason)
 
   # Books one session inside the series' transaction, returning
-  # `{{meeting, seat}, owed}`: the seat is nil for a one-to-one session and a
-  # hold on a paid group type, and `owed` is the integration fan-out run once
-  # the series commits.
+  # `{meeting, seat}`: the seat is nil for a one-to-one session and a hold on
+  # a paid group type.
   defp occurrence_booker(type, booking_data, opts) do
     with_video_room = Keyword.get(opts, :with_video_room, false)
 
@@ -341,7 +335,7 @@ defmodule Tymeslot.BookingSeries.Create do
   # session it happened to.
   defp book_meeting(meeting_attrs, booking_data, activation_opts) do
     case Persist.persist_and_activate(meeting_attrs, booking_data, activation_opts) do
-      {:ok, {meeting, pending}} -> {{meeting, nil}, pending}
+      {:ok, meeting} -> {meeting, nil}
       {:error, reason} -> occurrence_failed(meeting_attrs, reason)
     end
   end
@@ -349,7 +343,7 @@ defmodule Tymeslot.BookingSeries.Create do
   # A paid session is held for the series' payment, with nothing else done.
   defp hold_meeting(meeting_attrs) do
     case Payment.hold(meeting_attrs) do
-      {:ok, {meeting, pending}} -> {{meeting, nil}, pending}
+      {:ok, meeting} -> {meeting, nil}
       {:error, reason} -> occurrence_failed(meeting_attrs, reason)
     end
   end
@@ -358,8 +352,8 @@ defmodule Tymeslot.BookingSeries.Create do
   # the organiser lock it takes being the one already held.
   defp book_seat(meeting_attrs, booking_data, seat_opts) do
     case CreateGroup.book_seat(meeting_attrs, booking_data, seat_opts) do
-      {:ok, %{meeting: meeting, participant: seat, on_booked_result: pending}} ->
-        {{meeting, seat}, pending}
+      {:ok, %{meeting: meeting, participant: seat}} ->
+        {meeting, seat}
 
       {:error, reason} ->
         occurrence_failed(meeting_attrs, seat_refusal(reason))
@@ -371,7 +365,7 @@ defmodule Tymeslot.BookingSeries.Create do
     case CreateGroup.hold_seats(meeting_attrs, booking_data, expires_at,
            in_outer_transaction: true
          ) do
-      {:ok, %{meeting: meeting, seat_hold: hold}} -> {{meeting, hold}, []}
+      {:ok, %{meeting: meeting, seat_hold: hold}} -> {meeting, hold}
       {:error, reason} -> occurrence_failed(meeting_attrs, seat_refusal(reason))
     end
   end
@@ -390,8 +384,7 @@ defmodule Tymeslot.BookingSeries.Create do
   defp occurrence_failed(meeting_attrs, reason),
     do: Repo.rollback({:occurrence_failed, meeting_attrs.series_position, reason})
 
-  defp map_result({:ok, {series, booked, pending}}, _plan, _occurrences, booking_data) do
-    :ok = Activation.after_commit(pending)
+  defp map_result({:ok, {series, booked}}, _plan, _occurrences, booking_data) do
     {meetings, seats} = Enum.unzip(booked)
     seats = Enum.reject(seats, &is_nil/1)
     announce_change(booking_data.meeting_type, series, meetings)

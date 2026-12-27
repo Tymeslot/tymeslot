@@ -307,6 +307,40 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ProviderTest do
                {:error, :private_address}
     end
 
+    # One share withdrawn says nothing about the login, wherever it is listed.
+    test "passes over a stored calendar that refuses access for the next one" do
+      stub_statuses(%{"/team/" => 403, "/own/" => 207})
+      assert {:ok, _message} = Provider.perform_connection_test(stored(["/team/", "/own/"]))
+    end
+
+    test "is refused when every stored calendar refuses access" do
+      stub_statuses(%{"/team/" => 403, "/own/" => 403})
+      assert Provider.perform_connection_test(stored(["/team/", "/own/"])) == {:error, :forbidden}
+    end
+
+    test "reports what the next calendar answers when the first refuses access" do
+      stub_statuses(%{"/team/" => 403, "/own/" => 401})
+
+      assert Provider.perform_connection_test(stored(["/team/", "/own/"])) ==
+               {:error, :unauthorized}
+    end
+
+    defp stored(paths) do
+      %{
+        base_url: "https://caldav.example.com",
+        username: "user",
+        password: "pass",
+        calendar_paths: paths,
+        connection_test_scope: :background
+      }
+    end
+
+    defp stub_statuses(statuses) do
+      stub(Tymeslot.HTTPClientMock, :request, fn :propfind, url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: Map.fetch!(statuses, URI.parse(url).path), body: ""}}
+      end)
+    end
+
     test "is pure I/O — takes only the integration, no caller options" do
       integration = %{
         base_url: "https://caldav.example.com",

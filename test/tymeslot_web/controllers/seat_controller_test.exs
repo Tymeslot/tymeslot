@@ -20,7 +20,9 @@ defmodule TymeslotWeb.SeatControllerTest do
   alias Tymeslot.MeetingTypes.Slugs
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
 
@@ -207,6 +209,28 @@ defmodule TymeslotWeb.SeatControllerTest do
       conn = post(conn, ~p"/seat/#{leaver.management_token}/cancel")
 
       assert html_response(conn, 200) =~ "Video Call"
+    end
+
+    test "a cancellation that could not be made says so, and can be made again", %{
+      conn: conn,
+      leaver: leaver
+    } do
+      path = ~p"/seat/#{leaver.management_token}/cancel"
+
+      failed =
+        JobRefusal.with_refused_inserts(JobRefusal.worker(EmailWorker), :unavailable, fn ->
+          post(conn, path)
+        end)
+
+      page = html_response(failed, 503)
+      assert page =~ "Your spot has not been cancelled"
+      assert page =~ ~s(href="#{path}")
+
+      assert {:ok, %{cancelled_at: nil}} =
+               ParticipantQueries.get_by_token(leaver.management_token)
+
+      assert conn |> recycle() |> post(path) |> html_response(200) =~
+               "Your spot has been cancelled"
     end
 
     test "an unknown token shows the invalid page", %{conn: conn} do

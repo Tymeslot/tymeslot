@@ -103,13 +103,6 @@ msgstr "Deixe o fim das inscrições vazio para aceitar inscrições até o iní
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
-msgid "Moving the date emails the %{count} person booked on it the new time."
-msgid_plural "Moving the date emails the %{count} people booked on it the new time."
-msgstr[0] "Ao mudar a data, a %{count} pessoa inscrita recebe o novo horário por e-mail."
-msgstr[1] "Ao mudar a data, as %{count} pessoas inscritas recebem o novo horário por e-mail."
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
-#, elixir-autogen, elixir-format
 msgid "No dates planned yet."
 msgstr "Nenhuma data planejada ainda."
 
@@ -362,3 +355,15 @@ msgstr "Alguém está agendando estas datas neste momento, então isto não pode
 #, elixir-autogen, elixir-format
 msgid "Someone is booking this package right now, so dates can't be added or removed. Try again later. You can still move a date."
 msgstr "Alguém está agendando este pacote neste momento, então a lista de datas não pode mudar. Tente novamente mais tarde. Você ainda pode remarcar uma data."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Changing the date, time or length emails the %{count} person booked on it."
+msgid_plural "Changing the date, time or length emails the %{count} people booked on it."
+msgstr[0] "Ao mudar a data, o horário ou a duração, a %{count} pessoa inscrita recebe um e-mail."
+msgstr[1] "Ao mudar a data, o horário ou a duração, as %{count} pessoas inscritas recebem um e-mail."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This date can't last that long at this time. Please choose a shorter length or another time."
+msgstr "Esta data não pode ter essa duração neste horário. Escolha uma duração menor ou outro horário."

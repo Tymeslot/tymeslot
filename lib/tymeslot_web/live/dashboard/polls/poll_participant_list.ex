@@ -166,6 +166,9 @@ defmodule TymeslotWeb.Dashboard.Polls.PollParticipantList do
 
   defp removal_error(:not_open), do: dgettext("dashboard_polls", "This poll is no longer open.")
 
+  defp removal_error(:not_scheduled),
+    do: dgettext("dashboard_polls", "Couldn't save this poll. Please try again.")
+
   defp resend_label(participant) do
     if Polls.unanswered_invitee?(participant),
       do: dgettext("dashboard_polls", "Resend invitation to %{name}", name: name(participant)),
@@ -213,8 +216,9 @@ defmodule TymeslotWeb.Dashboard.Polls.PollParticipantList do
         "Voting on this poll has closed. Move the deadline to send links again."
       )
 
-  defp resend_message(reason, _participant) when reason in [:no_username, :no_calendar],
-    do: PollInvite.error_message(reason)
+  defp resend_message(reason, _participant)
+       when reason in [:no_username, :no_calendar, :not_scheduled],
+       do: PollInvite.error_message(reason)
 
   defp resend_message(reason, _participant) when reason in [:not_found, :not_open],
     do: removal_error(reason)

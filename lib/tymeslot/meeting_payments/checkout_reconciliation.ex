@@ -1,13 +1,15 @@
 defmodule Tymeslot.MeetingPayments.CheckoutReconciliation do
   @moduledoc """
-  Settles a pending payment whose Checkout outcome never arrived by webhook.
+  Settles an unpaid payment whose Checkout outcome never arrived by webhook.
 
   The payment's checkout is read from its provider and, once it is paid or
   expired, handed to the matching webhook handler as an event of its own,
   so the calendar push, the emails and the meeting's status all go through
   the one code path a delivered webhook takes. Used by the stale-payment
-  sweep (`Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments`) and
-  the seat-hold sweep (`Tymeslot.Meetings.Workers.ExpireSeatHolds`).
+  sweep (`Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments`), the
+  seat-hold sweep (`Tymeslot.Meetings.Workers.ExpireSeatHolds`) and a
+  revocation waiting for a payment to settle
+  (`Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount`).
   """
 
   require Logger
@@ -17,14 +19,16 @@ defmodule Tymeslot.MeetingPayments.CheckoutReconciliation do
   alias Tymeslot.MeetingPayments.Provider.Checkout
   alias Tymeslot.MeetingPayments.Provider.Event
   alias Tymeslot.MeetingPayments.Providers
+  alias Tymeslot.MeetingPayments.SettlingPaymentQueries
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted
   alias Tymeslot.MeetingPayments.Webhooks.FailAndExpire
 
   @doc """
-  Reconciles one pending payment with its checkout: replays completion for a
+  Reconciles one unpaid payment with its checkout: replays completion for a
   paid one, or expiry for an expired one. A checkout still open, or whose
-  money is still to arrive, is `:skipped`, for a later run; one the provider
-  would not return is `:error`.
+  money is still to arrive (noted on the payment,
+  `SettlingPaymentQueries.record_settling/2`), is `:skipped`, for a later
+  run; one the provider would not return is `:error`.
 
   A handler that fails is logged and still counts as `:reconciled`: the
   checkout was settled at the provider, and the handler's own failure is what
@@ -53,7 +57,12 @@ defmodule Tymeslot.MeetingPayments.CheckoutReconciliation do
     :reconciled
   end
 
-  defp dispatch(_payment, _unsettled, _provider), do: :skipped
+  defp dispatch(payment, %Checkout{state: :processing}, _provider) do
+    SettlingPaymentQueries.record_settling(payment, DateTime.utc_now(:second))
+    :skipped
+  end
+
+  defp dispatch(_payment, _open, _provider), do: :skipped
 
   # The log text names the sweep that has always written it, so existing
   # searches and alerts on it keep matching.

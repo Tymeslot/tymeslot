@@ -53,7 +53,6 @@ msgstr ""
 msgid "Booking analytics started collecting on %{date}. Dates before then show no data, so longer ranges will look sparse until more history builds up."
 msgstr ""
 
-#: lib/tymeslot_web/live/dashboard/analytics_live/sources_table.ex
 #: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
 #, elixir-autogen, elixir-format
 msgid "Bookings"
@@ -165,4 +164,38 @@ msgstr ""
 #: lib/tymeslot_web/live/dashboard/analytics_live.ex
 #, elixir-autogen, elixir-format
 msgid "Analytics are temporarily unavailable. Please try refreshing in a moment."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/sources_table.ex
+#, elixir-autogen, elixir-format
+msgid "Sign-ups"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} fewer than in the previous period"
+msgid_plural "%{count} fewer than in the previous period"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} more than in the previous period"
+msgid_plural "%{count} more than in the previous period"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{points} percentage points higher than in the previous period"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{points} percentage points lower than in the previous period"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "Same as in the previous period"
 msgstr ""

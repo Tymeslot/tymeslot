@@ -55,11 +55,18 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
           | {:error, any(), any()}
           | {:provider_error, any()}
 
+  @typedoc """
+  How long an incident must have lasted, in milliseconds, before an opening
+  alerts the operator; `:never` leaves it to the logs.
+  """
+  @type alert_after :: non_neg_integer() | :never
+
   @default_config %{
     failure_threshold: 5,
     time_window: :timer.minutes(1),
     recovery_timeout: :timer.minutes(5),
-    half_open_requests: 3
+    half_open_requests: 3,
+    success_clears_failures: false
   }
 
   # Only applied when a caller opts in via `:idle_timeout` (see `start_link/1`).
@@ -102,6 +109,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
       :incident_started_at,
       :idle_timeout,
       :owner_ref,
+      alert_after: 0,
       labels: %{}
     ]
   end
@@ -121,9 +129,19 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   - `:owner` - a process whose exit stops the breaker and drops its persisted
     snapshot, for a breaker that only serves that process (a test's own, see
     `Tymeslot.Integrations.Shared.ProviderBreakers`).
+  - `:config` - overrides of the defaults: `:failure_threshold` failures
+    within `:time_window` ms open the breaker, `:recovery_timeout` ms later it
+    lets `:half_open_requests` probes through. A success leaves the count of
+    failures alone unless `:success_clears_failures` is set, which a long
+    window needs so that failures scattered among good calls do not add up.
   - `:labels` - `kind` and `provider` atoms (both `:other` by default) that
     every `state_change` event of this breaker carries, so a dashboard can say
     what the breaker guards without the breaker's name, which can hold a host.
+  - `:alert_after` - how long an incident must have lasted before an opening
+    alerts the operator (`t:alert_after/0`). Defaults to 0, an alert as soon
+    as the breaker opens. An incident is older than that only when a recovery
+    probe fails, so a longer value alerts on an outage and not on a blip.
+    `:never` is for a breaker guarding a server the operator does not run.
   """
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts) do
@@ -132,8 +150,13 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
     idle_timeout = Keyword.get(opts, :idle_timeout, :infinity)
     owner = Keyword.get(opts, :owner)
     labels = opts |> Keyword.get(:labels, []) |> Map.new()
+    alert_after = Keyword.get(opts, :alert_after, 0)
 
-    GenServer.start_link(__MODULE__, {name, config, idle_timeout, owner, labels}, name: name)
+    GenServer.start_link(
+      __MODULE__,
+      {name, config, idle_timeout, owner, labels, alert_after},
+      name: name
+    )
   end
 
   @doc """
@@ -234,7 +257,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   # Server Callbacks
 
   @impl GenServer
-  def init({name, user_config, idle_timeout, owner, labels}) do
+  def init({name, user_config, idle_timeout, owner, labels, alert_after}) do
     config = Map.merge(@default_config, user_config)
 
     base_state = %State{
@@ -252,7 +275,8 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
       incident_started_at: nil,
       idle_timeout: idle_timeout,
       owner_ref: owner && Process.monitor(owner),
-      labels: Map.take(labels, [:kind, :provider])
+      labels: Map.take(labels, [:kind, :provider]),
+      alert_after: alert_after
     }
 
     state = restore_state(name, base_state)
@@ -388,6 +412,19 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
 
   defp record_outcome(:ignore, state), do: state
 
+  # Only failures in a row count: the window starts again with the success.
+  defp record_outcome(
+         :success,
+         %State{status: :closed, config: %{success_clears_failures: true}} = state
+       ) do
+    %{
+      state
+      | success_count: state.success_count + 1,
+        failure_count: 0,
+        window_start: System.monotonic_time(:millisecond)
+    }
+  end
+
   defp record_outcome(:success, %State{status: :closed} = state) do
     %{state | success_count: state.success_count + 1}
   end
@@ -479,7 +516,8 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
     %{
       failure_count: state.failure_count,
       last_error: state.last_error,
-      incident_started_at: state.incident_started_at
+      incident_started_at: state.incident_started_at,
+      alert_after: state.alert_after
     }
   end
 

@@ -53,7 +53,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestReceived do
 
   @spec render(Meeting.t(), keyword()) :: Swoosh.Email.t()
   def render(%Meeting{} = meeting, opts \\ []) do
-    report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.uid)
+    report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.id)
     locale = RecipientLocale.attendee_locale(meeting)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->

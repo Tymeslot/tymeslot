@@ -18,6 +18,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
+  alias Phoenix.Component
+  alias Phoenix.LiveView.Socket
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -27,6 +29,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.CalDAVDiscoveryStub
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
+  alias TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnectModal
 
   # Route CalDAV HTTP through the real HTTPClient so `Req.Test` can intercept
   # and assert on each request/response. The global test config wires
@@ -99,16 +102,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
       |> element("button[phx-click='show_reconnect'][phx-value-id='#{integration.id}']")
       |> render_click()
 
-      html =
-        view
-        |> form("form[phx-submit='reconnect_caldav_discover']",
-          reconnect: %{
-            url: integration.base_url,
-            username: "alice",
-            password: "newpass"
-          }
-        )
-        |> render_submit()
+      html = check_credentials(view, integration, "alice", "newpass")
 
       # Modal must have advanced to the calendar-selection phase with the
       # existing calendar pre-ticked.
@@ -157,15 +151,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
       |> element("button[phx-click='show_reconnect'][phx-value-id='#{integration.id}']")
       |> render_click()
 
-      view
-      |> form("form[phx-submit='reconnect_caldav_discover']",
-        reconnect: %{
-          url: integration.base_url,
-          username: "alice",
-          password: "oldpass"
-        }
-      )
-      |> render_submit()
+      check_credentials(view, integration, "alice", "oldpass")
 
       # The previously-unselected calendar is visible and unticked; the
       # already-synced one is ticked.
@@ -212,16 +198,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
       |> element("button[phx-click='show_reconnect'][phx-value-id='#{integration.id}']")
       |> render_click()
 
-      html =
-        view
-        |> form("form[phx-submit='reconnect_caldav_discover']",
-          reconnect: %{
-            url: integration.base_url,
-            username: "alice",
-            password: "bogus"
-          }
-        )
-        |> render_submit()
+      html = check_credentials(view, integration, "alice", "bogus")
 
       assert html =~ "Could not sign in with those credentials"
       refute has_element?(view, "form[phx-submit='reconnect_caldav_submit']")
@@ -245,15 +222,133 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
       |> element("button[phx-click='show_reconnect'][phx-value-id='#{integration.id}']")
       |> render_click()
 
-      view
-      |> form("form[phx-submit='reconnect_caldav_discover']",
-        reconnect: %{url: integration.base_url, username: "alice", password: "newpass"}
-      )
-      |> render_submit()
+      check_credentials(view, integration, "alice", "newpass")
 
       assert view
              |> element("form[phx-submit='reconnect_caldav_discover']")
              |> render() =~ "only reachable from your organisation&#39;s network or over a VPN"
+    end
+  end
+
+  describe "a server that hangs" do
+    setup %{user: user} do
+      insert_caldav = fn name, username ->
+        insert(:calendar_integration,
+          user: user,
+          name: name,
+          provider: "caldav",
+          base_url: "http://localhost:65432",
+          username_encrypted: Encryption.encrypt(username),
+          password_encrypted: Encryption.encrypt("oldpass"),
+          calendar_paths: ["/calendars/#{username}/default/"],
+          provider_account_id: "http://localhost:65432||#{username}",
+          is_active: true
+        )
+      end
+
+      test_pid = self()
+
+      # Holds each check until the test answers it.
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        send(test_pid, {:checking, self()})
+        receive do: (:answer -> Conn.resp(conn, 401, ""))
+      end)
+
+      %{hanging: insert_caldav.("Hanging", "alice"), other: insert_caldav.("Other", "bob")}
+    end
+
+    test "leaves the page responsive and keeps what was typed for the answer", %{
+      conn: conn,
+      hanging: hanging
+    } do
+      view = submit_and_hang(conn, hanging)
+
+      assert has_element?(view, "#caldav-reconnect-credentials-form button[disabled]")
+      assert has_element?(view, "#reconnect_password[value='newpass']")
+
+      assert_receive {:checking, task}
+      answer_until_done(task)
+      render_async(view, 5_000)
+
+      assert has_element?(
+               view,
+               "#caldav-reconnect-credentials-form",
+               "Could not sign in with those credentials"
+             )
+
+      refute has_element?(view, "#caldav-reconnect-credentials-form button[disabled]")
+      assert has_element?(view, "#reconnect_password[value='newpass']")
+    end
+
+    test "closing the dialog stops the check", %{conn: conn, hanging: hanging} do
+      view = submit_and_hang(conn, hanging)
+      assert_receive {:checking, task}
+      ref = Process.monitor(task)
+
+      render_click(with_target(view, "#caldav-reconnect-modal"), "close_reconnect_modal")
+
+      assert_receive {:DOWN, ^ref, :process, ^task, _reason}
+      refute has_element?(view, "#caldav-reconnect-credentials-form")
+    end
+
+    test "opening the dialog for another calendar stops the check", %{
+      conn: conn,
+      hanging: hanging,
+      other: other
+    } do
+      view = submit_and_hang(conn, hanging)
+      assert_receive {:checking, task}
+      ref = Process.monitor(task)
+
+      open_reconnect(view, other)
+
+      assert_receive {:DOWN, ^ref, :process, ^task, _reason}
+      assert has_element?(view, "#caldav-reconnect-modal", "Reconnect Other")
+      assert has_element?(view, "#reconnect_username[value='bob']")
+      refute has_element?(view, "#caldav-reconnect-credentials-form button[disabled]")
+    end
+
+    test "a second check replaces the first", %{conn: conn, hanging: hanging} do
+      view = submit_and_hang(conn, hanging)
+      assert_receive {:checking, first}
+      ref = Process.monitor(first)
+
+      submit_credentials(view, hanging, "alice", "newerpass")
+
+      assert_receive {:DOWN, ^ref, :process, ^first, _reason}
+      assert_receive {:checking, second}
+      assert second != first
+      assert has_element?(view, "#reconnect_password[value='newerpass']")
+    end
+
+    # Everything the check calls turns a failure into an error of its own, so
+    # a crash is handed to the dialog directly.
+    @tag :capture_log
+    test "a check that crashes says so and keeps what was typed" do
+      {:ok, socket} = CaldavReconnectModal.mount(%Socket{})
+      typed = %{"username" => "alice", "password" => "newpass"}
+      socket = Component.assign(socket, is_submitting: true, form_values: typed)
+
+      assert {:noreply, %{assigns: assigns}} =
+               CaldavReconnectModal.handle_async(:check_credentials, {:exit, :boom}, socket)
+
+      assert assigns.form_errors == %{generic: ["Something went wrong. Please try again."]}
+      assert assigns.form_values == typed
+      refute assigns.is_submitting
+    end
+
+    # Cancelling cannot take back an answer already on its way, so it is
+    # delivered to the dialog as it stands by then.
+    test "an answer that arrives once the dialog moved on is dropped" do
+      {:ok, socket} = CaldavReconnectModal.mount(%Socket{})
+
+      late =
+        {:ok,
+         {:ok, :needs_calendar_selection,
+          %{calendars: [%{path: "/calendars/alice/", name: "Alice"}], credentials: %{}}}}
+
+      assert {:noreply, ^socket} =
+               CaldavReconnectModal.handle_async(:check_credentials, late, socket)
     end
   end
 
@@ -295,15 +390,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
       |> element("button[phx-click='show_reconnect'][phx-value-id='#{integration.id}']")
       |> render_click()
 
-      view
-      |> form("form[phx-submit='reconnect_caldav_discover']",
-        reconnect: %{
-          url: integration.base_url,
-          username: "bob",
-          password: "newpass"
-        }
-      )
-      |> render_submit()
+      check_credentials(view, integration, "bob", "newpass")
 
       # Submit the calendar-selection form with no paths selected.
       html =
@@ -338,16 +425,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
       |> element("button[phx-click='show_reconnect'][phx-value-id='#{integration.id}']")
       |> render_click()
 
-      html =
-        view
-        |> form("form[phx-submit='reconnect_caldav_discover']",
-          reconnect: %{
-            url: integration.base_url,
-            username: "bob",
-            password: "wrongpass"
-          }
-        )
-        |> render_submit()
+      html = check_credentials(view, integration, "bob", "wrongpass")
 
       assert html =~ "Could not sign in with those credentials"
 
@@ -379,15 +457,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
       |> render_click()
 
       # Phase 1: submit changed credentials (username flip triggers :account_change).
-      view
-      |> form("form[phx-submit='reconnect_caldav_discover']",
-        reconnect: %{
-          url: integration.base_url,
-          username: "bob",
-          password: "newpass"
-        }
-      )
-      |> render_submit()
+      check_credentials(view, integration, "bob", "newpass")
 
       # The LiveView must now be in the :calendar_selection phase with the
       # discovered calendar visible.
@@ -471,15 +541,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
       |> element("button[phx-click='show_reconnect'][phx-value-id='#{integration.id}']")
       |> render_click()
 
-      view
-      |> form("form[phx-submit='reconnect_caldav_discover']",
-        reconnect: %{
-          url: integration.base_url,
-          username: "alice",
-          password: "newpass"
-        }
-      )
-      |> render_submit()
+      check_credentials(view, integration, "alice", "newpass")
 
       view
       |> form("form[phx-submit='reconnect_caldav_submit']", %{
@@ -494,6 +556,53 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
 
       reloaded = Repo.get!(CalendarIntegrationSchema, integration.id)
       assert reloaded.needs_reauth == false
+    end
+  end
+
+  defp open_reconnect(view, integration) do
+    view
+    |> element("button[phx-click='show_reconnect'][phx-value-id='#{integration.id}']")
+    |> render_click()
+  end
+
+  defp submit_credentials(view, integration, username, password) do
+    view
+    |> form("form[phx-submit='reconnect_caldav_discover']",
+      reconnect: %{url: integration.base_url, username: username, password: password}
+    )
+    |> render_submit()
+  end
+
+  # Submits the credentials and waits for the server's answer.
+  defp check_credentials(view, integration, username, password) do
+    submit_credentials(view, integration, username, password)
+    render_async(view, 5_000)
+  end
+
+  defp submit_and_hang(conn, integration) do
+    {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+    open_reconnect(view, integration)
+    submit_credentials(view, integration, "alice", "newpass")
+    view
+  end
+
+  # Discovery may send more than one request, each of which waits.
+  defp answer_until_done(task) do
+    ref = Process.monitor(task)
+    send(task, :answer)
+    answer_next(task, ref)
+  end
+
+  defp answer_next(task, ref) do
+    receive do
+      {:checking, ^task} ->
+        send(task, :answer)
+        answer_next(task, ref)
+
+      {:DOWN, ^ref, :process, ^task, _reason} ->
+        :ok
+    after
+      5_000 -> flunk("the check did not finish")
     end
   end
 

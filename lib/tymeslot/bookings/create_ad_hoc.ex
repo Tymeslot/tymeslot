@@ -20,6 +20,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
   alias Tymeslot.Meetings.Telemetry
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.MeetingTypes.ReminderValidation
+  alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Repo
   alias Tymeslot.Validation.Constraints
@@ -69,8 +70,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
 
   @spec execute(params()) :: {:ok, Tymeslot.Meetings.MeetingSchema.t()} | {:error, error()}
   def execute(params) do
-    with {:ok, meeting, pending} <- execute_deferred(params) do
-      :ok = Activation.after_commit(pending)
+    with {:ok, meeting} <- execute_in_transaction(params) do
       Availability.changed(meeting.organizer_user_id)
       Telemetry.created_by_host(:ad_hoc)
       {:ok, meeting}
@@ -80,21 +80,18 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
   @doc """
   `execute/1` for a caller that runs it inside a transaction of its own
   (`Tymeslot.Polls.Confirm`). The meeting, its guests and its jobs are
-  written as `execute/1` writes them, but nothing that belongs after the
-  commit runs: the integration fan-out is returned as `pending`, for the
-  caller to hand to `Tymeslot.Bookings.Activation.after_commit/1` once its
-  transaction has committed, and the host's cached availability is left for
-  the caller to invalidate then.
+  written as `execute/1` writes them, but what belongs after the commit is
+  left to the caller: invalidating the host's cached availability and
+  counting the booking.
 
   The time is padded with the host's buffers before their other meetings are
   counted, as on the calendar grid. Pass `buffers: false` to count only the
   meetings overlapping the time itself, for a time the host settled on
   rather than placed on their calendar (a poll they confirmed).
   """
-  @spec execute_deferred(params(), keyword()) ::
-          {:ok, Tymeslot.Meetings.MeetingSchema.t(), Tymeslot.Notifications.Events.pending()}
-          | {:error, error()}
-  def execute_deferred(params, opts \\ []) do
+  @spec execute_in_transaction(params(), keyword()) ::
+          {:ok, Tymeslot.Meetings.MeetingSchema.t()} | {:error, error()}
+  def execute_in_transaction(params, opts \\ []) do
     # The organiser's details are resolved once and threaded through: validation
     # needs the organiser email to reject self-booking, and the meeting attrs
     # need all three fields. Looking them up twice would risk the check and the
@@ -291,7 +288,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
         with {:ok, meeting} <- create_meeting(meeting_attrs, opts),
              {:ok, _guests} <- Guests.create_for_meeting(meeting.id, guest_emails, :organizer),
              {:ok, _job} <- schedule_calendar_job(meeting),
-             {:ok, pending} <- Activation.activate_in_transaction(meeting, with_video_room: true) do
+             :ok <- Activation.activate_in_transaction(meeting, with_video_room: true) do
           # The video-room-then-emails-then-webhooks sequence itself lives in
           # `Bookings.Activation`, shared with every other confirmed-booking path so
           # the ordering (room before emails, so the join link is in the
@@ -307,7 +304,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
           # every other booking path, which `LastNotifiedState.to_event/2`
           # handles: the people on the event are the people this path already
           # invited. A booking whose emails cannot be queued rolls back with them.
-          {meeting, pending}
+          meeting
         else
           {:error, reason} -> Repo.rollback(reason)
         end
@@ -319,7 +316,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
   defp create_meeting(attrs, opts) do
     # Booking limits guard the host's public capacity; a host deliberately
     # creating a meeting from their own dashboard may exceed their caps. The
-    # buffers stay unless the caller turns them off (`execute_deferred/2`).
+    # buffers stay unless the caller turns them off (`execute_in_transaction/2`).
     case Scheduling.create_meeting_with_conflict_check(
            attrs,
            [enforce_booking_limits: false] ++ Keyword.take(opts, [:buffers])
@@ -337,8 +334,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
     end
   end
 
-  defp map_result({:ok, {meeting, pending_integrations}}),
-    do: {:ok, meeting, pending_integrations}
+  defp map_result({:ok, meeting}), do: {:ok, meeting}
 
   # Preserve the time-conflict reason distinctly so callers can tell an occupied
   # slot apart from a generic booking failure.
@@ -352,7 +348,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
 
       {:ok, profile} ->
         profile = ProfileQueries.preload_user(profile)
-        name = profile.full_name || profile.user.name || fallback_name()
+        name = Profiles.public_name(profile) || fallback_name()
         email = profile.user.email || fallback_email()
         username = profile.username
         {name, email, username}

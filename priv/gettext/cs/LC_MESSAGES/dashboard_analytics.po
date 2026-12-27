@@ -54,7 +54,6 @@ msgstr "Statistiky rezervací nejsou v této instalaci zapnuté."
 msgid "Booking analytics started collecting on %{date}. Dates before then show no data, so longer ranges will look sparse until more history builds up."
 msgstr "Sběr statistik rezervací byl zahájen %{date}. Pro dřívější dny nejsou k dispozici žádná data, takže delší období budou vypadat řídce, dokud se nenashromáždí více historie."
 
-#: lib/tymeslot_web/live/dashboard/analytics_live/sources_table.ex
 #: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
 #, elixir-autogen, elixir-format
 msgid "Bookings"
@@ -167,3 +166,39 @@ msgstr "Zdroje návštěvnosti"
 #, elixir-autogen, elixir-format
 msgid "Analytics are temporarily unavailable. Please try refreshing in a moment."
 msgstr "Statistiky jsou dočasně nedostupné. Zkuste je prosím za chvíli obnovit."
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/sources_table.ex
+#, elixir-autogen, elixir-format
+msgid "Sign-ups"
+msgstr "Přihlášky"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} fewer than in the previous period"
+msgid_plural "%{count} fewer than in the previous period"
+msgstr[0] "O %{count} méně než v předchozím období"
+msgstr[1] "O %{count} méně než v předchozím období"
+msgstr[2] "O %{count} méně než v předchozím období"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} more than in the previous period"
+msgid_plural "%{count} more than in the previous period"
+msgstr[0] "O %{count} více než v předchozím období"
+msgstr[1] "O %{count} více než v předchozím období"
+msgstr[2] "O %{count} více než v předchozím období"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{points} percentage points higher than in the previous period"
+msgstr "O %{points} procentního bodu vyšší než v předchozím období"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{points} percentage points lower than in the previous period"
+msgstr "O %{points} procentního bodu nižší než v předchozím období"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "Same as in the previous period"
+msgstr "Stejně jako v předchozím období"

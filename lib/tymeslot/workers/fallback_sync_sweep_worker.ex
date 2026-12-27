@@ -7,7 +7,10 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorker do
   integration that `Tymeslot.Integrations.Calendar.SyncSchedule` says is due,
   with the worker its provider syncs with. Google and Outlook are due on
   every sweep, the net for a missed webhook; CalDAV-family integrations by
-  their sync tier; subscriptions and Exchange every 30 minutes.
+  their sync tier; subscriptions and Exchange every 30 minutes. An
+  integration waiting to be reconnected is left out, unless all that is wrong
+  is that its provider refused a booking
+  (`Tymeslot.Integrations.Calendar.WriteRefusal`).
 
   CalDAV integrations also get a forced full fetch once a day, to recover
   events their tier's delta reads missed.

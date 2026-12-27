@@ -2,8 +2,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   @moduledoc """
   The EWS write operations: `CreateItem`, `UpdateItem` and `DeleteItem`.
 
-  `Exchange.Provider`'s three write callbacks are thin wrappers around these,
-  and `Calendar.Diagnostics` reaches them directly to plant and remove the
+  `Exchange.Provider`'s three write callbacks are thin wrappers around these
+  (its create through `Exchange.KeyedCreate`, so that a retry writes no second
+  item), and `Calendar.Diagnostics` reaches them directly to plant and remove the
   fixtures `mix calendar_audit` reads back. Both callers want the same three
   operations against the same transport, so they share one implementation
   rather than the audit keeping a private copy of it.
@@ -29,8 +30,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
 
   ## Errors keep the server's own words otherwise
 
-  Every other stated failure travels as `{:response_code, code}`, the shape
-  `Exchange.Soap` produces and the sync worker already words for the account
+  Every other stated failure travels as `Exchange.Soap` reads it: a wait for a
+  server that is throttling or briefly unwell, and otherwise
+  `{:response_code, code}`, which the sync worker already words for the account
   owner. Nothing here invents a second vocabulary for a refusal EWS already
   named.
   """
@@ -147,10 +149,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   rather than leave last week's location on a rescheduled booking; see
   `Exchange.WriteRequests.item_spec/0`. A blank text is such a `nil`: the dashboard
   calendar writes a missing one as `""`.
+
+  `creation_key` is the exception, present only for a create that carries one.
+  It becomes a digest, since the key names the booking by its internal id and
+  anyone who can read the mailbox can read the property.
   """
   @spec from_event_data(map()) :: spec()
   def from_event_data(event_data) when is_map(event_data) do
-    %{
+    spec = %{
       summary: presence(event_data[:summary]),
       description: presence(event_data[:description]),
       start_time: event_data[:start_time],
@@ -159,7 +165,19 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
       transparency: transparency(event_data[:transparency]),
       reminder_minutes: reminder_minutes(event_data[:reminders])
     }
+
+    case creation_mark(event_data[:creation_key]) do
+      nil -> spec
+      mark -> Map.put(spec, :creation_key, mark)
+    end
   end
+
+  @doc "What an item created under `creation_key` is marked with: a digest of the key."
+  @spec creation_mark(String.t() | nil) :: String.t() | nil
+  def creation_mark(nil), do: nil
+
+  def creation_mark(creation_key),
+    do: :sha256 |> :crypto.hash(creation_key) |> Base.encode16(case: :lower)
 
   @doc """
   The part of `event_data` an update writes: the fields `:changed_fields`

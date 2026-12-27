@@ -103,14 +103,23 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
   def categorize_error(:unauthorized), do: :auth
   def categorize_error(:forbidden), do: :permission
   def categorize_error(:not_found), do: :config
+  def categorize_error(:endpoint_not_found), do: :config
   def categorize_error(:method_not_allowed), do: :config
   def categorize_error({:calendar_home_not_found, _url}), do: :config
   def categorize_error({:calendar_listing_too_large, _url}), do: :config
   def categorize_error(:rate_limited), do: :rate_limit
+  def categorize_error({:rate_limited, seconds}) when is_integer(seconds), do: :rate_limit
   def categorize_error(:timeout), do: :timeout
 
   def categorize_error(reason)
-      when reason in [:network_error, :server_error, :service_unavailable, :server_unresponsive],
+      when reason in [
+             :network_error,
+             :server_error,
+             :service_unavailable,
+             :server_unresponsive,
+             :oauth_client_rejected,
+             :token_refresh_refused
+           ],
       do: :network
 
   # Not `:network`, though it is a transport failure: the category decides what

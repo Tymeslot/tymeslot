@@ -55,10 +55,11 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistence do
   Creates or reconnects `user_id`'s `provider` integration from `tokens`.
 
   With an `integration_id` (a reconnect started from that integration) the
-  tokens must belong to the account it is connected to. Otherwise the
-  provider account picks the integration, and a callback whose account
-  cannot be identified creates one only when the user has none for the
-  provider yet, rather than overwrite one that may belong to another account.
+  tokens must name their account, and it must be the one the integration has
+  recorded, if any. Otherwise the provider account picks the integration, and
+  a callback whose account cannot be identified creates one only when the user
+  has none for the provider yet, rather than overwrite one that may belong to
+  another account.
 
   Connecting is wanting the integration active, so every write activates it.
   """

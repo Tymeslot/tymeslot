@@ -87,7 +87,7 @@ defmodule Tymeslot.Auth.PasswordUpdate do
          opts
        ) do
     with :ok <- validate_input(current_password, new_password, new_password_confirmation),
-         {:ok, updated_user} <-
+         {:ok, {updated_user, session_hashes}} <-
            update_in_transaction(
              user.id,
              current_password,
@@ -95,7 +95,7 @@ defmodule Tymeslot.Auth.PasswordUpdate do
              new_password_confirmation
            ),
          :ok <-
-           Session.revoke_all_sessions(updated_user.id,
+           Session.disconnect_sessions(session_hashes,
              leave_connected: opts[:current_session_token]
            ) do
       SecurityLogger.log_password_change(updated_user.id, %{
@@ -179,7 +179,9 @@ defmodule Tymeslot.Auth.PasswordUpdate do
 
   # The row lock serialises this against a concurrent token issue (an email
   # change requested in another session), so the revocation the password
-  # write carries cannot miss a token created meanwhile.
+  # write carries cannot miss a token created meanwhile, and against a sign-in
+  # with the old password (`Session.create_password_session/3`), whose session
+  # is either deleted here or never created.
   defp update_in_transaction(user_id, current_password, new_password, new_password_confirmation) do
     Repo.transaction(fn ->
       with {:ok, user} <- UserQueries.get_user_for_update(user_id),
@@ -187,7 +189,7 @@ defmodule Tymeslot.Auth.PasswordUpdate do
            :ok <- ensure_not_same_as_old(user, new_password),
            {:ok, updated_user} <-
              UserQueries.update_user_password(user, new_password, new_password_confirmation) do
-        updated_user
+        {updated_user, Session.delete_session_rows(updated_user.id)}
       else
         {:error, reason} -> Repo.rollback(reason)
       end

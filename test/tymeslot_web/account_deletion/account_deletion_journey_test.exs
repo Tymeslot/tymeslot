@@ -12,6 +12,7 @@ defmodule TymeslotWeb.AccountDeletion.AccountDeletionJourneyTest do
   import Tymeslot.AuthTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Phoenix.Flash
@@ -210,6 +211,7 @@ defmodule TymeslotWeb.AccountDeletion.AccountDeletionJourneyTest do
                args: %{"action" => "send_account_deletion_notice"}
              )
 
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
     refute_enqueued(worker: SlackWorker)
     refute_enqueued(worker: TelegramWorker)
@@ -359,6 +361,28 @@ defmodule TymeslotWeb.AccountDeletion.AccountDeletionJourneyTest do
 
     {:ok, _view, html} = restored |> recycle() |> live(~p"/dashboard/integrations?tab=calendars")
     assert html =~ "Family iCloud needs reconnecting. Until you reconnect it"
+  end
+
+  test "restoring with a calendar its server will not let be read lands on settling it",
+       %{conn: conn} do
+    with_config(:tymeslot, :account_deletion_grace_days, 14)
+    user = host("unshared-meanwhile")
+
+    insert(:calendar_integration,
+      user: user,
+      calendar_list: [%{id: "/team/", name: "Team rota", selected: true}],
+      reads_refused_calendar_id: "/team/"
+    )
+
+    assert {:error, {:redirect, %{to: "/auth/login"}}} = request_deletion(conn, user)
+
+    page = user |> sign_in() |> recycle() |> get(~p"/auth/restore")
+    restored = page |> recycle() |> post(~p"/auth/restore")
+
+    assert redirected_to(restored) == "/dashboard/integrations?tab=calendars"
+
+    assert Flash.get(restored.assigns.flash, :error) =~
+             "your booking page offers no times, because the calendar server refuses access to Team rota."
   end
 
   test "the only admin who can sign in is told to promote another first", %{conn: conn} do

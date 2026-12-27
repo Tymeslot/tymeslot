@@ -81,10 +81,12 @@ defmodule Tymeslot.Precommit.Runner do
   `mix precommit --affected` drops the steps a diff cannot reach (see
   `Tymeslot.Precommit.Affected`) and passes them as `:skipped`, each with its
   reason. The summary lists them after the steps that ran, so a narrowed run
-  can never read as the full gate. Steps that already passed on the same tree
-  are passed the same way (see `Tymeslot.Precommit.PassRecord`); the
-  `:on_results` callback receives the results of every run, which is how
-  passes are recorded.
+  can never read as the full gate. `:details` says of a step that did run what it
+  was narrowed to, by name, and is printed beside its result.
+
+  The `:on_results` callback receives the results of every run, and for each
+  failed suite its failed test files (`:unknown` when they do not account for the
+  failure), which is how `Tymeslot.Precommit.PassRecord` learns of them.
 
   ## Partitioning the suite
 
@@ -151,10 +153,11 @@ defmodule Tymeslot.Precommit.Runner do
   def run(steps, fail_fast?, opts \\ []) do
     cmd_fun = Keyword.get(opts, :cmd, &cmd/2)
 
-    {results, warnings, notes} = run_all(steps, fail_fast?, cmd_fun, suite_options(opts))
+    {results, warnings, notes, failed_files} =
+      run_all(steps, fail_fast?, cmd_fun, suite_options(opts))
 
-    Keyword.get(opts, :on_results, fn _results -> :ok end).(results)
-    report(results, Keyword.get(opts, :skipped, []), warnings)
+    Keyword.get(opts, :on_results, fn _results, _failed_files -> :ok end).(results, failed_files)
+    report(results, Keyword.get(opts, :details, %{}), Keyword.get(opts, :skipped, []), warnings)
     report_notes(notes)
 
     if Enum.any?(results, &match?({_name, :failed, _code}, &1)) do
@@ -180,14 +183,15 @@ defmodule Tymeslot.Precommit.Runner do
 
   # `--fail-fast` keeps the plain sequential path: a run that stops at the first
   # failure cannot also be waiting on a step that only reports at the end.
-  defp run_all(steps, true, cmd_fun, _suite), do: {run_steps(steps, true, cmd_fun, []), [], []}
+  defp run_all(steps, true, cmd_fun, _suite),
+    do: {run_steps(steps, true, cmd_fun, []), [], [], %{}}
 
   defp run_all(steps, false, cmd_fun, suite) do
     {head, tail} = split_after_last_barrier(steps)
     head_results = run_steps(head, false, cmd_fun, [])
 
     if broken?(head_results) do
-      {head_results, [], []}
+      {head_results, [], [], %{}}
     else
       {backgrounded, tail} = Enum.split_with(tail, &background?/1)
 
@@ -203,7 +207,13 @@ defmodule Tymeslot.Precommit.Runner do
       # tests has the gate's cores to itself.
       notes = Enum.flat_map(outcomes, &diagnose(&1, suite))
 
-      {order_like(steps, head_results ++ tail_results ++ suite_results), warnings, notes}
+      failed_files =
+        for {{name, :failed, _code}, outcome} <- Enum.zip(suite_results, outcomes),
+            into: %{},
+            do: {name, outcome.failed_files}
+
+      {order_like(steps, head_results ++ tail_results ++ suite_results), warnings, notes,
+       failed_files}
     end
   end
 
@@ -659,15 +669,15 @@ defmodule Tymeslot.Precommit.Runner do
   @spec dialyzer_schedulers(pos_integer()) :: pos_integer()
   def dialyzer_schedulers(cores), do: min(@dialyzer_schedulers, cores)
 
-  defp report(results, skipped, warnings) do
+  defp report(results, details, skipped, warnings) do
     Mix.shell().info([:bright, "\nSummary", :reset])
 
     Enum.each(results, fn
       {name, :passed, _code} ->
-        Mix.shell().info(["  ", :green, "ok      ", :reset, name])
+        Mix.shell().info(["  ", :green, "ok      ", :reset, detailed(name, details)])
 
       {name, :failed, code} ->
-        Mix.shell().info(["  ", :red, "failed  ", :reset, "#{name} (#{code})"])
+        Mix.shell().info(["  ", :red, "failed  ", :reset, "#{detailed(name, details)} (#{code})"])
 
       {_name, :skipped, _code} ->
         Mix.shell().info(["  ", :faint, "skipped remaining steps: the build is broken", :reset])
@@ -678,6 +688,13 @@ defmodule Tymeslot.Precommit.Runner do
     end)
 
     report_warnings(warnings)
+  end
+
+  defp detailed(name, details) do
+    case details do
+      %{^name => detail} -> "#{name}: #{detail}"
+      _none -> name
+    end
   end
 
   # Printed after the step lines so a passing run ends on them rather than

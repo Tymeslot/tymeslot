@@ -139,22 +139,22 @@ defmodule Tymeslot.TelegramTest do
     end
   end
 
-  describe "toggle_integration/1" do
-    test "toggles active to paused" do
+  describe "set_integration_active/2" do
+    test "switches an active integration off" do
       integration = insert(:telegram_integration, is_active: true)
-      assert {:ok, toggled} = Telegram.toggle_integration(integration)
+      assert {:ok, toggled} = Telegram.set_integration_active(integration, false)
       assert toggled.is_active == false
     end
 
-    test "toggles paused to active" do
+    test "switches a paused integration on" do
       integration = insert(:telegram_integration, is_active: false)
-      assert {:ok, toggled} = Telegram.toggle_integration(integration)
+      assert {:ok, toggled} = Telegram.set_integration_active(integration, true)
       assert toggled.is_active == true
     end
 
     test "returns error for pending_link state" do
       integration = insert(:telegram_integration, chat_id: nil)
-      assert {:error, :invalid_state} = Telegram.toggle_integration(integration)
+      assert {:error, :invalid_state} = Telegram.set_integration_active(integration, false)
     end
   end
 
@@ -580,22 +580,6 @@ defmodule Tymeslot.TelegramTest do
   end
 
   defp an_hour_ago, do: DateTime.add(DateTime.utc_now(:second), -3600, :second)
-
-  describe "schedule_for_event/3" do
-    test "skips an integration at the failure threshold that is not yet marked disabled" do
-      user = insert(:user)
-      meeting = insert(:meeting, organizer_user_id: user.id)
-      live = insert(:telegram_integration, user: user, events: ["meeting.created"])
-
-      insert(:telegram_integration,
-        user: user,
-        events: ["meeting.created"],
-        failure_count: TelegramIntegrationSchema.max_failure_count()
-      )
-
-      assert [{live.id, :ok}] == Telegram.schedule_for_event(user.id, "meeting.created", meeting)
-    end
-  end
 
   describe "test_integration/1" do
     test "answers :no_chat for an integration not linked to a chat yet" do

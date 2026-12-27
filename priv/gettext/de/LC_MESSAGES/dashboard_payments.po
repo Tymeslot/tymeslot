@@ -650,3 +650,10 @@ msgstr "Sie können Stripe weiterhin trennen."
 #, elixir-autogen, elixir-format
 msgid "%{type} · package, first date %{date}"
 msgstr "%{type} · Terminpaket, erster Termin %{date}"
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_modal.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} payment is still settling. Its booking will be cancelled, and the payment refunded in full if it arrives. Tymeslot keeps access to your Stripe account until then, for up to two weeks."
+msgid_plural "%{count} payments are still settling. Their bookings will be cancelled, and each payment refunded in full if it arrives. Tymeslot keeps access to your Stripe account until then, for up to two weeks."
+msgstr[0] "%{count} Zahlung wird noch abgewickelt. Die zugehörige Buchung wird storniert und die Zahlung vollständig erstattet, falls sie eingeht. Tymeslot behält bis dahin Zugriff auf Ihr Stripe-Konto, höchstens zwei Wochen lang."
+msgstr[1] "%{count} Zahlungen werden noch abgewickelt. Die zugehörigen Buchungen werden storniert, und jede Zahlung wird vollständig erstattet, falls sie eingeht. Tymeslot behält bis dahin Zugriff auf Ihr Stripe-Konto, höchstens zwei Wochen lang."

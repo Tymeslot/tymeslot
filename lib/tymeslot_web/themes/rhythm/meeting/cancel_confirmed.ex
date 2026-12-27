@@ -19,7 +19,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Meeting.CancelConfirmed do
 
   attr :booking_path, :string,
     required: true,
-    doc: "the booking page to send the guest back to (`PathHandlers.meeting_booking_path/2`)"
+    doc: "where the guest can book again (`PathHandlers.meeting_rebooking_path/2`)"
 
   @doc """
   Renders the cancel confirmed page in Rhythm theme style.

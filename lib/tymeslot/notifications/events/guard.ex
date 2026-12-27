@@ -2,9 +2,8 @@ defmodule Tymeslot.Notifications.Events.Guard do
   @moduledoc """
   The containment every notification event in `Tymeslot.Notifications.Events`
   and `Tymeslot.Notifications.Events.Seats` shares: an email step that
-  raises is reported and returned as an error, only a storage failure is
-  worth a retry, and the seat reads around an integration dispatch are as
-  best-effort as the dispatch itself.
+  raises is reported and returned as an error, and only a storage failure is
+  worth a retry.
   """
 
   require Logger
@@ -12,13 +11,10 @@ defmodule Tymeslot.Notifications.Events.Guard do
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
-  # The email step is the only one of these dispatches that renders templates
+  # The email step is the only one of an event's steps that renders templates
   # in-process, so a payload the templates don't fit raises instead of
-  # returning `{:error, _}`. Everything sequenced after it — reminder jobs,
-  # webhooks, Telegram, Slack — is best-effort by design, and an escaping
-  # exception would skip all of them while the meeting change itself stood.
-  # Contain it here so one failed channel cannot silence the others; the caller
-  # still learns the emails failed through the error tuple it already handles.
+  # returning `{:error, _}`. An escaping exception would take the reminders,
+  # webhooks, Telegram and Slack with it, and undo the meeting change itself.
   @doc """
   Runs `fun`, the email step of an event, turning an exception it raises
   into `{:error, {:notifications_failed, exception}}`, reported.
@@ -78,25 +74,4 @@ defmodule Tymeslot.Notifications.Events.Guard do
        do: true
 
   defp storage_failure?(_exception), do: false
-
-  # Building a seat's view reads the database (its live seats, the seat
-  # count), which the per-channel guard below does not cover. It is as
-  # best-effort as the channels themselves, so it gets a guard of its own.
-  @doc """
-  Runs `fun`, which reads a group meeting's seats around an integration
-  dispatch, reporting rather than raising what it raises.
-  """
-  @spec seat_guard(atom() | String.t(), term(), (-> term())) :: term()
-  def seat_guard(event, meeting, fun) do
-    fun.()
-  rescue
-    exception ->
-      ErrorTracking.report_error(exception, __STACKTRACE__, %{
-        channel: :seats,
-        event: event,
-        meeting_id: Map.get(meeting, :id)
-      })
-
-      {:error, {:dispatch_failed, exception}}
-  end
 end

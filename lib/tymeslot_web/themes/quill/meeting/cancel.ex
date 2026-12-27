@@ -19,7 +19,7 @@ defmodule TymeslotWeb.Themes.Quill.Meeting.Cancel do
 
   attr :booking_path, :string,
     required: true,
-    doc: "the booking page to send the guest back to (`PathHandlers.meeting_booking_path/2`)"
+    doc: "where the guest can book again (`PathHandlers.meeting_rebooking_path/2`)"
 
   attr :meeting, :map, required: true
   attr :organizer_profile, :map, default: nil

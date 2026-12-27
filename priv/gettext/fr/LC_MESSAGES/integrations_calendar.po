@@ -16,11 +16,6 @@ msgstr ""
 msgid "%{provider} configuration error. Please verify your server URL and settings"
 msgstr "Erreur de configuration %{provider}. Veuillez vérifier l’URL de votre serveur et vos paramètres"
 
-#: lib/tymeslot/integrations/calendar/caldav/errors.ex
-#, elixir-autogen, elixir-format
-msgid "A calendar shared with you as busy times only could not be read. Its last known busy times still block your booking page."
-msgstr "Un calendrier partagé avec vous en libre/occupé uniquement n’a pas pu être lu. Ses dernières périodes occupées connues bloquent toujours votre page de réservation."
-
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #, elixir-autogen, elixir-format
 msgid "Access denied. If two-factor authentication is enabled on your mailbox.org account, generate an application-specific password under Settings → Security and use that instead."
@@ -810,11 +805,6 @@ msgstr "Connexion à mailbox.org réussie"
 msgid "%{provider} refused the change. The connection is working, but the calendar would not accept this request."
 msgstr "%{provider} a refusé la modification. La connexion fonctionne, mais le calendrier n’a pas accepté cette requête."
 
-#: lib/tymeslot/integrations/calendar/domain/management.ex
-#, elixir-autogen, elixir-format
-msgid "Your calendar connection does not allow Tymeslot to add bookings to it. Please reconnect the integration and allow Tymeslot to create and edit events."
-msgstr "Votre connexion de calendrier ne permet pas à Tymeslot d’y ajouter des réservations. Veuillez reconnecter l’intégration et autoriser Tymeslot à créer et modifier des événements."
-
 #: lib/tymeslot/workers/sync_caldav_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "Nextcloud refused the stored app password. It was most likely revoked, or the account password was changed. Create a new app password and reconnect."
@@ -896,3 +886,67 @@ msgstr "Le flux de calendrier redirige vers un port auquel Tymeslot ne se connec
 #, elixir-autogen, elixir-format
 msgid "Tymeslot is busy reading other large calendars. Please try again in a moment."
 msgstr "Tymeslot est occupé à lire d’autres calendriers volumineux. Veuillez réessayer dans un instant."
+
+#: lib/tymeslot/workers/sync_caldav_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "The CalDAV server refuses access to the booking calendar. Please reconnect the integration and select a different calendar."
+msgstr "Le serveur CalDAV refuse l’accès au calendrier de réservation. Veuillez reconnecter l’intégration et sélectionner un autre calendrier."
+
+#: lib/tymeslot/integrations/calendar/write_refusal.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar connection does not allow Tymeslot to add bookings to it. Reconnect the integration and allow Tymeslot to create and edit events, or choose another calendar for bookings."
+msgstr "Votre connexion de calendrier ne permet pas à Tymeslot d’y ajouter des réservations. Reconnectez l’intégration et autorisez Tymeslot à créer et modifier des événements, ou choisissez un autre calendrier pour les réservations."
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar server refused access to the calendar “%{calendar}”, used for bookings by “%{meeting_types}”. Ask its owner to share it with you again, or choose another calendar for those bookings, then refresh your calendars."
+msgstr "Le serveur de calendrier a refusé l’accès au calendrier « %{calendar} », qui reçoit les réservations de « %{meeting_types} ». Demandez à son propriétaire de le partager de nouveau avec vous, ou choisissez un autre calendrier pour ces réservations, puis actualisez vos calendriers."
+
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
+#, elixir-autogen, elixir-format
+msgid "One or more days in your Exchange calendar hold more events than the server will list, so the calendar view may be missing some of them. Your availability is not affected."
+msgstr "Une ou plusieurs journées de votre calendrier Exchange contiennent plus d’événements que le serveur n’accepte d’en lister ; certains peuvent donc manquer dans la vue calendrier. Vos disponibilités ne sont pas affectées."
+
+#: lib/tymeslot/integrations/calendar/unread_events.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read some events or dates in this calendar, so visitors may be able to book those times. Check the events in your calendar app."
+msgstr "Dans ce calendrier, Tymeslot n’a pas pu lire certains événements ou certaines dates d’événements récurrents ; des visiteurs pourraient donc réserver ces créneaux. Vérifiez ces événements dans votre application de calendrier."
+
+#: lib/tymeslot/integrations/calendar/unread_events.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read some events or dates in this calendar, such as “%{event}”, so visitors may be able to book those times. Check the events in your calendar app."
+msgstr "Dans ce calendrier, Tymeslot n’a pas pu lire certains événements ou certaines dates d’événements récurrents, par exemple « %{event} » ; des visiteurs pourraient donc réserver ces créneaux. Vérifiez ces événements dans votre application de calendrier."
+
+#: lib/tymeslot/integrations/calendar/ics/provider.ex
+#, elixir-autogen, elixir-format
+msgid "1 event could not be read and does not block time."
+msgid_plural "%{count} events could not be read and do not block time."
+msgstr[0] "%{count} événement n’a pas pu être lu et ne bloque aucun créneau."
+msgstr[1] "%{count} événements n’ont pas pu être lus et ne bloquent aucun créneau."
+
+#: lib/tymeslot/integrations/calendar/ics/provider.ex
+#, elixir-autogen, elixir-format
+msgid "Calendar feed reached: 1 event found."
+msgid_plural "Calendar feed reached: %{count} events found."
+msgstr[0] "Flux de calendrier accessible : %{count} événement trouvé."
+msgstr[1] "Flux de calendrier accessible : %{count} événements trouvés."
+
+#: lib/tymeslot/integrations/calendar/ics/feed.ex
+#, elixir-autogen, elixir-format
+msgid "Reading that calendar feed took too long, so Tymeslot stopped. It will try again on the next sync. If this keeps happening, subscribe to a calendar with fewer events."
+msgstr "La lecture de ce flux de calendrier a pris trop de temps ; Tymeslot l’a donc interrompue. Tymeslot réessaiera à la prochaine synchronisation. Si le problème persiste, abonnez-vous à un calendrier contenant moins d’événements."
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "A calendar shared with you as busy times only could not be read. Your booking page offers no times until it can be read again, or you set it to “Off”."
+msgstr "Un calendrier partagé avec vous en libre/occupé uniquement n’a pas pu être lu. Votre page de réservation ne propose aucun créneau tant qu’il ne peut pas être lu, sauf si vous le réglez sur « Désactivé »."
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or “Off”."
+msgstr "Le serveur de calendrier a refusé l’accès au calendrier « %{calendar} » ; votre page de réservation ne propose donc aucun créneau. Demandez à son propriétaire de le partager de nouveau avec vous ou, pour proposer des créneaux sans ce calendrier, réglez-le sur « Afficher seulement » ou « Désactivé »."
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or set it to “Off” in Tymeslot."
+msgstr "Le serveur de calendrier a refusé l’accès au calendrier « %{calendar} ». Demandez à son propriétaire de le partager de nouveau avec vous, ou réglez-le sur « Désactivé » dans Tymeslot."

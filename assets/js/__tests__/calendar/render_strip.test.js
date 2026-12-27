@@ -4,6 +4,7 @@
 import { expect, test } from "vitest";
 import { renderWeekStrip } from "../../calendar/render_strip.js";
 import { addDays, normaliseEvent } from "../../calendar/time.js";
+import { nameHoldsText } from "./accessible_name.js";
 
 const strings = {
   weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
@@ -38,4 +39,10 @@ test("a day shows at most three dots", () => {
   const holder = draw();
   expect(holder.querySelectorAll('[data-goto-day="2026-10-15"] .cal-dot')).toHaveLength(3);
   expect(holder.querySelectorAll('[data-goto-day="2026-10-12"] .cal-dot')).toHaveLength(0);
+});
+
+test("each day's name holds the weekday and date it shows", () => {
+  const days = [...draw().querySelectorAll("button[data-goto-day]")];
+  expect(days).toHaveLength(7);
+  expect(days.filter((day) => !nameHoldsText(day))).toEqual([]);
 });

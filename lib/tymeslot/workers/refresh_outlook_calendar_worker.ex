@@ -20,6 +20,9 @@ defmodule Tymeslot.Workers.RefreshOutlookCalendarWorker do
   use Oban.Worker,
     queue: :calendar_events,
     max_attempts: 5,
+    # After every write of a booking, and after a requested sync
+    # (`Tymeslot.Workers.SyncRequest`).
+    priority: 4,
     unique: [
       period: 60,
       keys: [:calendar_integration_id],
@@ -79,6 +82,8 @@ defmodule Tymeslot.Workers.RefreshOutlookCalendarWorker do
     case SyncCycle.run(integration) do
       :ok -> :ok
       {:error, :unauthorized} -> handle_credentials_rejected(integration)
+      # The operator's to fix, and reported to them; nothing to ask the owner.
+      {:error, :oauth_client_rejected} = refused -> refused
       {:error, {stage, class}} -> give_up_or_retry(class, job, stage)
     end
   end

@@ -38,6 +38,7 @@ defmodule Tymeslot.CalendarGrid.EventCreation do
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ICalBuilder
   alias Tymeslot.Integrations.Calendar.Outlook.EventMapper
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.Integrations.MeetingProvisioning
   alias Tymeslot.Integrations.Shared.ReauthHandling
@@ -60,7 +61,8 @@ defmodule Tymeslot.CalendarGrid.EventCreation do
   A failed create is queued for replay on the next sync when the error is one
   a retry can recover (see `Calendar.Events.queueable_error?/1`) and the
   integration has an offline queue (the CalDAV family), and the failure reports
-  `retry: :queued`; otherwise `retry: :not_queued`.
+  `retry: :queued`; otherwise `retry: :not_queued`. The guests of a queued
+  create are invited once it has reached the calendar.
 
   A repeat rule Outlook cannot write as asked is refused first
   (`:rule_not_supported_by_outlook` or `:day_missing_in_some_months`, see
@@ -141,7 +143,8 @@ defmodule Tymeslot.CalendarGrid.EventCreation do
       plan: plan,
       video_context: video_context,
       event_details: event_details,
-      grid_event: grid_event
+      grid_event: grid_event,
+      event_data: event_data
     })
   end
 
@@ -345,8 +348,9 @@ defmodule Tymeslot.CalendarGrid.EventCreation do
     {:error, %{reason: reason, retry: queue_retry(ctx, reason)}}
   end
 
-  # The queued row carries the pre-generated UID, so the replayed create
-  # addresses the same event the failed one tried to write.
+  # The queued row carries the pre-generated UID and everything the failed
+  # create was sending, so the replay writes the same event to the same
+  # calendar.
   #
   # Deliberately no availability invalidation: a queued create exists on no
   # server yet, and availability is fetched from the providers rather than
@@ -356,19 +360,44 @@ defmodule Tymeslot.CalendarGrid.EventCreation do
   defp queue_retry(ctx, reason) do
     target = %{uid: ctx.uid, calendar_integration_id: ctx.creating.integration_id}
 
-    event_data = %{
-      summary: ctx.creating.title,
-      start_time: ctx.start_at,
-      end_time: ctx.end_at,
-      location: ctx.creating[:location],
-      description: ctx.creating[:description]
-    }
-
     with true <- CalendarEvents.queueable_error?(reason),
-         :ok <- CalendarEvents.queue_for_offline_retry(target, :create, event_data) do
+         :ok <- CalendarEvents.queue_for_offline_retry(target, :create, ctx.event_data) do
+      keep_video(target, ctx.video_context)
+      invite_after_sync(target, ctx)
       :queued
     else
       _not_queued -> :not_queued
+    end
+  end
+
+  # The queue stores what the calendar is sent, which names the video only in
+  # the description.
+  defp keep_video(target, %{meeting_url: link, video_integration_id: video_id})
+       when is_binary(link) do
+    {:ok, _row} =
+      ProviderCalendarEventQueries.apply_local_edit(
+        target.calendar_integration_id,
+        target.uid,
+        %{video_link: link, video_integration_id: video_id}
+      )
+
+    :ok
+  end
+
+  defp keep_video(_target, _no_room), do: :ok
+
+  defp invite_after_sync(target, ctx) do
+    attendees = Map.get(ctx.event_data, :attendees, [])
+
+    case AttendeeNotifications.event_queued(target, attendees, ctx.user_id) do
+      {:ok, _held_or_nobody} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.error("Could not hold the invitations of a queued calendar event",
+          calendar_integration_id: target.calendar_integration_id,
+          reason: LogFormat.reason(reason)
+        )
     end
   end
 

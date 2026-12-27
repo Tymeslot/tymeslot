@@ -126,7 +126,8 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderAdapterTest do
     # room gone, so callers never handle it.
     test "counts a room the provider no longer has as deleted" do
       expect(HTTPClientMock, :request, fn :delete, _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 404, body: ""}}
+        body = Jason.encode!(%{"ocs" => %{"meta" => %{"statuscode" => 404}, "data" => []}})
+        {:ok, %Req.Response{status: 404, body: body}}
       end)
 
       assert :ok =

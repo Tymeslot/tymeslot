@@ -281,10 +281,10 @@ defmodule Tymeslot.Auth.PasswordReset do
 
   defp do_reset_password(token, new_password, password_confirmation, opts) do
     case consume_and_update(token, new_password, password_confirmation) do
-      {:ok, updated_user} ->
+      {:ok, {updated_user, session_hashes}} ->
         AccountLogging.log_password_reset(updated_user, "completed")
         Telemetry.password_reset(:completed)
-        :ok = invalidate_all_sessions(updated_user)
+        :ok = disconnect_sessions(updated_user, session_hashes)
 
         SecurityLogger.log_password_change(updated_user.id, %{
           ip_address: opts[:ip],
@@ -313,7 +313,9 @@ defmodule Tymeslot.Auth.PasswordReset do
   # The lookup + update run inside a single transaction with `FOR UPDATE` on
   # the token row so two concurrent requests can't both pass the
   # `used_at IS NULL` check and each apply a password update — without the
-  # lock, the later update silently overwrites the earlier one.
+  # lock, the later update silently overwrites the earlier one. The sessions go
+  # in the same transaction, so none outlives the password it was opened with;
+  # see `Session.create_password_session/3` for a sign-in at the same moment.
   defp consume_and_update(token, new_password, password_confirmation) do
     txn =
       Repo.transaction(fn ->
@@ -321,14 +323,14 @@ defmodule Tymeslot.Auth.PasswordReset do
              {:ok, _validated} <-
                validate_password_input(new_password, password_confirmation, user),
              {:ok, updated_user} <- perform_password_update(user, new_password) do
-          updated_user
+          {updated_user, Session.delete_session_rows(updated_user.id)}
         else
           {:error, reason, message} -> Repo.rollback({reason, message})
         end
       end)
 
     case txn do
-      {:ok, user} -> {:ok, user}
+      {:ok, updated} -> {:ok, updated}
       {:error, {reason, message}} -> {:error, reason, message}
     end
   end
@@ -399,10 +401,10 @@ defmodule Tymeslot.Auth.PasswordReset do
     end
   end
 
-  # Invalidate all user sessions after password reset for security. Also
-  # disconnects any still-connected live sockets so the revocation is immediate.
-  defp invalidate_all_sessions(user) do
-    Session.revoke_all_sessions(user.id)
+  # The rows are gone with the old password; a still-connected live socket
+  # would work on without this.
+  defp disconnect_sessions(user, session_hashes) do
+    Session.disconnect_sessions(session_hashes)
 
     Logger.info("Invalidated all sessions after password reset",
       user_id: user.id,

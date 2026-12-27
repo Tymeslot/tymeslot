@@ -347,6 +347,27 @@ defmodule Tymeslot.CalendarGrid.SeriesTransferCalDAVTest do
       assert EnqueuedJobs.for_user(user) == []
     end
 
+    test "a copy the destination did not confirm deletes nothing and syncs the destination", %{
+      user: user,
+      source: source,
+      destination: destination,
+      occurrence: occurrence
+    } do
+      # The destination may still be storing the copy, which only its sync
+      # would then show.
+      expect_put(ok(504))
+      stub_delete(ok(204))
+      stub(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts -> ok(404) end)
+
+      assert {:error, {:unconfirmed, :service_unavailable}} =
+               move(user, occurrence, destination, "/dav/team/")
+
+      assert [{:put, _url, _copy, _headers}] = requests()
+      assert {:ok, _row} = ProviderCalendarEventQueries.get_by_uid(source.id, occurrence.uid)
+      assert_enqueued(sync_job(destination))
+      refute_enqueued(sync_job(source))
+    end
+
     test "a series changed on the source since the cache read it is moved from the server's copy",
          %{user: user, source: source, destination: destination, occurrence: occurrence} do
       room =

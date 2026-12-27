@@ -72,7 +72,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
      |> assign(:outstanding_refunds, [])
      |> assign(:outstanding_refunds_summary, %{count: 0, totals: []})
      |> assign(:stats, [])
-     |> assign(:pending_payments_count, 0)}
+     |> assign(pending_payments_count: 0, settling_payments_count: 0)}
   end
 
   @impl Phoenix.LiveComponent
@@ -175,6 +175,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
       <.disconnect_modal
         open={@show_disconnect_modal}
         pending_count={@pending_payments_count}
+        settling_count={@settling_payments_count}
         outstanding_refunds={@outstanding_refunds_summary}
         settle_only={@payments_access != :full}
         myself={@myself}
@@ -543,7 +544,14 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
       BookingPayments.outstanding_refunds_summary_for_host(user.id)
     )
     |> assign(:stats, BookingPayments.lifetime_stats_for_host(user.id))
-    |> assign(:pending_payments_count, BookingPayments.count_pending_payments_for_host(user.id))
+    |> assign_open_checkouts(user)
+  end
+
+  defp assign_open_checkouts(socket, user) do
+    assign(socket,
+      pending_payments_count: BookingPayments.count_pending_payments_for_host(user.id),
+      settling_payments_count: BookingPayments.count_settling_payments_for_host(user.id)
+    )
   end
 
   defp parse_refund_error_message(:choose_type),

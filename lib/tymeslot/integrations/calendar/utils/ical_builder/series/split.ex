@@ -24,7 +24,6 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Uid
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
-  alias Tymeslot.Integrations.Calendar.ICalNormaliser
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
   alias Tymeslot.Utils.DateTimeUtils
@@ -78,6 +77,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
     zones = {Document.series_zone(components, timezone), timezone}
 
     with {:ok, {:vevent, master}} <- find_master(components),
+         :ok <- Document.ensure_placeable(components),
          properties = Document.properties(master),
          dtstart = ContentLines.find("DTSTART", properties),
          {:ok, rule} <- find_rule(properties),
@@ -89,6 +89,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
          slot: slot,
          shift: NaiveDateTime.diff(slot, start),
          zones: zones,
+         slots: Document.slots(components, timezone),
          before: count_before(dtstart, rule, start, slot, elem(zones, 0)),
          countable?: countable?(rule),
          boundary: boundary(dtstart, slot, elem(zones, 0))
@@ -145,20 +146,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   defp boundary(dtstart, slot, zone) do
     cond do
       Timing.date?(dtstart) -> NaiveDateTime.to_date(slot)
-      floating?(dtstart) -> slot
+      Timing.floating?(dtstart) -> slot
       true -> instant(slot, zone)
     end
   end
 
-  defp floating?(dtstart) do
-    {name_and_params, value} = ContentLines.split_value(dtstart)
-
-    not String.contains?(String.upcase(name_and_params), ";TZID=") and
-      not String.ends_with?(String.trim(value), ["Z", "z"])
-  end
-
   # A wall clock on the series' clock as the instant the sync reads it as; a
-  # floating or UTC series has no zone and is read in UTC.
+  # UTC series has no zone and is read in UTC.
   defp instant(wall, zone) do
     DateTimeUtils.create_datetime_safe(
       NaiveDateTime.to_date(wall),
@@ -230,14 +224,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
 
   # Whether an override replaces an occurrence at or after the slot. The
   # master itself is never "from the slot": both halves keep a master.
-  defp from_slot?({:vevent, items} = vevent, plan) do
-    {zone, _timezone} = plan.zones
-
-    with false <- Document.master?(vevent),
-         line when is_binary(line) <-
-           ContentLines.find("RECURRENCE-ID", Document.properties(items)),
-         {_name, value} = ContentLines.split_value(line),
-         key when is_binary(key) <- ICalNormaliser.occurrence_key(value, zone),
+  defp from_slot?(vevent, plan) do
+    with key when is_binary(key) <- Document.override_key(vevent, plan.slots),
          {:ok, wall} <- Shift.key_wall(key) do
       NaiveDateTime.compare(wall, plan.slot) != :lt
     else

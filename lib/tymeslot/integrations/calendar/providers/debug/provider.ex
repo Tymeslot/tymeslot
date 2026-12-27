@@ -178,8 +178,9 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider do
   @impl Tymeslot.Integrations.Calendar.Provider
   def normalise_events(raw_events, context) when is_list(raw_events) do
     {series, others} = Enum.split_with(raw_events, &Map.has_key?(&1, :raw_ical))
-    {:ok, expanded} = ICalNormaliser.normalise_events(series, context, :debug)
-    {:ok, Enum.map(others, &normalise_event(&1, context)) ++ expanded}
+
+    with {:ok, expanded} <- ICalNormaliser.normalise_events(series, context, :debug),
+         do: {:ok, Enum.map(others, &normalise_event(&1, context)) ++ expanded}
   end
 
   @impl Tymeslot.Integrations.Calendar.Provider

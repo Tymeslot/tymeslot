@@ -35,6 +35,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
+  alias Tymeslot.Integrations.Calendar.OwnerActions
   alias Tymeslot.Integrations.HealthCheck.Monitor
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
@@ -315,6 +316,12 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
   end
 
   describe "guards against emptying the cache" do
+    defp switch_off_and_on(integration) do
+      for _off_then_on <- 1..2,
+          do:
+            {:ok, _toggled} = OwnerActions.toggle_integration(integration.user_id, integration.id)
+    end
+
     test "refuses to report a booked mailbox as free when no busy time comes back", %{
       integration: integration
     } do
@@ -345,6 +352,36 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
       assert {:error, {:empty_feed_with_populated_cache, "display_only"}} = run(integration)
 
       assert [_item] = grid_rows(integration)
+    end
+
+    test "believes an empty mailbox once it has been switched off and on", %{
+      integration: integration
+    } do
+      stub_full_sync()
+      assert :ok = run(integration)
+      switch_off_and_on(integration)
+      age_last_full_sync(integration)
+
+      stub_full_sync(intervals: [], find_item: ExchangeFixtures.empty_find_item_response())
+      assert :ok = run(integration)
+      assert availability_events(integration) == []
+      assert grid_rows(integration) == []
+    end
+
+    test "keeps the busy time stored since it was switched on, though no sync has completed", %{
+      integration: integration
+    } do
+      stub_full_sync()
+      assert :ok = run(integration)
+      switch_off_and_on(integration)
+      age_last_full_sync(integration)
+
+      stub_full_sync(find_item: "not an answer")
+      refute run(integration) == :ok
+
+      stub_full_sync(intervals: [])
+      assert {:error, {:empty_feed_with_populated_cache, "busy_only"}} = run(integration)
+      assert [_busy] = availability_events(integration)
     end
 
     test "an empty free/busy response does not stop the grid half being judged on its own", %{
@@ -406,16 +443,52 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
       assert [_item] = grid_rows(integration)
     end
 
-    test "records a retryable failure without touching the cache", %{integration: integration} do
+    test "waits out a rate limit without touching the cache", %{integration: integration} do
       stub_full_sync()
       assert :ok = run(integration)
 
       ReqTest.stub(:tymeslot_http, fn conn -> Conn.resp(conn, 429, "Too Many Requests") end)
 
-      assert {:error, :rate_limited} = run(integration)
+      assert {:snooze, 300} = run(integration)
 
       assert [_busy] = availability_events(integration)
       assert [_item] = grid_rows(integration)
+    end
+
+    # Neither a failure of the integration nor anything its owner can act on.
+    test "waits out a busy server for as long as it asked, keeping the cache", %{
+      integration: integration
+    } do
+      stub_full_sync()
+      assert :ok = run(integration)
+
+      busy =
+        ExchangeCase.fault_envelope("Busy.",
+          code: "ErrorServerBusy",
+          values: [{"BackOffMilliseconds", 297_749}]
+        )
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        conn |> Conn.put_resp_content_type("text/xml") |> Conn.resp(500, busy)
+      end)
+
+      assert {:snooze, 298} = run(integration)
+
+      assert [_busy] = availability_events(integration)
+      assert [_item] = grid_rows(integration)
+      assert %{sync_error: nil} = Repo.reload!(integration)
+      assert health(integration).consecutive_sync_failures == 0
+    end
+
+    test "waits out a mailbox store that is offline", %{integration: integration} do
+      offline = ExchangeCase.fault_envelope("Offline.", code: "ErrorMailboxStoreUnavailable")
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        conn |> Conn.put_resp_content_type("text/xml") |> Conn.resp(500, offline)
+      end)
+
+      assert {:snooze, 600} = run(integration)
+      assert %{sync_error: nil} = Repo.reload!(integration)
     end
 
     test "discards the job when the integration no longer exists" do

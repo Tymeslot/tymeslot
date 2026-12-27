@@ -14,6 +14,7 @@ defmodule Tymeslot.Polls.ResendInvitationTest do
   alias Tymeslot.Polls
   alias Tymeslot.Polls.PollParticipantSchema
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.EmailWorker
 
   setup do
@@ -112,6 +113,36 @@ defmodule Tymeslot.Polls.ResendInvitationTest do
 
       assert resend(ctx, grace.id) == :ok
       assert [_invitation] = jobs("send_poll_invitation", grace)
+    end
+  end
+
+  describe "an email that cannot be queued" do
+    for {email, action, voted_at} <- [
+          {"invitation", "send_poll_invitation", nil},
+          {"voting link", "send_poll_participant_link", ~U[2026-01-01 12:00:00Z]}
+        ] do
+      test "leaves the #{email} free to be sent again at once", ctx do
+        sent_at = from_now(-11)
+
+        grace =
+          insert(:poll_participant,
+            poll: ctx.poll,
+            link_sent_at: sent_at,
+            voted_at: unquote(Macro.escape(voted_at))
+          )
+
+        JobRefusal.with_refused_inserts(
+          JobRefusal.action(unquote(action)),
+          :queue_not_available,
+          fn -> assert resend(ctx, grace.id) == {:error, :not_scheduled} end
+        )
+
+        assert email_jobs(grace) == []
+        assert link_sent_at(grace) == sent_at
+
+        assert resend(ctx, grace.id) == :ok
+        assert [%{args: %{"action" => unquote(action)}}] = email_jobs(grace)
+      end
     end
   end
 

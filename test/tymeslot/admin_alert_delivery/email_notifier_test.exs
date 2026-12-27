@@ -34,9 +34,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
 
     test "logs the alert but does not enqueue an email" do
       assert :ok =
-               AdminAlerts.send_alert(:invalid_calendar_event, %{
-                 summary: "Calendar event has no start",
-                 event_id: "evt_disabled_001"
+               AdminAlerts.send_alert(:calendar_channels_silent, %{
+                 calendar_integration_ids: [1]
                })
 
       assert all_enqueued(worker: EmailWorker) == []
@@ -58,9 +57,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
         events =
           LogCapture.with_capture([scope: :test], fn ->
             assert :ok =
-                     AdminAlerts.send_alert(:invalid_calendar_event, %{
-                       summary: "Calendar event has no start",
-                       event_id: "evt_no_recipient_#{unquote(label)}"
+                     AdminAlerts.send_alert(:calendar_channels_silent, %{
+                       calendar_integration_ids: [2]
                      })
 
             LogCapture.drain()
@@ -86,9 +84,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
 
     test "enqueues an EmailWorker job with the registry-derived category" do
       assert :ok =
-               AdminAlerts.send_alert(:invalid_calendar_event, %{
-                 summary: "Calendar event has no start",
-                 event_id: "evt_enq_005"
+               AdminAlerts.send_alert(:calendar_channels_silent, %{
+                 calendar_integration_ids: [3]
                })
 
       assert_enqueued(
@@ -142,9 +139,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
 
     test "metadata is enriched with deployment context" do
       assert :ok =
-               AdminAlerts.send_alert(:invalid_calendar_event, %{
-                 summary: "Calendar event has no start",
-                 event_id: "evt_enrich_007"
+               AdminAlerts.send_alert(:calendar_channels_silent, %{
+                 calendar_integration_ids: [4]
                })
 
       [job] = all_enqueued(worker: EmailWorker)
@@ -154,7 +150,7 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
       assert Map.has_key?(metadata, "hostname")
       assert Map.has_key?(metadata, "timestamp")
       # Caller-provided metadata is preserved
-      assert metadata["event_id"] == "evt_enrich_007"
+      assert metadata["calendar_integration_ids"] == [4]
     end
 
     test "deployment context reports the normalised deployment type" do
@@ -165,9 +161,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
 
     test "deployment context names the domain the instance serves" do
       assert :ok =
-               AdminAlerts.send_alert(:invalid_calendar_event, %{
-                 summary: "Calendar event has no start",
-                 event_id: "evt_domain_009"
+               AdminAlerts.send_alert(:calendar_channels_silent, %{
+                 calendar_integration_ids: [5]
                })
 
       [job] = all_enqueued(worker: EmailWorker)
@@ -178,9 +173,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
       with_scoped_config(:tymeslot, admin_alert_email: "alerts@example.org")
 
       assert :ok =
-               AdminAlerts.send_alert(:invalid_calendar_event, %{
-                 summary: "Calendar event has no start",
-                 event_id: "evt_recipient_008"
+               AdminAlerts.send_alert(:calendar_channels_silent, %{
+                 calendar_integration_ids: [6]
                })
 
       [job] = all_enqueued(worker: EmailWorker)
@@ -267,24 +261,24 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
     end
 
     test "Oban uniqueness drops identical alerts within the dedup window" do
-      metadata = %{summary: "Event evt_dedup_009 has no start"}
+      metadata = %{calendar_integration_ids: [9]}
 
-      assert :ok = AdminAlerts.send_alert(:invalid_calendar_event, metadata)
+      assert :ok = AdminAlerts.send_alert(:calendar_channels_silent, metadata)
       assert length(all_enqueued(worker: EmailWorker)) == 1
 
-      assert :ok = AdminAlerts.send_alert(:invalid_calendar_event, metadata)
+      assert :ok = AdminAlerts.send_alert(:calendar_channels_silent, metadata)
       assert length(all_enqueued(worker: EmailWorker)) == 1
     end
 
     test "different alert content with the same type still enqueues" do
       assert :ok =
-               AdminAlerts.send_alert(:invalid_calendar_event, %{
-                 summary: "Event evt_diff_a_010 has no start"
+               AdminAlerts.send_alert(:calendar_channels_silent, %{
+                 calendar_integration_ids: [10]
                })
 
       assert :ok =
-               AdminAlerts.send_alert(:invalid_calendar_event, %{
-                 summary: "Event evt_diff_b_010 has no start"
+               AdminAlerts.send_alert(:calendar_channels_silent, %{
+                 calendar_integration_ids: [11]
                })
 
       jobs = all_enqueued(worker: EmailWorker)

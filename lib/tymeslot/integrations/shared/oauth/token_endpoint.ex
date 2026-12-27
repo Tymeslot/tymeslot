@@ -7,7 +7,9 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
   error code and masked description, and the caller's `:log_context`), and
   answer with the normalised token map from
   `normalise_tokens/2`. A 200 whose body is not JSON (a proxy or captive portal
-  answering in HTML) is an error like any other, never a raise.
+  answering in HTML) is an error like any other, never a raise. A refusal of
+  this deployment's own app is reported to the operator as well
+  (`ClientRefusal`).
 
   Callers turn an error into their own vocabulary; `error_message/2` is the
   shared wording for the ones that report a string.
@@ -17,6 +19,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.ProviderBody
+  alias Tymeslot.Integrations.Shared.OAuth.ClientRefusal
   alias Tymeslot.Integrations.Shared.OAuth.ErrorParser
 
   require Logger
@@ -177,8 +180,9 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
 
   @doc """
   The human-readable reason for a failed request, for callers that report a
-  string. For a 400 or 401 it carries the OAuth error code, so the permanent
-  credential rules (`invalid_grant`, `invalid_client`) can recognise it.
+  string. For a 400 or 401 it carries the OAuth error code, so
+  `BreakerOutcome` can tell a refused grant (`invalid_grant`) from a refused
+  app (`invalid_client`).
   """
   @spec error_message(operation(), refresh_error()) :: String.t()
   def error_message(:exchange, {:http_error, status, body}),
@@ -213,6 +217,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
           log_context ++ [status: status] ++ refusal_summary(body)
         )
 
+        ClientRefusal.report(token_url, status, body, log_context)
         {:error, {:http_error, status, body}}
 
       {:error, reason} ->

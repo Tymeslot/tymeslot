@@ -132,7 +132,8 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider.Series do
   document}}` with the series' new document, or `nil` when nothing of it is
   left (or it was already gone).
   """
-  @spec delete(occurrence()) :: {:ok, %{document: String.t() | nil}}
+  @spec delete(occurrence()) ::
+          {:ok, %{document: String.t() | nil}} | {:error, :unknown_timezone}
   def delete(%{href: href, key: key} = occurrence) do
     with {:ok, entry} <- fetch(uid(href)),
          {:ok, document} <-
@@ -146,6 +147,9 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider.Series do
 
       {:error, :not_found} ->
         {:ok, %{document: nil}}
+
+      {:error, :unknown_timezone} = error ->
+        error
     end
   end
 
@@ -195,12 +199,10 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider.Series do
   """
   @spec occurrences([map()], DateTime.t(), DateTime.t()) :: [map()]
   def occurrences(raw, range_start, range_end) do
-    raw
-    |> ICalNormaliser.expand_occurrences(
-      DateTime.add(range_start, -@reach_seconds, :second),
-      range_end
-    )
-    |> Enum.filter(&overlaps?(&1, range_start, range_end))
+    reached_from = DateTime.add(range_start, -@reach_seconds, :second)
+    {:ok, occurrences} = ICalNormaliser.expand_occurrences(raw, reached_from, range_end)
+
+    Enum.filter(occurrences, &overlaps?(&1, range_start, range_end))
   end
 
   defp overlaps?(%{start_time: start} = occurrence, range_start, range_end) do

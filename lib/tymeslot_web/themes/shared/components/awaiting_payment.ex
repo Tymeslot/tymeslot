@@ -20,7 +20,10 @@ defmodule TymeslotWeb.Themes.Shared.Components.AwaitingPayment do
 
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]
 
-  attr :checkout_url, :string, required: true
+  attr :checkout_url, :string,
+    required: true,
+    doc: "nil on a wait found again after a reconnect, whose checkout has no link to show"
+
   attr :class, :string, default: nil
 
   @spec awaiting_payment(map()) :: Phoenix.LiveView.Rendered.t()
@@ -45,7 +48,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.AwaitingPayment do
             "We opened Stripe Checkout in a new browser tab. Once your payment is confirmed, this page updates automatically."
           )}
         </p>
-        <p class="awaiting-payment-fallback">
+        <p :if={@checkout_url} class="awaiting-payment-fallback">
           {dgettext("booking", "Did the new tab not open?")}
           <a
             href={@checkout_url}

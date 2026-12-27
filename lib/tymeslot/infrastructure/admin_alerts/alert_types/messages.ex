@@ -167,6 +167,17 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
       "Tymeslot from the account's authorised apps in the Stripe dashboard"
   end
 
+  def format_message(:connect_revoked_while_settling, metadata) do
+    account = Map.get(metadata, :stripe_account_id, "unknown")
+    ids = Map.get(metadata, :booking_payment_ids, [])
+
+    "Tymeslot no longer has access to Stripe account #{account}, which its host " <>
+      "disconnected, and waited two weeks for #{length(ids)} payment(s) of cancelled " <>
+      "bookings still to be refunded: booking payments #{Enum.join(ids, ", ")}. Tymeslot " <>
+      "can no longer refund them; ask the host to check each one in their Stripe dashboard " <>
+      "and refund any that has arrived"
+  end
+
   def format_message(:connect_event_unmatched, metadata) do
     get = &Map.get(metadata, &1, "unknown")
 
@@ -247,15 +258,6 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
 
     "Registration hook failed on its final attempt for user #{user_id}; " <>
       "its record is missing (#{reason_text(metadata)})"
-  end
-
-  # The last seat of a group meeting was released but the meeting could not
-  # be cancelled, so it may still block the host's time as confirmed.
-  def format_message(:group_meeting_release_failed, metadata) do
-    meeting_id = Map.get(metadata, :meeting_id, "unknown")
-
-    "Group meeting #{meeting_id} lost its last participant but could not be cancelled, " <>
-      "so it may still show as confirmed (#{reason_text(metadata)})"
   end
 
   # A path outside the upload directory was refused, not attempted: the row

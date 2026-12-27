@@ -16,10 +16,11 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   alias Tymeslot.Integrations.Shared.ApiResponse
   alias Tymeslot.Integrations.Shared.HttpAuth
   alias Tymeslot.Integrations.Shared.ProviderConfigHelper
-  alias Tymeslot.Integrations.Video.NeedsReauth
   alias Tymeslot.Integrations.Video.Providers.OAuthRoom
   alias Tymeslot.Integrations.Video.Providers.ProviderBehaviour
+  alias Tymeslot.Integrations.Video.Providers.TeamsProvider.MovedEvent
   alias Tymeslot.Integrations.Video.Providers.TeamsProvider.Payload
+  alias Tymeslot.Integrations.Video.Providers.TeamsProvider.Reauth
   alias Tymeslot.Integrations.Video.RoomData
   alias Tymeslot.Integrations.Video.Teams.TeamsOAuthHelper
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
@@ -51,15 +52,16 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   # Scope validation is pure, no network at all, so it can never represent
   # Teams/Graph being down. Token acquisition *is* network I/O, but against
   # Microsoft's OAuth host rather than Graph's meetings API, and its failures
-  # are classified before they reach the breaker: a rejected/expired grant is
-  # the tenant's problem (`{:error, _}`, bypasses the breaker entirely), while
-  # anything else — a timeout or 5xx from the OAuth host — comes back as
-  # `{:provider_error, _}` so the caller can still let the breaker witness it.
+  # are classified before they reach the breaker: a refusal, such as an
+  # expired grant, says nothing about Microsoft being down (`{:error, _}`,
+  # bypasses the breaker entirely), while an outage of the OAuth host, such as
+  # a timeout or 5xx, comes back as `{:provider_error, _}` so the caller can
+  # still let the breaker witness it.
   @spec precheck_create_meeting_room(map()) ::
           {:ok, String.t()} | {:error, term()} | {:provider_error, term()}
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def precheck_create_meeting_room(config) do
-    with {:ok, :valid} <- validate_teams_scope(config) do
+    with {:ok, :valid} <- Reauth.validate_scope(config) do
       OAuthRoom.classify_token_result(get_access_token(config))
     end
   end
@@ -77,6 +79,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
         room_data = %RoomData{
           room_id: meeting["id"],
           meeting_url: meeting["joinUrl"],
+          ical_uid: meeting["iCalUId"],
           provider_data: %{
             join_web_url: meeting["joinWebUrl"],
             video_teleconference_id: meeting["videoTeleconferenceId"],
@@ -133,31 +136,36 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   Only a room that is an event of its own reaches this. One attached to the
   booking's calendar event moves with that event, through calendar sync
   (`Tymeslot.Workers.VideoSyncWorker` leaves it alone).
+
+  An event no longer known by its id is looked for by its iCalendar UID
+  (`MovedEvent`), `:room_ical_uid` in `config`, and moved where it is found.
+  Its new id is not reported back: the UID finds it every time.
+  `{:error, :meeting_not_found}` therefore means that it was looked for in
+  vain, and `{:error, :meeting_unaccounted_for}` that it may still exist, as
+  for a room made before its UID was kept.
   """
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def update_meeting_room(room_id, config) when is_binary(room_id) do
-    with {:ok, :valid} <- validate_teams_scope(config),
+    with {:ok, :valid} <- Reauth.validate_scope(config),
          {:ok, window} <- Payload.event_window(config),
          {:ok, token} <- get_access_token(config) do
-      :patch
-      |> graph_request(token, event_path(room_id), Payload.event_fields(window))
-      |> handle_room_write(config)
+      write_room(:patch, token, room_id, Payload.event_fields(window), config)
     end
   end
 
   @doc """
   Deletes a room's event, so a cancelled booking's Teams meeting does not
-  linger in the organiser's calendar. An event already gone answers
-  `{:error, :meeting_not_found}`, which `ProviderAdapter` turns into `:ok`.
+  linger in the organiser's calendar. One moved to another calendar is found
+  as `update_meeting_room/2` finds it. An event already gone, or that nothing
+  can find, answers `{:error, :meeting_not_found}`, which `ProviderAdapter`
+  turns into `:ok`.
   """
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def delete_meeting_room(room_id, config) when is_binary(room_id) do
-    with {:ok, :valid} <- validate_teams_scope(config),
-         {:ok, token} <- get_access_token(config) do
-      :delete
-      |> graph_request(token, event_path(room_id), nil)
-      |> handle_room_write(config)
-    end
+    with {:ok, :valid} <- Reauth.validate_scope(config),
+         {:ok, token} <- get_access_token(config),
+         {:error, :meeting_unaccounted_for} <- write_room(:delete, token, room_id, nil, config),
+         do: {:error, :meeting_not_found}
   end
 
   @doc """
@@ -168,6 +176,9 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def ensure_valid_token(config), do: OAuthRoom.ensure_valid_token(config, oauth_spec())
 
+  @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
+  defdelegate flag_revoked_token(config), to: Reauth
+
   defp log_create_meeting_room_error(reason) do
     Logger.error("Failed to create Teams meeting", error: LogFormat.reason(reason))
   end
@@ -176,15 +187,16 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   # at the HTTP client's default timeouts), reads and patches a booking's
   # event in a calendar shared with the account, is refused there, and then
   # gives the booking an event of its own (`Tymeslot.Meetings.VideoRooms`),
-  # which, when it came back without a Teams link, is deleted again.
+  # which, when it came back without a Teams link, is deleted again. When that
+  # event turns out to have been deleted before, both are asked for once more.
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def room_creation_budget_ms,
     do:
       HTTPClient.request_budget_ms(:post) +
         HTTPClient.request_budget_ms(:get, @create_request_options) +
         HTTPClient.request_budget_ms(:patch, @create_request_options) +
-        HTTPClient.request_budget_ms(:post, @create_request_options) +
-        HTTPClient.request_budget_ms(:delete, @create_request_options)
+        2 * HTTPClient.request_budget_ms(:post, @create_request_options) +
+        2 * HTTPClient.request_budget_ms(:delete, @create_request_options)
 
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def create_join_url(%{meeting_url: base_url}, participant_name, _email, _role, _meeting_time)
@@ -274,34 +286,6 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
 
   # Private functions
 
-  defp validate_teams_scope(config) do
-    stored_scope = Map.get(config, :oauth_scope) || ""
-    # Calendars.ReadWrite is a valid scope for creating Teams meetings via calendar events
-    required_scopes = ["Calendars.ReadWrite"]
-    downcased_scope = String.downcase(stored_scope)
-
-    has_required_scope =
-      Enum.any?(required_scopes, fn scope ->
-        String.contains?(downcased_scope, String.downcase(scope))
-      end)
-
-    if has_required_scope do
-      {:ok, :valid}
-    else
-      Logger.error(
-        "Teams integration missing required scope. Stored scope: #{stored_scope}. " <>
-          "Required one of: #{inspect(required_scopes)}. User needs to re-authenticate."
-      )
-
-      # Tagged, not prose, for the same reason as `:video_meeting_not_enabled`:
-      # the consent the integration was granted only changes when the user
-      # reconnects it, so retrying this job cannot help, and the caller's error
-      # policy has to be able to see that. The user is told to reconnect through
-      # the dashboard's integration health badge, not through this reason.
-      {:error, :invalid_configuration}
-    end
-  end
-
   defp get_access_token(config) do
     with {:ok, valid} <- OAuthRoom.ensure_valid_token(config, oauth_spec()) do
       {:ok, valid.access_token}
@@ -331,12 +315,25 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
 
   # A room of its own: a new event in the Teams account's default calendar
   # that carries the meeting, titled and timed as the booking is.
+  #
+  # A retried create is answered with the event an earlier one wrote. When that
+  # is a linkless event Tymeslot has removed since, it says nothing about what
+  # the account can host now, so the event is asked for anew.
   defp create_scheduled_meeting(token, config) do
     with {:ok, window} <- Payload.event_window(config) do
-      :post
-      |> graph_request(token, "/me/events", Payload.new_event(window, config))
-      |> handle_room_event(token, config, :own_event)
+      event = Payload.new_event(window, config)
+
+      with {:error, :linkless_event_gone} <- post_own_event(token, event, config),
+           {:error, :linkless_event_gone} <-
+             post_own_event(token, Map.delete(event, :transactionId), config),
+           do: {:error, :video_meeting_not_enabled}
     end
+  end
+
+  defp post_own_event(token, event, config) do
+    :post
+    |> graph_request(token, "/me/events", event)
+    |> handle_room_event(token, config, :own_event)
   end
 
   # The booking's own calendar event, made into the Teams meeting, so the
@@ -352,7 +349,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   # meeting is `{:error, :no_online_meeting}`, and one that could not be read
   # is the read's error.
   defp attach_to_calendar_event(token, event_id, config) do
-    path = event_path(event_id, config)
+    path = Payload.event_path(event_id, config)
     adopt = Map.get(config, :adopt_calendar_meeting)
 
     result =
@@ -416,10 +413,26 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
     end
   end
 
-  # A room's later writes (a reschedule, a cancellation) only need to land: a
-  # 404 is the room already gone, which a delete counts as done.
-  defp handle_room_write(response, config),
-    do: write_result(response, config, custom: &room_write_status/1)
+  # A room's later writes (a reschedule, a cancellation) only need to land,
+  # wherever its event is by now.
+  defp write_room(method, token, room_id, body, config) do
+    with {:error, :meeting_not_found} <-
+           write_event(method, token, Payload.event_path(room_id), body, config),
+         {:ok, moved} <- MovedEvent.find(token, config[:room_ical_uid]) do
+      path =
+        Payload.event_path(moved.event_id, %{calendar_event_calendar_id: moved.calendar_id})
+
+      # Found a moment ago, so this 404 is no proof either: look again later.
+      with {:error, :meeting_not_found} <- write_event(method, token, path, body, config),
+           do: {:error, :moved_event_not_found}
+    end
+  end
+
+  defp write_event(method, token, path, body, config) do
+    method
+    |> graph_request(token, path, body)
+    |> write_result(config, custom: &room_write_status/1)
+  end
 
   defp room_write_status({:ok, %{status: status}}) when status in 200..299, do: :ok
   defp room_write_status({:ok, %{status: 404}}), do: {:error, :meeting_not_found}
@@ -428,52 +441,24 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   defp write_result(response, config, opts) do
     response
     |> ApiResponse.handle_tagged(api_options(opts))
-    |> flag_on_unauthorized(config)
-  end
-
-  # The access token was rejected by Graph even though it had survived token
-  # validation/refresh, which means server-side revocation or a consent
-  # withdrawal. Flag the integration so the dashboard surfaces the "Reconnect
-  # required" badge immediately, rather than waiting for the async HealthCheck
-  # cycle. Mirrors Zoom's flag_revoked_token/1.
-  defp flag_on_unauthorized({:error, {:http_error, 401, _message}} = error, config) do
-    flag_revoked_token(config)
-    error
-  end
-
-  defp flag_on_unauthorized(result, _config), do: result
-
-  # Flags the integration as needing reauthentication after a 401 from Graph —
-  # i.e. the credentials are no longer accepted server-side. The dashboard
-  # surfaces this via the "Reconnect required" badge on the video row. Purely
-  # additive: it does not touch token validation or the refresh.
-  @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
-  def flag_revoked_token(config) do
-    NeedsReauth.flag(config,
-      label: "Teams",
-      event: "teams_token_revoked",
-      cause: :expired_grant,
-      message:
-        dgettext_noop(
-          "integrations_video",
-          "Microsoft Teams access was revoked. Please reconnect your Teams account."
-        )
-    )
+    |> Reauth.flag_on_unauthorized(config)
   end
 
   defp extract_join_info(token, event, owner) do
     case Payload.join_url(event) do
       nil ->
-        discard_linkless_event(token, event["id"], owner)
-
-        # A tagged reason rather than a sentence: the caller's error policy
-        # has to recognise this as terminal, and it cannot match on prose.
-        {:error, :video_meeting_not_enabled}
+        case discard_linkless_event(token, event["id"], owner) do
+          :already_gone -> {:error, :linkless_event_gone}
+          # A tagged reason rather than a sentence: the caller's error policy
+          # has to recognise this as terminal, and it cannot match on prose.
+          :ok -> {:error, :video_meeting_not_enabled}
+        end
 
       join_url ->
         {:ok,
          %{
            "id" => event["id"],
+           "iCalUId" => if(owner == :own_event, do: event["iCalUId"]),
            "joinUrl" => join_url,
            "joinWebUrl" => join_url,
            "videoTeleconferenceId" => nil,
@@ -497,7 +482,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   defp delete_orphaned_event(_token, nil), do: :ok
 
   defp delete_orphaned_event(token, event_id) do
-    response = graph_request(:delete, token, event_path(event_id), nil)
+    response = graph_request(:delete, token, Payload.event_path(event_id), nil)
 
     case ApiResponse.handle_tagged(
            response,
@@ -505,14 +490,18 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
          ) do
       {:ok, _body} ->
         Logger.info("Deleted Teams calendar event left without a join link")
+        :ok
+
+      {:error, {:http_error, 404, _message}} ->
+        :already_gone
 
       {:error, reason} ->
         Logger.warning("Could not delete Teams calendar event left without a join link",
           result: LogFormat.reason(reason)
         )
-    end
 
-    :ok
+        :ok
+    end
   end
 
   defp graph_request(method, token, path, body) do
@@ -527,20 +516,6 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
 
   defp encode_body(nil), do: ""
   defp encode_body(body), do: Jason.encode!(body)
-
-  # Graph ids are base64-like and may carry `/`, `+` or `=`, which must not
-  # reach the path unescaped.
-  defp event_path(event_id), do: "/me/events/#{URI.encode(event_id, &URI.char_unreserved?/1)}"
-
-  # The booking's or grid event's own event, through the calendar shared with
-  # the account that holds it, if it is in one.
-  defp event_path(event_id, %{calendar_event_calendar_id: calendar_id})
-       when is_binary(calendar_id) and calendar_id != "",
-       do:
-         "/me/calendars/#{URI.encode(calendar_id, &URI.char_unreserved?/1)}" <>
-           "/events/#{URI.encode(event_id, &URI.char_unreserved?/1)}"
-
-  defp event_path(event_id, _config), do: event_path(event_id)
 
   defp graph_headers(token), do: [HttpAuth.bearer(token), {"Content-Type", "application/json"}]
 

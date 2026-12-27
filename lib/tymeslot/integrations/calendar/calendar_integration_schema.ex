@@ -21,6 +21,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
 
   import Ecto.Changeset
   alias Tymeslot.ChangesetValidators.URL, as: URLValidator
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
   alias Tymeslot.Integrations.Calendar.EventColour
@@ -57,12 +58,17 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           verify_ssl: boolean(),
           is_active: boolean(),
           paused_by_system_at: DateTime.t() | nil,
+          switched_on_at: DateTime.t() | nil,
           all_events_busy: boolean(),
           use_for_contacts: boolean(),
           redirect_port_rule_exempt: boolean(),
           needs_reauth: boolean(),
           reauth_flagged_at: DateTime.t() | nil,
           reauth_cause: Telemetry.reauth_cause() | nil,
+          writes_refused_at: DateTime.t() | nil,
+          writes_refused_calendar_id: String.t() | nil,
+          reads_refused_calendar_id: String.t() | nil,
+          reads_refused_told_at: DateTime.t() | nil,
           provider_account_id: String.t() | nil,
           provider_account_email: String.t() | nil,
           provider_tenant_id: String.t() | nil,
@@ -82,7 +88,11 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           unannounced_change_seen_at: DateTime.t() | nil,
           caldav_sync_tier: integer() | nil,
           caldav_sync_tokens: %{optional(String.t()) => String.t()} | nil,
+          caldav_sync_timezone: String.t() | nil,
           exchange_sync_states: %{optional(String.t()) => String.t()},
+          items_unlisted_at: DateTime.t() | nil,
+          unread_events: %{optional(String.t()) => String.t()} | nil,
+          suspicious_listings: %{optional(String.t()) => String.t()} | nil,
           last_external_sync_at: DateTime.t() | nil,
           last_full_sync_at: DateTime.t() | nil,
           user: Tymeslot.Auth.UserSchema.t() | Ecto.Association.NotLoaded.t(),
@@ -124,6 +134,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # reconnects it or switches it off; see `SystemPause`. The row stays
     # active meanwhile. Never cast.
     field(:paused_by_system_at, :utc_datetime)
+    # When the owner last switched the calendar back on; nil for one never
+    # switched off. Its cached events may date from before
+    # (`Sync.refuse_empty_over_populated/4`). Never cast.
+    field(:switched_on_at, :utc_datetime_usec)
     # A subscription (`ics_url`) whose events all block availability, even
     # those its feed marks free: holiday feeds mark every event that way. Read
     # by `Ics.Provider.list_events/2` and by `FreeBusy`, which reads the event
@@ -155,6 +169,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
         :refused_api_key,
         :rejected_subscription_url,
         :calendar_gone,
+        :calendar_refused,
         :calendar_disabled,
         :no_calendar,
         :no_mailbox,
@@ -163,6 +178,20 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
         :other
       ]
     )
+
+    # When Google or Outlook last refused a booking as unauthorised; nil once
+    # the owner has reconnected or moved bookings off the calendar below
+    # (`WriteRefusal`). Written by the flagging queries and never cast.
+    field(:writes_refused_at, :utc_datetime)
+    # The calendar that refused it, among those the integration lists; nil
+    # while none has, and for a refusal recorded without one.
+    field(:writes_refused_calendar_id, :string)
+    # The calendar whose CalDAV server refused to let the last sync that asked
+    # read it, while it blocks times (`ReadRefusal`, which alone writes it);
+    # nil while there is none.
+    field(:reads_refused_calendar_id, :string)
+    # When its host was emailed about that refusal; nil until they are.
+    field(:reads_refused_told_at, :utc_datetime)
 
     field(:provider_account_id, :string)
     field(:provider_account_email, :string)
@@ -228,6 +257,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # integration keeps one per path, or every calendar but one would be
     # fetched in full every cycle.
     field(:caldav_sync_tokens, :map, default: %{})
+    # The owner's timezone the tokens' events were read in; see
+    # `CalDAV.Sync.State.follow_timezone/2`.
+    field(:caldav_sync_timezone, :string)
 
     # Exchange (EWS) sync fields. A map rather than a single token because
     # `SyncFolderItems` is folder-scoped: an Exchange mailbox syncs each
@@ -235,6 +267,19 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # Google and Graph hand out one token per account. Keyed by folder id, with
     # the mailbox's default calendar under `"calendar"`.
     field(:exchange_sync_states, :map, default: %{})
+
+    # When the last full read of an Exchange mailbox's items met a day the
+    # server would not list in full; nil once one has listed them all.
+    field(:items_unlisted_at, :utc_datetime)
+
+    # The calendars whose last sync met events it could not read, each with the
+    # title of one of them (`Tymeslot.Integrations.Calendar.UnreadEvents`).
+    field(:unread_events, :map)
+
+    # The CalDAV calendars whose last listing left out too much to be believed,
+    # by path, each with the time of the first such listing in a row
+    # (`Tymeslot.Integrations.Calendar.CalDAV.SuspiciousListingQueries`).
+    field(:suspicious_listings, :map)
 
     # Integration sync health
     field(:last_external_sync_at, :utc_datetime)
@@ -331,8 +376,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     ])
     |> update_change(:delegated_mailboxes, &DelegatedMailboxes.normalise/1)
     |> update_change(:base_url, &PathUtils.normalize_base_url/1)
-    |> prune_caldav_sync_tokens()
+    |> prune_unsynced_caldav_paths()
     |> restart_google_sync()
+    |> restart_outlook_sync()
     |> validate_required([:name, :provider, :user_id])
     # The column is a varchar(255); provider-supplied names (an Outlook mailbox,
     # a CalDAV collection title) are not length-checked anywhere upstream, so
@@ -377,13 +423,25 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
   end
 
   # Google issues a sync token and a push channel for one calendar, the one
-  # bookings go to, so neither outlives a change of it. Without its token the
-  # next sync reads the new calendar in full. The channel still runs at Google
-  # and has to be stopped there, so it stays on record, but counts as expired:
-  # `PushSilence` expects nothing more of it, and
+  # bookings go to, so neither outlives a change of it, nor the first record of
+  # the account, which may be another than the one they came from. Without its
+  # token the next sync reads the calendar in full. The channel still runs at
+  # Google and has to be stopped there, so it stays on record, but counts as
+  # expired: `PushSilence` expects nothing more of it, and
   # `Tymeslot.Workers.RenewWebhookChannelsWorker` replaces it. No other
   # provider's integration has either.
-  defp restart_google_sync(%{changes: %{default_booking_calendar_id: _moved}} = changeset) do
+  defp restart_google_sync(%{changes: %{default_booking_calendar_id: _moved}} = changeset),
+    do: forget_google_sync(changeset)
+
+  defp restart_google_sync(
+         %{data: %{provider_account_id: nil}, changes: %{provider_account_id: _recorded}} =
+           changeset
+       ),
+       do: forget_google_sync(changeset)
+
+  defp restart_google_sync(changeset), do: changeset
+
+  defp forget_google_sync(changeset) do
     changeset = put_change(changeset, :google_sync_token, nil)
 
     if get_field(changeset, :google_channel_id),
@@ -391,7 +449,30 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
       else: changeset
   end
 
-  defp restart_google_sync(changeset), do: changeset
+  # The first record of the account may be another than the one Graph issued the
+  # subscription and the delta links for. Without its id the notifications the
+  # subscription goes on sending, until it expires within two days, match no
+  # integration, and the next sync reads the account in full and registers a
+  # subscription there. Forced, because one may have been stored since the
+  # integration was read. No other provider's integration has any of them.
+  defp restart_outlook_sync(
+         %{data: %{provider_account_id: nil}, changes: %{provider_account_id: _recorded}} =
+           changeset
+       ) do
+    Enum.reduce(
+      [
+        graph_subscription_id: nil,
+        graph_client_state: nil,
+        graph_subscription_expires_at: nil,
+        graph_delta_link: nil,
+        graph_calendar_feeds: %{}
+      ],
+      changeset,
+      fn {field, value}, changeset -> force_change(changeset, field, value) end
+    )
+  end
+
+  defp restart_outlook_sync(changeset), do: changeset
 
   # Checked whenever the list, the provider or the account address changes, so
   # moving either of the latter cannot leave a list that now breaks a rule.
@@ -469,19 +550,35 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
 
   # A path's sync token only describes that path while it is synced. Kept after
   # the owner deselects a calendar, it would resume a later reselection from a
-  # delta that assumes the cache already holds everything before it.
-  defp prune_caldav_sync_tokens(changeset) do
-    with {:ok, paths} <- fetch_change(changeset, :calendar_paths),
-         %{} = tokens when map_size(tokens) > 0 <- get_field(changeset, :caldav_sync_tokens) do
-      put_change(changeset, :caldav_sync_tokens, Map.take(tokens, paths || []))
-    else
-      _unchanged -> changeset
+  # delta that assumes the cache already holds everything before it. Nor does a
+  # suspicious listing from before the gap say anything of one after it.
+  defp prune_unsynced_caldav_paths(changeset) do
+    case fetch_change(changeset, :calendar_paths) do
+      {:ok, paths} ->
+        Enum.reduce(
+          [:caldav_sync_tokens, :suspicious_listings],
+          changeset,
+          &keep_paths(&2, &1, paths || [])
+        )
+
+      :error ->
+        changeset
+    end
+  end
+
+  defp keep_paths(changeset, field, paths) do
+    case get_field(changeset, field) do
+      %{} = by_path when map_size(by_path) > 0 ->
+        put_change(changeset, field, Map.take(by_path, paths))
+
+      _none ->
+        changeset
     end
   end
 
   @doc """
   Changeset for flipping `is_active`, which ends a pause by the system
-  (`SystemPause`) either way.
+  (`SystemPause`) either way, and records when the calendar was switched on.
 
   Carries the same uniqueness declarations as `changeset/2`, because both
   partial indexes are predicated on `is_active = true`: reactivating a row moves
@@ -493,6 +590,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
   def activation_changeset(%__MODULE__{} = integration, is_active) do
     integration
     |> change(%{is_active: is_active, paused_by_system_at: nil})
+    |> stamp_switched_on(is_active)
     |> unique_constraint([:user_id, :provider, :provider_account_id],
       name: @account_index,
       message: dgettext_noop("errors", "an integration for this account already exists")
@@ -502,6 +600,11 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
       message: dgettext_noop("errors", "an integration for this provider already exists")
     )
   end
+
+  defp stamp_switched_on(changeset, true),
+    do: put_change(changeset, :switched_on_at, Clock.utc_now())
+
+  defp stamp_switched_on(changeset, false), do: changeset
 
   @doc """
   Changeset for the state the application itself records on an integration:

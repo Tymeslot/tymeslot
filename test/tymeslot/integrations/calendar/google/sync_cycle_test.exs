@@ -110,6 +110,34 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycleTest do
       assert announced.unannounced_change_seen_at == nil
     end
 
+    test "a change Google makes to a meeting long over is not held against the channel" do
+      expect(GoogleCalendarAPIMock, :list_events_incremental, fn _integration ->
+        now = DateTime.utc_now()
+        ended = DateTime.to_iso8601(DateTime.add(now, -16, :day))
+
+        event =
+          Map.merge(google_event("evt-1"), %{
+            "updated" => DateTime.to_iso8601(DateTime.add(now, -10, :minute)),
+            "start" => %{"dateTime" => DateTime.to_iso8601(DateTime.add(now, -17, :day))},
+            "end" => %{"dateTime" => ended}
+          })
+
+        {:ok, %{events: [event], next_sync_token: "next-token"}}
+      end)
+
+      integration =
+        integration(
+          google_channel_id: "channel-#{System.unique_integer([:positive])}",
+          google_channel_expires_at: DateTime.add(DateTime.utc_now(:second), 1, :day)
+        )
+
+      assert :ok = SyncCycle.run(integration)
+
+      {:ok, synced} = CalendarIntegrationQueries.get(integration.id)
+      assert synced.google_sync_token == "next-token"
+      assert synced.unannounced_change_seen_at == nil
+    end
+
     test "bootstraps when Google expired the sync token" do
       integration = integration()
 

@@ -144,7 +144,9 @@ defmodule Tymeslot.Telegram.RecentAuthTest do
     test "toggling and deleting need none", %{user: user, integration: integration} do
       age_sessions(user)
 
-      assert {:ok, %{is_active: false} = toggled} = Telegram.toggle_integration(integration)
+      assert {:ok, %{is_active: false} = toggled} =
+               Telegram.set_integration_active(integration, false)
+
       assert {:ok, _deleted} = Telegram.delete_integration(toggled)
       assert Telegram.list_integrations(user.id) == []
     end

@@ -101,12 +101,12 @@ defmodule Tymeslot.Webhooks.WebhookQueries do
   end
 
   @doc """
-  Toggles webhook active status.
+  Switches a webhook on or off.
   """
-  @spec toggle_webhook(WebhookSchema.t()) ::
+  @spec set_active(WebhookSchema.t(), boolean()) ::
           {:ok, WebhookSchema.t()} | {:error, Ecto.Changeset.t()}
-  def toggle_webhook(%WebhookSchema{} = webhook),
-    do: IntegrationQueries.toggle_active(WebhookSchema, webhook)
+  def set_active(%WebhookSchema{} = webhook, active?),
+    do: IntegrationQueries.set_active(WebhookSchema, webhook, active?)
 
   @doc """
   Records a successful webhook delivery.
@@ -119,7 +119,8 @@ defmodule Tymeslot.Webhooks.WebhookQueries do
     update_state(webhook, %{
       last_triggered_at: triggered_at,
       last_status: DeliveryStatus.encode_success(),
-      failure_count: 0
+      failure_count: 0,
+      failing_since: nil
     })
   end
 
@@ -132,7 +133,7 @@ defmodule Tymeslot.Webhooks.WebhookQueries do
   @spec increment_failure_count(WebhookSchema.t(), String.t()) ::
           {:ok, WebhookSchema.t()} | {:error, :not_found}
   def increment_failure_count(%WebhookSchema{id: id}, reason),
-    do: record_failure(id, reason, inc: [failure_count: 1])
+    do: IntegrationQueries.increment_failure(WebhookSchema, id, failed_status(reason))
 
   @doc """
   Records the failure reason as the webhook's last status without counting
@@ -140,24 +141,24 @@ defmodule Tymeslot.Webhooks.WebhookQueries do
   """
   @spec record_failed_attempt(WebhookSchema.t(), String.t()) ::
           {:ok, WebhookSchema.t()} | {:error, :not_found}
-  def record_failed_attempt(%WebhookSchema{id: id}, reason), do: record_failure(id, reason, [])
-
-  defp record_failure(id, reason, updates) do
-    set = [
-      last_status: DeliveryStatus.encode_failure(reason),
-      last_triggered_at: DateTime.utc_now(:second)
-    ]
-
+  def record_failed_attempt(%WebhookSchema{id: id}, reason) do
     case WebhookSchema
          |> where([w], w.id == ^id)
          |> select([w], w)
-         |> Repo.update_all([set: set] ++ updates) do
+         |> Repo.update_all(set: failed_status(reason)) do
       {0, []} ->
         {:error, :not_found}
 
       {1, [updated_webhook]} ->
         {:ok, updated_webhook}
     end
+  end
+
+  defp failed_status(reason) do
+    [
+      last_status: DeliveryStatus.encode_failure(reason),
+      last_triggered_at: DateTime.utc_now(:second)
+    ]
   end
 
   @doc """

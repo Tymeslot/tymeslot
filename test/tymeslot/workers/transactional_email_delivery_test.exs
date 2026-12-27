@@ -15,11 +15,13 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.WorkerTestHelpers, only: [persisted_job: 3]
 
   alias Swoosh.Email
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Test.FailingMailerAdapter
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
@@ -159,6 +161,27 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
              TransactionalEmailDelivery.deliver(valid_email(), job(), "failed")
   end
 
+  # Oban stores the returned reason with the job.
+  test "masks the recipient a mail server's refusal quotes, in the job's reason and the log" do
+    LogCapture.attach(scope: :test)
+
+    setup_config(
+      :tymeslot,
+      :test_delivery_error,
+      {:temporary_failure, "mx.example.com", "451 4.3.0 <recipient@example.com>: try again"}
+    )
+
+    assert {:error, reason} =
+             TransactionalEmailDelivery.deliver(valid_email(), job(), "Notice failed")
+
+    assert "Notice failed: {:temporary_failure, " <> detail = reason
+    assert detail =~ "451 4.3.0 <r***@example.com>: try again"
+
+    assert %{meta: %{reason: logged}} = LogCapture.await_log("Notice failed")
+    assert logged =~ "<r***@example.com>"
+    refute logged =~ "recipient@example.com"
+  end
+
   test "returns :ok when the provider accepts the message" do
     setup_config(:tymeslot, Tymeslot.Mailer, adapter: Swoosh.Adapters.Test)
 
@@ -204,6 +227,51 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
                )
 
       assert reason =~ "rate limited"
+    end
+  end
+
+  describe "handle_failure/4 for :oauth_client_rejected" do
+    test "waits longer than a day for the operator, then fails the job" do
+      waits =
+        0..99
+        |> Stream.map(fn waited ->
+          TransactionalEmailDelivery.handle_failure(
+            :oauth_client_rejected,
+            "",
+            stored_job(%{"operator_waits" => waited, "snoozed" => waited})
+          )
+        end)
+        |> Enum.take_while(&match?({:snooze, _seconds}, &1))
+
+      assert Enum.sum_by(waits, &elem(&1, 1)) in (24 * 3600)..(48 * 3600)
+
+      assert {:error, reason} =
+               TransactionalEmailDelivery.handle_failure(
+                 :oauth_client_rejected,
+                 "",
+                 stored_job(%{"operator_waits" => length(waits)})
+               )
+
+      assert reason =~ "OAuth app still refused"
+    end
+
+    test "uses up none of the patience meant for the provider, nor the other way round" do
+      waited = job(%{"operator_waits" => 11, "snoozed" => 11})
+
+      assert {:snooze, 60} =
+               TransactionalEmailDelivery.handle_failure(:rate_limited, "", waited)
+
+      assert {:snooze, _seconds} =
+               TransactionalEmailDelivery.handle_failure(:circuit_open, "", waited)
+
+      assert {:snooze, seconds} =
+               TransactionalEmailDelivery.handle_failure(
+                 :oauth_client_rejected,
+                 "",
+                 stored_job(%{"snoozed" => 11})
+               )
+
+      assert seconds in 300..360
     end
   end
 
@@ -256,13 +324,84 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
     end
   end
 
-  # The outcome for a stored job carrying `meta`.
-  defp wait_for_slot(meta) do
-    job =
-      %{"action" => "send_no_password_to_reset", "user_id" => 1}
-      |> EmailWorker.new(meta: meta)
-      |> Oban.insert!()
+  # Oban's default backoff has these workers' five attempts spent in ninety
+  # seconds, and one address alone never opens the breaker.
+  describe "an answer that may mean a dead address or an outage" do
+    setup do
+      setup_config(:tymeslot, :test_delivery_error, {500, %{"message" => "failed to queue"}})
+    end
 
-    TransactionalEmailDelivery.handle_failure(:no_free_slot, "", %{job | attempt: 1})
+    test "is tried again a few times over about an hour, then given up" do
+      waits =
+        0..99
+        |> Stream.map(&deliver_in_doubt(%{"doubt_waits" => &1, "snoozed" => &1}))
+        |> Enum.take_while(&match?({:snooze, _seconds}, &1))
+
+      assert length(waits) in 4..8
+      assert Enum.sum_by(waits, &elem(&1, 1)) in 3_000..4_500
+
+      assert {:discard, reason} = deliver_in_doubt(%{"doubt_waits" => length(waits)})
+      assert TransactionalEmailDelivery.given_up?(reason)
+    end
+
+    test "uses up none of the patience meant for the provider" do
+      waited = job(%{"doubt_waits" => 5, "snoozed" => 5})
+
+      assert {:snooze, 60} =
+               TransactionalEmailDelivery.handle_failure(:rate_limited, "", waited)
+    end
+
+    test "costs an attempt when the wait cannot be recorded, as it could not be bounded" do
+      deleted = %{job() | id: 9_000_000_000}
+
+      assert {:error, "failed: {500, " <> _body} =
+               TransactionalEmailDelivery.deliver(valid_email(), deleted, "failed")
+    end
+  end
+
+  describe "handle_failure/4 for guests left over" do
+    test "comes back a few times, well apart, then gives them up" do
+      window = div(CircuitBreakerSupervisor.email_breaker_config().time_window, 1_000)
+
+      waits =
+        0..99
+        |> Stream.map(&wait_for_guests(%{"guest_retries" => &1, "snoozed" => &1}))
+        |> Enum.take_while(&match?({:snooze, _seconds}, &1))
+
+      assert length(waits) in 2..4
+      for {:snooze, seconds} <- waits, do: assert(seconds >= 2 * window)
+
+      assert {:discard, _reason} = wait_for_guests(%{"guest_retries" => length(waits)})
+    end
+
+    test "uses up none of the patience meant for the provider" do
+      waited = job(%{"guest_retries" => 3, "snoozed" => 3})
+
+      assert {:snooze, 60} =
+               TransactionalEmailDelivery.handle_failure(:rate_limited, "", waited)
+    end
+
+    test "a wait that cannot be recorded costs an attempt, as it could not be bounded" do
+      deleted = %{job() | id: 9_000_000_000}
+
+      assert {:error, "1 guest email(s) failed"} =
+               TransactionalEmailDelivery.handle_failure({:guest_emails_failed, 1}, "", deleted)
+    end
+  end
+
+  defp deliver_in_doubt(meta),
+    do: TransactionalEmailDelivery.deliver(valid_email(), stored_job(meta), "failed")
+
+  defp wait_for_guests(meta) do
+    TransactionalEmailDelivery.handle_failure({:guest_emails_failed, 1}, "", stored_job(meta))
+  end
+
+  defp wait_for_slot(meta),
+    do: TransactionalEmailDelivery.handle_failure(:no_free_slot, "", stored_job(meta))
+
+  # Waits for a slot and for the operator are recorded on the job.
+  defp stored_job(meta) do
+    args = %{"action" => "send_no_password_to_reset", "user_id" => 1}
+    persisted_job(EmailWorker, args, meta: meta)
   end
 end

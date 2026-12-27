@@ -90,10 +90,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.TokenRefreshTest do
       assert meta[:status] == 400
     end
 
-    # Microsoft answers a rejected client registration with a 401, not a 400.
-    # Reported as a network error it would be retried eight times and the
-    # owner never told.
-    test "keeps the OAuth error code from a 401 response in the message", %{
+    # Microsoft answers an expired client secret with a 401, not a 400.
+    test "tells a refusal of the app itself from one of the owner's grant", %{
       integration: integration
     } do
       expect(Tymeslot.HTTPClientMock, :request, fn :post,
@@ -104,7 +102,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.TokenRefreshTest do
         {:ok, %Req.Response{status: 401, body: ~s({"error":"invalid_client"})}}
       end)
 
-      assert {:error, :unauthorized, "Token refresh failed: invalid_client"} =
+      assert {:error, :oauth_client_rejected, "Token refresh failed: invalid_client"} =
                CalendarAPI.refresh_token(integration)
     end
 

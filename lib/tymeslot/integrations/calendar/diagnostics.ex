@@ -31,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.Diagnostics do
   alias Tymeslot.Integrations.Calendar.Providers.{CaldavCommon, ProviderAdapter}
   alias Tymeslot.Integrations.Calendar.Runtime.ClientManager
   alias Tymeslot.Integrations.Calendar.Runtime.EventsRead
+  alias Tymeslot.Profiles
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.RefreshOutlookCalendarWorker
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
@@ -233,7 +234,8 @@ defmodule Tymeslot.Integrations.Calendar.Diagnostics do
   defp sync_job(_integration), do: {:error, :no_synced_cache}
 
   @doc """
-  Updates an event on the integration's calendar provider.
+  Updates an event on the integration's calendar provider, addressed by the
+  identifier its create returned.
 
   Returns `:ok`, `{:ok, result}`, or `{:error, reason}`.
   """
@@ -244,13 +246,21 @@ defmodule Tymeslot.Integrations.Calendar.Diagnostics do
       adapter_client.provider_module.update_event(
         adapter_client.client,
         event_id,
-        normalise_event_attrs(event_attrs)
+        Map.merge(normalise_event_attrs(event_attrs), provider_address(integration, event_id))
       )
     end
   end
 
+  # Google and Outlook answer a create with an id of their own, not a UID.
+  defp provider_address(%{provider: provider}, event_id) do
+    if ProviderConfig.oauth_provider?(provider),
+      do: %{provider_event_id: event_id},
+      else: %{}
+  end
+
   @doc """
-  Deletes an event from the integration's calendar provider.
+  Deletes an event from the integration's calendar provider, addressed by the
+  identifier its create returned.
 
   Returns `:ok`, `{:ok, result}`, or `{:error, reason}`.
   """
@@ -258,7 +268,8 @@ defmodule Tymeslot.Integrations.Calendar.Diagnostics do
           :ok | {:ok, any()} | {:error, any()}
   def delete_provider_event(%CalendarIntegrationSchema{} = integration, event_id) do
     with {:ok, adapter_client} <- ProviderAdapter.new_client_from_integration(integration) do
-      adapter_client.provider_module.delete_event(adapter_client.client, event_id, [])
+      opts = integration |> provider_address(event_id) |> Map.to_list()
+      adapter_client.provider_module.delete_event(adapter_client.client, event_id, opts)
     end
   end
 
@@ -573,6 +584,7 @@ defmodule Tymeslot.Integrations.Calendar.Diagnostics do
       calendar_integration_id: integration.id,
       provider_calendar_id: integration.default_booking_calendar_id || "",
       host_addresses: HostAddresses.for_integration(integration),
+      owner_timezone: Profiles.get_user_timezone(integration.user_id),
       synced_at: DateTime.utc_now(:microsecond)
     }
 

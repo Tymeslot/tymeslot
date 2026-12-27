@@ -21,9 +21,11 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeHandSentEventsLiveTest do
     {:ok, view, _html} = live(conn, ~p"/dashboard/meeting-settings")
     target = with_target(view, "#meeting_settings")
 
-    for event <- ~w(edit_type duplicate_type toggle_type show_delete_modal) do
+    for event <- ~w(edit_type duplicate_type show_delete_modal) do
       render_click(target, event, %{"id" => "not-an-id"})
     end
+
+    render_click(target, "toggle_type", %{"id" => "not-an-id", "active" => "false"})
 
     render_click(target, "toggle_private", %{"id" => "1x", "listed" => "false"})
 
@@ -37,7 +39,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeHandSentEventsLiveTest do
     refute MeetingTypes.get_meeting_type(type.id, user.id).is_private
   end
 
-  test "a visibility switch sent without a state it can read is ignored", %{
+  test "a switch sent without a state it can read is ignored", %{
     conn: conn,
     user: user
   } do
@@ -46,6 +48,8 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeHandSentEventsLiveTest do
     target = with_target(view, "#meeting_settings")
     id = to_string(type.id)
 
+    render_click(target, "toggle_type", %{"id" => id})
+    render_click(target, "toggle_type", %{"id" => id, "active" => "maybe"})
     render_click(target, "toggle_private", %{"id" => id})
     render_click(target, "toggle_private", %{"id" => id, "listed" => "maybe"})
     render_click(target, "toggle_page_membership", %{"id" => id, "listed" => "true"})
@@ -57,6 +61,8 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeHandSentEventsLiveTest do
     })
 
     assert render(view) =~ "Strategy Session"
-    refute MeetingTypes.get_meeting_type(type.id, user.id).is_private
+    stored = MeetingTypes.get_meeting_type(type.id, user.id)
+    assert stored.is_active
+    refute stored.is_private
   end
 end

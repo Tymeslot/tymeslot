@@ -409,9 +409,9 @@ defmodule Tymeslot.CalendarGrid.EventEditRemindersWriteTest do
     # an alarm of its own, so the document as a whole has no single list of
     # reminders; only the master's alarms are the ones a patch replaces.
     #
-    # The master repeats by RDATE, which the sync does not model, so its row
-    # reads as a single event and the queue replays it (a row the sync knows
-    # to be a series is refused before any replay).
+    # The row says nothing of the dates the series lists, so it reads as a single
+    # event and the queue replays it (a row known to belong to a series is
+    # refused before any replay).
     @override_alarm [
       "BEGIN:VALARM",
       "ACTION:DISPLAY",

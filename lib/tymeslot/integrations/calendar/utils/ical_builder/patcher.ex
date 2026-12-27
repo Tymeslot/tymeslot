@@ -215,12 +215,17 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Patcher do
   defp with_time_zone(lines, _event_data, nil), do: lines
 
   defp with_time_zone(lines, event_data, zone) do
-    if "TZID:#{zone}" in lines do
+    if Enum.any?(lines, &defines_zone?(&1, zone)) do
       lines
     else
       {head, tail} = Enum.split_while(lines, &(&1 != "BEGIN:VEVENT"))
       head ++ (TimeZoneComponent.for_series(event_data, zone) || []) ++ tail
     end
+  end
+
+  defp defines_zone?(line, zone) do
+    ContentLines.property_name(line) == "TZID" and
+      line |> ContentLines.split_value() |> elem(1) == zone
   end
 
   defp patch_components([], _patch_set), do: []

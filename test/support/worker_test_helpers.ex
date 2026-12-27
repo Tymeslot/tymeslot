@@ -9,8 +9,10 @@ defmodule Tymeslot.WorkerTestHelpers do
 
   alias Ecto.UUID
   alias Tymeslot.Auth.UserSchema
+  alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CreatedEvent
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Meetings.MeetingSchema
@@ -23,11 +25,12 @@ defmodule Tymeslot.WorkerTestHelpers do
 
   Calling the worker's `perform/1` twice with the returned job is how a test
   simulates a rescue: the same job, run again after its first run finished
-  its side effect but before Oban recorded the outcome.
+  its side effect but before Oban recorded the outcome. `opts` are the
+  worker's `new/2` options, such as the `:meta` of a job that has waited.
   """
-  @spec persisted_job(module(), map()) :: Oban.Job.t()
-  def persisted_job(worker, args) do
-    {:ok, job} = args |> worker.new() |> Oban.insert()
+  @spec persisted_job(module(), map(), keyword()) :: Oban.Job.t()
+  def persisted_job(worker, args, opts \\ []) do
+    {:ok, job} = args |> worker.new(opts) |> Oban.insert()
     %{job | attempt: 1}
   end
 
@@ -95,7 +98,8 @@ defmodule Tymeslot.WorkerTestHelpers do
         }
   def setup_calendar_scenario(opts \\ []) do
     user = insert(:user)
-    integration = insert(:calendar_integration, user: user)
+    provider = Keyword.get(opts, :provider, "caldav")
+    integration = insert(:calendar_integration, user: user, provider: provider)
 
     meeting_attrs = %{
       organizer_user_id: user.id,
@@ -114,6 +118,34 @@ defmodule Tymeslot.WorkerTestHelpers do
     meeting = insert(:meeting, meeting_attrs)
 
     %{user: user, integration: integration, meeting: meeting}
+  end
+
+  @doc """
+  What a create of a meeting's event, refused as unauthorised, names as where
+  it was sent: the default calendar of `integration`.
+  """
+  @spec sent_to(CalendarIntegrationSchema.t()) :: WriteRefusal.sent_to()
+  def sent_to(integration), do: %{integration_id: integration.id, calendar_id: nil}
+
+  @doc """
+  The calendar event of `meeting` as a read of its calendar has it, at the
+  meeting's own time unless `attrs` say otherwise.
+  """
+  @spec booked_event(MeetingSchema.t(), keyword() | map()) :: CalendarEvent.t()
+  def booked_event(meeting, attrs \\ []) do
+    %{
+      uid: meeting.calendar_uid,
+      calendar_integration_id: meeting.calendar_integration_id,
+      provider: :caldav,
+      provider_calendar_id: "primary",
+      provider_event_id: meeting.provider_event_id,
+      all_day: false,
+      start_at: meeting.start_time,
+      end_at: meeting.end_time,
+      synced_at: DateTime.utc_now()
+    }
+    |> Map.merge(Map.new(attrs))
+    |> CalendarEvent.new!()
   end
 
   @doc """

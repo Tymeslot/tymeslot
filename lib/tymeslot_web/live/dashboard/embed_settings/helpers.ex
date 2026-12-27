@@ -14,14 +14,6 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
   # A slug segment of a snippet's address (`sanitize_username/1`).
   @slug_length [min_length: 1, max_length: 80]
 
-  @doc "Returns the list of valid embed type strings."
-  @spec valid_embed_types() :: [String.t()]
-  def valid_embed_types, do: ~w(inline popup link floating)
-
-  @doc "Returns the list of valid embed settings tab identifiers."
-  @spec valid_tabs() :: [String.t()]
-  def valid_tabs, do: ~w(options security preview)
-
   @doc "Returns the list of allowed layout values."
   @spec valid_layouts() :: [String.t()]
   def valid_layouts, do: ThemeContext.valid_layouts()

@@ -7,8 +7,10 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
   held (`PollLocationField`), and the candidate-slot builder (each row a `datetime-local` input in the host's timezone). A row
   whose time falls inside the host's time off, or clashes with an event in
   their calendar (`Tymeslot.Polls.SlotHealth`, checked off the LiveView
-  process whenever the times change), carries a warning; neither stops the
-  poll being created, because confirmation is where both are enforced.
+  process whenever the times change), carries a warning, and a calendar that
+  could not be read is said to be unchecked. None of it stops the poll being
+  created: the host may mean to book over an event, and confirmation refuses a
+  time inside their time off.
   The rows and those checks are kept on the socket by `CandidateTimesState`.
 
   "Save draft" keeps the poll as it stands without publishing it
@@ -85,7 +87,8 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
        slots: [],
        slot_counter: 0,
        time_off_keys: MapSet.new(),
-       conflict_keys: MapSet.new(),
+       clashes: %{},
+       calendar_unread?: false,
        checked_ranges: [],
        week_offset: 0,
        availability_window: nil,
@@ -218,7 +221,8 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
             id={"poll-candidates-#{@id}"}
             slots={@slots}
             time_off_keys={@time_off_keys}
-            conflict_keys={@conflict_keys}
+            clashes={@clashes}
+            calendar_unread?={@calendar_unread?}
             errors={error_list(@errors, :slots)}
             myself={@myself}
             week={
@@ -387,14 +391,19 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
     end
   end
 
+  # A check can outlast the last time it was asked about; with no time on the
+  # form, neither its answer nor its failure says anything.
   @impl Phoenix.LiveComponent
-  def handle_async(:calendar_conflicts, {:ok, keys}, socket),
-    do: {:noreply, assign(socket, :conflict_keys, keys)}
+  def handle_async(:calendar_conflicts, _result, %{assigns: %{checked_ranges: []}} = socket),
+    do: {:noreply, socket}
 
-  # The check never raises; an exit is the task cut short, and an unchecked
-  # time is shown without a warning, as one whose fetch failed is.
+  def handle_async(:calendar_conflicts, {:ok, check}, socket),
+    do: {:noreply, assign(socket, clashes: check.clashes, calendar_unread?: check.unread?)}
+
+  # The check never raises; an exit is the task cut short, so the calendar
+  # went unread, as when its fetch fails.
   def handle_async(:calendar_conflicts, {:exit, _reason}, socket),
-    do: {:noreply, assign(socket, :conflict_keys, MapSet.new())}
+    do: {:noreply, assign(socket, clashes: %{}, calendar_unread?: true)}
 
   # Unread, the grid shows the week without busy times, as the warnings
   # show a time whose check failed without one.
@@ -424,24 +433,34 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
         send_update(PollsComponent, id: socket.assigns.parent_id, poll_created: true)
         {:noreply, socket}
 
-      # The calendar went while the form was open: nothing in the form can fix
-      # that, so it is said once rather than under a field.
-      {:error, :no_calendar} ->
-        Flash.error(PollInvite.error_message(:no_calendar))
-        {:noreply, socket}
-
-      # Refusals about the host's account rather than this poll.
-      {:error, {:total_reached, _kind} = refusal} ->
-        Flash.error(AccountTotals.message(refusal))
-        {:noreply, socket}
-
-      {:error, {:throttled, message}} ->
-        Flash.error(message)
-        {:noreply, socket}
-
       {:error, reason} ->
-        {:noreply, assign(socket, :errors, errors_for(reason))}
+        {:noreply, refuse(socket, reason)}
     end
+  end
+
+  # The calendar went while the form was open: nothing in the form can fix
+  # that, so it is said once rather than under a field.
+  defp refuse(socket, :no_calendar),
+    do: flash_error(socket, PollInvite.error_message(:no_calendar))
+
+  # Refusals about the host's account rather than this poll.
+  defp refuse(socket, {:total_reached, _kind} = refusal),
+    do: flash_error(socket, AccountTotals.message(refusal))
+
+  defp refuse(socket, {:throttled, message}), do: flash_error(socket, message)
+
+  defp refuse(socket, :not_scheduled),
+    do:
+      flash_error(
+        socket,
+        dgettext("dashboard_polls", "Couldn't save this poll. Please try again.")
+      )
+
+  defp refuse(socket, reason), do: assign(socket, :errors, errors_for(reason))
+
+  defp flash_error(socket, message) do
+    Flash.error(message)
+    socket
   end
 
   defp save(:draft, nil, user_id, attrs), do: Polls.create_draft(user_id, attrs)

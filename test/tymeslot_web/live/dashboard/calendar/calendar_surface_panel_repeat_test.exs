@@ -11,12 +11,14 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelRepeatTest do
   @moduletag :calendar
   @moduletag :live
 
+  import Phoenix.LiveView, only: [send_update: 3]
   import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.TestHelpers.Eventually
   import TymeslotWeb.CalendarSurfaceHelpers
 
   alias Tymeslot.CalendarMock
   alias Tymeslot.Integrations.Calendar.SeriesRuleQueries
+  alias TymeslotWeb.Dashboard.Calendar.CalendarSurface
 
   setup %{conn: conn} do
     context = owner(conn)
@@ -179,12 +181,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelRepeatTest do
 
   describe "a member of a repeating series" do
     setup %{conn: conn, integration: integration} do
-      standup =
-        event(integration, "work", "Standup", ~U[2026-10-14 08:30:00Z], 15,
-          uid: "standup-series_20261014T083000Z",
-          provider_event_id: "standup-series_20261014T083000Z",
-          recurring_event_id: "standup-series"
-        )
+      standup = standup(integration)
 
       # The series' own start, which a rule for all of it is written against.
       {:ok, _row} =
@@ -307,6 +304,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelRepeatTest do
 
     test "the answer to a rule change is not kept for later field edits", %{
       lv: lv,
+      integration: integration,
       standup: standup
     } do
       lv |> edit(standup) |> choose("daily")
@@ -314,6 +312,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelRepeatTest do
       uid = standup.uid
       assert_receive {:written, ^uid, %{recurrence_rule: "FREQ=DAILY"}}
       eventually(fn -> assert status(lv) =~ "Saved" end)
+      sync_series(lv, integration)
 
       lv
       |> element("#calendar-panel-location")
@@ -326,6 +325,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelRepeatTest do
 
     test "the answer to a rule change does not replace this event only", %{
       lv: lv,
+      integration: integration,
       standup: standup
     } do
       lv
@@ -341,6 +341,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelRepeatTest do
       lv |> element("#calendar-scope-all") |> render_click()
       assert_receive {:written, ^uid, %{recurrence_rule: "FREQ=DAILY"}}
       eventually(fn -> assert status(lv) =~ "Saved" end)
+      sync_series(lv, integration)
 
       lv
       |> element("#calendar-panel-location")
@@ -349,6 +350,22 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelRepeatTest do
       refute has_element?(lv, "#calendar-series-scope")
       assert_receive {:written, ^uid, %{location: "Room 4"} = payload}
       refute Map.has_key?(payload, :occurrence)
+    end
+
+    defp standup(integration) do
+      event(integration, "work", "Standup", ~U[2026-10-14 08:30:00Z], 15,
+        uid: "standup-series_20261014T083000Z",
+        provider_event_id: "standup-series_20261014T083000Z",
+        recurring_event_id: "standup-series"
+      )
+    end
+
+    # A write to the whole series drops its rows until a sync caches them anew.
+    defp sync_series(lv, integration) do
+      standup(integration)
+      send_update(lv.pid, CalendarSurface, id: "calendar", action: :events_updated)
+      send_update(lv.pid, CalendarSurface, id: "calendar", action: :reload)
+      render(lv)
     end
   end
 end

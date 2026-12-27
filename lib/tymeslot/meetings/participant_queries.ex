@@ -115,6 +115,17 @@ defmodule Tymeslot.Meetings.ParticipantQueries do
   end
 
   @doc """
+  Soft-cancels the seat a participant has moved away from, once they hold
+  their new one (`ParticipantSchema.move_away_changeset/2`).
+  """
+  @spec cancel_moved(Participant.t()) :: {:ok, Participant.t()} | {:error, Changeset.t()}
+  def cancel_moved(%Participant{} = participant) do
+    participant
+    |> Participant.move_away_changeset(DateTime.utc_now(:second))
+    |> Repo.update()
+  end
+
+  @doc """
   Stamps `confirmation_sent_at` (the participant's own confirmation went out),
   unless an earlier run already did. Returns `:ok` either way.
   """

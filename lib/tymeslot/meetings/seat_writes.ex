@@ -15,6 +15,7 @@ defmodule Tymeslot.Meetings.SeatWrites do
 
   alias Ecto.Changeset
   alias Tymeslot.ContentTranslations.AttendeeTexts
+  alias Tymeslot.Meetings.Attribution
   alias Tymeslot.Meetings.GroupMeetingQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
@@ -92,10 +93,12 @@ defmodule Tymeslot.Meetings.SeatWrites do
 
   @doc """
   The fields a seat hold snapshots from a participant, and gives back on
-  conversion: the booker's, and which date of which series the seat is.
+  conversion: the booker's, where they came from, and which date of which
+  series the seat is.
   """
   @spec hold_snapshot(map()) :: map()
-  def hold_snapshot(source), do: Map.take(source, @hold_snapshot_fields)
+  def hold_snapshot(source),
+    do: source |> Map.take(@hold_snapshot_fields) |> Map.merge(Attribution.take(source))
 
   # A slot is created confirmed, awaiting payment when a hold creates it, or
   # awaiting verification when its first seat is held for an email check

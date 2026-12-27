@@ -55,7 +55,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FreeBusy do
   @type interval :: %{start_at: DateTime.t(), end_at: DateTime.t(), busy_type: atom()}
 
   @type error_reason ::
-          :no_response_code | {:response_code, String.t()} | {:free_busy_view_type, String.t()}
+          :no_response_code
+          | Soap.wait()
+          | {:response_code, String.t()}
+          | {:free_busy_view_type, String.t()}
 
   # `Free` and `NoData` are the only values that leave the organiser bookable.
   # Anything else consumes time, and an unrecognised value is deliberately
@@ -92,7 +95,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.FreeBusy do
     case Soap.text(doc, ~x"//m:FreeBusyResponse/m:ResponseMessage/m:ResponseCode/text()") do
       nil -> {:error, :no_response_code}
       "NoError" -> granted_view(doc)
-      code -> {:error, {:response_code, code}}
+      code -> {:error, Soap.message_failure(doc, code)}
     end
   end
 

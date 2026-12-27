@@ -214,7 +214,7 @@ defmodule Tymeslot.Notifications.Email.CustomGuestRecoveryTest do
        do: assert(result == {:error, reason})
 
   defp assert_guest_failure(result, _reason),
-    do: assert(match?({:error, reason} when is_binary(reason), result))
+    do: assert(result == {:error, {:guest_emails_failed, 1}})
 
   defp run(action, meeting) do
     EmailHandlers.execute_email_action(action, %{

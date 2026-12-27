@@ -34,6 +34,7 @@ defmodule Tymeslot.ExchangeCase do
 
   @types_ns "http://schemas.microsoft.com/exchange/services/2006/types"
   @messages_ns "http://schemas.microsoft.com/exchange/services/2006/messages"
+  @errors_ns "http://schemas.microsoft.com/exchange/services/2006/errors"
   @soap_ns "http://schemas.xmlsoap.org/soap/envelope/"
 
   # A well-formed on-premises EWS endpoint, as `Exchange.Provider` builds one.
@@ -186,14 +187,36 @@ defmodule Tymeslot.ExchangeCase do
     value |> NaiveDateTime.from_iso8601!() |> DateTime.from_naive!("Etc/UTC")
   end
 
-  @doc "A SOAP fault carrying `message` as its `faultstring`."
-  @spec fault_envelope(String.t()) :: String.t()
-  def fault_envelope(message) do
+  @doc """
+  A SOAP fault carrying `message` as its `faultstring` and, as EWS states a
+  fault of its own, the response code `:code` and the named values `:values`
+  in its detail.
+  """
+  @spec fault_envelope(String.t(), keyword()) :: String.t()
+  def fault_envelope(message, opts \\ []) do
     soap_envelope("""
     <s:Fault>
         <faultcode>s:Server</faultcode>
         <faultstring>#{message}</faultstring>
+        #{fault_detail(opts[:code], Keyword.get(opts, :values, []))}
       </s:Fault>
     """)
   end
+
+  defp fault_detail(nil, _values), do: ""
+
+  defp fault_detail(code, values) do
+    """
+    <detail>
+      <e:ResponseCode xmlns:e="#{@errors_ns}">#{code}</e:ResponseCode>
+      <t:MessageXml>#{named_values(values)}</t:MessageXml>
+    </detail>
+    """
+  end
+
+  @doc "What EWS adds to a failure's code: one `t:Value` per `{name, value}`."
+  @spec named_values([{String.t(), term()}]) :: String.t()
+  def named_values(values),
+    do:
+      Enum.map_join(values, fn {name, value} -> ~s(<t:Value Name="#{name}">#{value}</t:Value>) end)
 end

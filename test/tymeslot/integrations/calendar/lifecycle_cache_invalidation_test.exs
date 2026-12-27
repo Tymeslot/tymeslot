@@ -71,11 +71,17 @@ defmodule Tymeslot.Integrations.Calendar.LifecycleCacheInvalidationTest do
     refute still_cached?.()
 
     still_cached? = warm(user.id)
-    assert {:ok, %{is_active: false}} = Calendar.toggle_integration(user.id, integration.id)
+
+    assert {:ok, %{is_active: false}} =
+             Calendar.set_integration_active(user.id, integration.id, false)
+
     refute still_cached?.()
 
     still_cached? = warm(user.id)
-    assert {:ok, %{is_active: true}} = Calendar.toggle_integration(user.id, integration.id)
+
+    assert {:ok, %{is_active: true}} =
+             Calendar.set_integration_active(user.id, integration.id, true)
+
     refute still_cached?.()
   end
 

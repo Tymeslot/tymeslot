@@ -69,6 +69,35 @@ defmodule Tymeslot.Meetings.BusyPeriods do
   end
 
   @doc """
+  The organiser's time in `[from, to)` as it is told to others, who see no
+  more than when they are busy: `calendar_events` without the copies of their
+  live bookings, and the times of those bookings.
+
+  Unlike in `merge/4`, a booking whose meeting type shows its bookings as free
+  on the organiser's calendar is left out altogether, its copy included, and
+  the buffers around a booking are not busy time.
+
+  With `include_hidden: true` the bookings hidden from the organiser count
+  too (`MeetingState.where_visible_to_organiser/1`): nobody else can book the
+  time of one held for payment or email verification.
+  """
+  @spec published([event], pos_integer(), DateTime.t(), DateTime.t(), include_hidden: boolean()) ::
+          {[event], [{DateTime.t(), DateTime.t()}]}
+        when event: map()
+  def published(calendar_events, organizer_user_id, %DateTime{} = from, %DateTime{} = to, opts)
+      when is_integer(organizer_user_id) do
+    meetings =
+      MeetingListQueries.list_for_organizer_in_range(organizer_user_id, from, to, opts)
+
+    {CalendarEventLink.reject_mirrors(calendar_events, meetings),
+     for(
+       meeting <- meetings,
+       not meeting.show_as_free,
+       do: {meeting.start_time, meeting.end_time}
+     )}
+  end
+
+  @doc """
   The organiser's `meetings` as busy periods, each carrying its meeting type's
   `buffers`, resolved for all of them at once.
   """

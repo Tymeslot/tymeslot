@@ -49,6 +49,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.WriteRequests do
   different things on an update: a key the caller omitted is left alone on the
   server, and one carrying `nil` is cleared. `create_item/2` cannot tell them
   apart, because an absent field on a new item is an empty one either way.
+
+  `creation_key` marks the item a create writes, so that `Exchange.KeyedCreate`
+  can find it again. An update never writes it.
   """
   @type item_spec :: %{
           optional(:summary) => String.t() | nil,
@@ -58,6 +61,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.WriteRequests do
           optional(:location) => String.t() | nil,
           optional(:transparency) => :opaque | :transparent,
           optional(:reminder_minutes) => non_neg_integer() | nil,
+          optional(:creation_key) => String.t(),
           optional(:recurrence) => %{
             required(:freq) => :daily,
             required(:interval) => pos_integer(),
@@ -89,7 +93,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.WriteRequests do
   validated: an element out of order is answered with a schema fault rather
   than ignored. The reminder pair belongs to `t:Item` and therefore precedes
   `t:Start`, which belongs to `t:CalendarItem`; that ordering was verified
-  against a live server. Keep additions in schema order.
+  against a live server. The extended property is the last of `t:Item`'s
+  elements sent here. Keep additions in schema order.
   """
   @spec create_item(item_spec(), :calendar | String.t()) :: String.t()
   def create_item(spec, folder) when is_map(spec) do
@@ -101,6 +106,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.WriteRequests do
           #{element("t:Subject", spec[:summary])}
           #{body_element(spec[:description])}
           #{reminder_elements(spec)}
+          #{creation_key_element(spec[:creation_key])}
           #{timing_elements(spec)}
           <t:LegacyFreeBusyStatus>#{free_busy_status(spec[:transparency])}</t:LegacyFreeBusyStatus>
           #{element("t:Location", spec[:location])}
@@ -279,6 +285,17 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.WriteRequests do
         <t:ReminderMinutesBeforeStart>#{minutes}</t:ReminderMinutesBeforeStart>
         """
     end
+  end
+
+  defp creation_key_element(nil), do: ""
+
+  defp creation_key_element(key) do
+    """
+    <t:ExtendedProperty>
+      #{Requests.creation_key_uri()}
+      <t:Value>#{XmlEscape.escape(key)}</t:Value>
+    </t:ExtendedProperty>
+    """
   end
 
   defp timing_elements(spec) do

@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlersJourneyTest do
   @moduletag :scheduling
   @moduletag :unit
 
+  alias Phoenix.Component
   alias Phoenix.LiveView.Socket
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias TymeslotWeb.Themes.Shared.CustomQuestions.Engine, as: QEngine
@@ -76,6 +77,50 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlersJourneyTest do
       for moment <- [:offer, :when, :you] do
         assert %{available_slots: ["9:00 AM"], selected_time: "9:00 AM"} = refreshed(moment)
       end
+    end
+  end
+
+  describe "a month that could not be read" do
+    defp month_loading(ref) do
+      %Socket{
+        assigns: %{
+          __changed__: %{},
+          journey: @own_journey,
+          current_state: :when,
+          organizer_user_id: nil,
+          availability_task_ref: ref,
+          availability_status: :loading,
+          month_availability_error: nil,
+          week_slots: nil,
+          auto_select_settled: true
+        }
+      }
+    end
+
+    defp month_failed(reason) do
+      ref = make_ref()
+
+      {:noreply, socket} =
+        InfoHandlers.handle_availability_error(month_loading(ref), ref, reason)
+
+      socket
+    end
+
+    test "blames no calendar when it was the visitor's own limit that stopped it" do
+      assert %{availability_status: :error, month_availability_error: message} =
+               month_failed(:rate_limited).assigns
+
+      assert message == "No time slots could be loaded. Please try again."
+    end
+
+    test "is no longer said to have failed once the month has loaded" do
+      failed = month_failed(:calendar_slow)
+      assert failed.assigns.month_availability_error == "Calendar is loading slowly"
+
+      ref = make_ref()
+      reading = Component.assign(failed, :availability_task_ref, ref)
+      {:noreply, loaded} = InfoHandlers.handle_availability_ok(reading, ref, %{})
+      assert %{availability_status: :loaded, month_availability_error: nil} = loaded.assigns
     end
   end
 

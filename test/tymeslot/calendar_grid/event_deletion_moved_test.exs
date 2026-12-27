@@ -234,9 +234,8 @@ defmodule Tymeslot.CalendarGrid.EventDeletionMovedTest do
       assert_kept(ctx.event, ctx.meeting)
     end
 
-    # The server cuts a `FindItem` view at its `FindCountLimit`, earliest
-    # first, so a read of the whole sync window would stop short of the event.
-    test "moved to a calendar too busy to read in full keeps its booking", ctx do
+    test "moved to a calendar with more events than the server lists at once keeps its booking",
+         ctx do
       moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
       ExchangeMailbox.limit_find(ctx.mailbox, 3)
       ExchangeMailbox.crowd(ctx.mailbox, "second-folder", ctx.event.start_at, 4)
@@ -266,12 +265,10 @@ defmodule Tymeslot.CalendarGrid.EventDeletionMovedTest do
       refute cached?(ctx.event)
     end
 
-    # Gone from around its own time, the event is looked for over the whole
-    # sync window, which the server cuts short.
-    test "deleted beside a calendar too busy to read in full is reported unconfirmed", ctx do
+    test "deleted beside a day the server cannot list in full is reported unconfirmed", ctx do
       ExchangeMailbox.remove(ctx.mailbox, ctx.id)
       ExchangeMailbox.limit_find(ctx.mailbox, 3)
-      ExchangeMailbox.crowd(ctx.mailbox, "second-folder", ctx.event.start_at, 4)
+      ExchangeMailbox.crowd(ctx.mailbox, "second-folder", ctx.event.start_at, 4, :at_once)
 
       assert {:error, %{reason: :unconfirmed, retry: :not_queued, cause: :truncated}} =
                Changes.delete_event(ctx.user.id, ctx.event)
@@ -281,7 +278,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletionMovedTest do
 
     # A sync during the undo window drops the row of the moved event, so the
     # job looks it up from what it stored, its start included.
-    test "moved to a calendar too busy to read in full while its delete waited keeps its booking",
+    test "moved to a busy calendar while its delete waited keeps its booking",
          ctx do
       Phoenix.PubSub.subscribe(Tymeslot.PubSub, "calendar_events:#{ctx.user.id}")
       {:ok, token} = Changes.schedule_delete(ctx.user.id, ctx.event, :occurrence, delay: 0)

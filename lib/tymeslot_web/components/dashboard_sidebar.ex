@@ -377,12 +377,21 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
   # registered.
   #
   # A calendar whose credentials were refused outranks both: the setup is done,
-  # but the booking page offers no times until it is reconnected.
+  # but the booking page offers no times until it is reconnected. The same goes
+  # for a calendar that blocks times and that its server will not let be read.
   defp integrations_setup_reminder(%{refused_calendars: [_first | _rest] = names}),
     do:
       dgettext(
         "dashboard_common",
         "Reconnect %{names}: until you do, your booking page may not take bookings",
+        names: Enum.join(names, ", ")
+      )
+
+  defp integrations_setup_reminder(%{unreadable_calendars: [_first | _rest] = names}),
+    do:
+      dgettext(
+        "dashboard_common",
+        "Access to %{names} is refused, so your booking page offers no times",
         names: Enum.join(names, ", ")
       )
 

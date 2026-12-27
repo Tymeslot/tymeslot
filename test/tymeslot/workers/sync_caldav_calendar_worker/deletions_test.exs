@@ -254,8 +254,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.DeletionsTest do
       path_a = path1()
       path_b = path2()
 
-      # path1 answers an empty listing over a cache confirmed an hour ago, which
-      # the breaker refuses; path2 comes after it and carries a new event.
+      # path1 answers an empty listing over a populated cache, which the breaker
+      # refuses; path2 comes after it and carries a new event.
       ReqTest.stub(:tymeslot_http, fn conn ->
         case conn.request_path do
           ^path_a -> report(conn, [])

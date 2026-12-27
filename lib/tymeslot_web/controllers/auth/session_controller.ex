@@ -26,7 +26,7 @@ defmodule TymeslotWeb.SessionController do
   def create(conn, %{"email" => email, "password" => password} = params) do
     case Auth.authenticate_user(email, password, client_opts(conn)) do
       {:ok, user, message} ->
-        handle_authenticated_user(conn, user, message, params)
+        handle_authenticated_user(conn, user, password, message, params)
 
       {:error, :invalid_input, _errors} ->
         conn
@@ -40,8 +40,8 @@ defmodule TymeslotWeb.SessionController do
     end
   end
 
-  defp handle_authenticated_user(conn, user, message, params) do
-    case UserAuth.create_session(conn, user) do
+  defp handle_authenticated_user(conn, user, password, message, params) do
+    case UserAuth.create_password_session(conn, user, password) do
       {:ok, updated_conn, _token} ->
         {kept, updated_conn} = ReturnTo.pop(updated_conn)
 
@@ -51,6 +51,11 @@ defmodule TymeslotWeb.SessionController do
         updated_conn
         |> put_flash(:info, message)
         |> redirect(to: redirect_path)
+
+      {:error, :invalid_password, message} ->
+        conn
+        |> put_flash(:error, message)
+        |> redirect(to: ~p"/auth/login")
 
       {:error, _reason, details} ->
         Logger.error("Failed to create session", details: details)

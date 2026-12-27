@@ -31,8 +31,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.TreatAs do
 
   @typedoc """
   Whether the event is busy for bookings now and by the rule alone, and
-  whether a choice for it covers every time its series repeats (choices are
-  kept by uid, which a CalDAV series shares).
+  whether a choice for it covers every time its series repeats, as it does on
+  a CalDAV series (`Occurrence.shared_uid/1`). A choice made on one date of it
+  alone, as those under a date's own uid were, holds for that date until one is
+  made for the series.
   """
   @type state :: %{busy: boolean(), default: boolean(), every_repeat: boolean()}
 
@@ -59,7 +61,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.TreatAs do
             Map.get(context, :bookability, %{})
           ),
         default: EventBlocking.blocks?(event, integration),
-        every_repeat: Occurrence.uid_shared_by_series?(event)
+        every_repeat: Occurrence.shared_uid(event) != nil
       }
     end
   end
@@ -103,13 +105,16 @@ defmodule TymeslotWeb.Dashboard.Calendar.TreatAs do
     end
   end
 
-  defp write(user_id, event, "default"),
-    do: Bookability.clear(user_id, event.calendar_integration_id, event.uid)
+  defp write(user_id, %{calendar_integration_id: integration_id} = event, choice) do
+    case {Occurrence.shared_uid(event), choice} do
+      {nil, "default"} -> Bookability.clear(user_id, integration_id, event.uid)
+      {nil, choice} -> Bookability.set(user_id, integration_id, event.uid, choice == "true")
+      {uid, "default"} -> Bookability.clear_series(user_id, integration_id, uid)
+      {uid, choice} -> Bookability.set_series(user_id, integration_id, uid, choice == "true")
+    end
+  end
 
-  defp write(user_id, event, choice),
-    do: Bookability.set(user_id, event.calendar_integration_id, event.uid, choice == "true")
-
-  # `Bookability.set/4` and `clear/3` answer `:ok | {:error, reason}`.
+  # Each of them answers `:ok | {:error, reason}`.
   defp saved?(:ok), do: true
   defp saved?({:error, _reason}), do: false
 

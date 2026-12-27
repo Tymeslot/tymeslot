@@ -124,48 +124,9 @@ defmodule Tymeslot.Application do
       Tymeslot.Captcha.Altcha.Verifications
     ]
 
-    # Services the request path and background jobs both rely on. One list
-    # for every environment, so the order tests run against is the order
-    # production starts in; the few children tests do without are filtered
-    # out below rather than kept in a second hand-maintained list.
-    #
-    # Oban comes after everything its jobs call (caches, the rate limiter,
-    # the circuit breakers): its queues start fetching during its own init,
-    # and children stop in reverse order, so placed here it starts after them
-    # and stops before them, and no job runs against a dependency that is
-    # not up.
-    service_children =
-      Enum.reject(
-        [
-          Tymeslot.Availability.Cache,
-          # Webhook idempotency cache
-          Tymeslot.Payments.Webhooks.IdempotencyCache,
-          # Booking-analytics dashboard cache
-          Tymeslot.Analytics.MetricsCache,
-          Tymeslot.Integrations.Calendar.Shared.DiscoveryCache,
-          # What each subscribed feed looked like when it was last read
-          Tymeslot.Integrations.Calendar.Ics.FeedValidators,
-          Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer,
-          # Rate limiter (sliding log in ETS)
-          {Tymeslot.Security.RateLimit, clean_period: :timer.minutes(5)},
-          # Site-wide bans of hostile sources (ETS)
-          Tymeslot.Security.Ban,
-          {Tymeslot.Infrastructure.CircuitBreakerSupervisor,
-           provider_breakers:
-             ProviderBreakers.child_specs(:calendar) ++ ProviderBreakers.child_specs(:video)},
-          # Background jobs (manual testing mode in tests)
-          {Oban, oban_config()},
-          # Alert when queries keep waiting for a database connection
-          PoolPressureMonitor,
-          # Reports how many jobs wait in each queue, for the metrics
-          QueueDepth
-        ],
-        &(test? and &1 in @not_started_in_test)
-      )
-
     children =
       base_children ++
-        service_children ++
+        service_children(test?) ++
         dev_children() ++
         [
           # Guardians that finish the calendar grid's queued writes when the
@@ -199,6 +160,54 @@ defmodule Tymeslot.Application do
         Logger.error("Failed to start Tymeslot application", reason: LogFormat.reason(reason))
         error
     end
+  end
+
+  # Services the request path and background jobs both rely on. One list
+  # for every environment, so the order tests run against is the order
+  # production starts in; the few children tests do without are filtered
+  # out below rather than kept in a second hand-maintained list.
+  #
+  # Oban comes after everything its jobs call (caches, the rate limiter,
+  # the circuit breakers, and what a wrapper application's jobs call): its
+  # queues start fetching during its own init, and children stop in reverse
+  # order, so placed here it starts after them and stops before them, and no
+  # job runs against a dependency that is not up.
+  @spec service_children(boolean()) :: [
+          Supervisor.child_spec() | {module(), term()} | module()
+        ]
+  defp service_children(test?) do
+    Enum.reject(
+      [
+        Tymeslot.Availability.Cache,
+        # Webhook idempotency cache
+        Tymeslot.Payments.Webhooks.IdempotencyCache,
+        # Booking-analytics dashboard cache
+        Tymeslot.Analytics.MetricsCache,
+        Tymeslot.Integrations.Calendar.Shared.DiscoveryCache,
+        # What each subscribed feed looked like when it was last read
+        Tymeslot.Integrations.Calendar.Ics.FeedValidators,
+        # The busy times the free/busy feed last read live
+        Tymeslot.Integrations.Calendar.Outlook.LastReads,
+        Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer,
+        # Rate limiter (sliding log in ETS)
+        {Tymeslot.Security.RateLimit, clean_period: :timer.minutes(5)},
+        # Site-wide bans of hostile sources (ETS)
+        Tymeslot.Security.Ban,
+        {Tymeslot.Infrastructure.CircuitBreakerSupervisor,
+         provider_breakers:
+           ProviderBreakers.child_specs(:calendar) ++ ProviderBreakers.child_specs(:video)}
+      ] ++
+        additional_service_children() ++
+        [
+          # Background jobs (manual testing mode in tests)
+          {Oban, oban_config()},
+          # Alert when queries keep waiting for a database connection
+          PoolPressureMonitor,
+          # Reports how many jobs wait in each queue, for the metrics
+          QueueDepth
+        ],
+      &(test? and &1 in @not_started_in_test)
+    )
   end
 
   defp attach_event_loggers do
@@ -330,6 +339,15 @@ defmodule Tymeslot.Application do
     # A malformed booking-only locale would otherwise fail on booking pages.
     Locales.validate_config!()
   end
+
+  # What a wrapper application's own jobs and pages rely on (a repo, a cache,
+  # a circuit breaker), as child specs. Started in that application's own tree
+  # they would come up after Oban and the Endpoint and stop before them.
+  @spec additional_service_children() :: [
+          Supervisor.child_spec() | {module(), term()} | module()
+        ]
+  defp additional_service_children,
+    do: AppEnv.get_env(:tymeslot, :additional_service_children, [])
 
   # The debug calendar's in-memory store. Started on every dev server, not
   # only with the interactive stub (DEV_CALENDAR / DEV_EMPTY_CALENDAR):

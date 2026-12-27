@@ -14,6 +14,10 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   event, `CalendarEventWorker` maps it to a retry outcome — so a provider's
   `{:error, type, message}` is reduced to its type here and the message is
   logged rather than returned.
+
+  A meeting's write its calendar has declined for good fails with
+  `{:refused, reason}` where the provider has no `:refused` of its own (see
+  `Tymeslot.Integrations.Calendar.PermanentRefusal`).
   """
 
   require Logger
@@ -21,7 +25,11 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   alias Tymeslot.Infrastructure.Metrics
   alias Tymeslot.Integrations.Calendar.CalDAV.BookingDocument
   alias Tymeslot.Integrations.Calendar.CreatedEvent
+  alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.IntegrationLookup
+  alias Tymeslot.Integrations.Calendar.PermanentRefusal
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Calendar.Runtime.ClientManager
   alias Tymeslot.Integrations.Calendar.Shared.EventSearch
@@ -47,6 +55,10 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   The success value is a `CreatedEvent`: the identifier the event is addressed
   by, plus whatever identity the provider gave away with it, namely its own id
   for the resource and, on CalDAV, the ETag the server assigned.
+
+  A meeting's event refused as unauthorised fails with
+  `{:unauthorized, sent_to}` (`t:WriteRefusal.sent_to/0`), since a meeting is
+  not always written to the integration it recorded.
   """
   @spec create_event(event_data(), context()) ::
           {:ok, CreatedEvent.t()} | {:error, term()}
@@ -55,10 +67,12 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
       Logger.info("Creating new calendar event")
 
       with :ok <- validate_event(event_data),
-           %{} = client <- ClientManager.booking_client(context),
-           {:ok, _event} = result <- ProviderAdapter.create_event(client, event_data) do
-        Logger.info("Successfully created calendar event")
-        result
+           %{} = client <- ClientManager.booking_client(context) do
+        client
+        |> ProviderAdapter.create_event(event_data)
+        |> log_create()
+        |> name_refusing_calendar(client)
+        |> mark_refusal(client, context)
       else
         nil ->
           Logger.error("Failed to create calendar event - no calendar client available",
@@ -74,23 +88,46 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
 
           error
 
-        {:error, type, reason} ->
-          Logger.log(FailureLevel.of(type), "Failed to create calendar event",
-            error_type: type,
-            reason: LogFormat.reason(reason)
-          )
-
-          {:error, type}
-
-        {:error, reason} = error ->
-          Logger.log(FailureLevel.of(error), "Failed to create calendar event",
-            reason: LogFormat.reason(reason)
-          )
-
-          error
+        {:error, _reason} = error ->
+          log_create(error)
       end
     end)
   end
+
+  defp log_create({:ok, _event} = result) do
+    Logger.info("Successfully created calendar event")
+    result
+  end
+
+  defp log_create({:error, type, reason}) do
+    Logger.log(FailureLevel.of(type), "Failed to create calendar event",
+      error_type: type,
+      reason: LogFormat.reason(reason)
+    )
+
+    {:error, type}
+  end
+
+  defp log_create({:error, reason} = error) do
+    Logger.log(FailureLevel.of(error), "Failed to create calendar event",
+      reason: LogFormat.reason(reason)
+    )
+
+    error
+  end
+
+  # Only a meeting's client names where it writes.
+  defp name_refusing_calendar({:error, :unauthorized}, %{sent_to: sent_to}),
+    do: {:error, {:unauthorized, sent_to}}
+
+  defp name_refusing_calendar(result, _client), do: result
+
+  # Only a booking's write is judged: everything else that writes an event has
+  # somebody watching it, who is told the provider's own reason.
+  defp mark_refusal(result, client, %MeetingSchema{}),
+    do: PermanentRefusal.mark(result, client.provider_type)
+
+  defp mark_refusal(result, _client, _context), do: result
 
   @doc """
   Updates an existing event by UID.
@@ -110,7 +147,11 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
       Logger.info("Updating calendar event", uid: uid)
 
       with %{} = client <- ClientManager.resolve_client(context),
-           {:written, written} <- written(write_update(client, uid, event_data, context)) do
+           {:written, written} <-
+             client
+             |> write_update(uid, event_data, context)
+             |> mark_refusal(client, context)
+             |> written() do
         Logger.info("Successfully updated calendar event", uid: uid)
         written
       else
@@ -149,7 +190,11 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
       Logger.info("Deleting calendar event", uid: uid)
 
       with %{} = client <- ClientManager.resolve_client(context),
-           {:deleted, deleted} <- deleted(ProviderAdapter.delete_event(client, uid, opts)) do
+           {:deleted, deleted} <-
+             client
+             |> ProviderAdapter.delete_event(uid, name_booking_id(opts, client, uid, context))
+             |> mark_refusal(client, context)
+             |> deleted() do
         Logger.info("Successfully deleted calendar event", uid: uid)
         deleted
       else
@@ -199,9 +244,25 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   single event, and any other error when it could not be told. An integration
   that is not the user's, or no longer active, is
   `{:error, :no_calendar_integration}`.
+
+  For a meeting, its own event is fetched from the calendar a write to it goes
+  to, and from no other: another one may hold a guest's copy. Only Outlook, whose
+  ids do not name a calendar, looks further, for an event that has moved. In
+  `event_ref`, only the href in `:provider_event_id` of a CalDAV event is used.
   """
-  @spec fetch_event(map(), {integration_id(), user_id()}) ::
+  @spec fetch_event(map(), {integration_id(), user_id()} | MeetingSchema.t()) ::
           {:ok, list()} | {:error, :not_found} | {:error, term()}
+  def fetch_event(event_ref, %MeetingSchema{calendar_integration_id: integration_id} = meeting)
+      when is_integer(integration_id) do
+    case ClientManager.resolve_client(meeting) do
+      %{} = client -> fetch_booked(client, event_ref, meeting)
+      nil -> {:error, :no_calendar_integration}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  def fetch_event(_event_ref, %MeetingSchema{}), do: {:error, :no_calendar_integration}
+
   def fetch_event(event_ref, {integration_id, user_id})
       when is_integer(integration_id) and is_integer(user_id) do
     case IntegrationLookup.fetch_integration_for_user(integration_id, user_id) do
@@ -215,6 +276,43 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
 
       {:error, _reason} ->
         {:error, :no_calendar_integration}
+    end
+  end
+
+  defp fetch_booked(client, event_ref, meeting) do
+    if ProviderConfig.caldav_based?(client.provider_type) do
+      fetch_document(client, event_ref, meeting)
+    else
+      ProviderAdapter.fetch_event(client, %{
+        provider_event_id: meeting.provider_event_id,
+        ical_uid: meeting.provider_event_ical_uid,
+        calendar_id: meeting.calendar_path || Defaults.booking_calendar_id(client.client),
+        calendar_integration_id: meeting.calendar_integration_id
+      })
+    end
+  end
+
+  # By its href where one is known, and under the name its UID gives it where
+  # nothing is there, as `write_update/4` writes it.
+  defp fetch_document(client, event_ref, meeting) do
+    %{calendar_uid: uid, calendar_integration_id: integration_id} = meeting
+    ref = %{uid: uid, calendar_integration_id: integration_id}
+
+    case event_ref[:provider_event_id] || cached_href(integration_id, uid) do
+      nil ->
+        ProviderAdapter.fetch_event(client, ref)
+
+      href ->
+        with {:error, :not_found} <-
+               ProviderAdapter.fetch_event(client, Map.put(ref, :provider_event_id, href)),
+             do: ProviderAdapter.fetch_event(client, ref)
+    end
+  end
+
+  defp cached_href(integration_id, uid) do
+    case ProviderCalendarEventQueries.get_by_uid(integration_id, uid) do
+      {:ok, cached} -> cached.provider_event_id
+      {:error, :not_found} -> nil
     end
   end
 
@@ -246,6 +344,9 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   # calendar, exactly as it would have without a cache, and its own
   # `:not_found` is what lets `CalendarEventSync` recreate a deleted event.
   defp write_update(client, uid, event_data, context) do
+    event_data =
+      event_data |> as_booking(context) |> name_booking_id(client, uid, context)
+
     case BookingDocument.for_update(client, uid, event_data, context) do
       {:ok, patched} ->
         case ProviderAdapter.update_event(client, uid, patched) do
@@ -257,6 +358,25 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
         ProviderAdapter.update_event(client, uid, event_data)
     end
   end
+
+  # The calendar grid changes the event it has just shown. A booking's may have
+  # been moved or deleted long since, which Google's answer to the write does
+  # not tell (`Google.Provider.call_update_event/3`).
+  defp as_booking(event_data, %MeetingSchema{}), do: Map.put(event_data, :only_standing, true)
+  defp as_booking(event_data, _context), do: event_data
+
+  # A booking hands over whichever identifier it has as the uid. Where that is the
+  # id its provider gave the event, it is named as one, so that it is not taken
+  # for a UID to derive an id from (`Google.Provider`). A CalDAV event's
+  # `:provider_event_id` is its href, which a booking never holds.
+  defp name_booking_id(fields, client, uid, %MeetingSchema{provider_event_id: uid})
+       when is_binary(uid) and uid != "" do
+    if ProviderConfig.caldav_based?(client.provider_type),
+      do: fields,
+      else: put_in(fields[:provider_event_id], uid)
+  end
+
+  defp name_booking_id(fields, _client, _uid, _context), do: fields
 
   # A whole event is written with `:ok`; one CalDAV occurrence of a series
   # with the document the series now lives in; a Google/Outlook split (the

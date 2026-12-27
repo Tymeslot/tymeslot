@@ -18,6 +18,10 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries do
   Files under `calendar_id` the rows of the integration
   `calendar_integration_id` whose uid is in `uids` or whose label is one of
   `stale_labels`. Returns how many rows changed.
+
+  `updated_at` stays as it is. Only the label changes, and a sweep that reads
+  it to tell which rows a listing returned (`ProviderCalendarSweepQueries`)
+  must still find a row filed under a stale label whose event is gone.
   """
   @spec relabel(pos_integer(), String.t(), [String.t()], [String.t()]) :: non_neg_integer()
   def relabel(calendar_integration_id, calendar_id, uids, stale_labels) do
@@ -34,7 +38,9 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries do
   @doc """
   Files the row of the integration `calendar_integration_id` with `uid`
   under `calendar_id` as the copy `provider_event_id` of its event, the one
-  that calendar holds.
+  that calendar holds. The row counts as written now: a sweep of
+  `calendar_id` after a listing begun earlier must not take it for a row that
+  listing should have written (`ProviderCalendarSweepQueries`).
   """
   @spec hand_to(pos_integer(), String.t(), String.t(), String.t()) :: non_neg_integer()
   def hand_to(calendar_integration_id, uid, calendar_id, provider_event_id) do
@@ -42,7 +48,11 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries do
       ProviderCalendarEventSchema
       |> where([e], e.calendar_integration_id == ^calendar_integration_id and e.uid == ^uid)
       |> Repo.update_all(
-        set: [provider_calendar_id: calendar_id, provider_event_id: provider_event_id]
+        set: [
+          provider_calendar_id: calendar_id,
+          provider_event_id: provider_event_id,
+          updated_at: DateTime.utc_now(:microsecond)
+        ]
       )
 
     count
@@ -80,6 +90,22 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries do
     |> select([e], {e.uid, {e.provider_calendar_id, e.updated_at}})
     |> Repo.all()
     |> Map.new()
+  end
+
+  @doc """
+  Those of the events `event_ids` whose row in the integration
+  `calendar_integration_id` has been written since `written_since`, each with
+  the calendar the row is filed under.
+  """
+  @spec written_since(pos_integer(), [String.t()], DateTime.t()) ::
+          MapSet.t({String.t(), String.t() | nil})
+  def written_since(calendar_integration_id, event_ids, %DateTime{} = written_since) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where([e], e.provider_event_id in ^event_ids and e.updated_at >= ^written_since)
+    |> select([e], {e.provider_event_id, e.provider_calendar_id})
+    |> Repo.all()
+    |> MapSet.new()
   end
 
   @doc """

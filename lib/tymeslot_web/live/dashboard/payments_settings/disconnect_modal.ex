@@ -7,9 +7,11 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.DisconnectModal do
   events back to the parent component (`@myself`), which owns the modal's
   open/closed state and performs the disconnect.
 
-  Two consequences are named before the host confirms, because both are
-  invisible afterwards. `@pending_count` is what the disconnect will cancel;
-  `@outstanding_refunds` is what it will not touch and can no longer settle,
+  Up to three consequences are named before the host confirms, because all
+  are invisible afterwards. `@pending_count` is what the disconnect will
+  cancel; `@settling_count` the payments whose checkout is finished and
+  whose money is still on its way, refunded if it arrives, for which Tymeslot
+  keeps its access a while longer; `@outstanding_refunds` is what it will not touch and can no longer settle,
   money the host is already holding on the attendee's behalf and will have to
   refund from their Stripe dashboard instead.
 
@@ -26,6 +28,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.DisconnectModal do
 
   attr :open, :boolean, required: true
   attr :pending_count, :integer, required: true
+  attr :settling_count, :integer, default: 0
   attr :outstanding_refunds, :map, required: true
 
   attr :settle_only, :boolean,
@@ -49,13 +52,22 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.DisconnectModal do
     >
       <p>{question(@settle_only)}</p>
 
-      <:extra :if={@pending_count > 0 or @outstanding_refunds.count > 0}>
+      <:extra :if={@pending_count > 0 or @settling_count > 0 or @outstanding_refunds.count > 0}>
         <.info_box :if={@pending_count > 0} variant={:warning}>
           {dngettext(
             "dashboard_payments",
             "%{count} checkout still in progress will be cancelled when you disconnect.",
             "%{count} checkouts still in progress will be cancelled when you disconnect.",
             @pending_count
+          )}
+        </.info_box>
+
+        <.info_box :if={@settling_count > 0} variant={:warning}>
+          {dngettext(
+            "dashboard_payments",
+            "%{count} payment is still settling. Its booking will be cancelled, and the payment refunded in full if it arrives. Tymeslot keeps access to your Stripe account until then, for up to two weeks.",
+            "%{count} payments are still settling. Their bookings will be cancelled, and each payment refunded in full if it arrives. Tymeslot keeps access to your Stripe account until then, for up to two weeks.",
+            @settling_count
           )}
         </.info_box>
 

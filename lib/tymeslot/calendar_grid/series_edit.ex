@@ -129,12 +129,20 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   would sit in the queue for good while the grid showed it as saved; Google
   and Outlook have no offline queue. A failed write leaves the cached rows
   as they were and requests no sync.
+
+  The exception is a CalDAV write that may have reached the calendar all the
+  same: one whose answer was lost (`{:unconfirmed, reason}`), or one refused
+  because the series is no longer as it was cached (`:precondition_failed`).
+  The rows then stay, since nothing better is known, but a full sync is
+  requested, so the grid shows what the calendar holds before the organiser
+  makes the edit again.
   """
 
   alias Tymeslot.Availability
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.EventEdit
   alias Tymeslot.CalendarGrid.EventVideoRooms
+  alias Tymeslot.CalendarGrid.GuestUpdate
   alias Tymeslot.CalendarGrid.RecurrenceScope
   alias Tymeslot.CalendarGrid.SeriesCarry
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -211,8 +219,8 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
              (family == :provider_ids and scope in [:following, :all]) do
     with :ok <- ensure_series_edit(stored, scope, changes),
          {:ok, changes} <- count_what_is_left(scope, stored, changes, opts) do
-      EventEdit.write_edit(
-        user_id,
+      user_id
+      |> EventEdit.write_edit(
         event,
         stored,
         changes,
@@ -221,6 +229,7 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
         &address(&1, family, stored, scope, {changes, Keyword.get(opts, :until_timezone)}),
         &after_write(scope, user_id, stored, changes, &1)
       )
+      |> resync_when_in_doubt(family, stored)
     end
   end
 
@@ -448,8 +457,9 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
          do: {:ok, Map.put(occurrence, :slot, slot)}
   end
 
-  # Runs once the provider accepted the write, with what it answered.
-  defp after_write(:this_only, _user_id, _stored, _changes, _answer), do: :ok
+  # Runs once the provider accepted the write, with what it answered. Answers
+  # what the write leaves the edited event with besides the edit.
+  defp after_write(:this_only, _user_id, _stored, _changes, _answer), do: %{}
 
   defp after_write(:all, user_id, stored, changes, _answer),
     do: resync_series(user_id, stored, {:edited, changes})
@@ -472,6 +482,16 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   defp tail_address(%{href: href}), do: href
   defp tail_address(%{id: id}), do: id
 
+  defp resync_when_in_doubt({:error, %{reason: reason}} = failure, :caldav, stored) do
+    if in_doubt?(reason), do: request_sync(stored.provider, stored.calendar_integration_id)
+    failure
+  end
+
+  defp resync_when_in_doubt(result, _family, _stored), do: result
+
+  defp in_doubt?({:unconfirmed, _reason}), do: true
+  defp in_doubt?(reason), do: reason == :precondition_failed
+
   # Every cached row of the series now names a slot the series may have left,
   # or, once split, an occurrence another resource now holds, so the rows are
   # dropped and a sync brings the series back as the server
@@ -482,8 +502,13 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   #
   # What only Tymeslot knows of the series, its video and the organiser's
   # colours, is read before the rows go and carried to the series as the
-  # write left it (`SeriesCarry`), for the sync to find.
+  # write left it (`SeriesCarry`), for the sync to find. The edited event
+  # keeps which entry its guests hold, for an email about the edit, and the
+  # series it is in now, to be found again by (`RewrittenOccurrence`).
   defp resync_series(user_id, %{calendar_integration_id: integration_id} = stored, write) do
+    # Sent first: what they tell the guests is part of what is carried.
+    :ok = GuestUpdate.send_held_membership(stored, user_id, first_occurrence_changes(write))
+    :ok = GuestUpdate.send_held_in_series(stored)
     carried = SeriesCarry.plan(user_id, stored, write)
 
     with {:ok, address} <- Occurrence.series_address(stored),
@@ -492,6 +517,24 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
     SeriesCarry.carry(carried)
     Availability.changed(user_id)
     request_sync(stored.provider, integration_id)
+
+    %{
+      guest_entry: SeriesCarry.guest_entry(carried),
+      written_series: written_series(stored, write)
+    }
+  end
+
+  # Held invitations are written from the series' first occurrence, which a split
+  # at a later one leaves as it was.
+  defp first_occurrence_changes({:edited, changes}), do: changes
+  defp first_occurrence_changes({:split, _changes, _tail}), do: %{}
+
+  defp written_series(stored, write) do
+    case {Occurrence.series_address(stored), write} do
+      {{:ok, {kind, _id}}, {:split, _changes, %{id: tail_id}}} -> {kind, tail_id}
+      {{:ok, address}, {:edited, _changes}} -> address
+      {{:error, _unaddressable}, _write} -> nil
+    end
   end
 
   @doc """

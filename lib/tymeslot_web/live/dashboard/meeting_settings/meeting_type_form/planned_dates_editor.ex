@@ -6,12 +6,13 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
   another: a date, a time, an optional length of its own and an optional
   close of registration, all in the host's own time zone.
 
-  An upcoming date is edited in place: moving it takes everyone booked on it
-  along and tells them, and its registration close can move at any time up
-  to its start. Cancelling a date with people booked on it asks first, and
-  tells them through the same cancel path a group meeting always uses.
+  An upcoming date is edited in place: moving it, or giving it another
+  length, takes everyone booked on it along and tells them, and its
+  registration close can move at any time up to its start. Cancelling a date
+  with people booked on it asks first, and tells them through the same cancel
+  path a group meeting always uses.
 
-  While a package (`package`) is booked its dates can only be moved, and once
+  While a package (`package`) is booked its dates can only be edited, and once
   one has started none can be added, so those controls make way for the line
   that says so (`PackageHandlers.status/2`).
 
@@ -280,8 +281,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
   attr :editing, :map, required: true
   attr :myself, :any, required: true
 
-  # One planned date opened for editing: its date, time and registration
-  # close, saved together. Moving it tells everyone booked on it.
+  # One planned date opened for editing: its date, time, length and
+  # registration close, saved together. A new time or length is told to
+  # everyone booked on it.
   defp session_editor(assigns) do
     ~H"""
     <div class="flex w-full flex-wrap items-end gap-2" data-testid="edit-session">
@@ -298,6 +300,19 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
         name="session_edit[time]"
         label={dgettext("dashboard_meeting_fixed_dates", "Time")}
         value={@editing.input["time"]}
+        phx-change="update_session_edit"
+        phx-target={@myself}
+      />
+      <.input
+        type="number"
+        id={"edit-session-length-#{@session.id}"}
+        name="session_edit[length]"
+        label={dgettext("dashboard_meeting_fixed_dates", "Length in minutes (optional)")}
+        value={@editing.input["length"]}
+        placeholder={@session.length}
+        min={Constraints.duration_minutes_range().first}
+        max={Constraints.duration_minutes_range().last}
+        step={Constraints.duration_step_minutes()}
         phx-change="update_session_edit"
         phx-target={@myself}
       />
@@ -333,8 +348,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
         <span :if={@session.participants > 0}>
           {dngettext(
             "dashboard_meeting_fixed_dates",
-            "Moving the date emails the %{count} person booked on it the new time.",
-            "Moving the date emails the %{count} people booked on it the new time.",
+            "Changing the date, time or length emails the %{count} person booked on it.",
+            "Changing the date, time or length emails the %{count} people booked on it.",
             @session.participants,
             count: @session.participants
           )}

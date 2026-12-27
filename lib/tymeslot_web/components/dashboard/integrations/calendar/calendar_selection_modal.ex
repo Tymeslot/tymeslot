@@ -17,9 +17,9 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
   A calendar bookings go to says so, and how many meeting types book into
   it, with a link to the meeting types, where each one's calendar is chosen.
   The default booking calendar, which takes the bookings of meeting types
-  naming no calendar, is told apart from one a meeting type names, and on
-  the integration that takes those bookings any other calendar that can take
-  them offers to become the default ("Use for bookings").
+  naming no calendar, is told apart from one a meeting type names, and any
+  calendar that can be made the default (`Calendar.BookingCalendars`) offers
+  it ("Use for bookings").
 
   Each calendar is one of:
 
@@ -47,7 +47,13 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
   alias TymeslotWeb.Components.Dashboard.ColourSwatches
   alias TymeslotWeb.Components.Dashboard.Integrations.Calendar.DelegatedMailboxesSection
 
-  @no_bookings %{ids: [], fallback?: false, default_id: nil, meeting_types: %{}}
+  @no_bookings %{
+    ids: [],
+    fallback?: false,
+    default_id: nil,
+    choosable_ids: [],
+    meeting_types: %{}
+  }
 
   attr :id, :string, required: true
   attr :show, :boolean, default: false
@@ -76,21 +82,13 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
       assign(assigns,
         rows: Enum.with_index(rows),
         booking: booking,
-        choosable?:
-          Enum.any?(rows, fn {calendar, kind} ->
-            choosable?(assigns.integration, calendar, kind, booking)
-          end),
+        choosable?: booking.choosable_ids != [],
         exchange?: exchange?,
         whole_mailbox?: whole_mailbox?,
         total_count: length(calendar_list),
         used_count: Enum.count(calendar_list, & &1.selected),
-        # A mailbox listing no main calendar blocks as one, however many
-        # folders it lists, beside any other person's mailbox that blocks.
         blocking_count:
-          if(whole_mailbox?,
-            do: 1 + Enum.count(calendar_list, &delegated_blocking?(assigns.integration, &1)),
-            else: Enum.count(calendar_list, &Blocking.blocks?(assigns.integration, &1))
-          )
+          if(assigns.integration, do: Blocking.blocking_count(assigns.integration), else: 0)
       )
 
     ~H"""
@@ -167,7 +165,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
           </p>
 
           <p
-            :if={@booking.fallback?}
+            :if={@booking.fallback? or @choosable?}
             id={"#{@id}-default-booking"}
             class="mb-4 text-token-sm text-tymeslot-500"
           >
@@ -281,7 +279,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
                 {helper(kind, calendar, @whole_mailbox?)}
               </p>
 
-              <div :if={choosable?(@integration, calendar, kind, @booking)}>
+              <div :if={calendar.id in @booking.choosable_ids}>
                 <.action_button
                   id={"#{@id}-calendar-#{index}-use-for-bookings"}
                   variant={:outline}
@@ -478,14 +476,6 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
     end
   end
 
-  # Only the integration that takes the bookings of meeting types naming no
-  # calendar offers to change where they go; on any other the choice would
-  # move no booking.
-  defp choosable?(integration, calendar, kind, booking) do
-    booking.fallback? and role(calendar, kind, booking) != :default and
-      Blocking.takes_bookings?(integration, calendar)
-  end
-
   # The same id matcher the context refuses by, so the options disabled here
   # are exactly the ones it would refuse.
   defp booking_calendar?(calendar, booking_calendar_ids),
@@ -520,9 +510,6 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CalendarSelecti
       do: :booking,
       else: :exchange_delegated
   end
-
-  defp delegated_blocking?(integration, calendar),
-    do: not CalendarEntry.own?(calendar) and Blocking.blocks?(integration, calendar)
 
   defp helper(:booking, _calendar, _whole_mailbox?), do: nil
 

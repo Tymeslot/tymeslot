@@ -44,6 +44,7 @@ msgstr "Статус облікового запису"
 #: lib/tymeslot/emails/templates/charge_dispute_opened.ex
 #: lib/tymeslot/emails/templates/connect_account_restricted.ex
 #: lib/tymeslot/emails/templates/refund_failed.ex
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
 #, elixir-autogen, elixir-format
 msgid "Action required"
 msgstr "Потрібна дія"
@@ -56,6 +57,7 @@ msgstr "Електронна пошта учасника:"
 
 #: lib/tymeslot/emails/templates/charge_dispute_opened.ex
 #: lib/tymeslot/emails/templates/refund_failed.ex
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
 #, elixir-autogen, elixir-format
 msgid "Attendee:"
 msgstr "Учасник:"
@@ -98,6 +100,7 @@ msgstr "Щойно Stripe буде задоволений, стан вашого
 
 #: lib/tymeslot/emails/templates/charge_dispute_opened.ex
 #: lib/tymeslot/emails/templates/connect_account_restricted.ex
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
 #, elixir-autogen, elixir-format
 msgid "Open Stripe dashboard"
 msgstr "Відкрити панель керування Stripe"
@@ -248,11 +251,13 @@ msgid "The refund was not made"
 msgstr "Кошти не повернено"
 
 #: lib/tymeslot/emails/templates/refund_failed.ex
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
 #, elixir-autogen, elixir-format
 msgid "WHAT TO DO:"
 msgstr "ЩО ЗРОБИТИ:"
 
 #: lib/tymeslot/emails/templates/refund_failed.ex
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
 #, elixir-autogen, elixir-format
 msgid "What to do"
 msgstr "Що зробити"
@@ -314,3 +319,41 @@ msgstr "Ви скасували решту дат пакета, але Stripe в
 #, elixir-autogen, elixir-format
 msgid "Stripe declined or could not complete the refund of %{amount} to %{attendee} for their package."
 msgstr "Stripe відхилив або не зміг завершити повернення %{amount} за пакет (отримувач: %{attendee})."
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} payment was still in progress when Tymeslot lost access to your Stripe account"
+msgid_plural "%{count} payments were still in progress when Tymeslot lost access to your Stripe account"
+msgstr[0] "%{count} платіж ще перебував в обробці, коли Tymeslot втратив доступ до вашого облікового запису Stripe"
+msgstr[1] "%{count} платежі ще перебували в обробці, коли Tymeslot втратив доступ до вашого облікового запису Stripe"
+msgstr[2] "%{count} платежів ще перебували в обробці, коли Tymeslot втратив доступ до вашого облікового запису Stripe"
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "PAYMENTS TO CHECK IN STRIPE"
+msgstr "ПЛАТЕЖІ ДЛЯ ПЕРЕВІРКИ В STRIPE"
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "Payments to check"
+msgstr "Платежі для перевірки"
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "Payments to check in Stripe"
+msgstr "Платежі для перевірки в Stripe"
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "The bookings below have been cancelled, but their payments were still in progress when Tymeslot lost access to your Stripe account: the money had not arrived yet, as a bank debit can take days, or its refund had not been made."
+msgstr "Наведені нижче бронювання скасовано, але платежі за них ще перебували в обробці, коли Tymeslot втратив доступ до вашого облікового запису Stripe: кошти ще не надійшли, адже списання з банківського рахунку може тривати кілька днів, або їх ще не було повернено."
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot can no longer refund these payments for you. Check each one in your Stripe dashboard over the next two weeks, and refund the attendee there if the money arrives."
+msgstr "Tymeslot більше не може повернути кошти за ці платежі замість вас. Протягом наступних двох тижнів перевіряйте кожен із них у панелі керування Stripe і, якщо кошти надійдуть, поверніть їх учаснику там само."
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot no longer has access to your Stripe account"
+msgstr "Tymeslot більше не має доступу до вашого облікового запису Stripe"

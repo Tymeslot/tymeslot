@@ -34,11 +34,6 @@ msgid "Bookings available up to %{advance}"
 msgstr "Je kunt boeken tot %{advance}"
 
 #: lib/tymeslot_web/live/scheduling/handlers/slot_fetching_handler_component.ex
-#: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
-#: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
-#: lib/tymeslot_web/themes/quill/scheduling/components/schedule_component.ex
-#: lib/tymeslot_web/themes/shared/blocks/day_chips.ex
-#: lib/tymeslot_web/themes/shared/blocks/month_calendar.ex
 #, elixir-autogen, elixir-format
 msgid "Calendar is loading slowly"
 msgstr "De kalender laadt traag"
@@ -211,11 +206,6 @@ msgstr "Kies een tijdzone"
 #, elixir-autogen, elixir-format
 msgid "Select…"
 msgstr "Kies…"
-
-#: lib/tymeslot_web/themes/rhythm/scheduling/components/schedule_component.ex
-#, elixir-autogen, elixir-format
-msgid "Service slow"
-msgstr "Dienst reageert traag"
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
@@ -609,6 +599,7 @@ msgid "Something went wrong"
 msgstr "Er ging iets mis"
 
 #: lib/tymeslot_web/themes/core/error_boundary.ex
+#: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Something went wrong on this page. Please try again."
 msgstr "Er ging iets mis op deze pagina. Probeer het opnieuw."
@@ -1041,3 +1032,13 @@ msgid "Group session: you have %{taken} of %{count} spot."
 msgid_plural "Group session: you have %{taken} of %{count} spots."
 msgstr[0] "Groepssessie: je hebt %{taken} van %{count} plek."
 msgstr[1] "Groepssessie: je hebt %{taken} van de %{count} plekken."
+
+#: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
+#, elixir-autogen, elixir-format
+msgid "See what to do"
+msgstr "Bekijk wat je kunt doen"
+
+#: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Visitors see no times here, because the calendar server refuses access to %{names}."
+msgstr "Bezoekers zien hier geen tijden, omdat de agendaserver de toegang tot %{names} weigert."

@@ -185,6 +185,48 @@ defmodule Tymeslot.Meetings.VideoRoomsTransactionTest do
       refute_enqueued(worker: Tymeslot.Workers.CalendarEventWorker)
     end
 
+    # The same for a meeting cancelled meanwhile, whose cancellation deletes
+    # the event itself.
+    test "never releases the calendar event of a meeting cancelled mid-call" do
+      %{meeting: meeting} = build_mirotalk_scenario()
+
+      {:ok, meeting} =
+        MeetingQueries.update_meeting(meeting, %{
+          provider_event_id: "https://fake.video/join/abc"
+        })
+
+      __MODULE__.FakeVideoModule.change_before_return(meeting.id, %{status: :cancelled})
+
+      assert {:error, :meeting_released} = VideoRooms.add_video_room_to_meeting(meeting.id)
+
+      assert __MODULE__.FakeVideoModule.called?()
+      refute_enqueued(worker: Tymeslot.Workers.VideoSyncWorker)
+      refute_enqueued(worker: Tymeslot.Workers.CalendarEventWorker)
+    end
+
+    # That room is the event, which calendar sync has already moved.
+    test "leaves a room on the booking's calendar event to calendar sync when it moved mid-call" do
+      %{meeting: meeting} = build_mirotalk_scenario()
+
+      {:ok, meeting} =
+        MeetingQueries.update_meeting(meeting, %{
+          provider_event_id: "https://fake.video/join/abc"
+        })
+
+      later = DateTime.add(meeting.start_time, 7200)
+
+      __MODULE__.FakeVideoModule.change_before_return(meeting.id, %{
+        start_time: later,
+        end_time: DateTime.add(later, 1800)
+      })
+
+      assert {:ok, attached} = VideoRooms.add_video_room_to_meeting(meeting.id)
+
+      assert attached.video_room_id == "https://fake.video/join/abc"
+      assert DateTime.compare(attached.start_time, later) == :eq
+      refute_enqueued(worker: Tymeslot.Workers.VideoSyncWorker)
+    end
+
     # The owner was told to reconnect; until they do every call would be
     # refused, so room creation fails as unauthorised at once instead of
     # spending the job's retries on it.
@@ -206,7 +248,7 @@ defmodule Tymeslot.Meetings.VideoRoomsTransactionTest do
 
       # A reschedule moves the meeting in person while the provider is still
       # creating the room for its old video location.
-      __MODULE__.FakeVideoModule.move_before_return(meeting.id, nil)
+      __MODULE__.FakeVideoModule.change_before_return(meeting.id, %{video_integration_id: nil})
 
       assert {:ok, returned} = VideoRooms.add_video_room_to_meeting(meeting.id)
 
@@ -290,13 +332,13 @@ defmodule Tymeslot.Meetings.VideoRoomsTransactionTest do
     end
 
     @doc """
-    Instructs the fake to move the meeting onto `integration_id` before
-    returning, as a reschedule to another location would mid-call.
+    Instructs the fake to write `attrs` to the meeting before returning, as a
+    reschedule to another location or a cancellation would mid-call.
     """
-    @spec move_before_return(String.t(), integer() | nil) :: :ok
-    def move_before_return(meeting_id, integration_id) do
+    @spec change_before_return(String.t(), map()) :: :ok
+    def change_before_return(meeting_id, attrs) do
       ensure_table()
-      :ets.insert(@table, {:race_move, {meeting_id, integration_id}})
+      :ets.insert(@table, {:race_change, {meeting_id, attrs}})
       :ok
     end
 
@@ -350,12 +392,10 @@ defmodule Tymeslot.Meetings.VideoRoomsTransactionTest do
           :ok
       end
 
-      case :ets.lookup(@table, :race_move) do
-        [{:race_move, {meeting_id, integration_id}}] ->
+      case :ets.lookup(@table, :race_change) do
+        [{:race_change, {meeting_id, attrs}}] ->
           {:ok, meeting} = MeetingQueries.get_meeting(meeting_id)
-
-          {:ok, _updated} =
-            MeetingQueries.update_meeting(meeting, %{video_integration_id: integration_id})
+          {:ok, _updated} = MeetingQueries.update_meeting(meeting, attrs)
 
         [] ->
           :ok

@@ -253,7 +253,45 @@ defmodule Tymeslot.Workers.EmailWorkerNotificationSchedulingTest do
       assert job.priority == 0
     end
 
-    test "prevents duplicate jobs within 5 minute window" do
+    test "an email about a single event ahead lapses when the event is over" do
+      assert relevant_until(event_end_at: "2099-04-10T10:30:00+02:00") == "2099-04-10T08:30:00Z"
+
+      # Its last day is over everywhere only at noon UTC on its exclusive end.
+      assert relevant_until(all_day: true, event_end_at: nil, event_end_date: "2099-04-11") ==
+               "2099-04-11T12:00:00Z"
+    end
+
+    test "one whose end is not known, or that was asked for after the event, does not lapse" do
+      ahead = [event_end_at: "2099-04-10T10:30:00Z"]
+
+      assert relevant_until(ahead ++ [event_recurrence_rule: "FREQ=DAILY"]) == nil
+      assert relevant_until(ahead ++ [series: true]) == nil
+      assert relevant_until(ahead ++ [other_entries: [%{"uid" => "another"}]]) == nil
+      assert relevant_until(event_end_at: "2020-04-10T10:30:00Z") == nil
+    end
+
+    defp relevant_until(overrides) do
+      uid = "uid-#{System.unique_integer([:positive])}"
+
+      params =
+        Map.merge(
+          %{
+            user_id: insert(:user).id,
+            attendee_email: "colleague@example.com",
+            event_title: "Team Standup",
+            event_uid: uid,
+            event_start_at: nil,
+            event_end_at: nil
+          },
+          Map.new(overrides)
+        )
+
+      assert :ok = EmailScheduler.schedule_calendar_invitation(params)
+      assert [job] = all_enqueued(worker: EmailWorker, args: %{"event_uid" => uid})
+      Map.fetch!(job.args, "relevant_until")
+    end
+
+    test "schedules one job for every change, however soon after the last" do
       user = insert(:user)
 
       params = %{
@@ -274,7 +312,7 @@ defmodule Tymeslot.Workers.EmailWorkerNotificationSchedulingTest do
           args: %{"action" => "send_calendar_invitation", "event_uid" => "uid-abc-123"}
         )
 
-      assert length(jobs) == 1
+      assert length(jobs) == 2
     end
   end
 end

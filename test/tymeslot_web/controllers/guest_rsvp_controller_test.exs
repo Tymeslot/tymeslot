@@ -40,6 +40,19 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
       assert reloaded.status == :pending
     end
 
+    test "says when the meeting starts and ends", %{conn: conn} do
+      guest =
+        guest_for(
+          start_time: ~U[2099-01-12 18:00:00Z],
+          end_time: ~U[2099-01-12 19:45:00Z],
+          attendee_timezone: "Etc/UTC"
+        )
+
+      html = conn |> get(~p"/guest/#{guest.rsvp_token}/accept") |> html_response(200)
+
+      assert html =~ "Monday, 12 January 2099 · 06:00 PM – 07:45 PM"
+    end
+
     test "decline link shows the pre-confirmation page without recording the RSVP", %{
       conn: conn,
       guest: guest

@@ -243,8 +243,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedLateTest do
     assert :ok = perform_job(ExecuteRefund, %{refund_id: refund.id})
     assert Repo.reload!(payment).status == :refunded
 
-    assert :ok =
-             perform_job(SendBookingPaymentRefunded, %{"booking_payment_id" => payment.id})
+    assert [email_job] = all_enqueued(worker: SendBookingPaymentRefunded)
+    assert :ok = SendBookingPaymentRefunded.perform(%{email_job | attempt: 1})
 
     assert_email_sent(fn email ->
       assert email.to == [{"Pat Payer", "payer@example.com"}]

@@ -139,6 +139,35 @@ defmodule Tymeslot.Workers.EmailWorkerAmbiguousTimeoutTest do
     assert :ok = quietly(fn -> run(job) end)
   end
 
+  # Through the real HTTP client: its error has to say that the connection was
+  # never made, as only then is it certain that nothing was sent.
+  test "a provider that never completes a connection is retried, never assumed to have the email" do
+    {:ok, listen} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
+    on_exit(fn -> :gen_tcp.close(listen) end)
+    {:ok, port} = :inet.port(listen)
+
+    start_supervised!(
+      {Finch,
+       name: __MODULE__.Finch, pools: %{default: [conn_opts: [transport_opts: [timeout: 100]]]}}
+    )
+
+    setup_config(:swoosh, :api_client, Swoosh.ApiClient.Finch)
+    setup_config(:swoosh, :finch_name, __MODULE__.Finch)
+
+    setup_config(:tymeslot, Tymeslot.Mailer,
+      adapter: Swoosh.Adapters.Postmark,
+      api_key: "key",
+      base_url: "https://127.0.0.1:#{port}"
+    )
+
+    user = insert(:user)
+    job = insert_job(%{"action" => "send_no_password_to_reset", "user_id" => user.id})
+
+    for _run <- 1..3 do
+      assert {:error, _reason} = quietly(fn -> run(job) end)
+    end
+  end
+
   defp attempts_to(address) do
     receive do
       {:delivery_attempt, [^address]} -> 1 + attempts_to(address)

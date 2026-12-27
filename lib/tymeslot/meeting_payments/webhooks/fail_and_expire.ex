@@ -21,6 +21,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
   emptied confirmed one is cancelled. Every such payment ends `failed`, so
   none stays pending to block its host's currency change.
 
+  Either way the money is not coming, so the payment is no longer settling,
+  nor to be refunded on arrival (`SettlingPaymentQueries`).
+
   Idempotent on `last_event_id`; safe to invoke again on the provider's retry.
   """
 
@@ -81,7 +84,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
   # a disconnect fails its pending payments and expires their
   # meetings in separate writes, and one whose meeting write failed leaves
   # the slot held. That meeting is expired here, with the usual side
-  # effects; a failed payment whose meeting has moved on is left alone.
+  # effects; a failed payment whose meeting has moved on leaves it alone.
+  # The event is recorded on the payment all the same, so news that its
+  # checkout was finished, delivered after this, is known to be old.
   defp run(payment, event_id, reason) do
     result =
       LockedPayment.run(payment, event_id, fn
@@ -92,11 +97,13 @@ defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
           end
 
         %BookingPaymentSchema{status: :failed} = locked ->
-          case release(BookingPaymentSchema.subject(locked), reason) do
-            {:ok, %MeetingSchema{} = meeting} -> {:ok, {:failed, meeting}}
-            {:ok, {:seat, %{released?: true}} = seat} -> {:ok, {:failed, seat}}
-            {:ok, _unchanged} -> {:ok, {:not_pending, :failed}}
-            {:error, _reason} = error -> error
+          with {:ok, _bp} <- record_failure(locked, event_id) do
+            case release(BookingPaymentSchema.subject(locked), reason) do
+              {:ok, %MeetingSchema{} = meeting} -> {:ok, {:failed, meeting}}
+              {:ok, {:seat, %{released?: true}} = seat} -> {:ok, {:failed, seat}}
+              {:ok, _unchanged} -> {:ok, {:not_pending, :failed}}
+              {:error, _reason} = error -> error
+            end
           end
 
         %BookingPaymentSchema{status: status} ->
@@ -190,8 +197,17 @@ defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
   defp moved_on(nil), do: :unchanged
   defp moved_on(meeting_id), do: {:moved_on, meeting_id}
 
+  defp record_failure(payment, event_id) do
+    BookingPaymentQueries.update(payment, %{
+      status: :failed,
+      last_event_id: event_id,
+      settling_since: nil,
+      refund_on_arrival_since: nil
+    })
+  end
+
   defp mark_failed(payment, event_id, reason) do
-    case BookingPaymentQueries.update(payment, %{status: :failed, last_event_id: event_id}) do
+    case record_failure(payment, event_id) do
       {:ok, updated} = result ->
         Telemetry.emit_status_changed(payment.status, updated.status, reason)
         result

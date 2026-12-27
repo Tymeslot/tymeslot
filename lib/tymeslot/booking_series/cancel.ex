@@ -11,11 +11,10 @@ defmodule Tymeslot.BookingSeries.Cancel do
   meeting in no terminal status, or a seat not given up on a session not
   cancelled. Sessions under way or over are left as they are.
 
-  Each remaining one-to-one session goes through `Tymeslot.Bookings.Cancel`
-  with its announcement held back (calendar event removed, video room
-  deleted, as for any cancellation), then its reminders are cancelled and
-  integrations told once the cancellation has committed. Each remaining
-  seat goes through `Tymeslot.Bookings.CancelSeat`'s transactional half, so
+  Each remaining one-to-one session goes through `Tymeslot.Bookings.Cancel`,
+  which removes its calendar event, video room and reminders as for any
+  cancellation, but tells nobody of it. Each remaining seat goes through
+  `Tymeslot.Bookings.CancelSeat`'s transactional half likewise, so
   a session the series was alone in is cancelled with it and one with
   other seats stays.
 
@@ -73,7 +72,6 @@ defmodule Tymeslot.BookingSeries.Cancel do
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantSchema, as: Participant
   alias Tymeslot.Notifications.Actor
-  alias Tymeslot.Notifications.Events
   alias Tymeslot.Repo
 
   @type occurrence :: Meeting.t() | Participant.t()
@@ -365,17 +363,26 @@ defmodule Tymeslot.BookingSeries.Cancel do
     end
   end
 
+  # The series' own email tells both sides, and its own event the host's
+  # automations; everything else a cancellation owes is queued for each
+  # session as usual.
+  @told_with_series [emails: false, integrations: false]
+
   # The series is closed once, by `cancel_in_transaction/4`, not by each
   # session's cancellation.
   defp cancel_occurrence(%Meeting{} = meeting, caller) do
-    case CancelMeeting.execute(meeting, caller: caller, announce: false, close_series: false) do
+    case CancelMeeting.execute(meeting,
+           caller: caller,
+           announcement: @told_with_series,
+           close_series: false
+         ) do
       {:ok, cancelled} -> cancelled
       {:error, reason} -> Repo.rollback(reason)
     end
   end
 
   defp cancel_occurrence(%Participant{} = seat, _caller) do
-    case CancelSeat.cancel_in_transaction(seat) do
+    case CancelSeat.cancel_in_transaction(seat, @told_with_series) do
       {:ok, released} -> released
       {:error, reason} -> Repo.rollback(reason)
     end
@@ -386,24 +393,16 @@ defmodule Tymeslot.BookingSeries.Cancel do
   defp occurrence(%{participant: %Participant{} = seat}), do: seat
   defp occurrence(%Meeting{} = meeting), do: meeting
 
-  # The series' own email tells both sides, and its own event the host's
-  # automations; everything else a cancellation does follows each session
-  # as usual.
-  @told_with_series [emails: false, integrations: false]
-
   # A one-to-one session cancelled inside this transaction left the slot
   # and the count to it (`Tymeslot.Bookings.Cancel.execute/2`); a seat is
   # counted by `CancelSeat.finish/2`.
   defp after_commit([%Meeting{organizer_user_id: organizer_id} | _rest] = meetings, by) do
     Availability.changed(organizer_id)
     Telemetry.booking_cancelled(Telemetry.cancelled_by(by), length(meetings))
-    Enum.each(meetings, &Events.meeting_cancelled(&1, @told_with_series))
   end
 
-  defp after_commit(released_seats, by) do
-    told = [by: Telemetry.cancelled_by(by)] ++ @told_with_series
-    Enum.each(released_seats, &CancelSeat.finish(&1, told))
-  end
+  defp after_commit(released_seats, by),
+    do: Enum.each(released_seats, &CancelSeat.finish(&1, Telemetry.cancelled_by(by)))
 
   # Refund
 
@@ -454,9 +453,10 @@ defmodule Tymeslot.BookingSeries.Cancel do
 
   def resolve_refund_choice(_payment, _params), do: {:ok, :remaining}
 
-  # A refusal here aborts the cancellation's transaction (it is a nested
-  # rollback), so nothing is cancelled: an amount the balance no longer
-  # holds, a pending refund among it, reads as more than remains.
+  # The error a refusal returns rolls the cancellation back
+  # (`cancel_in_transaction/4`), so nothing is cancelled: an amount the
+  # balance no longer holds, a pending refund among it, reads as more than
+  # remains.
   defp insert_refund(series, payment, cents) do
     case MeetingPayments.request_refund(payment, cents, :series_host,
            host_user_id: series.organizer_user_id,

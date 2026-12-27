@@ -12,8 +12,10 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
 
   alias Tymeslot.Emails.EmailService.{AccountEmails, AuthEmails}
 
+  # No real clock gives a 2019 date, so one in a mail is the time it was given.
+  @at ~U[2019-03-14 15:30:00Z]
+
   import Tymeslot.EmailTestHelpers
-  import Tymeslot.Test.ClockHelpers
   import Tymeslot.Test.DirectEmailSends
 
   # Exercises sends directly rather than through the job that makes them.
@@ -23,11 +25,11 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
     build_user_data(Map.merge(%{name: "Anja Bauer", email: "anja@example.com"}, overrides))
   end
 
-  describe "send_email_change_notification/2 in German" do
+  describe "send_email_change_notification/3 in German" do
     test "renders subject and body in the recipient's locale" do
       user = german_user(%{locale: "de"})
 
-      AccountEmails.send_email_change_notification(user, "anja.neu@example.com")
+      AccountEmails.send_email_change_notification(user, "anja.neu@example.com", @at)
 
       assert_receive {:email, email}
       assert email.subject == "⚠️ Anfrage zur E-Mail-Änderung – Sicherheitswarnung"
@@ -37,35 +39,39 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
     test "renders the request timestamp on a 24-hour clock, with a German month" do
       user = german_user(%{locale: "de"})
 
-      AccountEmails.send_email_change_notification(user, "anja.neu@example.com")
+      AccountEmails.send_email_change_notification(user, "anja.neu@example.com", @at)
 
       assert_receive {:email, email}
-      # "Requested at" is a `DateTime.utc_now/0`, so assert on shape not value:
-      # a 24-hour clock and no English meridiem is what distinguishes de from en.
-      refute email.text_body =~ ~r/\d{2}:\d{2} (AM|PM)/
+      assert email.text_body =~ "17:30 EET"
+      assert email.text_body =~ "März"
+      refute email.text_body =~ ~r/\d{1,2}:\d{2} (AM|PM)/
     end
   end
 
-  describe "send_email_change_notification/2 with no stored locale" do
+  describe "send_email_change_notification/3 with no stored locale" do
     test "falls back to English" do
       user = german_user(%{locale: nil})
 
-      AccountEmails.send_email_change_notification(user, "anja.neu@example.com")
+      AccountEmails.send_email_change_notification(user, "anja.neu@example.com", @at)
 
       assert_receive {:email, email}
       assert email.subject == "⚠️ Email Change Request - Security Alert"
     end
   end
 
-  describe "send_email_change_confirmations/3" do
+  describe "send_email_change_confirmation/5" do
     test "sends both mails in the recipient's locale, to the right addresses" do
       user = german_user(%{locale: "de", email: "anja.neu@example.com"})
 
-      AccountEmails.send_email_change_confirmations(
-        user,
-        "anja.alt@example.com",
-        "anja.neu@example.com"
-      )
+      for role <- [:old, :new] do
+        AccountEmails.send_email_change_confirmation(
+          role,
+          user,
+          "anja.alt@example.com",
+          "anja.neu@example.com",
+          @at
+        )
+      end
 
       assert_receive {:email, old_mail}
       assert_receive {:email, new_mail}
@@ -78,27 +84,28 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
     end
   end
 
-  # Both times read `Tymeslot.Clock`, so a frozen clock is the time the mail
-  # states: no real clock gives a 2019 date.
   describe "the time an email change mail states" do
     setup do
-      freeze_clock(~U[2019-03-14 12:00:00Z])
       %{user: german_user(%{locale: nil, email: "anja.neu@example.com"})}
     end
 
-    test "is the clock's for the request notice", %{user: user} do
-      AccountEmails.send_email_change_notification(user, "anja.neu@example.com")
+    test "is the request's for the request notice", %{user: user} do
+      AccountEmails.send_email_change_notification(user, "anja.neu@example.com", @at)
 
       assert_receive {:email, email}
       assert email.text_body =~ "2019"
     end
 
-    test "is the clock's for the confirmations", %{user: user} do
-      AccountEmails.send_email_change_confirmations(
-        user,
-        "anja.alt@example.com",
-        "anja.neu@example.com"
-      )
+    test "is the change's for the confirmations", %{user: user} do
+      for role <- [:old, :new] do
+        AccountEmails.send_email_change_confirmation(
+          role,
+          user,
+          "anja.alt@example.com",
+          "anja.neu@example.com",
+          @at
+        )
+      end
 
       assert_receive {:email, old_mail}
       assert_receive {:email, new_mail}

@@ -64,6 +64,7 @@ import { RevealMixin } from "./calendar_canvas/reveal.js";
 import { PowerKeysMixin } from "./calendar_canvas/power_keys.js";
 import { TouchDragMixin } from "./calendar_canvas/touch_drag.js";
 import { ViewportMixin } from "./calendar_canvas/viewport.js";
+import { metricsFor } from "../calendar/viewport.js";
 import { ViewsMixin } from "./calendar_canvas/views.js";
 import { ZoomMixin } from "./calendar_canvas/zoom.js";
 import { placePopover } from "../calendar/popover.js";
@@ -421,8 +422,11 @@ export const CalendarCanvas = {
     return Math.round(this.zoomHour ?? (HOUR_HEIGHT[this.settings.density] || HOUR_HEIGHT.comfortable));
   },
 
+  // The folded night's height is the one the grid was drawn with, so a tap
+  // maps to the time under it even before a change of width is redrawn.
   currentScale() {
-    return makeScale(this.hourHeight(), this.settings.fold_night && !this.nightOpen);
+    const { nightStrip } = this.drawnMetrics ?? metricsFor(Boolean(this.phone));
+    return makeScale(this.hourHeight(), this.settings.fold_night && !this.nightOpen, nightStrip);
   },
 
   handleClick(e) {

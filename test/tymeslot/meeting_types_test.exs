@@ -275,6 +275,17 @@ defmodule Tymeslot.MeetingTypesTest do
       assert Profiles.get_profile(user.id).booking_page_published_at == nil
     end
 
+    test "publishes nothing when the type is active already" do
+      user = insert(:user)
+      insert(:profile, user: user, username: "host", booking_page_published_at: nil)
+      meeting_type = insert(:meeting_type, user: user, is_active: true)
+
+      assert {:ok, _same} =
+               MeetingTypes.toggle_meeting_type_status(meeting_type, %{is_active: true})
+
+      assert Profiles.get_profile(user.id).booking_page_published_at == nil
+    end
+
     test "is a no-op when page is already published" do
       user = insert(:user)
       published_at = ~U[2024-01-01 00:00:00Z]
@@ -358,6 +369,30 @@ defmodule Tymeslot.MeetingTypesTest do
 
       assert {:ok, _longer} =
                MeetingTypes.update_meeting_type(meeting_type, %{advance_booking_days: 180})
+
+      assert {:ok, [:fresh]} =
+               Cache.get_or_compute_events(key, fn -> {:ok, [:fresh]} end)
+    end
+  end
+
+  # An active type can move the fetch window; one that is off cannot.
+  describe "the host's cached calendar events" do
+    test "are dropped by a type created active and kept by one created off" do
+      %{key: key, meeting_type: %{user_id: user_id}} = cache_calendar_events()
+      attrs = %{user_id: user_id, duration_minutes: 30, advance_booking_days: 180}
+
+      assert {:ok, _off} =
+               attrs
+               |> Map.merge(%{name: "Off", is_active: false})
+               |> MeetingTypes.create_meeting_type()
+
+      assert {:ok, [:cached]} =
+               Cache.get_or_compute_events(key, fn -> {:ok, [:fresh]} end)
+
+      assert {:ok, _on} =
+               attrs
+               |> Map.merge(%{name: "On", is_active: true})
+               |> MeetingTypes.create_meeting_type()
 
       assert {:ok, [:fresh]} =
                Cache.get_or_compute_events(key, fn -> {:ok, [:fresh]} end)

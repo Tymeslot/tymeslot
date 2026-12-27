@@ -345,7 +345,7 @@ defmodule Tymeslot.Integrations.Video do
   @doc """
   Pauses an integration: sets it inactive, never the other way round. For
   the system pausing an unhealthy integration; the owner's own switch is
-  `toggle_integration/2`.
+  `set_integration_active/3`.
   """
   @spec pause_integration(VideoIntegrationSchema.t()) ::
           {:ok, VideoIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
@@ -353,17 +353,24 @@ defmodule Tymeslot.Integrations.Video do
     VideoIntegrationQueries.deactivate(integration)
   end
 
-  @spec toggle_integration(pos_integer(), pos_integer()) :: {:ok, any()} | {:error, any()}
-  def toggle_integration(user_id, id) when is_integer(user_id) do
+  @doc """
+  Switches one of `user_id`'s integrations on or off. One switched on is
+  marked as recovered, and is refused while another active integration uses
+  the same account. One already in the state asked for is returned as it is,
+  with nothing written or marked.
+  """
+  @spec set_integration_active(pos_integer(), pos_integer(), boolean()) ::
+          {:ok, VideoIntegrationSchema.t()} | {:error, any()}
+  def set_integration_active(user_id, id, active?)
+      when is_integer(user_id) and is_boolean(active?) do
     case VideoIntegrationQueries.get_live_for_user(id, user_id) do
-      {:ok, integration} ->
-        case VideoIntegrationQueries.toggle_active(integration) do
-          {:ok, %{is_active: true} = updated} = ok ->
-            UserRecovery.mark_user_recovered(:video, updated.id)
-            ok
+      {:ok, %{is_active: ^active?} = integration} ->
+        {:ok, integration}
 
-          result ->
-            result
+      {:ok, integration} ->
+        with {:ok, updated} <- VideoIntegrationQueries.set_active(integration, active?) do
+          if active?, do: UserRecovery.mark_user_recovered(:video, updated.id)
+          {:ok, updated}
         end
 
       {:error, :not_found} = err ->

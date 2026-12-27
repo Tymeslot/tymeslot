@@ -454,19 +454,15 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       # time. A group seat's links are its own instead (`with_seat_calendar/2`).
       calendar_ics_url: calendar_urls.calendar_ics_url,
       google_calendar_url: calendar_urls.google_calendar_url,
-      # The host's public booking page, resolved at send time rather than read
-      # from the meeting row: the booking page the meeting came through while
-      # that page exists, else the host's current username.
+      # Where the attendee can book this again, resolved at send time rather
+      # than read from the meeting row: the booking page the meeting came
+      # through while that page exists, a private type's own address, else the
+      # host's own page.
       booking_url:
-        UrlBuilder.booking_url(
-          BookingPages.address_for_meeting(
-            meeting,
-            organizer_profile && organizer_profile.username
-          )
-        ),
+        meeting |> BookingPages.rebooking_address(organizer_profile) |> UrlBuilder.booking_url(),
       # Where an attendee or guest reports the host's page for abuse; nil while
       # reports are off. Only emails to them carry it (`ReportLine`).
-      abuse_report_url: AbuseReports.report_url(organizer_profile, meeting: meeting.uid),
+      abuse_report_url: AbuseReports.report_url(organizer_profile, meeting: meeting.id),
       meeting_url: meeting.meeting_url,
       organizer_video_url: meeting.organizer_video_url,
       attendee_video_url: meeting.attendee_video_url,

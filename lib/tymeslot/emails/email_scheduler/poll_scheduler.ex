@@ -42,19 +42,27 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
   blocks one for a new deadline nor goes out against it. A reminder still
   waiting from before jobs carried their deadline is replaced, not doubled.
   """
-  @spec schedule_reminders(map()) :: :ok
+  @spec schedule_reminders(map()) :: :ok | {:error, :not_scheduled}
   def schedule_reminders(%{deadline_at: nil}), do: :ok
 
   def schedule_reminders(poll) do
     {_deleted, _rows} = EmailJobQueries.delete_legacy_poll_reminders(poll.id)
-    poll |> PollSchema.reminders() |> Enum.each(&maybe_schedule_reminder(poll, &1))
+
+    poll
+    |> PollSchema.reminders()
+    |> Enum.reduce_while(:ok, fn reminder, :ok ->
+      case maybe_schedule_reminder(poll, reminder) do
+        :ok -> {:cont, :ok}
+        {:error, _reason} = error -> {:halt, error}
+      end
+    end)
   end
 
   @doc """
   Schedules the nudge telling the host their poll's deadline has passed.
   A poll without a deadline schedules none.
   """
-  @spec schedule_deadline_nudge(map()) :: :ok
+  @spec schedule_deadline_nudge(map()) :: :ok | {:error, :not_scheduled}
   def schedule_deadline_nudge(%{deadline_at: nil}), do: :ok
 
   def schedule_deadline_nudge(poll) do
@@ -76,7 +84,7 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
   `invited?`, that is, when the poll has invitees. The vote updates and the
   "everyone has voted" nudge are left as they are.
   """
-  @spec reschedule_deadline_jobs(map(), boolean()) :: :ok
+  @spec reschedule_deadline_jobs(map(), boolean()) :: :ok | {:error, :not_scheduled}
   def reschedule_deadline_jobs(poll, invited?) do
     :ok = cancel_reminders(poll.id)
 
@@ -85,8 +93,8 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
       "variant" => "deadline_passed"
     })
 
-    if invited?, do: schedule_reminders(poll)
-    schedule_deadline_nudge(poll)
+    with :ok <- if(invited?, do: schedule_reminders(poll), else: :ok),
+         do: schedule_deadline_nudge(poll)
   end
 
   @doc "Deletes a poll's pending reminders, once it has no invitees left to remind."
@@ -112,7 +120,7 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
   more people and they all vote too, that is a new round and the host hears
   of it again.
   """
-  @spec schedule_all_voted_nudge(map(), String.t()) :: :ok
+  @spec schedule_all_voted_nudge(map(), String.t()) :: :ok | {:error, :not_scheduled}
   def schedule_all_voted_nudge(poll, round) when is_binary(round) do
     insert_job(
       %{
@@ -131,7 +139,7 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
   Not deduplicated here: `Tymeslot.Polls.Voting` already allows one send per
   address in its resend window.
   """
-  @spec schedule_participant_link(map()) :: :ok
+  @spec schedule_participant_link(map()) :: :ok | {:error, :not_scheduled}
   def schedule_participant_link(participant) do
     insert_job(
       %{"action" => "send_poll_participant_link", "participant_id" => participant.id},
@@ -144,7 +152,7 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
   participant; when it is lost the host sends it again with
   `schedule_invitation_again/1`.
   """
-  @spec schedule_invitation(map()) :: :ok
+  @spec schedule_invitation(map()) :: :ok | {:error, :not_scheduled}
   def schedule_invitation(participant) do
     insert_job(
       %{"action" => "send_poll_invitation", "participant_id" => participant.id},
@@ -159,7 +167,7 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
   resend, and `Tymeslot.Polls.Invitations.resend/2` already allows one send
   per participant in the resend window.
   """
-  @spec schedule_invitation_again(map()) :: :ok
+  @spec schedule_invitation_again(map()) :: :ok | {:error, :not_scheduled}
   def schedule_invitation_again(participant) do
     insert_job(
       %{"action" => "send_poll_invitation", "participant_id" => participant.id},
@@ -171,7 +179,7 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
   Sends a participant the receipt for their first saved responses now. Keyed
   so it goes out once per participant.
   """
-  @spec schedule_vote_receipt(map()) :: :ok
+  @spec schedule_vote_receipt(map()) :: :ok | {:error, :not_scheduled}
   def schedule_vote_receipt(participant) do
     insert_job(
       %{"action" => "send_poll_vote_receipt", "participant_id" => participant.id},
@@ -184,7 +192,7 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
   unless one is already waiting: every vote cast until it runs joins that
   update. A vote cast while it is sending schedules the next one.
   """
-  @spec schedule_vote_digest(map()) :: :ok
+  @spec schedule_vote_digest(map()) :: :ok | {:error, :not_scheduled}
   def schedule_vote_digest(poll) do
     insert_job(
       %{"action" => "send_poll_vote_digest", "poll_id" => poll.id},
@@ -202,7 +210,7 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
   Tells everyone who has already voted that `slots` were added to the poll.
   The job carries the new slots' ids, so the email names exactly those.
   """
-  @spec schedule_new_times(map(), [map()]) :: :ok
+  @spec schedule_new_times(map(), [map()]) :: :ok | {:error, :not_scheduled}
   def schedule_new_times(poll, slots) do
     insert_job(
       %{
@@ -224,7 +232,7 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
   Its `user_id` also lets an account deletion clear it with the rest of the
   host's jobs.
   """
-  @spec schedule_cancellation(map()) :: :ok
+  @spec schedule_cancellation(map()) :: :ok | {:error, :not_scheduled}
   def schedule_cancellation(poll) do
     insert_job(
       %{
@@ -285,22 +293,24 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
     end
   end
 
-  # Best-effort: a poll without its reminder or nudge still works, so a
-  # failure is logged by `Helpers.insert/2` and not returned. A caller that
-  # schedules inside its own transaction still loses that transaction to a
-  # failed insert, since Postgres aborts it, and so rolls back as a whole.
+  # A failure is logged by `Helpers.insert/2` and returned, for the caller to
+  # roll back the write that owes the email. Returned as an atom, since the
+  # job's changeset is not one about the poll, which a form would show.
   defp insert_job(args, opts) do
     opts = opts |> Keyword.put(:queue, :emails) |> Keyword.put(:priority, 2)
 
     # A job names a poll or one of its participants, never both.
     ids = [poll_id: args["poll_id"], participant_id: args["participant_id"]]
 
-    _result =
+    result =
       args
       |> EmailWorker.new(opts)
       |> Helpers.insert(Enum.reject(ids, fn {_key, id} -> is_nil(id) end))
 
-    :ok
+    case result do
+      {:ok, _scheduled} -> :ok
+      {:error, _reason} -> {:error, :not_scheduled}
+    end
   end
 
   defp unique_opts(keys) do

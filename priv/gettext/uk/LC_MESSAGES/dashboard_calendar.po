@@ -338,7 +338,6 @@ msgstr "Календар"
 msgid "Choose a date"
 msgstr "Вибрати дату"
 
-#: lib/tymeslot_web/live/dashboard/calendar/phone_header.ex
 #: lib/tymeslot_web/live/dashboard/calendar/toolbar.ex
 #, elixir-autogen, elixir-format
 msgid "Choose a date, %{period}"
@@ -846,3 +845,8 @@ msgstr "Обліковий запис %{account} призупинено післ
 #, elixir-autogen, elixir-format
 msgid "How to resume it"
 msgstr "Як відновити його роботу"
+
+#: lib/tymeslot_web/live/dashboard/calendar/phone_header.ex
+#, elixir-autogen, elixir-format
+msgid "%{period}, choose a date"
+msgstr "%{period}, вибрати дату"

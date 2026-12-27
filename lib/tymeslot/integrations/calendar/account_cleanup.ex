@@ -10,6 +10,9 @@ defmodule Tymeslot.Integrations.Calendar.AccountCleanup do
       offers no practical per-token revoke for this flow; the grant becomes
       unusable once the stored refresh token is deleted with the account.
 
+  The busy times last read of its calendars (`Outlook.LastReads`), which no
+  row holds and no cascade reaches, are dropped along the way.
+
   Calendar events are not touched: a meeting the deletion removes from
   Tymeslot may still take place between host and guest, so the host's
   events stay where they are.
@@ -26,6 +29,7 @@ defmodule Tymeslot.Integrations.Calendar.AccountCleanup do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Google.PushChannel
   alias Tymeslot.Integrations.Calendar.Outlook.GraphSubscription
+  alias Tymeslot.Integrations.Calendar.Outlook.LastReads
   alias Tymeslot.Integrations.Shared.OAuth.GoogleTokenRevocation
   alias Tymeslot.Integrations.Shared.OAuth.GrantSharing
 
@@ -37,6 +41,8 @@ defmodule Tymeslot.Integrations.Calendar.AccountCleanup do
   end
 
   defp clean_up_independently(integration) do
+    step(integration, :forget_last_reads, fn -> LastReads.forget(integration.id) end)
+
     step(integration, :clean_up, fn ->
       integration
       |> CalendarIntegrationSchema.decrypt_credentials()

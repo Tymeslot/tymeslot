@@ -17,8 +17,8 @@ defmodule Tymeslot.Meetings.MeetingRules do
   alias Ecto.UUID
   alias Tymeslot.ChangesetValidators.Email, as: EmailChangeset
   alias Tymeslot.ChangesetValidators.TimeOrder
-  alias Tymeslot.ChangesetValidators.TrackingParams
   alias Tymeslot.Locales
+  alias Tymeslot.Meetings.Attribution
   alias Tymeslot.Meetings.UniqueInvitation
   alias Tymeslot.Meetings.UniqueSlot
   alias Tymeslot.Validation.Constraints
@@ -66,18 +66,11 @@ defmodule Tymeslot.Meetings.MeetingRules do
     # An ad hoc meeting's title is written to these two as well.
     |> validate_length(:summary, max: @title_max_length)
     |> validate_length(:meeting_type, max: @title_max_length)
-    |> validate_length(:utm_source, max: 255)
-    |> validate_length(:utm_medium, max: 255)
-    |> validate_length(:utm_campaign, max: 255)
-    |> validate_length(:utm_content, max: 255)
-    |> validate_length(:utm_term, max: 255)
-    |> validate_length(:referrer_host, max: 255)
+    |> Attribution.validate()
     |> validate_length(:decline_reason, max: Constraints.decline_reason_max_length())
     |> validate_length(:organizer_note, max: @organizer_note_max_length)
-    |> validate_length(:visitor_hash, max: 64)
     # Google Calendar's documented maximum event id length.
     |> validate_length(:provider_event_id, max: 1024)
-    |> TrackingParams.validate_tracking_params(:tracking_params)
     |> calculate_duration()
     |> unique_constraint(:uid)
     |> unique_constraint(:calendar_uid)

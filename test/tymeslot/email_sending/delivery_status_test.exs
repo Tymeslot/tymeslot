@@ -139,6 +139,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
 
     for ignored <- [
           {:error, :recipient_rejected},
+          {:error, :recipient_refused},
           {:error, {:recipient_rejected, %{reason: "raw-relay-password-secret"}}},
           {:error, :rate_limited},
           {:error, :no_free_slot},

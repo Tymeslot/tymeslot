@@ -27,8 +27,10 @@ defmodule Tymeslot.Bookings.RescheduleSeatIntegrationTest do
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.ChannelFanoutWorker
   alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
@@ -110,6 +112,52 @@ defmodule Tymeslot.Bookings.RescheduleSeatIntegrationTest do
     assert mover_id == mover.id
     assert [_only_the_old_meeting] = Repo.all(MeetingSchema)
     refute_enqueued(worker: EmailWorker, args: %{"action" => "send_seat_reschedule_emails"})
+  end
+
+  # The move and every job it owes commit together: both events' calendar
+  # jobs, the new slot's reminders and room, the emails, the host's channels.
+  for {job, matcher} <- [
+        {"new event", {:calendar, "create"}},
+        {"old event's deletion", {:calendar, "delete"}},
+        {"reminders", {:action, "send_reminder_emails"}},
+        {"emails", {:action, "send_seat_reschedule_emails"}},
+        {"channel announcement", :fanout}
+      ] do
+    test "a move whose #{job} cannot be queued leaves the seat where it was",
+         %{old_meeting: old_meeting, mover: mover} do
+      before = all_enqueued()
+
+      assert {:error, _reason} =
+               JobRefusal.with_refused_inserts(refusal(unquote(matcher)), :unavailable, fn ->
+                 move(mover, new_slot_params())
+               end)
+
+      assert Repo.reload!(mover).cancelled_at == nil
+      assert Repo.reload!(old_meeting).status == :confirmed
+      assert Repo.aggregate(MeetingSchema, :count) == 1
+      assert all_enqueued() == before
+
+      assert {:ok, %{meeting: new_meeting}} = move(mover, new_slot_params())
+      assert Repo.reload!(old_meeting).status == :cancelled
+
+      assert [_notice] =
+               all_enqueued(
+                 worker: EmailWorker,
+                 args: %{
+                   "action" => "send_seat_reschedule_emails",
+                   "meeting_id" => new_meeting.id
+                 }
+               )
+    end
+  end
+
+  defp refusal({:action, action}), do: JobRefusal.action(action)
+  defp refusal(:fanout), do: JobRefusal.worker(ChannelFanoutWorker)
+
+  defp refusal({:calendar, action}) do
+    calendar = JobRefusal.worker(CalendarEventWorker)
+    asked = JobRefusal.action(action)
+    fn job -> calendar.(job) and asked.(job) end
   end
 
   # The type takes no new bookings, but those already on it can still move.
@@ -416,11 +464,8 @@ defmodule Tymeslot.Bookings.RescheduleSeatIntegrationTest do
     assert Repo.aggregate(MeetingSchema, :count) == meetings_before
   end
 
-  # A seat move that lands on a time with no live group meeting used to
-  # hand-build the new slot from ten fields, dropping the video integration,
-  # description and reminder configuration a fresh booking would carry — and
-  # `after_commit/3` scheduled only the calendar job, so nobody on that slot
-  # ever got a reminder.
+  # A seat move that lands on a time with no live group meeting creates a slot
+  # like any fresh booking's, reminders included.
   test "a seat move creating a brand-new slot inherits the meeting type's video integration, description, and reminders",
        %{user: user, meeting_type: meeting_type, mover: mover} do
     integration = insert(:video_integration, user: user, provider: "mirotalk")

@@ -203,11 +203,11 @@ defmodule TymeslotWeb.GuestRsvpHTML do
     <div class="mt-6 space-y-2 rounded-token-xl bg-tymeslot-50 p-5 text-left">
       <p class="text-token-base font-semibold text-tymeslot-800">{@meeting.title}</p>
       <p class="flex items-center gap-2 text-token-sm text-tymeslot-600">
-        <.icon name="hero-calendar-mini" class="h-4 w-4 text-turquoise-500" />
+        <.icon name="hero-calendar-mini" class="h-4 w-4 shrink-0 text-turquoise-500" />
         {MeetingTimeFormat.format_when(@meeting, @timezone)}
       </p>
       <p class="flex items-center gap-2 text-token-sm text-tymeslot-600">
-        <.icon name="hero-user-mini" class="h-4 w-4 text-turquoise-500" />
+        <.icon name="hero-user-mini" class="h-4 w-4 shrink-0 text-turquoise-500" />
         {dgettext("booking_manage", "Hosted by %{name}", name: @meeting.organizer_name)}
       </p>
     </div>

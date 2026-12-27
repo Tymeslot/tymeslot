@@ -106,6 +106,10 @@ defmodule Tymeslot.Meetings.Workers.ApprovalExpiryWorker do
 
       {:error, :not_awaiting_approval} ->
         {:discard, @answered_while_expiring}
+
+      # Nothing was released: the sweep finds the request still held.
+      {:error, reason} ->
+        {:error, reason}
     end
   rescue
     # Unlike `ApprovalSweepWorker`, this job has no rescue of its own to fall

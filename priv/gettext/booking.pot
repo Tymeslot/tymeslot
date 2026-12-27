@@ -34,11 +34,6 @@ msgid "Bookings available up to %{advance}"
 msgstr ""
 
 #: lib/tymeslot_web/live/scheduling/handlers/slot_fetching_handler_component.ex
-#: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
-#: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
-#: lib/tymeslot_web/themes/quill/scheduling/components/schedule_component.ex
-#: lib/tymeslot_web/themes/shared/blocks/day_chips.ex
-#: lib/tymeslot_web/themes/shared/blocks/month_calendar.ex
 #, elixir-autogen, elixir-format
 msgid "Calendar is loading slowly"
 msgstr ""
@@ -210,11 +205,6 @@ msgstr ""
 #: lib/tymeslot_web/themes/shared/custom_questions/inputs/single_select.ex
 #, elixir-autogen, elixir-format
 msgid "Select…"
-msgstr ""
-
-#: lib/tymeslot_web/themes/rhythm/scheduling/components/schedule_component.ex
-#, elixir-autogen, elixir-format
-msgid "Service slow"
 msgstr ""
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
@@ -609,6 +599,7 @@ msgid "Something went wrong"
 msgstr ""
 
 #: lib/tymeslot_web/themes/core/error_boundary.ex
+#: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Something went wrong on this page. Please try again."
 msgstr ""
@@ -1041,3 +1032,13 @@ msgid "Group session: you have %{taken} of %{count} spot."
 msgid_plural "Group session: you have %{taken} of %{count} spots."
 msgstr[0] ""
 msgstr[1] ""
+
+#: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
+#, elixir-autogen, elixir-format
+msgid "See what to do"
+msgstr ""
+
+#: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Visitors see no times here, because the calendar server refuses access to %{names}."
+msgstr ""

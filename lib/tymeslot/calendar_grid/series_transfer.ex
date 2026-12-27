@@ -32,8 +32,10 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
   the destination first and deletes it at the source only once the
   destination has accepted it, so a failed create leaves the organiser where
   they started. A writer is handed the transfer (`t:transfer/0`) and answers
-  `{:error, reason}` when nothing was written, or `{:ok, written}`
-  (`t:written/0`) once the destination holds the series:
+  `{:error, reason}` when nothing was written, `{:error, {:unconfirmed,
+  reason}}` when the destination never said whether it stored the copy
+  (CalDAV only), or `{:ok, written}` (`t:written/0`) once the destination
+  holds the series:
 
     * `:uid`, the new series' iCalendar UID, which its occurrences are cached
       under once the destination is synced.
@@ -79,6 +81,10 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
   A writer can be handed to `move/4` as its `:writer` option, which is how
   the steps after the write are exercised on their own.
 
+  An unconfirmed copy leaves the source and its cached rows as they were. A
+  sync of the destination is requested, so that a copy it did store shows on
+  the grid, where the organiser can delete it.
+
   ## After the write
 
   Every writer shares the same tail, run once the destination holds the
@@ -87,12 +93,19 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
     * The series' recorded video rooms follow it to the destination
       (`EventVideoRooms.series_moved/5`), since its occurrences carry the
       join link in the description the move copied.
-    * The series' cached rows on the source are deleted
-      (`EventDeletion.delete_series_rows/2`); the cache holds nothing of the
-      new series yet. What only Tymeslot knows of the series goes with it
+    * An update held for the guests of any occurrence is sent
+      (`GuestUpdate.send_held_in_series/1`), after the invitations of a series
+      made while its calendar could not be reached, where those are still held
+      (`GuestUpdate.send_held_membership/3`), and the series' cached rows on
+      the source are deleted (`EventDeletion.delete_series_rows/2`); the
+      cache holds nothing of the new series yet. What only Tymeslot knows of
+      the series goes with it
       (`SeriesCarry`): its video, for the destination's sync to find, and
       the organiser's colour overrides, moved to the uids its occurrences
       will be cached under there.
+    * The entries the series' guests were sent are recorded against the new
+      series (`Tymeslot.Meetings.AttendeeNotifications.MovedEntries`), so that
+      later emails change them, unless the original was left behind.
     * The organiser's cached availability is invalidated.
     * A sync of the destination integration is requested, which caches the
       series where it now lives, and one of the source integration when it
@@ -115,12 +128,14 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.EventMove
   alias Tymeslot.CalendarGrid.EventVideoRooms
+  alias Tymeslot.CalendarGrid.GuestUpdate
   alias Tymeslot.CalendarGrid.SeriesCarry
   alias Tymeslot.CalendarGrid.SeriesEdit
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
+  alias Tymeslot.Meetings.AttendeeNotifications.MovedEntries
 
   require Logger
 
@@ -215,7 +230,8 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
   Returns what `EventMove.move_event/3` returns for a one-off event:
   `{:ok, %{uid: uid, integration_id: id}}`, with `source: :left_behind` when
   the original could not be deleted, or `{:error, reason}` with nothing
-  written (see the moduledoc for the refusals).
+  written (see the moduledoc for the refusals), except that after
+  `{:error, {:unconfirmed, reason}}` a copy may turn up on the destination.
 
   `opts` takes `:writer`, a function of the family and the transfer that
   answers as a writer does (see *The writers*), in place of the family's
@@ -245,6 +261,13 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
              calendar_id: calendar_id
            }) do
       settle(user_id, stored, integration, written)
+    else
+      {:error, {:unconfirmed, _reason}} = unconfirmed ->
+        SeriesEdit.request_sync(integration.provider, integration.id)
+        unconfirmed
+
+      refused ->
+        refused
     end
   end
 
@@ -336,6 +359,18 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
           written.id,
           written.calendar_id
         )
+    end)
+
+    :ok = GuestUpdate.send_held_membership(stored, user_id)
+    :ok = GuestUpdate.send_held_in_series(stored)
+
+    # Read from the series' rows as well, so before they are deleted.
+    after_move("carry the entries the series' guests hold", context, fn ->
+      if written.source != :left_behind,
+        do:
+          stored
+          |> MovedEntries.held(user_id)
+          |> MovedEntries.carry_series(integration.id, written)
     end)
 
     after_move("delete the series' cached rows", context, fn ->

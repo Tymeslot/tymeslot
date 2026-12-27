@@ -69,7 +69,7 @@ defmodule Tymeslot.MeetingTypes.Slugs do
   """
   @spec generate_random_slug(integer()) :: String.t()
   def generate_random_slug(user_id) do
-    taken = taken_slugs(user_id, nil)
+    taken = taken_slugs(user_id)
 
     Enum.find(Stream.repeatedly(&SlugRules.random/0), fn slug ->
       not MapSet.member?(taken, slug)
@@ -77,11 +77,28 @@ defmodule Tymeslot.MeetingTypes.Slugs do
   end
 
   @doc """
+  The custom slug a new type of the user's called `name` needs to have an
+  address of its own: a random one when the address its name gives is empty,
+  reserved, or already that of another of their meeting types or of one of
+  their booking pages, and `nil` when it will do. For a type whose name the
+  host did not choose, where `claim_address/1` would refuse the save over
+  something they cannot change.
+  """
+  @spec slug_for_new(integer(), String.t()) :: String.t() | nil
+  def slug_for_new(user_id, name) do
+    slug = SlugRules.from_name(name)
+
+    if slug == "" or SlugRules.reserved?(slug) or in_use?(user_id, slug) or
+         BookingPages.slug_in_use?(user_id, slug),
+       do: generate_random_slug(user_id)
+  end
+
+  @doc """
   Whether one of the user's meeting types (active or not) has `slug` as its
   effective slug, so its address is `/<username>/<slug>`.
   """
   @spec in_use?(integer(), String.t()) :: boolean()
-  def in_use?(user_id, slug), do: MapSet.member?(taken_slugs(user_id, nil), slug)
+  def in_use?(user_id, slug), do: MapSet.member?(taken_slugs(user_id), slug)
 
   # Normalises a user-supplied slug the same way the schema does: blank becomes
   # `nil` (derive from name), otherwise trimmed and downcased.
@@ -101,8 +118,8 @@ defmodule Tymeslot.MeetingTypes.Slugs do
   random one when the name gives none. Changing the
   slug invalidates any link previously shared for this type, so callers must
   confirm intent before calling this. Returns `{:error, :slug_taken}` when the
-  slug collides with another of the user's meeting types or with one of their
-  booking pages (`claim_address/1`).
+  slug it would have is that of another of the user's meeting types or of one
+  of their booking pages, checked as `claim_address/1` does.
   """
   @spec update_slug(Ecto.Schema.t(), String.t() | nil) ::
           {:ok, Ecto.Schema.t()} | {:error, :slug_taken | Ecto.Changeset.t()}
@@ -110,26 +127,33 @@ defmodule Tymeslot.MeetingTypes.Slugs do
     attrs = %{slug: normalize_slug(slug)}
     changeset = MeetingTypeSchema.slug_changeset(meeting_type, attrs)
 
-    with :ok <- gate_slug_available(meeting_type.user_id, attrs, meeting_type.id) do
-      Repo.transaction(fn ->
-        with :ok <- claim(meeting_type, Changeset.apply_changes(changeset)),
-             {:ok, updated} <- MeetingTypeQueries.update_meeting_type(changeset) do
-          updated
-        else
-          {:error, :taken_by_page} -> Repo.rollback(:slug_taken)
-          {:error, changeset} -> Repo.rollback(changeset)
-        end
-      end)
-    end
+    Repo.transaction(fn ->
+      with :ok <- claim(meeting_type, Changeset.apply_changes(changeset)),
+           {:ok, updated} <- MeetingTypeQueries.update_meeting_type(changeset) do
+        updated
+      else
+        {:error, clash} when clash in [:taken_by_page, :taken_by_type] ->
+          Repo.rollback(:slug_taken)
+
+        {:error, changeset} ->
+          Repo.rollback(changeset)
+      end
+    end)
   end
 
   @doc """
   Checks, inside the caller's transaction, that the effective slug
-  `changeset` leaves its meeting type with is not the slug of one of the
-  owner's booking pages, which share `/<username>/<x>` with it
+  `changeset` leaves its meeting type with is neither that of another of the
+  owner's meeting types, active or not, nor the slug of one of their booking
+  pages, which share `/<username>/<x>` with it
   (`Tymeslot.BookingPages.claim_meeting_type_slug/2`). An unchanged slug, and
   a changeset already invalid, are left alone. A clash is an error on the
   field the slug comes from: the custom slug, or else the name.
+
+  No index can hold two types apart, as a slug derived from a name is not
+  stored, so the check runs under the lock every address write of the
+  profile takes. A user without a profile takes none, and has no public
+  address for a type to clash at.
   """
   @spec claim_address(Changeset.t()) :: {:ok, Changeset.t()} | {:error, Changeset.t()}
   def claim_address(%Changeset{valid?: true, data: before} = changeset) do
@@ -139,13 +163,14 @@ defmodule Tymeslot.MeetingTypes.Slugs do
       :ok ->
         {:ok, changeset}
 
-      {:error, :taken_by_page} ->
+      {:error, clash} ->
         field = if after_change.slug in [nil, ""], do: :name, else: :slug
         action = if before.id, do: :update, else: :insert
+        {message, validation} = clash_error(clash)
 
         {:error,
          changeset
-         |> Changeset.add_error(field, page_clash_message(), validation: :booking_page_slug)
+         |> Changeset.add_error(field, message, validation: validation)
          |> Map.put(:action, action)}
     end
   end
@@ -155,33 +180,41 @@ defmodule Tymeslot.MeetingTypes.Slugs do
   defp claim(before, after_change) do
     slug = effective_slug(after_change)
 
-    if before.id != nil and effective_slug(before) == slug,
-      do: :ok,
-      else: BookingPages.claim_meeting_type_slug(after_change.user_id, slug)
+    if before.id != nil and effective_slug(before) == slug do
+      :ok
+    else
+      # The page check takes the address lock, so it comes first.
+      with :ok <- BookingPages.claim_meeting_type_slug(after_change.user_id, slug),
+           do: check_other_types(before.id, after_change, slug)
+    end
   end
 
-  # Built at call time so it follows the caller's locale.
-  defp page_clash_message,
-    do: dgettext("errors", "is already the address of one of your booking pages")
+  # A type of the very same name is left to the unique index on names, whose
+  # error says what is wrong more plainly.
+  defp check_other_types(id, %{user_id: user_id, name: name}, slug) do
+    clash =
+      user_id
+      |> MeetingTypeQueries.list_all_meeting_types()
+      |> Enum.find(&(&1.id != id and effective_slug(&1) == slug))
 
-  # Effective slugs already taken by the user's other meeting types (optionally
-  # excluding one, so a type doesn't conflict with itself on update).
-  defp taken_slugs(user_id, exclude_id) do
+    if clash == nil or clash.name == name, do: :ok, else: {:error, :taken_by_type}
+  end
+
+  # Built at call time so the messages follow the caller's locale.
+  defp clash_error(:taken_by_page) do
+    {dgettext("errors", "is already the address of one of your booking pages"),
+     :booking_page_slug}
+  end
+
+  defp clash_error(:taken_by_type) do
+    {dgettext("errors", "is already the address of one of your meeting types"),
+     :meeting_type_slug}
+  end
+
+  # The effective slugs of all the user's meeting types.
+  defp taken_slugs(user_id) do
     user_id
     |> MeetingTypeQueries.list_all_meeting_types()
-    |> Enum.reject(fn mt -> exclude_id && mt.id == exclude_id end)
-    |> Enum.map(&effective_slug/1)
-    |> MapSet.new()
-  end
-
-  # A custom slug must not collide with another of the user's meeting types,
-  # whether that sibling carries a custom slug or a name-derived one (the latter
-  # is invisible to the DB unique index, so it is checked here).
-  defp gate_slug_available(_user_id, %{slug: nil}, _exclude_id), do: :ok
-
-  defp gate_slug_available(user_id, %{slug: slug}, exclude_id) when is_binary(slug) do
-    if MapSet.member?(taken_slugs(user_id, exclude_id), slug),
-      do: {:error, :slug_taken},
-      else: :ok
+    |> MapSet.new(&effective_slug/1)
   end
 end

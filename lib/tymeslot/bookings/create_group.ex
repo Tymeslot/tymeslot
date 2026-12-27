@@ -11,7 +11,6 @@ defmodule Tymeslot.Bookings.CreateGroup do
 
   require Logger
 
-  alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.BookerGuests
   alias Tymeslot.Bookings.Create.Prepare
   alias Tymeslot.Bookings.Errors
@@ -23,6 +22,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.Checkout
+  alias Tymeslot.Meetings.Attribution
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.EmailVerificationJobs
   alias Tymeslot.Meetings.GroupScheduling
@@ -92,13 +92,11 @@ defmodule Tymeslot.Bookings.CreateGroup do
 
   Every job the seat owes is enqueued inside that transaction, as
   `Tymeslot.Bookings.Create` does for a one-to-one booking: the calendar
-  job, the seat's confirmation emails and, for the seat that creates the
-  slot, its reminders and video room. A job that cannot be enqueued rolls
+  job, the seat's confirmation emails and integration fan-out and, for the
+  seat that creates the slot, its reminders and video room. A job that cannot be enqueued rolls
   the seat back, so a seat never commits without the emails and jobs it
-  owes, and no job outlives a seat that rolled back. The integration fan-out
-  (webhooks, Telegram, Slack), the broadcast, the cache invalidation and the
-  telemetry run once the seat has committed: none is durable, and a
-  database error in a best-effort dispatcher must not cost the seat.
+  owes, and no job outlives a seat that rolled back. The broadcast, the cache
+  invalidation and the telemetry run once the seat has committed.
 
   On a paid type the booker's seats are reserved by a seat hold instead
   (`SeatHolds`) for as long as the Stripe Checkout opened for them stays open, and
@@ -192,6 +190,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
     |> GroupScheduling.book_seat(build_seat_request(meeting_attrs, booking_data, nil),
       hold: %{expires_at: expires_at},
       join_only: FixedDates.sessions?(meeting_type),
+      shown_end: Map.get(booking_data, :shown_end),
       in_outer_transaction: Keyword.get(opts, :in_outer_transaction, false)
     )
   end
@@ -242,8 +241,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
   @doc """
   Takes the seat `create/3` takes, with every job it owes enqueued in the
   seat's transaction, and returns `GroupScheduling.book_seat/3`'s result
-  unmapped: the integration fan-out the seat owes is its
-  `:on_booked_result`, for the caller to run once its transaction commits.
+  unmapped.
 
   For a caller booking several seats in one transaction of its own (a
   booking series, `Tymeslot.BookingSeries.Create`). The seat is the series'
@@ -269,6 +267,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
     |> GroupScheduling.book_seat(build_seat_request(meeting_attrs, booking_data, deadline),
       on_booked: &schedule_seat_jobs(&1, deadline, opts),
       join_only: FixedDates.sessions?(meeting_type),
+      shown_end: Map.get(booking_data, :shown_end),
       in_outer_transaction: Keyword.get(opts, :in_outer_transaction, false)
     )
   end
@@ -277,10 +276,8 @@ defmodule Tymeslot.Bookings.CreateGroup do
   Turns the paid seat hold `hold_id` into its booker's seat
   (`GroupScheduling.convert_hold/2`), inside the payment webhook's
   transaction, with every job the seat owes enqueued as for a free seat:
-  its calendar job, its confirmation emails and, for the seat that
-  confirms its slot, the slot's reminders and video room. The integration
-  fan-out is the booking's `:on_booked_result`, for the caller to run once
-  committed (`Activation.after_commit/1`).
+  its calendar job, its confirmation emails, its integration fan-out and,
+  for the seat that confirms its slot, the slot's reminders and video room.
 
   A hold whose meeting lapsed before the payment landed takes the slot
   again where it still has room, on a new meeting when nobody holds it while
@@ -363,8 +360,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
   end
 
   # The broadcast is still owed for a held seat: the slot's capacity changed.
-  defp map_result({:ok, %{meeting: meeting, on_booked_result: pending} = booking}, _booking_data) do
-    :ok = Activation.after_commit(pending)
+  defp map_result({:ok, %{meeting: meeting} = booking}, _booking_data) do
     record_booking(booking.participant)
     SeatEffects.broadcast_and_invalidate(meeting)
 
@@ -409,8 +405,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
 
   # Runs inside the seat transaction (see `create/3`); any error rolls the
   # seat back. Runs again from scratch on `book_seat/3`'s retry, whose
-  # rolled-back attempt took its jobs with it. Returns the seat's integration
-  # fan-out, which `map_result/2` runs once the seat has committed.
+  # rolled-back attempt took its jobs with it.
   #
   # The first seat on a slot with an API-created video provider owns the room:
   # it schedules creation and lets `VideoRoomWorker` release the confirmation
@@ -445,7 +440,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
 
     with :ok <- EmailScheduler.schedule_seat_verification_email(meeting.id, participant.id) do
       :ok = EmailVerificationJobs.schedule_seat_expiry(participant)
-      {:ok, []}
+      {:ok, :held}
     end
   end
 
@@ -453,13 +448,16 @@ defmodule Tymeslot.Bookings.CreateGroup do
          %{meeting: %MeetingSchema{status: :awaiting_verification} = meeting} = booking,
          nil,
          opts
-       ),
-       do: SlotActivation.activate_seat_in_transaction(meeting, booking.participant, opts)
+       ) do
+    with :ok <- SlotActivation.activate_seat_in_transaction(meeting, booking.participant, opts),
+         do: {:ok, :counted}
+  end
 
   defp schedule_seat_jobs(booking, nil, opts) do
     %{meeting: meeting, participant: participant, created_meeting?: created?} = booking
 
-    SlotActivation.schedule_seat_effects(meeting, participant, created?, opts)
+    with :ok <- SlotActivation.schedule_seat_effects(meeting, participant, created?, opts),
+         do: {:ok, :counted}
   end
 
   defp hold_slot_until(
@@ -488,20 +486,21 @@ defmodule Tymeslot.Bookings.CreateGroup do
     guests = BookerGuests.from_booking(booking_data)
 
     %{
-      participant: %{
-        name: form_data["name"],
-        email: form_data["email"],
-        phone: Map.get(form_data, "phone"),
-        company: Map.get(form_data, "company"),
-        message: Map.get(form_data, "message"),
-        timezone: booking_data.user_timezone,
-        locale: booking_data.attendee_locale,
-        custom_field_answers: booking_data.custom_field_answers,
-        unnamed_guests: guests.unnamed,
-        verification_deadline_at: deadline,
-        series_id: Map.get(meeting_attrs, :series_id),
-        series_position: Map.get(meeting_attrs, :series_position)
-      },
+      participant:
+        Map.merge(Attribution.take(meeting_attrs), %{
+          name: form_data["name"],
+          email: form_data["email"],
+          phone: Map.get(form_data, "phone"),
+          company: Map.get(form_data, "company"),
+          message: Map.get(form_data, "message"),
+          timezone: booking_data.user_timezone,
+          locale: booking_data.attendee_locale,
+          custom_field_answers: booking_data.custom_field_answers,
+          unnamed_guests: guests.unnamed,
+          verification_deadline_at: deadline,
+          series_id: Map.get(meeting_attrs, :series_id),
+          series_position: Map.get(meeting_attrs, :series_position)
+        }),
       guest_emails: guests.emails,
       max_participants: meeting_type.max_participants
     }

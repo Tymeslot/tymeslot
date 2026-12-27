@@ -47,6 +47,7 @@ defmodule TymeslotWeb.Themes.Paper.ScheduleComponentTest do
           calendar_today: @monday,
           booking_window_days: 90,
           month_availability_map: %{},
+          month_availability_error: nil,
           availability_status: :loaded,
           selected_date: nil,
           selected_time: nil,

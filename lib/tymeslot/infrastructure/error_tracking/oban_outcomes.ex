@@ -40,6 +40,11 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ObanOutcomes do
   creating atoms; when it does not export `expected_outcome?/1`, or the
   callback raises or returns anything but `true`, the outcome is recorded.
 
+  One reason is expected of every worker, `:oauth_client_rejected`: a
+  provider refuses this deployment's own OAuth app, which fails every job
+  that calls it, and was reported as one error where it was met
+  (`Tymeslot.Infrastructure.BreakerOutcome.client_rejected?/1`).
+
   ## Grouping
 
   ErrorTracker groups occurrences by exception kind and source frame, and a
@@ -89,6 +94,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ObanOutcomes do
 
   alias Oban.Worker
   alias Tymeslot.Infrastructure.AdminAlerts
+  alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.ErrorTracking.HandledError
   alias Tymeslot.Infrastructure.ErrorTracking.JobDiscardedError
@@ -306,11 +312,21 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ObanOutcomes do
   defp result_reason(_bare_discard), do: nil
 
   defp expected?(worker, reason) do
-    case Worker.from_string(worker) do
-      {:ok, module} -> declared_expected?(module, reason)
-      {:error, _unknown} -> false
-    end
+    reported_at_source?(reason) or
+      case Worker.from_string(worker) do
+        {:ok, module} -> declared_expected?(module, reason)
+        {:error, _unknown} -> false
+      end
   end
+
+  # The atom itself, or text a worker built from it. An OAuth error code alone
+  # does not count: it may come from a call nothing has reported.
+  defp reported_at_source?(:oauth_client_rejected), do: true
+
+  defp reported_at_source?(reason) when is_binary(reason),
+    do: "oauth_client_rejected" in BreakerOutcome.error_tokens(reason)
+
+  defp reported_at_source?(_reason), do: false
 
   defp declared_expected?(module, reason) do
     function_exported?(module, :expected_outcome?, 1) and module.expected_outcome?(reason) == true
@@ -323,10 +339,11 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ObanOutcomes do
   # Only a reason the worker returned can be an expected wait; a raise, a
   # timeout or a crash is always recorded.
   defp expected_retry?(worker, {:error, reason}) when not is_exception(reason) do
-    case Worker.from_string(worker) do
-      {:ok, module} -> declared_expected_retry?(module, reason)
-      {:error, _unknown} -> false
-    end
+    reported_at_source?(reason) or
+      case Worker.from_string(worker) do
+        {:ok, module} -> declared_expected_retry?(module, reason)
+        {:error, _unknown} -> false
+      end
   end
 
   defp expected_retry?(_worker, _result), do: false

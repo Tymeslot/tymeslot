@@ -13,6 +13,7 @@ defmodule Tymeslot.AnalyticsTest do
   alias Tymeslot.Factory
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Test.ClockHelpers
 
   setup do
     user = Factory.insert(:user)
@@ -218,26 +219,47 @@ defmodule Tymeslot.AnalyticsTest do
     end
   end
 
+  describe "conversion_change/2" do
+    defp conversion(converting, unique),
+      do: %{converting_visitors: converting, unique_visitors: unique}
+
+    test "is the signed difference between the rates as shown" do
+      # 66.7% against 33.3%, and the other way round.
+      assert Analytics.conversion_change(conversion(2, 3), conversion(1, 3)) == 33.4
+      assert Analytics.conversion_change(conversion(1, 3), conversion(2, 3)) == -33.4
+    end
+
+    test "is zero when the rates round to the same figure" do
+      assert Analytics.conversion_change(conversion(1, 3), conversion(3333, 10_000)) == 0.0
+    end
+
+    test "is nil when either period had no visitors, or is not on record" do
+      assert Analytics.conversion_change(conversion(0, 0), conversion(1, 3)) == nil
+      assert Analytics.conversion_change(conversion(1, 3), conversion(0, 0)) == nil
+      assert Analytics.conversion_change(conversion(1, 3), conversion(nil, nil)) == nil
+    end
+  end
+
   # TR2 — conversion_rate/2 unit tests
   describe "conversion_rate/2" do
     test "returns 0.0 when unique_visitors is zero" do
-      assert Analytics.conversion_rate(0, 0) == "0.0"
-      assert Analytics.conversion_rate(5, 0) == "0.0"
+      assert Analytics.conversion_rate(0, 0) == 0.0
+      assert Analytics.conversion_rate(5, 0) == 0.0
     end
 
     test "caps at 100.0 when converting visitors exceed unique visitors" do
       # 5 converting, 4 unique → would be 125% (a dropped page-view write) but
       # capped at 100
-      assert Analytics.conversion_rate(5, 4) == "100.0"
+      assert Analytics.conversion_rate(5, 4) == 100.0
     end
 
     test "returns the correct percentage for normal cases" do
       # 2 converting visitors out of 3 unique visitors → 66.7%
-      assert Analytics.conversion_rate(2, 3) == "66.7"
+      assert Analytics.conversion_rate(2, 3) == 66.7
     end
 
     test "returns 100.0 when converting visitors equal unique visitors" do
-      assert Analytics.conversion_rate(10, 10) == "100.0"
+      assert Analytics.conversion_rate(10, 10) == 100.0
     end
   end
 
@@ -403,6 +425,25 @@ defmodule Tymeslot.AnalyticsTest do
     end
   end
 
+  describe "carry_utm/2" do
+    test "adds the UTM tags alone to the path, keeping its own query" do
+      params = %{
+        "utm_source" => "email",
+        "utm_term" => "",
+        "email" => "a@example.com",
+        "ref" => "x"
+      }
+
+      assert Analytics.carry_utm("/onboarding", params) == "/onboarding?utm_source=email"
+      assert Analytics.carry_utm("/a?b=1", params) == "/a?b=1&utm_source=email"
+    end
+
+    test "returns the path as it is when there are no tags" do
+      assert Analytics.carry_utm("/onboarding", %{"tab" => "x"}) == "/onboarding"
+      assert Analytics.carry_utm("/onboarding", :not_mounted_at_router) == "/onboarding"
+    end
+  end
+
   describe "dashboard_metrics/3" do
     defmodule DenyAnalyticsChecker do
       @behaviour Tymeslot.Features.CheckerBehaviour
@@ -438,6 +479,22 @@ defmodule Tymeslot.AnalyticsTest do
       assert metrics.visits == 1
       assert [%{utm_source: "linkedin", visits: 1}] = metrics.sources
       assert DateTime.diff(metrics.to, metrics.from) == 7 * 86_400
+    end
+
+    test "a booking made as the window opens counts in it and not in the period before" do
+      now = ~U[2026-06-17 12:00:00.500000Z]
+      ClockHelpers.freeze_clock(now)
+      user = Factory.insert(:user, inserted_at: ~U[2026-01-01 00:00:00Z])
+
+      Factory.insert(:meeting,
+        organizer_user_id: user.id,
+        inserted_at: ~U[2026-06-10 12:00:00Z]
+      )
+
+      assert {:ok, metrics} = Analytics.dashboard_metrics(user.id, 7, "Etc/UTC")
+
+      assert metrics.bookings == 1
+      assert metrics.previous.bookings == 0
     end
 
     test "refuses an organizer whose plan does not include analytics", %{user: user} do

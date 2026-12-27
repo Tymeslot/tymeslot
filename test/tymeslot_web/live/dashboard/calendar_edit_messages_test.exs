@@ -31,6 +31,11 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessagesTest do
            ) =~ "moved to another calendar in your account. Please delete it there"
 
     assert CalendarEditMessages.delete_failed_message(
+             %{reason: :unknown_timezone, retry: :not_queued},
+             false
+           ) == "This event could not be deleted here. Please delete it in your calendar app."
+
+    assert CalendarEditMessages.delete_failed_message(
              %{reason: :unconfirmed, retry: :not_queued},
              false
            ) =~ "couldn't confirm whether this event still exists"
@@ -57,6 +62,13 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessagesTest do
 
     assert CalendarEditMessages.move_failed_message(:boom) ==
              "Could not move the event. It is still on its original calendar."
+  end
+
+  test "a series move the new calendar did not confirm says a copy may turn up there" do
+    message = CalendarEditMessages.series_move_failed_message({:unconfirmed, :timeout})
+
+    assert message =~ "The new calendar didn't confirm the move"
+    assert message =~ "still on its original calendar"
   end
 
   describe "create_failure_reason/1" do

@@ -271,6 +271,28 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
       assert updated_profile.allowed_embed_domains == ["new-site.com"]
     end
 
+    test "a tab opened earlier does not allow a removed site again", %{
+      conn: conn,
+      profile: profile
+    } do
+      {:ok, _result} =
+        Profiles.update_allowed_embed_domains(profile, ["removed.com", "kept.com"])
+
+      {:ok, older_tab, _html} = live(conn, "/dashboard/embed")
+      older_tab |> element("button#embed-settings-tabs-tab-security") |> render_click()
+
+      {:ok, _result} = Profiles.remove_embed_domain(profile, "removed.com")
+
+      older_tab
+      |> form("form[phx-submit='save_embed_domains']", %{allowed_domains: "new.com"})
+      |> render_submit()
+
+      assert render(older_tab) =~ "Security settings saved successfully"
+      refute has_element?(older_tab, "button[phx-value-domain='removed.com']")
+      assert has_element?(older_tab, "button[phx-value-domain='kept.com']")
+      assert Repo.reload!(profile).allowed_embed_domains == ["kept.com", "new.com"]
+    end
+
     test "clears domains successfully", %{conn: conn, profile: profile} do
       # First set some domains
       {:ok, _result} =

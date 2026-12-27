@@ -78,7 +78,18 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceImportTest do
       summary = lv |> element(~s([data-testid="calendar-import-summary"])) |> render()
       assert summary =~ "Found 2 events."
       assert summary =~ "1 of them repeats."
+      refute summary =~ "could not be read"
       assert has_element?(lv, "#calendar-import-choose", "dropped.ics")
+    end
+
+    test "a file with an event that cannot be read says one is left out", %{conn: conn} do
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+
+      upload(lv, String.replace(@two_events, "DTSTART:20261105T090000Z", "DTSTART:tomorrow"))
+
+      summary = lv |> element(~s([data-testid="calendar-import-summary"])) |> render()
+      assert summary =~ "Found 1 event."
+      assert summary =~ "1 event could not be read and is left out."
     end
   end
 
@@ -398,6 +409,36 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceImportTest do
                "The file is too large."
 
       refute has_element?(lv, ~s([data-testid="calendar-import-summary"]))
+    end
+
+    test "a file whose repeat rules cost too much to follow, and the next file is read", %{
+      conn: conn
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      open_import(lv)
+
+      events =
+        for n <- 1..6 do
+          """
+          BEGIN:VEVENT\r
+          UID:counted-#{n}@example.com\r
+          DTSTART:20260105T090000Z\r
+          DTEND:20260105T091500Z\r
+          RRULE:FREQ=DAILY;COUNT=40000\r
+          RDATE:21251231T100000Z\r
+          END:VEVENT\r
+          """
+        end
+
+      upload(lv, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n#{events}END:VCALENDAR\r\n")
+
+      assert lv |> element(~s([data-testid="calendar-import-error"])) |> render() =~
+               "The file is too large."
+
+      refute has_element?(lv, ~s([data-testid="calendar-import-summary"]))
+
+      upload(lv, @two_events, "again.ics")
+      assert has_element?(lv, ~s([data-testid="calendar-import-summary"]), "Found 2 events.")
     end
 
     test "a file dropped on this surface's own running import is turned away in its progress",

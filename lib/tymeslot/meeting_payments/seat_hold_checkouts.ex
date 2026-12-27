@@ -44,15 +44,15 @@ defmodule Tymeslot.MeetingPayments.SeatHoldCheckouts do
   end
 
   @doc """
-  Fails the pending payment opened for the seat hold `hold_id`, whose
-  checkout could not be opened, locking it first. Must run inside the
-  transaction releasing the hold, before the meeting and the hold are
-  locked (payment, meeting, hold is the order every path takes).
+  Fails the payment opened for the seat hold `hold_id` if it is still
+  pending, locking it first. Must run inside the transaction releasing the
+  hold, before the meeting and the hold are locked (payment, meeting, hold
+  is the order every path takes).
 
-  The provider may have created the session even though the call creating it
-  failed or timed out, so without this the row would stay `pending` with no
-  session id, which nothing ever settles. Returns `{:ok, :unchanged}` when
-  there is no pending payment for the hold.
+  `CheckoutSessions` fails the payment itself when its checkout cannot be
+  opened, so this is for one still `pending` as its hold is released: that
+  write did not happen, or the checkout's outcome never arrived. Returns
+  `{:ok, :unchanged}` when there is no pending payment for the hold.
   """
   @spec fail_seat_payment(String.t()) ::
           {:ok, BookingPaymentSchema.t() | :unchanged} | {:error, Ecto.Changeset.t()}

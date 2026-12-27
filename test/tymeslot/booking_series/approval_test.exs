@@ -30,6 +30,8 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
 
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.RefundQueries
+  alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.MeetingSchema
@@ -39,9 +41,21 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
   alias Tymeslot.Repo
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.SeriesAnnouncementWorker
+  alias Tymeslot.Workers.SeriesAutomationWorker
+  alias Tymeslot.Workers.VideoSyncWorker
+
+  # Each job a series release owes, with the exits that owe it. A
+  # withdrawal's email is the series cancellation, covered on its own below.
+  @release_jobs [
+    {"calendar deletion", :calendar, [:decline, :expire, :withdraw]},
+    {"video room deletion", :video_sync, [:decline, :expire, :withdraw]},
+    {"automation announcement", :automation, [:decline, :expire, :withdraw]},
+    {"outcome email", :outcome_email, [:decline, :expire]}
+  ]
 
   setup :verify_on_exit!
 
@@ -400,6 +414,98 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
     assert Enum.sort(args["occurrence_ids"]) == meetings() |> Enum.map(& &1.id) |> Enum.sort()
   end
 
+  test "a series stays held when its booker's withdrawal could tell nobody" do
+    %{series: series} = book_three()
+    refused = JobRefusal.action("send_series_cancellation")
+
+    JobRefusal.with_refused_inserts(refused, :unavailable, fn ->
+      assert {:error, :unavailable} =
+               BookingSeries.cancel_remaining(series, caller: :attendee, expect: :withdraw)
+    end)
+
+    assert statuses() == [:awaiting_approval, :awaiting_approval, :awaiting_approval]
+    assert [_still_due] = expiry_jobs()
+
+    assert {:ok, _withdrawn} =
+             BookingSeries.cancel_remaining(series, caller: :attendee, expect: :withdraw)
+
+    assert statuses() == [:cancelled, :cancelled, :cancelled]
+    assert [_told_once] = email_jobs("send_series_cancellation")
+  end
+
+  for {job, kind, exits} <- @release_jobs, exit <- exits do
+    test "#{exit} keeps the whole series held when a #{job} cannot be queued" do
+      %{host: host, series: series} = book_three()
+      Repo.update_all(MeetingSchema, set: [video_room_id: "room-1"])
+      last = List.last(meetings())
+      queued = queued_job_ids()
+
+      assert [_due] = expiry_jobs()
+      assert [_nudge] = nudge_jobs()
+
+      JobRefusal.with_refused_inserts(
+        refusal(unquote(kind), last),
+        :queue_not_available,
+        fn ->
+          assert {:error, reason} = release(unquote(exit), series, host)
+
+          assert reason ==
+                   if(unquote(exit) == :withdraw,
+                     do: :queue_not_available,
+                     else: :not_scheduled
+                   )
+        end
+      )
+
+      assert statuses() == [:awaiting_approval, :awaiting_approval, :awaiting_approval]
+      assert reload_series(series).cancelled_at == nil
+      assert queued_job_ids() == queued
+
+      assert {:ok, [_first, _second, _third]} = release(unquote(exit), series, host)
+
+      refute :awaiting_approval in statuses()
+      assert %DateTime{} = reload_series(series).cancelled_at
+      assert expiry_jobs() == []
+
+      assert length(all_enqueued(worker: CalendarEventWorker, args: %{"action" => "delete"})) == 3
+      assert length(all_enqueued(worker: VideoSyncWorker, args: %{"action" => "delete"})) == 3
+
+      assert [_announcement] =
+               Enum.reject(all_enqueued(worker: SeriesAutomationWorker), &(&1.id in queued))
+
+      told =
+        if unquote(exit) == :withdraw,
+          do: "send_series_cancellation",
+          else: "send_series_request_outcome"
+
+      assert [_email] = email_jobs(told)
+    end
+  end
+
+  defp queued_job_ids, do: all_enqueued() |> Enum.map(& &1.id) |> Enum.sort()
+
+  defp release(:decline, series, host), do: SeriesApproval.decline(series, host.user, nil)
+  defp release(:expire, series, _host), do: SeriesApproval.expire(series)
+  defp release(:withdraw, series, _host), do: SeriesApproval.withdraw(series, :attendee)
+
+  # A session's own job is refused for the last session alone, so the two
+  # before it have been released when the refusal strikes.
+  defp refusal(:calendar, last), do: refusal_for(CalendarEventWorker, last)
+  defp refusal(:video_sync, last), do: refusal_for(VideoSyncWorker, last)
+  defp refusal(:automation, _last), do: JobRefusal.worker(SeriesAutomationWorker)
+  defp refusal(:outcome_email, _last), do: JobRefusal.action("send_series_request_outcome")
+
+  defp refusal_for(worker, meeting) do
+    of_worker? = JobRefusal.worker(worker)
+
+    fn changeset ->
+      args = Changeset.get_field(changeset, :args)
+
+      of_worker?.(changeset) and
+        Map.get(args, "meeting_id", Map.get(args, :meeting_id)) == meeting.id
+    end
+  end
+
   test "an external calendar delete of one member withdraws the whole series" do
     book_three()
     [first, _second, _third] = meetings()
@@ -487,6 +593,33 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
       assert reloaded.refunded_amount_cents == 3 * Paid.price_cents()
     end
 
+    test "a paid series is released with one refund and one job", %{host: host, series: series} do
+      pay(series)
+      payment = BookingPayments.payment_for_series(series.id)
+
+      assert {:ok, _declined} = SeriesApproval.decline(series, host.user, nil)
+
+      assert [%{status: :pending, amount_cents: amount}] =
+               RefundQueries.list_for_payment(payment.id)
+
+      assert amount == 3 * Paid.price_cents()
+      assert [_job] = all_enqueued(worker: ExecuteRefund)
+    end
+
+    test "a paid series stays held when its refund cannot be recorded", %{
+      host: host,
+      series: series
+    } do
+      pay(series)
+      payment = BookingPayments.payment_for_series(series.id)
+      JobRefusal.refuse_inserts(JobRefusal.worker(ExecuteRefund))
+
+      assert catch_error(SeriesApproval.decline(series, host.user, nil))
+
+      assert statuses() == [:awaiting_approval, :awaiting_approval, :awaiting_approval]
+      assert RefundQueries.list_for_payment(payment.id) == []
+    end
+
     test "a withdrawal refunds a paid series once", %{series: series} do
       pay(series)
       expect_one_full_refund()
@@ -550,6 +683,29 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
                BookingPayments.payment_for_series(series.id)
 
       assert refunded == Paid.price_cents()
+    end
+
+    # The rest of the series goes ahead, so its payment would not be listed as
+    # an outstanding refund either.
+    test "a paid session moved back into the gate stays held when its refund cannot be recorded",
+         %{host: host, series: series} do
+      pay(series)
+      payment = BookingPayments.payment_for_series(series.id)
+      assert {:ok, _approved} = SeriesApproval.approve(series, host.user)
+      [_first, second, _third] = meetings()
+      assert {:ok, _held} = Reschedule.execute(second.uid, move_to(15), host.user.id)
+      JobRefusal.refuse_inserts(JobRefusal.worker(ExecuteRefund))
+
+      assert catch_error(
+               Meetings.cancel_meeting_with_refund(
+                 Repo.reload!(second),
+                 host.user.id,
+                 {:refund, Paid.price_cents()}
+               )
+             )
+
+      assert statuses() == [:confirmed, :awaiting_approval, :confirmed]
+      assert RefundQueries.list_for_payment(payment.id) == []
     end
 
     defp expect_one_full_refund do

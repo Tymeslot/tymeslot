@@ -40,6 +40,7 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.Day do
       <DayChips.day_chips
         availability={@month_availability_map}
         availability_status={@availability_status}
+        error={@month_availability_error}
         user_timezone={@user_timezone}
         selected_date={@selected_date}
         target="#time-step"

@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarOwner
   alias Tymeslot.Integrations.Calendar.Outlook.EventAddress
+  alias Tymeslot.Integrations.Calendar.Outlook.EventDeletion
   alias Tymeslot.Integrations.Calendar.Outlook.EventLookup
   alias Tymeslot.Integrations.Calendar.Outlook.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesExceptions
@@ -187,6 +188,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   @spec get_calendar_api_module() :: module()
   def get_calendar_api_module, do: api_module()
 
+  # Microsoft serves an app four requests at a time per mailbox
+  # (https://learn.microsoft.com/en-us/graph/throttling-limits#outlook-service-limits);
+  # the fourth is left to a sync or a booking at the same moment.
+  @concurrent_reads 3
+
+  @doc "How many calendars of one account are read at once."
+  @spec concurrent_reads() :: pos_integer()
+  def concurrent_reads, do: @concurrent_reads
+
   @impl OAuthProvider
   @spec call_list_events(CalendarIntegrationSchema.t(), DateTime.t(), DateTime.t()) ::
           {:ok, list(map())} | {:error, Outcome.t()} | {:error, atom(), String.t()}
@@ -195,7 +205,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
       integration,
       start_time,
       end_time,
-      api_module()
+      api_module(),
+      max_concurrency: @concurrent_reads
     )
   end
 
@@ -260,10 +271,17 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
     # Prefer the provider-native event ID when available (avoids iCalUID→ID conversion)
     effective_id = event_attrs[:provider_event_id] || event_id
 
-    if calendar_id do
-      api_module().update_event(integration, calendar_id, effective_id, event_attrs)
-    else
-      api_module().update_event(integration, effective_id, event_attrs)
+    cond do
+      # The booking's create has not been answered: it has no event to update,
+      # and the caller creates one.
+      EventAddress.own_uid?(effective_id) ->
+        {:error, :not_found, "No Outlook event has a booking's own UID for its id"}
+
+      calendar_id ->
+        api_module().update_event(integration, calendar_id, effective_id, event_attrs)
+
+      true ->
+        api_module().update_event(integration, effective_id, event_attrs)
     end
   end
 
@@ -348,23 +366,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
 
   @impl OAuthProvider
   @spec call_delete_event(CalendarIntegrationSchema.t(), String.t(), keyword()) ::
-          :ok | {:error, atom(), String.t()}
+          :ok | {:error, term()} | {:error, atom(), String.t()}
   def call_delete_event(integration, event_id, opts) do
     # The calendar the event is on, exactly as create and update already read
     # it; the integration's default booking calendar is only the fallback for
     # a caller that names none.
     calendar_id = opts[:calendar_id] || integration.default_booking_calendar_id
-
-    case {opts[:missing], calendar_id} do
-      {:error, _calendar_id} ->
-        api_module().delete_event(integration, calendar_id, event_id, missing: :error)
-
-      {_missing, nil} ->
-        api_module().delete_event(integration, event_id)
-
-      {_missing, _calendar_id} ->
-        api_module().delete_event(integration, calendar_id, event_id)
-    end
+    EventDeletion.delete(integration, calendar_id, event_id, opts)
   end
 
   @doc """
@@ -419,6 +427,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
 
       {:error, :unauthorized, message} ->
         {:error, ProviderCommon.unauthorized_reason(message)}
+
+      # A reason the health check acts on, so it stays a reason.
+      {:error, :oauth_client_rejected, _message} ->
+        {:error, :oauth_client_rejected}
 
       {:error, :rate_limited, _message} ->
         {:error, dgettext("integrations_calendar", "Rate limited - please try again later")}

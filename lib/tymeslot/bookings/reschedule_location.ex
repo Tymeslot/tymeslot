@@ -19,8 +19,8 @@ defmodule Tymeslot.Bookings.RescheduleLocation do
       place it is no longer held, even for the moment before the provider
       catches up.
 
-    * `release_abandoned_room/2` and `create_room/2` are the provider side,
-      run after the write commits. They read the change off the meeting's
+    * `release_abandoned_room/2` and `create_room/3` are the provider side,
+      queued as jobs in the transaction of that write. They read the change off the meeting's
       before and after states rather than being told about it, so they cannot
       disagree with what was actually persisted.
 
@@ -48,10 +48,7 @@ defmodule Tymeslot.Bookings.RescheduleLocation do
   another venue within an in-person option never touches a video room.
   """
 
-  require Logger
-
   alias Tymeslot.ContentTranslations.AttendeeTexts
-  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.VideoRoomRelease
   alias Tymeslot.MeetingTypes
@@ -63,11 +60,13 @@ defmodule Tymeslot.Bookings.RescheduleLocation do
   @detached_room %{
     meeting_url: nil,
     video_room_id: nil,
+    video_room_ical_uid: nil,
     video_provider: nil,
     organizer_video_url: nil,
     attendee_video_url: nil,
     video_room_enabled: false,
     video_room_created_at: nil,
+    video_room_not_found_at: nil,
     video_room_expires_at: nil
   }
 
@@ -103,28 +102,16 @@ defmodule Tymeslot.Bookings.RescheduleLocation do
 
   @doc """
   Enqueues deletion of the provider room a reschedule detached, if it did.
+  For the transaction that detaches it, to be rolled back on an error.
   """
-  @spec release_abandoned_room(Meeting.t(), Meeting.t()) :: :ok
+  @spec release_abandoned_room(Meeting.t(), Meeting.t()) :: :ok | {:error, term()}
   def release_abandoned_room(%Meeting{video_room_id: room_id}, %Meeting{video_room_id: room_id}),
     do: :ok
 
   def release_abandoned_room(%Meeting{}, %Meeting{video_room_id: nil}), do: :ok
 
-  def release_abandoned_room(%Meeting{}, %Meeting{video_room_id: room_id} = original) do
-    case VideoRoomRelease.release(original) do
-      {:ok, _status} ->
-        :ok
-
-      {:error, reason} ->
-        Logger.error("Failed to enqueue release of a video room left behind by a reschedule",
-          meeting_id: original.id,
-          provider: original.video_provider,
-          video_room_id: room_id,
-          reason: LogFormat.reason(reason)
-        )
-
-        :ok
-    end
+  def release_abandoned_room(%Meeting{}, %Meeting{} = original) do
+    with {:ok, _status} <- VideoRoomRelease.release(original), do: :ok
   end
 
   @doc """
@@ -132,10 +119,12 @@ defmodule Tymeslot.Bookings.RescheduleLocation do
   integration without one, handing it the reschedule's announcement.
 
   That is a meeting the reschedule moved onto a new video integration, and
-  equally one whose room was still on its way when the reschedule came: an
-  earlier job owes the announcement of the time it was booked or rescheduled
-  to, which this reschedule makes stale, so that job drops it
-  (`Tymeslot.Workers.VideoRoom.Announcement.deliver/3`). Sent from here, the
+  equally one whose room was still on its way when the reschedule came. The
+  job making that room then holds an announcement this one replaces: a
+  reschedule's, which that job drops as stale
+  (`Tymeslot.Workers.VideoRoom.Announcement.deliver/3`), or the booking's own,
+  which the reschedule has already taken over
+  (`Tymeslot.Notifications.Events.take_over_announcement/2`). Sent from here, the
   email would go out before the room exists and carry no link, so it is
   handed to a job of its own; whichever job creates the room, the other finds
   it attached and announces with the link.
@@ -143,14 +132,17 @@ defmodule Tymeslot.Bookings.RescheduleLocation do
   `opts` are passed on to the announcement the job makes (`moved_by:` and
   `acted_by:`, as `Events.meeting_rescheduled/3` takes them).
 
-  Returns `:scheduled` when the room's job now owns the announcement, and
-  `:not_scheduled` when the caller still has to send it.
+  Returns `{:ok, :scheduled}` when the room's job now owns the announcement,
+  `{:ok, :not_scheduled}` when the caller still has to send it, and an error
+  when the job could not be queued, for the transaction that writes the new
+  time to roll back.
 
   Only a confirmed meeting gets one here. A booking still held for approval,
   or not yet paid for, is given its room by the path that confirms it, exactly
   as a new booking is.
   """
-  @spec create_room(Meeting.t(), Meeting.t(), keyword()) :: :scheduled | :not_scheduled
+  @spec create_room(Meeting.t(), Meeting.t(), keyword()) ::
+          {:ok, :scheduled | :not_scheduled} | {:error, term()}
   def create_room(updated, original, opts \\ [])
 
   def create_room(
@@ -159,28 +151,16 @@ defmodule Tymeslot.Bookings.RescheduleLocation do
         opts
       )
       when is_integer(id) do
-    case VideoRoomWorker.schedule_video_room_creation_with_reschedule_announcement(
-           updated,
-           original,
-           opts
-         ) do
-      :ok ->
-        :scheduled
-
-      {:error, reason} ->
-        # `VideoRoomRecoveryScanWorker` finds confirmed meetings missing the
-        # room their integration promises, so the room is a delay, not a loss.
-        # The announcement cannot wait for that sweep.
-        Logger.warning("Failed to schedule a video room for a rescheduled meeting",
-          meeting_id: updated.id,
-          reason: LogFormat.reason(reason)
-        )
-
-        :not_scheduled
-    end
+    with :ok <-
+           VideoRoomWorker.schedule_video_room_creation_with_reschedule_announcement(
+             updated,
+             original,
+             opts
+           ),
+         do: {:ok, :scheduled}
   end
 
-  def create_room(%Meeting{}, %Meeting{}, _opts), do: :not_scheduled
+  def create_room(%Meeting{}, %Meeting{}, _opts), do: {:ok, :not_scheduled}
 
   defp choice(%Meeting{} = meeting, meeting_type, %{location_option_id: option_id} = params)
        when is_binary(option_id) do

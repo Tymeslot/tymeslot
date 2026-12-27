@@ -35,6 +35,7 @@ defmodule Tymeslot.Bookings.FlaggedCalendarFallbackTest do
   alias Req.Test, as: ReqTest
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.ExchangeCase
+  alias Tymeslot.ExchangeFixtures
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
   alias Tymeslot.Meetings.MeetingQueries
@@ -176,16 +177,24 @@ defmodule Tymeslot.Bookings.FlaggedCalendarFallbackTest do
     assert reloaded.provider_event_id == @item_id
   end
 
+  # The create is preceded by a search for an item an earlier attempt wrote.
   defp capture_requests do
     test_pid = self()
 
     ReqTest.stub(:tymeslot_http, fn conn ->
       {:ok, body, conn} = Conn.read_body(conn)
-      send(test_pid, {:ews_request, conn.host, body})
+
+      response =
+        if body =~ "<m:FindItem" do
+          ExchangeFixtures.empty_find_item_response()
+        else
+          send(test_pid, {:ews_request, conn.host, body})
+          create_response()
+        end
 
       conn
       |> Conn.put_resp_content_type("text/xml")
-      |> Conn.resp(200, create_response())
+      |> Conn.resp(200, response)
     end)
   end
 

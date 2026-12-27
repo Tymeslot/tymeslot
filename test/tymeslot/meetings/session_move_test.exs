@@ -3,7 +3,9 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
   The host moving a planned session with everyone booked on it: what is
   checked, what the move owes (the host's calendar event, the seats'
   calendar revisions, one email job per seat), the emails those jobs send,
-  and the host reschedule request a planned session no longer takes.
+  that a move or a new registration close whose jobs cannot all be queued
+  changes nothing, and the host reschedule request a planned session no
+  longer takes.
   """
 
   use Tymeslot.DataCase, async: true
@@ -30,9 +32,20 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
   alias Tymeslot.Repo
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
+  alias Tymeslot.Workers.VideoSyncWorker
+
+  # Each job a move owes, as a failure can strike it.
+  @move_jobs [
+    {"calendar update", :calendar},
+    {"video room update", :video_sync},
+    {"reminder", :reminder},
+    {"participants' email", :seat_email},
+    {"registration-closed list", :list}
+  ]
 
   setup :verify_on_exit!
 
@@ -299,7 +312,7 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
       end
     end)
 
-    assert {:error, _reason} =
+    assert {:error, {:guest_emails_failed, 1}} =
              EmailHandlers.execute_email_action("send_seat_session_moved", job.args, job.id)
 
     # The retry sends the guest's copy only; the participant's is not repeated.
@@ -316,6 +329,94 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
 
     # The email service mock has no expectation: any send would fail the test.
     assert {:discard, _reason} = perform_job(EmailWorker, seat_job_args(ctx.session, ada))
+  end
+
+  for {job, kind} <- @move_jobs do
+    test "a move whose #{job} cannot be queued changes nothing, and moving again makes it once",
+         ctx do
+      session = ctx.session |> Changeset.change(video_room_id: "room-1") |> Repo.update!()
+      ada = insert(:participant, meeting: session, name: "Ada Lovelace")
+      held = insert(:seat_hold, meeting: session, email: "paying@example.com")
+      new_start = at(12, ~T[09:30:00])
+      new_close = at(11, ~T[12:00:00])
+      queued = queued_jobs()
+
+      reminders = reminder_jobs()
+      assert reminders != []
+      assert [_list] = list_jobs()
+
+      JobRefusal.with_refused_inserts(refusal(unquote(kind)), :queue_not_available, fn ->
+        assert {:error, _reason} =
+                 PlannedSessions.move(session, ctx.user.id, new_start, new_close)
+      end)
+
+      unmoved = Repo.reload!(session)
+      assert unmoved.start_time == session.start_time
+      assert unmoved.registration_closes_at == session.registration_closes_at
+      assert unmoved.ical_sequence == session.ical_sequence
+      assert Repo.reload!(ada).ical_sequence == ada.ical_sequence
+      assert SeatHolds.get(held.id).status == :held
+      assert queued_jobs() == queued
+
+      assert {:ok, moved} = PlannedSessions.move(session, ctx.user.id, new_start, new_close)
+
+      assert moved.start_time == new_start
+      assert %{status: :released, released_reason: :session_moved} = SeatHolds.get(held.id)
+
+      assert [_update] =
+               all_enqueued(worker: CalendarEventWorker, args: %{"action" => "update"})
+
+      assert [_room] = all_enqueued(worker: VideoSyncWorker, args: %{"action" => "update"})
+      assert [_email] = all_enqueued(worker: EmailWorker, args: seat_job_args(session, ada))
+
+      assert Enum.map(reminder_jobs(), & &1.args["start_time"]) ==
+               Enum.map(reminders, fn _reminder -> DateTime.to_iso8601(new_start) end)
+
+      assert [list] = list_jobs()
+      assert DateTime.compare(list.scheduled_at, new_close) == :eq
+    end
+  end
+
+  test "a registration close whose participant list cannot be moved with it stays as it was",
+       ctx do
+    new_close = at(9, ~T[12:00:00])
+    queued = queued_jobs()
+    assert [_list] = list_jobs()
+
+    JobRefusal.with_refused_inserts(refusal(:list), :queue_not_available, fn ->
+      assert {:error, :queue_not_available} =
+               PlannedSessions.set_registration_close(ctx.session, ctx.user.id, new_close)
+    end)
+
+    assert Repo.reload!(ctx.session).registration_closes_at == nil
+    assert queued_jobs() == queued
+
+    assert {:ok, updated} =
+             PlannedSessions.set_registration_close(ctx.session, ctx.user.id, new_close)
+
+    assert updated.registration_closes_at == new_close
+    assert [list] = list_jobs()
+    assert DateTime.compare(list.scheduled_at, new_close) == :eq
+  end
+
+  defp refusal(:calendar), do: JobRefusal.worker(CalendarEventWorker)
+  defp refusal(:video_sync), do: JobRefusal.worker(VideoSyncWorker)
+  defp refusal(:reminder), do: JobRefusal.action("send_reminder_emails")
+  defp refusal(:seat_email), do: JobRefusal.action("send_seat_session_moved")
+  defp refusal(:list), do: JobRefusal.action("send_registration_closed")
+
+  defp reminder_jobs,
+    do: all_enqueued(worker: EmailWorker, args: %{"action" => "send_reminder_emails"})
+
+  defp list_jobs,
+    do: all_enqueued(worker: EmailWorker, args: %{"action" => "send_registration_closed"})
+
+  # Every job waiting, as it stands: a refused change adds, removes and
+  # re-times none.
+  defp queued_jobs do
+    all_enqueued()
+    |> Enum.map(&{&1.id, &1.args, &1.scheduled_at})
+    |> Enum.sort()
   end
 
   test "a planned session takes no host reschedule request", ctx do

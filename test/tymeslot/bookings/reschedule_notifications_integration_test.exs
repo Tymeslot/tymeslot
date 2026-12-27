@@ -25,6 +25,8 @@ defmodule Tymeslot.Bookings.RescheduleNotificationsIntegrationTest do
   import Mox
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.WorkerTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.UUID
   alias Oban.Job
@@ -40,6 +42,7 @@ defmodule Tymeslot.Bookings.RescheduleNotificationsIntegrationTest do
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.TelegramWorker
+  alias Tymeslot.Workers.VideoRoomWorker
   alias Tymeslot.Workers.WebhookWorker
 
   setup :verify_on_exit!
@@ -135,7 +138,47 @@ defmodule Tymeslot.Bookings.RescheduleNotificationsIntegrationTest do
       organizer = delivered_emails()[meeting.organizer_email]
 
       assert organizer.text_body =~ "has moved your meeting"
-      refute organizer.text_body =~ "You moved this meeting in your calendar."
+      refute organizer.text_body =~ "You moved this meeting"
+    end
+
+    test "the organiser email says a signed-in host moved the meeting themselves", %{
+      user: user,
+      meeting: meeting
+    } do
+      new_params = reschedule_params_for(future_datetime(5, :day))
+
+      assert {:ok, _updated} =
+               Reschedule.execute(meeting.uid, new_params, user.id, acted_by: :host)
+
+      delivered = delivered_emails()
+
+      assert_moved_by_host(delivered[meeting.organizer_email])
+      refute delivered[meeting.attendee_email].text_body =~ "You moved this meeting"
+    end
+
+    test "still says the host moved it when the meeting's room comes later", %{
+      user: user,
+      meeting: meeting
+    } do
+      integration = insert(:video_integration, user: user, provider: "mirotalk")
+
+      Repo.update_all(where(MeetingSchema, id: ^meeting.id),
+        set: [video_integration_id: integration.id, video_room_id: nil]
+      )
+
+      new_params = reschedule_params_for(future_datetime(6, :day))
+
+      assert {:ok, _updated} =
+               Reschedule.execute(meeting.uid, new_params, user.id, acted_by: :host)
+
+      # The room's job owns the announcement, so nothing is sent until it runs.
+      refute_enqueued(worker: EmailWorker, args: %{"action" => "send_reschedule_emails"})
+
+      [job] = all_enqueued(worker: VideoRoomWorker, args: %{"meeting_id" => meeting.id})
+      expect_mirotalk_success()
+      assert :ok = perform_job(VideoRoomWorker, job.args)
+
+      assert_moved_by_host(delivered_emails()[meeting.organizer_email])
     end
 
     test "both emails state the slot the meeting moved away from", %{
@@ -201,6 +244,8 @@ defmodule Tymeslot.Bookings.RescheduleNotificationsIntegrationTest do
       new_params = reschedule_params_for(future_datetime(7, :day))
 
       assert {:ok, _updated} = Reschedule.execute(meeting.uid, new_params, user.id)
+
+      run_channel_fanout()
 
       assert [%{args: %{"event_type" => "meeting.rescheduled", "meeting_id" => meeting_id}}] =
                all_enqueued(worker: WebhookWorker)
@@ -346,6 +391,8 @@ defmodule Tymeslot.Bookings.RescheduleNotificationsIntegrationTest do
 
       assert {:ok, _updated} = Reschedule.execute(meeting.uid, new_params, user.id)
 
+      run_channel_fanout()
+
       assert [%{args: %{"event_type" => "meeting.rescheduled", "meeting_id" => meeting_id}}] =
                all_enqueued(worker: WebhookWorker)
 
@@ -429,6 +476,13 @@ defmodule Tymeslot.Bookings.RescheduleNotificationsIntegrationTest do
   end
 
   # ----- helpers -----
+
+  defp assert_moved_by_host(email) do
+    for body <- [email.text_body, email.html_body] do
+      assert body =~ "You moved this meeting."
+      refute body =~ "has moved your meeting"
+    end
+  end
 
   defp attendee_ics(delivered, meeting) do
     Enum.find(

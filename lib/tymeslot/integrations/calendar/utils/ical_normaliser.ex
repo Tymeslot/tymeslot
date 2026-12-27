@@ -19,20 +19,27 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
   require Logger
 
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Integrations.Calendar.CalDAV.HostAddresses
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.EventColour
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Format
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.InvalidEventReport
+  alias Tymeslot.Integrations.Calendar.Recurrence.RuleGaps
   alias Tymeslot.Integrations.Calendar.Reminder
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Utils.DateTimeUtils.Duration
   alias Tymeslot.Utils.MapKeys
 
-  @duration_defaulted "unreadable DURATION, kept with the default length"
+  @duration_defaulted "unreadable DURATION or an end before the start, kept with the default length"
+  @later_dates_unchanged "change of a date and all later ones, shown on that date alone"
 
   @doc """
   Expands and normalises `raw_events` into `CalendarEvent` structs.
@@ -41,16 +48,30 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   default the sync window every provider reads, so a cached occurrence never
   falls outside the range the sync answers for.
 
+  An event that names no zone is placed on the clock of the context's
+  `:owner_timezone` (`ICalNormaliser.FloatingTimes`), and read as UTC without
+  one.
+
   Events that fail validation are skipped, logged, and recorded with
-  `InvalidEventReport`, so one malformed entry never costs a whole sync and the
-  sync run raises one operator alert for all of them. An event whose DURATION
-  could not be read is kept with the parser's default length, and logged and
-  recorded the same way.
+  `UnreadEvents`, so one malformed entry never costs a whole sync and the
+  sync run raises one operator alert for all of them. So is a series whose
+  repeat rule or listed dates are not followed in full (`Recurrence.RuleGaps`),
+  which is shown on the dates that are, and one holding a change for a date and
+  all later ones, which is shown on that date alone. So is an event in a time
+  zone that neither the time zone database nor its own document explains, which
+  is read as in UTC or, when the document gives it, at the zone's standard
+  offset. An event whose DURATION
+  could not be read, or whose end comes before its start, is kept with the
+  parser's default length, and logged and recorded the same way.
+
+  A batch whose series come to more occurrences than are read at once, or take
+  too long to follow (`ICalNormaliser.Expansion`), is refused whole as `:response_too_large`.
   """
-  @spec normalise_events([map()], map(), atom()) :: {:ok, [CalendarEvent.t()]}
+  @spec normalise_events([map()], map(), atom()) ::
+          {:ok, [CalendarEvent.t()]} | {:error, :response_too_large}
   def normalise_events(raw_events, context, provider) do
-    {events, _skipped} = normalise_with_skipped(raw_events, context, provider)
-    {:ok, events}
+    with {:ok, events, _skipped} <- normalise_with_skipped(raw_events, context, provider),
+         do: {:ok, events}
   end
 
   @doc """
@@ -58,16 +79,129 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   ones it built, for a caller to which a skipped event must not look like one
   that is gone.
   """
-  @spec normalise_with_skipped([map()], map(), atom()) :: {[CalendarEvent.t()], [map()]}
+  @spec normalise_with_skipped([map()], map(), atom()) ::
+          {:ok, [CalendarEvent.t()], [map()]} | {:error, :response_too_large}
   def normalise_with_skipped(raw_events, context, provider) do
     {range_start, range_end} = Map.get_lazy(context, :expansion_range, &Sync.window/0)
 
-    {events, skipped, defaulted} =
+    with {:ok, expanded} <-
+           raw_events
+           |> HostAddresses.mark_declined(Map.get(context, :host_addresses, []))
+           |> FloatingTimes.anchor(Map.get(context, :owner_timezone))
+           |> Expansion.expand_each(range_start, range_end) do
+      record_partly_read(expanded, context, provider)
+      record_zone_gaps(expanded, context, provider)
+      build_calendar_events(expanded, context, provider)
+    end
+  end
+
+  defp record_partly_read(expanded, context, provider) do
+    now = Clock.utc_now()
+    raw_events = Enum.map(expanded, &elem(&1, 0))
+    gaps = for raw <- raw_events, reason = gap(raw, now), do: {raw, reason}
+
+    for {raw, reason} <- gaps ++ changes_of_later_dates(raw_events, now) do
+      Logger.warning("Calendar series shown on only some of its dates",
+        provider: provider,
+        reason: reason,
+        event_uid: raw[:uid],
+        calendar_integration_id: context.calendar_integration_id
+      )
+
+      UnreadEvents.partly_read(provider, context, raw, reason)
+    end
+  end
+
+  defp gap(raw, now) do
+    rrule = raw[:rrule] || raw[:recurrence_rule]
+    start = own_start(raw)
+
+    if start && not Expansion.override?(raw) do
+      if(rrule not in [nil, ""], do: RuleGaps.reason(rrule, start, now)) ||
+        RuleGaps.listed_reason(raw[:rdate_gap], [start | raw[:rdates] || []], now)
+    end
+  end
+
+  # The changes written for a date and all later ones (`RANGE=THISANDFUTURE`,
+  # RFC 5545 §3.2.13) of the series that are not over, one of a kind for each.
+  # One whose series is not among the events is taken to be over once it is
+  # itself: when its later dates are cannot be told.
+  defp changes_of_later_dates(raw_events, now) do
+    changes =
       raw_events
-      |> HostAddresses.mark_declined(Map.get(context, :host_addresses, []))
-      |> Expansion.expand_all(range_start, range_end)
-      |> Enum.reduce({[], [], %{}}, fn raw, {acc, skipped, defaulted} ->
-        case build_calendar_event(raw, context, provider) do
+      |> Enum.filter(&(Expansion.override?(&1) and &1[:recurrence_id_range] == :this_and_future))
+      |> Enum.uniq_by(&{&1[:uid], &1[:status], &1[:transparency]})
+
+    series =
+      if changes == [],
+        do: %{},
+        else: for(raw <- raw_events, Expansion.series?(raw), into: %{}, do: {raw[:uid], raw})
+
+    for change <- changes, not ended?(Map.get(series, change[:uid], change), now) do
+      {change, @later_dates_unchanged}
+    end
+  end
+
+  # The events whose times were read at a guess, as their zone could not be, one
+  # for each series.
+  defp record_zone_gaps(expanded, context, provider) do
+    now = Clock.utc_now()
+
+    for {%{zone_gap: reason} = raw, _marks} when is_binary(reason) <-
+          Enum.uniq_by(expanded, fn {raw, _marks} -> {raw[:uid], raw[:zone_gap]} end),
+        not ended?(raw, now) do
+      Logger.warning("Calendar event placed without its time zone",
+        provider: provider,
+        reason: reason,
+        event_uid: raw[:uid],
+        calendar_integration_id: context.calendar_integration_id
+      )
+
+      UnreadEvents.partly_read(provider, context, raw, reason)
+    end
+  end
+
+  defp ended?(raw, now) do
+    case own_start(raw) do
+      nil ->
+        false
+
+      start ->
+        RuleGaps.ended?(
+          raw[:rrule] || raw[:recurrence_rule],
+          [start | raw[:rdates] || []],
+          now
+        )
+    end
+  end
+
+  # The start on the clock the event's rule is followed on.
+  defp own_start(raw) do
+    case OwnClock.of(raw) do
+      nil -> event_start(raw)
+      clock -> OwnClock.first(clock)
+    end
+  end
+
+  defp event_start(raw),
+    do: Expansion.in_event_zone(raw[:dtstart] || raw[:start_time], raw[:timezone])
+
+  # What the occurrences of a series have in common is worked out once and
+  # shared by them all: a series can come to hundreds, each otherwise holding a
+  # copy of every guest and every exception.
+  defp occurrences({_raw, []}, _context, _provider), do: []
+
+  defp occurrences({raw, marks}, context, provider) do
+    fields = event_fields(raw, context, provider)
+    Stream.map(marks, &{Map.merge(raw, &1), fields})
+  end
+
+  defp build_calendar_events(expanded, context, provider) do
+    {events, skipped, defaulted} =
+      expanded
+      |> Stream.flat_map(&occurrences(&1, context, provider))
+      |> Enum.reduce({[], [], %{}}, fn {raw, fields}, {acc, skipped, defaulted} ->
+        case build_calendar_event(raw, fields) do
           {:ok, event} ->
             {[event | acc], skipped, note_default(defaulted, raw)}
 
@@ -79,7 +213,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
     defaulted |> Map.values() |> Enum.each(&record_default(&1, context, provider))
 
-    {Enum.reverse(events), Enum.reverse(skipped)}
+    {:ok, Enum.reverse(events), Enum.reverse(skipped)}
   end
 
   # A VEVENT kept with a default duration is reported once, however many
@@ -98,7 +232,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
       calendar_integration_id: context.calendar_integration_id
     )
 
-    InvalidEventReport.record(provider, context, raw[:uid], reason)
+    UnreadEvents.skipped(provider, context, raw, reason)
   end
 
   defp record_default(raw, context, provider) do
@@ -137,6 +271,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   @doc "See `Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion.occurrence_key/2`."
   defdelegate occurrence_key(value, timezone), to: Expansion
 
+  @doc "See `Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion.slot_key/3`."
+  defdelegate slot_key(value, at, slots), to: Expansion
+
   # The canonical CalendarEvent schema stores recurrence_exceptions as
   # `{:array, :date}`, while EXDATE values from the iCal parser are DateTimes
   # (the recurrence expander needs them as DateTimes for occurrence comparison).
@@ -150,41 +287,71 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
   defp exdates_as_dates(_other), do: []
 
-  defp build_calendar_event(raw, context, provider) do
+  defp build_calendar_event(raw, fields) do
     {all_day, start_val, end_val, timezone} = resolve_timing(raw)
 
-    attrs =
-      %{
-        uid: build_uid(raw),
-        provider: provider,
-        calendar_integration_id: context.calendar_integration_id,
-        provider_calendar_id: calendar_id_for(raw, context),
-        provider_event_id: raw[:href] || raw[:uid],
-        synced_at: context.synced_at,
-        summary: raw[:summary],
-        description: raw[:description],
-        location: raw[:location],
-        visibility: map_visibility(raw[:class]),
-        transparency: map_transparency(raw[:transparency]),
-        status: map_status(raw[:status]),
-        organiser: map_organiser(raw[:organizer]),
-        attendees: attendees(raw),
-        reminders: map_reminders(raw[:valarm]),
-        recurrence_rule: raw[:rrule] || raw[:recurrence_rule],
-        recurrence_exceptions: exdates_as_dates(raw[:exdate] || raw[:exdates] || []),
-        recurrence_id: raw[:recurrence_id],
-        recurrence_id_range: raw[:recurrence_id_range],
-        etag: raw[:etag],
-        colour: EventColour.nearest_key(raw[:colour]),
-        provider_metadata:
-          Map.drop(raw, [:raw_ical, :href, :duration_defaulted | Expansion.marker_keys()]),
-        raw_ical: raw[:raw_ical],
-        created_by_tymeslot: tymeslot_origin?(raw)
-      }
-      |> Map.merge(timing_fields(all_day, start_val, end_val))
-      |> maybe_put_timezone(timezone)
+    fields
+    |> Map.put(:uid, build_uid(raw))
+    |> Map.put(:former_uids, former_uids(raw, start_val))
+    |> Map.merge(timing_fields(all_day, start_val, end_val))
+    |> maybe_put_timezone(timezone)
+    |> CalendarEvent.new()
+  end
 
-    CalendarEvent.new(attrs)
+  # Everything but the identity and the times of an occurrence.
+  defp event_fields(raw, context, provider) do
+    %{
+      provider: provider,
+      calendar_integration_id: context.calendar_integration_id,
+      provider_calendar_id: calendar_id_for(raw, context),
+      provider_event_id: raw[:href] || raw[:uid],
+      synced_at: context.synced_at,
+      summary: raw[:summary],
+      description: raw[:description],
+      location: raw[:location],
+      visibility: map_visibility(raw[:class]),
+      transparency: map_transparency(raw[:transparency]),
+      status: map_status(raw[:status]),
+      organiser: map_organiser(raw[:organizer]),
+      attendees: attendees(raw),
+      reminders: map_reminders(raw[:valarm]),
+      recurrence_rule: raw[:rrule] || raw[:recurrence_rule],
+      recurrence_exceptions: exdates_as_dates(raw[:exdate] || raw[:exdates] || []),
+      recurrence_id: raw[:recurrence_id],
+      recurrence_id_range: raw[:recurrence_id_range],
+      etag: raw[:etag],
+      colour: EventColour.nearest_key(raw[:colour]),
+      provider_metadata: metadata(raw),
+      raw_ical: raw[:raw_ical],
+      created_by_tymeslot: tymeslot_origin?(raw)
+    }
+  end
+
+  # Set by `Ics.Feed.parse/2`, on an event that does not repeat.
+  defp former_uids(%{_former_uid: uid}, start), do: [{uid, {:start, start}}]
+
+  defp former_uids(raw, _start) do
+    for {suffix, held} <- raw[:_former_suffixes] || [],
+        do: {"#{raw[:uid]}_#{suffix}", held}
+  end
+
+  # Stored as JSON, which a zone's definition is not. The keys of the dates a
+  # series lists cannot be told without it, so they are kept instead.
+  defp metadata(raw) do
+    kept =
+      Map.drop(
+        raw,
+        [:raw_ical, :href, :partly_read, :duration_defaulted, :rdate_gap, :zone_gap, :vtimezone] ++
+          [:_former_uid | FloatingTimes.marker_keys()]
+      )
+
+    case {raw[:rdates], OwnClock.of(raw)} do
+      {[_date | _dates] = listed, %OwnClock{} = clock} ->
+        Map.put(kept, :rdate_keys, Enum.map(listed, &OwnClock.listed_key(clock, &1)))
+
+      _known_zone_or_none ->
+        kept
+    end
   end
 
   # A CalDAV batch can span several collections, but the sync builds one context
@@ -217,7 +384,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
     # Expanded occurrence — times come from RecurrenceExpander
     occ_start = raw[:_occ_start]
     occ_end = raw[:_occ_end]
-    resolve_timing_values(occ_start, occ_end)
+    resolve_timing_values(raw, occ_start, occ_end)
   end
 
   # The parser hands DTSTART over in UTC, so an event that is not expanded (a
@@ -226,17 +393,18 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   # the row records, and a row that recorded UTC for a Berlin event would have
   # its next edit written as a UTC wall clock under the Berlin TZID.
   defp resolve_timing(raw) do
-    start_val = Expansion.in_event_zone(raw[:dtstart] || raw[:start_time], raw[:timezone])
+    start_val = event_start(raw)
     end_val = raw[:dtend] || raw[:end_time]
-    resolve_timing_values(start_val, end_val)
+    resolve_timing_values(raw, start_val, end_val)
   end
 
-  defp resolve_timing_values(start_val, end_val) do
+  defp resolve_timing_values(raw, start_val, end_val) do
     cond do
       is_struct(start_val, Date) ->
         # RFC 5545 §3.8.2.2: when DTEND is absent for a DATE-valued event,
-        # it defaults to DTSTART + P1D (one day later).
-        effective_end = end_date(end_val) || Date.add(start_val, 1)
+        # it defaults to DTSTART + P1D (one day later). One not after the
+        # start, which some producers write for a single day, is read the same.
+        effective_end = Timing.exclusive_end(end_date(end_val) || start_val, start_val)
         {true, start_val, effective_end, nil}
 
       radicale_all_day?(start_val, end_val) ->
@@ -244,7 +412,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
       is_struct(start_val, DateTime) ->
         tz = start_val.time_zone
-        {false, DateTime.shift_zone!(start_val, "Etc/UTC"), end_datetime(end_val, tz), tz}
+        {false, DateTime.shift_zone!(start_val, "Etc/UTC"), end_datetime(raw, end_val), tz}
 
       true ->
         {false, start_val, end_val, nil}
@@ -274,23 +442,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
     end
   end
 
-  defp end_datetime(%DateTime{} = dt, _timezone), do: DateTime.shift_zone!(dt, "Etc/UTC")
-
-  # A DATE-valued DTEND carries no zone, so it means midnight local to the event
-  # and is resolved in DTSTART's zone. Reading it as UTC instead would end the
-  # event early anywhere east of Greenwich, freeing time the user is still busy.
-  # A DST transition can leave that midnight ambiguous or missing; both take the
-  # later instant, which keeps the longer of the two readings blocked.
-  defp end_datetime(%Date{} = date, timezone) do
-    case DateTime.new(date, ~T[00:00:00], timezone) do
-      {:ok, dt} -> DateTime.shift_zone!(dt, "Etc/UTC")
-      {:ambiguous, _first, second} -> DateTime.shift_zone!(second, "Etc/UTC")
-      {:gap, _just_before, just_after} -> DateTime.shift_zone!(just_after, "Etc/UTC")
-      {:error, _reason} -> DateTime.new!(date, ~T[00:00:00], "Etc/UTC")
-    end
+  defp end_datetime(raw, end_val) do
+    with %DateTime{} = ends <- Expansion.timed_end(raw, end_val),
+         do: DateTime.shift_zone!(ends, "Etc/UTC")
   end
-
-  defp end_datetime(other, _timezone), do: other
 
   # A moment at midnight (DTSTART with no end) is not a whole day.
   defp radicale_all_day?(same, same), do: false

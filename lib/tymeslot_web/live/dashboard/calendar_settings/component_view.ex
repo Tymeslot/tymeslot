@@ -44,6 +44,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentView do
               myself={@myself}
               health_states={@health_states}
               stuck_changes={@stuck_changes}
+              booking_calendars={@booking_calendars}
             />
           <% end %>
         </div>

@@ -35,7 +35,8 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   @doc """
   Sets the meeting's `calendar_path`, while its event is still the one
   `meeting` names: a meeting Tymeslot has since written to another calendar
-  or integration keeps what that write recorded.
+  or integration keeps what that write recorded. The event has been found
+  again, so its host has not been told should it go missing from there.
   """
   @spec put_calendar_path(Meeting.t(), String.t()) :: :ok
   def put_calendar_path(%Meeting{} = meeting, calendar_path) do
@@ -44,7 +45,13 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
     |> where([m], m.calendar_integration_id == ^meeting.calendar_integration_id)
     |> where([m], m.calendar_uid == ^meeting.calendar_uid)
     |> where([m], fragment("? IS NOT DISTINCT FROM ?", m.calendar_path, ^meeting.calendar_path))
-    |> Repo.update_all(set: [calendar_path: calendar_path, updated_at: DateTime.utc_now(:second)])
+    |> Repo.update_all(
+      set: [
+        calendar_path: calendar_path,
+        missing_event_notice: nil,
+        updated_at: DateTime.utc_now(:second)
+      ]
+    )
 
     :ok
   end
@@ -52,8 +59,9 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   @doc """
   Points the meeting at `event_id` in the calendar `calendar_path`, the event
   the provider gave a new id when the host moved it there, while the meeting
-  still names the event it was read with. A room that is the booking's own
-  event (`Tymeslot.Integrations.Video.EventRoom`) follows it.
+  still names the event it was read with. The event was found there, so it is
+  the one seen to stand (`CalendarEventMapping.seen?/1`). A room that is the
+  booking's own event (`Tymeslot.Integrations.Video.EventRoom`) follows it.
   """
   @spec put_moved_event(Meeting.t(), String.t(), String.t() | nil) :: :ok
   def put_moved_event(%Meeting{} = meeting, event_id, calendar_path) do
@@ -67,6 +75,8 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
     |> update([m],
       set: [
         provider_event_id: ^event_id,
+        seen_calendar_event_id: ^event_id,
+        missing_event_notice: nil,
         calendar_path: ^(calendar_path || meeting.calendar_path),
         video_room_id:
           fragment(
@@ -194,6 +204,65 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
     |> MeetingState.where_drawn()
   end
 
+  defmacrop booked_calendar(path, default),
+    do: quote(do: fragment("COALESCE(NULLIF(?, ''), ?)", unquote(path), unquote(default)))
+
+  # A host's bookings of a year fit; more are taken in turn, run by run.
+  @max_outside 500
+
+  @doc """
+  The meetings of `calendar_integration_id` not over at `now` that have an event
+  in another calendar than `calendar_ids`. One that names no calendar is in
+  `default_calendar_id`. At most #{@max_outside}, picked at random.
+  """
+  @spec list_upcoming_outside_calendars(integer(), [String.t()], String.t(), DateTime.t()) ::
+          [Meeting.t()]
+  def list_upcoming_outside_calendars(
+        calendar_integration_id,
+        calendar_ids,
+        default_calendar_id,
+        %DateTime{} = now
+      ) do
+    calendar_integration_id
+    |> upcoming_with_event(now)
+    |> where([m], booked_calendar(m.calendar_path, ^default_calendar_id) not in ^calendar_ids)
+    |> order_by(fragment("RANDOM()"))
+    |> limit(@max_outside)
+    |> Repo.all()
+  end
+
+  @doc """
+  The meetings of `calendar_integration_id` not over at `now`, and starting
+  before `until`, that have an event in one of `calendar_ids`. One that names no
+  calendar is in `default_calendar_id`.
+  """
+  @spec list_upcoming_in_calendars(
+          integer(),
+          [String.t()],
+          String.t(),
+          {now :: DateTime.t(), until :: DateTime.t()}
+        ) :: [Meeting.t()]
+  def list_upcoming_in_calendars(
+        calendar_integration_id,
+        calendar_ids,
+        default_calendar_id,
+        {now, until}
+      ) do
+    calendar_integration_id
+    |> upcoming_with_event(now)
+    |> where([m], m.start_time < ^until)
+    |> where([m], booked_calendar(m.calendar_path, ^default_calendar_id) in ^calendar_ids)
+    |> Repo.all()
+  end
+
+  defp upcoming_with_event(calendar_integration_id, now) do
+    Meeting
+    |> where([m], m.calendar_integration_id == ^calendar_integration_id)
+    |> where([m], m.end_time > ^now)
+    |> where([m], not is_nil(m.provider_event_id) and m.provider_event_id != "")
+    |> MeetingState.where_expects_calendar_event()
+  end
+
   @doc """
   The calendar links of the meetings on any of `integration_ids` whose
   provider event id is one of `provider_event_ids` or whose `calendar_uid` is
@@ -245,40 +314,14 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   end
 
   @doc """
-  Clears `calendar_sync_status` and `calendar_sync_status_dismissed_at` on a meeting.
-
-  Returns `{:ok, meeting}` on success or `{:error, :not_found}` if no row matched.
-  """
-  @spec clear_calendar_sync_status(String.t()) :: {:ok, Meeting.t()} | {:error, :not_found}
-  def clear_calendar_sync_status(meeting_id) do
-    {count, _rows} =
-      Meeting
-      |> where([m], m.id == ^meeting_id)
-      |> Repo.update_all(
-        set: [
-          calendar_sync_status: nil,
-          calendar_sync_status_dismissed_at: nil,
-          updated_at: DateTime.utc_now(:second)
-        ]
-      )
-
-    if count > 0 do
-      MeetingQueries.get_meeting(meeting_id)
-    else
-      {:error, :not_found}
-    end
-  end
-
-  @doc """
   Clears `calendar_sync_status` on a meeting, but only while it reads
   `"externally_modified"`.
 
-  Narrower than `clear_calendar_sync_status/1` on purpose: an
-  `"externally_deleted"` meeting has already been auto-cancelled and its status
-  is the record of why, so it must survive. Filtering in the `WHERE` rather
-  than round-tripping the row keeps this safe to call for every event of a
-  sync pass, which is how it is used — the overwhelmingly common outcome is
-  that there was nothing to clear.
+  Never `"externally_deleted"`: such a meeting has been cancelled for it, or is
+  about to be, and its status is the record of why, so it must survive.
+  Filtering in the `WHERE` rather than round-tripping the row keeps this safe to
+  call for every event of a sync pass, which is how it is used — the
+  overwhelmingly common outcome is that there was nothing to clear.
 
   Always returns `:ok`; a meeting that is not flagged, or no longer exists, is
   not an error at this call site.
@@ -366,6 +409,48 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
     Meeting
     |> where([m], m.id == ^meeting_id)
     |> Repo.update_all(set: [seen_calendar_end_time: end_time])
+
+    :ok
+  end
+
+  @doc """
+  Forgets the end the host's calendar last showed for the meeting, until the
+  next write of its event, or the next sync, records one.
+  """
+  @spec forget_seen_calendar_end(String.t()) :: :ok
+  def forget_seen_calendar_end(meeting_id) do
+    Meeting
+    |> where([m], m.id == ^meeting_id)
+    |> Repo.update_all(set: [seen_calendar_end_time: nil])
+
+    :ok
+  end
+
+  @doc """
+  Records that Tymeslot has written the meeting's event to end at `end_time`,
+  with the meeting's own start: what the calendar shows from then on. Left alone
+  when anything else has recorded an end since `meeting` was read, such as a sync
+  that followed the host's change of it.
+  """
+  @spec put_written_end(Meeting.t(), DateTime.t()) :: :ok
+  def put_written_end(%Meeting{} = meeting, %DateTime{} = end_time) do
+    end_time = DateTime.truncate(end_time, :second)
+
+    if meeting.seen_calendar_end_time != end_time or meeting.accepted_calendar_start_time do
+      Meeting
+      |> where([m], m.id == ^meeting.id)
+      |> where(
+        [m],
+        fragment(
+          "? IS NOT DISTINCT FROM ?",
+          m.seen_calendar_end_time,
+          ^meeting.seen_calendar_end_time
+        )
+      )
+      |> Repo.update_all(
+        set: [seen_calendar_end_time: end_time, accepted_calendar_start_time: nil]
+      )
+    end
 
     :ok
   end

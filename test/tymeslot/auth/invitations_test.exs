@@ -104,6 +104,22 @@ defmodule Tymeslot.Auth.InvitationsTest do
 
       assert {:error, :not_invited} = Invitations.resend(admin, regular.id)
     end
+
+    test "refuses an unknown user", %{admin: admin} do
+      assert {:error, :not_found} = Invitations.resend(admin, -1)
+    end
+  end
+
+  # A verified account that still carries a token hash has been accepted.
+  test "a stored token on a verified account is neither pending nor a working link", %{
+    admin: admin
+  } do
+    {:ok, user, token} = AccountTokens.issue(:invitation, insert(:user))
+
+    refute Invitations.pending?(user)
+    assert {:error, :invalid_token} = Invitations.fetch(token)
+    assert {:error, :not_invited} = Invitations.resend(admin, user.id)
+    assert {:error, :not_invited} = Invitations.revoke(admin, user.id)
   end
 
   describe "revoke/2" do

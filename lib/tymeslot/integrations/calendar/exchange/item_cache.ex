@@ -325,9 +325,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemCache do
     case write_incremental(integration, in_window, changes.deleted, provider_ids(out_of_window)) do
       :ok -> {:ok, Enum.map(in_window, & &1.uid), changes.sync_state}
       :unmatched_deletion -> {:full_read, changes.sync_state}
+      {:error, _reason} = error -> error
     end
   end
 
+  # A write the database refuses fails the folder, so that its token stays
+  # where it was: the feed reports each change once per token, and the next
+  # cycle has to be told of these again.
+  #
   # Upsert then delete, in that order and both by `provider_event_id`. An item
   # that moved out of the window appears in both lists otherwise — it was
   # fetched, normalised and then classified out — and deleting last is what
@@ -343,17 +348,19 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemCache do
   # the feed as an ordinary create, so without that the row would stay unowned
   # until the daily full read happened to rewrite it.
   defp write_incremental(integration, events, deleted_ids, moved_out_ids) do
-    StandInQueries.adopt(integration.id, events)
-    Sync.upsert_cache(integration, events, EventRole.display_only())
+    with {:ok, _adopted} <- StandInQueries.adopt(integration.id, events),
+         {:ok, _count} <- Sync.upsert_cache(integration, events, EventRole.display_only()) do
+      delete_incremental(integration, Enum.uniq(deleted_ids), Enum.uniq(moved_out_ids))
+    end
+  end
 
-    deleted_ids = Enum.uniq(deleted_ids)
-
+  defp delete_incremental(integration, deleted_ids, moved_out_ids) do
     removed =
       ProviderCalendarEventQueries.delete_by_provider_event_ids(integration.id, deleted_ids)
 
     ProviderCalendarEventQueries.delete_by_provider_event_ids(
       integration.id,
-      Enum.uniq(moved_out_ids) -- deleted_ids
+      moved_out_ids -- deleted_ids
     )
 
     if removed < length(deleted_ids), do: :unmatched_deletion, else: :ok

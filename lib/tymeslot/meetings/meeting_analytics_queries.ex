@@ -11,6 +11,10 @@ defmodule Tymeslot.Meetings.MeetingAnalyticsQueries do
   verified, or never got past payment, never counts, before or after it
   expires. A verified or paid one counts from its `inserted_at`, as any
   booking does.
+
+  `count_bookings/3` counts meetings, so a group session counts once however
+  many people booked it. The attribution counts read bookers instead
+  (`attributed_bookings/3`), as each arrived their own way.
   """
 
   import Ecto.Query, warn: false
@@ -67,37 +71,98 @@ defmodule Tymeslot.Meetings.MeetingAnalyticsQueries do
   end
 
   @doc """
+  The bookings made on `meetings` (a query whose first binding is the
+  meeting) within the window, one row per booker, each with its
+  `utm_source`, `visitor_hash` and `booked_at`. A query, for the counts
+  here and in `Tymeslot.Analytics.ReconciliationQueries` to aggregate.
+
+  A one-to-one booking's attribution is on its meeting row, a seat's on its
+  participant. A new group slot stores none of its own, so a group meeting
+  row that holds one is from before seats recorded theirs: it describes
+  whoever opened the slot, and counts once, for them.
+
+  A seat its booker cancelled still counts, as a cancelled one-to-one
+  booking does. One left behind by a move does not: its attribution went with
+  the booker to their new seat, which counts from when they first booked
+  (`ParticipantSchema.move_away_changeset/2`). A seat awaiting its booker's
+  email verification is not a booking yet.
+  """
+  @spec attributed_bookings(Ecto.Queryable.t(), DateTime.t(), DateTime.t()) :: Ecto.Query.t()
+  def attributed_bookings(meetings, %DateTime{} = from, %DateTime{} = to) do
+    visible = MeetingState.where_visible_to_organiser(meetings)
+
+    seats =
+      visible
+      |> join(:inner, [m], p in subquery(seats_booked(from, to)), on: p.meeting_id == m.id)
+      |> select([_m, p], %{
+        utm_source: p.utm_source,
+        visitor_hash: p.visitor_hash,
+        booked_at: p.booked_at
+      })
+
+    visible
+    |> where([m], m.inserted_at >= ^from and m.inserted_at <= ^to)
+    |> select([m], %{
+      utm_source: m.utm_source,
+      visitor_hash: m.visitor_hash,
+      booked_at: m.inserted_at
+    })
+    |> union_all(^seats)
+  end
+
+  defp seats_booked(from, to) do
+    ParticipantSchema
+    |> ParticipantQueries.where_visible()
+    |> where(
+      [p],
+      coalesce(p.booked_at, p.inserted_at) >= type(^from, :utc_datetime) and
+        coalesce(p.booked_at, p.inserted_at) <= type(^to, :utc_datetime)
+    )
+    |> select([p], %{
+      meeting_id: p.meeting_id,
+      utm_source: p.utm_source,
+      visitor_hash: p.visitor_hash,
+      booked_at: coalesce(p.booked_at, p.inserted_at)
+    })
+  end
+
+  defp attributed_to_organiser(organizer_user_id, from, to) do
+    bookings =
+      Meeting
+      |> where([m], m.organizer_user_id == ^organizer_user_id)
+      |> attributed_bookings(from, to)
+
+    from(b in subquery(bookings))
+  end
+
+  @doc """
   Returns the count of bookings grouped by `utm_source` for an organizer
-  within the given window. Only returns rows where `utm_source` is set.
-  Intended as a primitive for analytics composition — callers should not
-  interpret the shape; use `Tymeslot.Analytics.attribution_table/3` instead.
+  within the given window, one per booker (`attributed_bookings/3`). Only
+  returns rows where `utm_source` is set. Intended as a primitive for
+  analytics composition: callers should not interpret the shape, and use
+  `Tymeslot.Analytics.attribution_table/3` instead.
   """
   @spec count_by_utm_source(integer(), DateTime.t(), DateTime.t()) :: [
           %{utm_source: String.t(), bookings: non_neg_integer()}
         ]
   def count_by_utm_source(organizer_user_id, %DateTime{} = from, %DateTime{} = to) do
-    Meeting
-    |> where([m], m.organizer_user_id == ^organizer_user_id)
-    |> MeetingState.where_visible_to_organiser()
-    |> where([m], m.inserted_at >= ^from and m.inserted_at <= ^to)
-    |> where([m], not is_nil(m.utm_source))
-    |> group_by([m], m.utm_source)
-    |> select([m], %{utm_source: m.utm_source, bookings: count(m.id)})
+    organizer_user_id
+    |> attributed_to_organiser(from, to)
+    |> where([b], not is_nil(b.utm_source))
+    |> group_by([b], b.utm_source)
+    |> select([b], %{utm_source: b.utm_source, bookings: count()})
     |> Repo.all()
   end
 
   @doc """
-  Counts distinct converting visitors (meetings carrying a `visitor_hash`) for
+  Counts distinct converting visitors (bookers carrying a `visitor_hash`) for
   an organizer within the window. See `Tymeslot.Meetings.count_converting_visitors/3`.
   """
   @spec count_converting_visitors(integer(), DateTime.t(), DateTime.t()) :: non_neg_integer()
   def count_converting_visitors(organizer_user_id, %DateTime{} = from, %DateTime{} = to) do
-    Meeting
-    |> where([m], m.organizer_user_id == ^organizer_user_id)
-    |> MeetingState.where_visible_to_organiser()
-    |> where([m], m.inserted_at >= ^from and m.inserted_at <= ^to)
-    |> where([m], not is_nil(m.visitor_hash))
-    |> select([m], count(m.visitor_hash, :distinct))
+    organizer_user_id
+    |> attributed_to_organiser(from, to)
+    |> select([b], count(b.visitor_hash, :distinct))
     |> Repo.one() || 0
   end
 
@@ -110,16 +175,14 @@ defmodule Tymeslot.Meetings.MeetingAnalyticsQueries do
           %{utm_source: String.t(), converting_visitors: non_neg_integer()}
         ]
   def converting_visitors_by_utm_source(organizer_user_id, %DateTime{} = from, %DateTime{} = to) do
-    Meeting
-    |> where([m], m.organizer_user_id == ^organizer_user_id)
-    |> MeetingState.where_visible_to_organiser()
-    |> where([m], m.inserted_at >= ^from and m.inserted_at <= ^to)
-    |> where([m], not is_nil(m.utm_source))
-    |> where([m], not is_nil(m.visitor_hash))
-    |> group_by([m], m.utm_source)
-    |> select([m], %{
-      utm_source: m.utm_source,
-      converting_visitors: count(m.visitor_hash, :distinct)
+    organizer_user_id
+    |> attributed_to_organiser(from, to)
+    |> where([b], not is_nil(b.utm_source))
+    |> where([b], not is_nil(b.visitor_hash))
+    |> group_by([b], b.utm_source)
+    |> select([b], %{
+      utm_source: b.utm_source,
+      converting_visitors: count(b.visitor_hash, :distinct)
     })
     |> Repo.all()
   end

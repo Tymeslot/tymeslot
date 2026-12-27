@@ -1,7 +1,8 @@
 defmodule TymeslotWeb.SeatHTML do
   @moduledoc """
   Renders the public seat-management pages for group-booking participants:
-  the cancel confirmation landing, the cancelled page, and the pages for a
+  the cancel confirmation landing, the cancelled page, the page for a
+  cancellation that failed and can be made again, and the pages for a
   link that can no longer be used (seat already given up, meeting cancelled
   by the host, meeting under way or over, spot that cannot be moved, unknown
   link).
@@ -187,6 +188,37 @@ defmodule TymeslotWeb.SeatHTML do
   end
 
   @doc """
+  Shown when the cancellation could not be made and the seat is still booked,
+  with the way to try again.
+  """
+  attr :token, :string, required: true
+
+  @spec not_cancelled(map()) :: Phoenix.LiveView.Rendered.t()
+  def not_cancelled(assigns) do
+    ~H"""
+    <.notice
+      legal_links={assigns[:legal_links]}
+      icon="hero-exclamation-triangle"
+      tone={:warning}
+      title={dgettext("booking_manage", "Your spot has not been cancelled")}
+      body={
+        dgettext(
+          "booking_manage",
+          "Something went wrong on our side, so you still have your spot. Please try again in a moment."
+        )
+      }
+    >
+      <.link
+        href={~p"/seat/#{@token}/cancel"}
+        class="mt-6 inline-block text-token-sm font-medium text-turquoise-600 underline"
+      >
+        {dgettext("booking_manage", "Try again")}
+      </.link>
+    </.notice>
+    """
+  end
+
+  @doc """
   Shown from the reschedule link when the meeting type stopped taking group
   bookings after the seat was booked: the seat stays, but cannot be moved.
   """
@@ -284,15 +316,15 @@ defmodule TymeslotWeb.SeatHTML do
     <div class="mt-6 space-y-2 rounded-token-xl bg-tymeslot-50 p-5 text-left">
       <p class="text-token-base font-semibold text-tymeslot-800">{@meeting.title}</p>
       <p class="flex items-center gap-2 text-token-sm text-tymeslot-600">
-        <.icon name="hero-calendar-mini" class="h-4 w-4 text-turquoise-500" />
+        <.icon name="hero-calendar-mini" class="h-4 w-4 shrink-0 text-turquoise-500" />
         {MeetingTimeFormat.format_when(@meeting, @timezone)}
       </p>
       <p class="flex items-center gap-2 text-token-sm text-tymeslot-600">
-        <.icon name="hero-user-mini" class="h-4 w-4 text-turquoise-500" />
+        <.icon name="hero-user-mini" class="h-4 w-4 shrink-0 text-turquoise-500" />
         {dgettext("booking_manage", "Hosted by %{name}", name: @meeting.organizer_name)}
       </p>
       <p class="flex items-center gap-2 text-token-sm text-tymeslot-600" data-testid="seat-location">
-        <.icon name="hero-map-pin-mini" class="h-4 w-4 text-turquoise-500" />
+        <.icon name="hero-map-pin-mini" class="h-4 w-4 shrink-0 text-turquoise-500" />
         {location_label(@meeting)}
       </p>
     </div>

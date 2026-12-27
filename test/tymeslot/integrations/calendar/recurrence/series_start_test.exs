@@ -46,6 +46,41 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.SeriesStartTest do
     assert Changes.series_start(event) == ~U[2026-09-30 07:00:00Z]
   end
 
+  test "a CalDAV occurrence of a series that names no zone starts on its owner's clock" do
+    integration = insert(:calendar_integration, provider: "caldav")
+
+    ical =
+      Enum.join(
+        [
+          "BEGIN:VCALENDAR",
+          "BEGIN:VEVENT",
+          "UID:shift",
+          "DTSTART:20260930T090000",
+          "DURATION:PT1H",
+          "RRULE:FREQ=WEEKLY",
+          "END:VEVENT",
+          "END:VCALENDAR"
+        ],
+        "\r\n"
+      )
+
+    # 09:00 in Berlin, moved on its own to the afternoon.
+    event =
+      insert(:provider_calendar_event,
+        calendar_integration: integration,
+        provider: "caldav",
+        uid: "shift_20261014T090000",
+        start_at: ~U[2026-10-14 13:00:00Z],
+        timezone: "Europe/Berlin",
+        recurrence_rule: "FREQ=WEEKLY",
+        provider_metadata: %{"uid" => "shift"},
+        raw_ical: ical
+      )
+
+    assert SeriesStart.of(event) == ~U[2026-09-30 07:00:00Z]
+    assert SeriesStart.slot(event) == ~U[2026-10-14 07:00:00Z]
+  end
+
   test "a Google or Outlook occurrence starts where its master read does" do
     integration = insert(:calendar_integration, provider: "google")
 

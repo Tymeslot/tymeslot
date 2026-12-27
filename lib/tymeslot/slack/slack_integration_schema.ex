@@ -42,6 +42,7 @@ defmodule Tymeslot.Slack.SlackIntegrationSchema do
           is_active: boolean(),
           last_triggered_at: DateTime.t() | nil,
           failure_count: integer(),
+          failing_since: DateTime.t() | nil,
           disabled_at: DateTime.t() | nil,
           disabled_reason: String.t() | nil,
           inserted_at: DateTime.t() | nil,
@@ -73,6 +74,8 @@ defmodule Tymeslot.Slack.SlackIntegrationSchema do
     field(:is_active, :boolean, default: true)
     field(:last_triggered_at, :utc_datetime_usec)
     field(:failure_count, :integer, default: 0)
+    # When the first of the `failure_count` failures in a row happened.
+    field(:failing_since, :utc_datetime)
     field(:disabled_at, :utc_datetime_usec)
     field(:disabled_reason, :string)
 
@@ -162,9 +165,10 @@ defmodule Tymeslot.Slack.SlackIntegrationSchema do
   @doc """
   Changeset for transitioning a `:pending_oauth` integration to `:active` by
   setting the channel. Only the channel fields are cast; everything else on the
-  record is preserved. Always sets `is_active: true` and clears any
-  `disabled_at`/`disabled_reason` so that a user who re-runs OAuth after
-  having previously paused or auto-disabled an integration gets an active one.
+  record is preserved. Always sets `is_active: true`, clears any
+  `disabled_at`/`disabled_reason` and ends its run of failures, so that a user
+  who re-runs OAuth after having previously paused or auto-disabled an
+  integration gets an active one that starts afresh.
   """
   @spec set_channel_changeset(t(), map()) :: Ecto.Changeset.t()
   def set_channel_changeset(integration, attrs) do
@@ -174,6 +178,8 @@ defmodule Tymeslot.Slack.SlackIntegrationSchema do
     |> put_change(:is_active, true)
     |> put_change(:disabled_at, nil)
     |> put_change(:disabled_reason, nil)
+    |> put_change(:failure_count, 0)
+    |> put_change(:failing_since, nil)
   end
 
   @doc """
@@ -189,7 +195,8 @@ defmodule Tymeslot.Slack.SlackIntegrationSchema do
       :disabled_at,
       :disabled_reason,
       :last_triggered_at,
-      :failure_count
+      :failure_count,
+      :failing_since
     ])
   end
 

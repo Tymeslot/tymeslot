@@ -106,6 +106,7 @@ defmodule Tymeslot.Auth.OAuth.SignupConfirmation do
       "email" => oauth_data.email,
       "name" => oauth_data[:name],
       "terms_accepted" => oauth_data[:terms_accepted] == true,
+      "terms_accepted_at" => oauth_data[:terms_accepted_at],
       "full_name" => profile_params[:full_name],
       "detected_locale" => oauth_data[:detected_locale],
       "browser" => SignupBrowser.fingerprint(browser)
@@ -205,11 +206,18 @@ defmodule Tymeslot.Auth.OAuth.SignupConfirmation do
       detected_locale: claims["detected_locale"]
     }
 
+    # The terms were accepted at the form, which can be a day before the link is
+    # followed. A link that does not say when leaves the time nil.
+    accepted = %{
+      terms_accepted: claims["terms_accepted"],
+      terms_accepted_at: claims["terms_accepted_at"]
+    }
+
     case UserRegistration.create_oauth_user(
            provider,
            oauth_data,
            %{full_name: claims["full_name"]},
-           metadata: Map.put(metadata, :terms_accepted, claims["terms_accepted"])
+           metadata: Map.merge(metadata, accepted)
          ) do
       {:ok, %{verified_at: %DateTime{}} = user} -> {:ok, user}
       other -> {:not_created, other}

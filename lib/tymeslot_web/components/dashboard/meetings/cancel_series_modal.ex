@@ -11,10 +11,14 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.CancelSeriesModal do
   package the part of its one price for the dates still to come. For one
   it can no longer refund, it says why up front, as the single cancel
   dialog does (`CancelMeetingModal.no_refund_warning/1`).
+
+  When a confirmation finds that the sessions or the refund have changed
+  since the dialog was opened (`changed?`), it says so above the new ones.
   """
 
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
+  use TymeslotWeb.Components.CoreComponents, only: [info_box: 1]
 
   alias Phoenix.LiveView.JS
   alias Tymeslot.MeetingPayments
@@ -29,7 +33,8 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.CancelSeriesModal do
 
   attr :data, :map,
     default: nil,
-    doc: "`%{overview: organizer_overview, form: refund form, error: refund errors}`"
+    doc:
+      "`%{overview: organizer_overview, form: refund form, error: refund errors, changed?: boolean}`"
 
   attr :target, :any, required: true
 
@@ -60,6 +65,12 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.CancelSeriesModal do
         class="space-y-4"
         novalidate
       >
+        <div :if={@data.changed?} id="cancel-series-changed" role="alert">
+          <.info_box variant={:warning} class="mb-0!">
+            {SeriesCopy.text(:changed, @series)}
+          </.info_box>
+        </div>
+
         <p>
           {SeriesCopy.text(:question, @series,
             count: @data.overview.upcoming,

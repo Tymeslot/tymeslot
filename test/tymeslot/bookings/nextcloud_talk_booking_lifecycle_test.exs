@@ -225,7 +225,7 @@ defmodule Tymeslot.Bookings.NextcloudTalkBookingLifecycleTest do
   # change in Nextcloud.
   for {outcome, status, body} <- [
         {"deletes it", 200, {:ocs, nil}},
-        {"no longer has it", 404, :empty},
+        {"no longer has it", 404, {:ocs, []}},
         {"keeps it for its owner", 403, {:ocs, %{"error" => "preserved"}}}
       ] do
     test "the daily clean-up settles a conversation a week after its meeting when Nextcloud #{outcome}",
@@ -299,6 +299,56 @@ defmodule Tymeslot.Bookings.NextcloudTalkBookingLifecycleTest do
              {:put, server <> @room_path <> "/" <> @token,
               %{"roomName" => "Talk consultation with Ada Lovelace"}}
            ]
+  end
+
+  # A reverse proxy answers 404 itself while the Nextcloud behind it restarts.
+  test "a reschedule while Nextcloud is away behind its proxy keeps the conversation and moves it later",
+       %{user: user} do
+    server = server("proxy-update")
+    integration = insert(:talk_video_integration, user: user, base_url: server)
+    meeting = book_with_conversation(user, integration, server)
+    new_start = DateTime.add(meeting.start_time, 1, :day)
+
+    # Old enough for a "not found" to be believed.
+    meeting
+    |> Changeset.change(video_room_created_at: DateTime.add(DateTime.utc_now(:second), -1, :day))
+    |> Repo.update!()
+
+    assert {:ok, _rescheduled} =
+             Reschedule.execute(meeting.uid, reschedule_params(new_start), user.id)
+
+    lobby_url = server <> @room_path <> "/" <> @token <> "/webinar/lobby"
+    lobby = %{"state" => 1, "timer" => DateTime.to_unix(new_start)}
+
+    nextcloud_answers([{404, "404 page not found\n"}])
+    assert %{failure: 1, success: 0} = drain_video_rooms()
+    assert requests() == [{:put, lobby_url, lobby}]
+
+    kept = Repo.reload!(meeting)
+    assert kept.video_room_id == @token
+    assert kept.meeting_url == meeting.meeting_url
+    refute_enqueued(worker: VideoRoomWorker)
+
+    nextcloud_answers([{200, ocs(%{})}, {200, ocs([])}])
+    assert %{success: 1, failure: 0} = drain_video_rooms(with_scheduled: true)
+    assert [{:put, ^lobby_url, ^lobby}, {:put, _room_url, %{"roomName" => _name}}] = requests()
+  end
+
+  test "a clean-up while Nextcloud is away behind its proxy deletes the conversation later",
+       %{user: user} do
+    server = server("proxy-delete")
+    integration = insert(:talk_video_integration, user: user, base_url: server)
+    held = user |> book_with_conversation(integration, server) |> move_into_past(8)
+
+    assert :ok = perform_job(ExpiredVideoRoomCleanupWorker, %{})
+
+    nextcloud_answers([{404, "404 page not found\n"}])
+    assert %{failure: 1, success: 0} = drain_video_rooms()
+    assert Repo.reload!(held).video_room_id == @token
+
+    nextcloud_answers([{200, ocs(nil)}])
+    assert %{success: 1, failure: 0} = drain_video_rooms(with_scheduled: true)
+    assert Repo.reload!(held).video_room_id == nil
   end
 
   test "a reschedule the account may no longer apply is dropped without renaming",
@@ -503,7 +553,6 @@ defmodule Tymeslot.Bookings.NextcloudTalkBookingLifecycleTest do
   end
 
   defp answer_body({:ocs, data}), do: ocs(data)
-  defp answer_body(:empty), do: ""
 
   # ----- bookings -----
 

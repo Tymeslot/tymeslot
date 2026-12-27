@@ -339,6 +339,34 @@ defmodule Tymeslot.Workers.SlackWorkerTest do
       assert Repo.get(SlackIntegrationSchema, integration.id).failure_count == 0
     end
 
+    for {name, reply} <- [
+          {"a 429", %{status: 429, body: "", headers: %{"retry-after" => ["15"]}}},
+          {"the ratelimited body", %{status: 200, body: ~s({"ok":false,"error":"ratelimited"})}}
+        ] do
+      test "gives a message up after twenty waits on #{name}, without counting a failure",
+           %{user: user, meeting: meeting} do
+        integration = insert(:slack_integration, user: user)
+
+        args = %{
+          "integration_id" => integration.id,
+          "event_type" => "meeting.created",
+          "meeting_id" => meeting.id
+        }
+
+        expect(Tymeslot.HTTPClientMock, :post, 2, fn _url, _body, _headers, _opts ->
+          {:ok, unquote(Macro.escape(reply))}
+        end)
+
+        assert {:snooze, _seconds} = perform_job(SlackWorker, args, meta: %{"snoozed" => 18})
+
+        assert {:discard, "Rate limited too many times"} =
+                 perform_job(SlackWorker, args, meta: %{"snoozed" => 19})
+
+        assert %{failure_count: 0, disabled_at: nil} =
+                 Repo.get(SlackIntegrationSchema, integration.id)
+      end
+    end
+
     test "returns retry-worthy error for other Slack errors", %{user: user, meeting: meeting} do
       integration = insert(:slack_integration, user: user)
 

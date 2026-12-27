@@ -110,9 +110,10 @@ defmodule Tymeslot.Agenda do
   end
 
   # An external event is dropped when it is one of our own synced bookings, a
-  # cancellation, a free/transparent block, or a timed event missing its start.
+  # cancellation, an invitation the host declined, a free/transparent block, or
+  # a timed event missing its start.
   defp drop_external?(event, booked_identifiers) do
-    event.status == "cancelled" or
+    event.status in ["cancelled", "declined"] or
       event.transparency == "transparent" or
       (not event.all_day and is_nil(event.start_at)) or
       ExternalCalendar.linked_to_calendar_event?(event, booked_identifiers)

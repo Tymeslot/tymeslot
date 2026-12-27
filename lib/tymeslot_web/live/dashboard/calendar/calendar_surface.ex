@@ -147,6 +147,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurface do
     do:
       {:ok,
        socket
+       |> PanelEdits.answered(ref, outcome)
        |> Writes.settle(ref, outcome)
        |> Manipulation.settled(ref)
        |> PanelEdits.settled(ref, outcome)

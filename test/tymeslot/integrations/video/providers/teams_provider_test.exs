@@ -415,7 +415,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProviderTest do
         oauth_scope: ""
       }
 
-      assert {:error, :invalid_configuration} = TeamsProvider.create_meeting_room(config)
+      assert {:error, :insufficient_scope} = TeamsProvider.create_meeting_room(config)
     end
 
     test "deletes the calendar event Graph created without a join link" do
@@ -522,7 +522,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProviderTest do
     test "returns an error without any network call for a missing scope" do
       config = %{valid_config() | oauth_scope: "User.Read"}
 
-      assert {:error, :invalid_configuration} =
+      assert {:error, :insufficient_scope} =
                TeamsProvider.precheck_create_meeting_room(config)
     end
 

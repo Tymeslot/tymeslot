@@ -17,10 +17,13 @@ defmodule Tymeslot.Workers.EmailWorker do
   use Oban.Worker,
     queue: :emails,
     # With the backoff below, ten attempts ride out about six minutes of a
-    # failing provider. An open mail circuit snoozes instead and spends none.
+    # failing provider. An open mail circuit snoozes instead and spends none,
+    # as does every other wait in `Notifications.Email.DeliveryWait`.
     max_attempts: 10,
     # Higher priority (0-3, lower number = higher priority)
     priority: 1
+
+  import Tymeslot.Notifications.Email.DeliveryWait, only: [is_wait: 1]
 
   alias Tymeslot.AppEnv
   alias Tymeslot.Clock
@@ -28,7 +31,6 @@ defmodule Tymeslot.Workers.EmailWorker do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Shared.ReauthHandling
-  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Notifications.EmailActions
   alias Tymeslot.Notifications.EmailHandlers
@@ -59,7 +61,6 @@ defmodule Tymeslot.Workers.EmailWorker do
   @headroom_deadlines 1
   @backoff_base_seconds 1
   @backoff_cap_seconds 120
-  @ambiguous_retry "ambiguous_timeout"
   # The actions that deliver admin alerts (`AdminAlertScheduler.actions/0`),
   # as a literal for use in guards.
   @admin_alert_actions ["send_admin_alert", "send_admin_alert_digest"]
@@ -154,9 +155,17 @@ defmodule Tymeslot.Workers.EmailWorker do
   # `TransactionalEmailDelivery` and is shared with the Stripe-triggered workers
   # that deliver outside this worker entirely. `failure_message` is unused by
   # them.
-  defp handle_email_error(reason, job)
-       when reason in [:circuit_open, :rate_limited, :no_free_slot],
-       do: TransactionalEmailDelivery.handle_failure(reason, "", job)
+  defp handle_email_error(reason, job) when is_wait(reason),
+    do: TransactionalEmailDelivery.handle_failure(reason, "", job)
+
+  # Some guests were not reached; their sends are claimed per guest, so the
+  # next run writes only to them.
+  defp handle_email_error({:guest_emails_failed, _count} = reason, %{args: args} = job) do
+    TransactionalEmailDelivery.handle_failure(reason, "", job,
+      action: args["action"],
+      meeting_id: args["meeting_id"]
+    )
+  end
 
   defp handle_email_error({:recipient_rejected, reason}, %{args: args} = job) do
     TransactionalEmailDelivery.handle_failure({:recipient_rejected, reason}, "", job,
@@ -180,12 +189,6 @@ defmodule Tymeslot.Workers.EmailWorker do
     {:discard, @meeting_cancelled}
   end
 
-  # Some guests were not reached; their sends are claimed per guest, so the
-  # retry writes only to them.
-  defp handle_email_error({:guest_emails_failed, count}, _job) do
-    {:error, "#{count} guest email(s) failed"}
-  end
-
   # Any other reason retries with backoff. It is recorded on the job, so it
   # says what went wrong, but redacted and with addresses masked, as a
   # provider's error body can name the recipient. A message a handler wrote
@@ -201,22 +204,22 @@ defmodule Tymeslot.Workers.EmailWorker do
 
   defp execute_email_job_with_timeout(action, args, job) do
     timeout_ms = email_timeout_ms(args)
-    policy = ambiguous_timeout_policy(job)
 
     case Bounded.run(
            fn ->
              Delivery.within_job(job, fn ->
-               Delivery.with_ambiguous_timeouts(
-                 policy,
-                 fn -> EmailHandlers.execute_email_action(action, args, job) end,
-                 on_ambiguous: fn -> record_ambiguous_retry(job, action) end
-               )
+               result =
+                 TransactionalEmailDelivery.retrying_ambiguous_timeout_once(job, fn ->
+                   EmailHandlers.execute_email_action(action, args, job)
+                 end)
+
+               {result, Delivery.recipient_in_doubt?()}
              end)
            end,
            timeout_ms
          ) do
-      {:ok, {result, _ambiguous?}} ->
-        handle_result(result, job)
+      {:ok, {result, in_doubt?}} ->
+        result |> handle_result(job) |> wait_out_doubt(in_doubt?, job)
 
       {:exit, reason} ->
         Logger.error("Email job crashed",
@@ -232,27 +235,17 @@ defmodule Tymeslot.Workers.EmailWorker do
     end
   end
 
-  # A send that timed out after the message may have been handed over is
-  # retried once, never more: a rare duplicate is preferred over a lost email,
-  # at most one extra copy. The first such timeout records it on
-  # the job as it happens, from inside the run, so the record stands even if
-  # the run then crashes; every later run assumes such a send delivered. The
-  # record is per job, not per copy: once one copy has had its retry, an
-  # ambiguous timeout on another copy of the same job is assumed delivered. Copies a
-  # handler claims (`DeliveryClaims`) are kept once sent or assumed sent, so
-  # none of them goes out again whatever happens after.
-  defp ambiguous_timeout_policy(%Oban.Job{id: job_id}) do
-    if DeliveryClaims.recall(job_id, @ambiguous_retry), do: :assume_delivered, else: :retry_once
-  end
-
-  defp record_ambiguous_retry(%Oban.Job{id: job_id}, action) do
-    _kept = DeliveryClaims.remember(job_id, @ambiguous_retry, "retried")
-
-    Logger.warning("Email job retrying a send that may have gone out; it will not retry it again",
+  # An ordinary retry is over within minutes, sooner than many an outage. Admin
+  # alerts keep their own schedule, which outlasts this wait.
+  defp wait_out_doubt({:error, reason}, true, %{args: %{"action" => action} = args} = job)
+       when action not in @admin_alert_actions do
+    TransactionalEmailDelivery.wait_out_doubt(reason, job,
       action: action,
-      job_id: job_id
+      meeting_id: args["meeting_id"]
     )
   end
+
+  defp wait_out_doubt(outcome, _in_doubt?, _job), do: outcome
 
   # An admin alert, or the daily digest of them, is the one email where a
   # duplicate costs nothing and a loss costs the operator the incident. An

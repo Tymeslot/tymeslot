@@ -326,14 +326,8 @@ defmodule Tymeslot.Meetings.CalendarText.IcsGenerator do
     end
   end
 
-  defp cn_param(name) when is_binary(name) and name != "" do
-    quoted_name =
-      name
-      |> String.replace(~r/[\r\n]/, " ")
-      |> String.replace("\"", "'")
-
-    ";CN=\"#{quoted_name}\""
-  end
+  defp cn_param(name) when is_binary(name) and name != "",
+    do: ";CN=#{Format.quote_parameter(name)}"
 
   defp cn_param(_other), do: ""
 

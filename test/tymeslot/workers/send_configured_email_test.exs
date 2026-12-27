@@ -44,7 +44,7 @@ defmodule Tymeslot.Workers.SendConfiguredEmailTest do
     @spec flaky(term(), map()) :: Email.t()
     def flaky(address, data) do
       if Application.get_env(:tymeslot, :test_configured_notice_raises, true),
-        do: raise("template failed"),
+        do: raise("template failed for #{address}"),
         else: notice(address, data)
     end
 
@@ -336,7 +336,11 @@ defmodule Tymeslot.Workers.SendConfiguredEmailTest do
 
     [job] = all_enqueued(worker: SendConfiguredEmail)
 
-    assert_raise RuntimeError, "template failed", fn -> SendConfiguredEmail.perform(job) end
+    # Oban stores the message with the job.
+    assert_raise RuntimeError, "template failed for o***@example.com", fn ->
+      SendConfiguredEmail.perform(job)
+    end
+
     refute DeliveryClaims.claimed?(job.id, "email")
     refute_received {:email, _sent}
 
@@ -385,6 +389,30 @@ defmodule Tymeslot.Workers.SendConfiguredEmailTest do
     assert_receive {:send_alert, :configured_email_exhausted, payload}
     assert payload.template == "test_configured_notice_template.notice"
     assert payload.job_id == job.id
+  end
+
+  test "an email given up on after waiting out a provider's errors alerts the operator" do
+    capture_admin_alerts()
+    setup_config(:tymeslot, Tymeslot.Mailer, adapter: FailingMailerAdapter)
+    setup_config(:tymeslot, :test_delivery_error, {500, %{"message" => "failed to queue"}})
+
+    :ok =
+      SendConfiguredEmail.enqueue(
+        :test_configured_notice_template,
+        :notice,
+        {:address, "ops@example.com"},
+        [%{"amount" => 5}]
+      )
+
+    drain = [queue: :emails, with_scheduled: true]
+    assert %{snoozed: 1} = quietly(fn -> Oban.drain_queue(drain) end)
+    refute_received {:send_alert, :configured_email_exhausted, _payload}
+
+    quietly(fn -> for _run <- 1..10, do: Oban.drain_queue(drain) end)
+
+    assert_receive {:send_alert, :configured_email_exhausted, payload}
+    assert payload.template == "test_configured_notice_template.notice"
+    refute_receive {:send_alert, :configured_email_exhausted, _payload}, 10
   end
 
   test "a template that raises on the final attempt alerts the operator" do

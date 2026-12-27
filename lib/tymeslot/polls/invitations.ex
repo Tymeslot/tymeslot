@@ -56,6 +56,7 @@ defmodule Tymeslot.Polls.Invitations do
           | :sent_recently
           | :recipient_rate_limited
           | :host_rate_limited
+          | :not_scheduled
 
   @doc """
   Reads the host's list of addresses into entries, dropping duplicates.
@@ -95,8 +96,9 @@ defmodule Tymeslot.Polls.Invitations do
   @doc """
   Writes the invitees for `poll` inside the caller's transaction, rolling it
   back on failure. `Tymeslot.Polls.invite_participants/3` is the entry point:
-  it holds the poll's row lock around this and sends the invitations with
-  `send_invitations/1` once the transaction has committed.
+  it holds the poll's row lock around this. The invitations, and the
+  reminders an invited poll has, are queued here too, so nobody is on the
+  poll without the email holding their link.
 
   All or nothing: rolls the transaction back with `:poll_full` when the
   invitees would take the poll past its participant cap, and with
@@ -117,13 +119,29 @@ defmodule Tymeslot.Polls.Invitations do
 
     # Invitees are who the reminders are for. Jobs are unique per deadline
     # and lead time, so a poll that has them already gains none.
-    if invited != [], do: :ok = EmailScheduler.schedule_poll_reminders(poll)
+    with [_first | _others] <- invited,
+         :ok <- EmailScheduler.schedule_poll_reminders(poll),
+         :ok <- send_invitations(invited) do
+      :ok
+    else
+      [] -> :ok
+      {:error, reason} -> Repo.rollback(reason)
+    end
 
     %{
       invited: invited,
       skipped: Enum.map(skipped, & &1.email),
       rate_limited: limited
     }
+  end
+
+  defp send_invitations(participants) do
+    Enum.reduce_while(participants, :ok, fn participant, :ok ->
+      case EmailScheduler.schedule_poll_invitation(participant) do
+        :ok -> {:cont, :ok}
+        {:error, _reason} = error -> {:halt, error}
+      end
+    end)
   end
 
   defp existing_participants(poll, entries) do
@@ -171,12 +189,6 @@ defmodule Tymeslot.Polls.Invitations do
     for %{email: email} <- entries, not MapSet.member?(on_poll, email), do: email
   end
 
-  @doc "Emails each of `participants` their invitation."
-  @spec send_invitations([PollParticipantSchema.t()]) :: :ok
-  def send_invitations(participants) do
-    Enum.each(participants, &EmailScheduler.schedule_poll_invitation/1)
-  end
-
   @doc """
   Sends confirmed participant `participant_id` of `poll` their personal link
   again, for someone who lost the email: an invitee who has not voted gets
@@ -196,15 +208,15 @@ defmodule Tymeslot.Polls.Invitations do
   `:recipient_rate_limited` or `:host_rate_limited` past the poll email
   limits (`Tymeslot.Polls.EmailLimits`).
   """
-  @spec resend(PollSchema.t(), Ecto.UUID.t()) :: {:ok, PollSchema.t()} | {:error, resend_error()}
+  @spec resend(PollSchema.t(), Ecto.UUID.t()) ::
+          {:ok, PollSchema.t()} | {:error, resend_error() | term()}
   def resend(%PollSchema{} = poll, participant_id) do
     with :ok <- ensure_voting_open(poll),
          {:ok, participant} <- fetch_confirmed(poll, participant_id),
          :ok <- claim_send(participant),
-         :ok <- reserve_resend(poll, participant) do
-      :ok = schedule_resend(participant)
-      {:ok, poll}
-    end
+         :ok <- reserve_resend(poll, participant),
+         :ok <- schedule_resend(participant),
+         do: {:ok, poll}
   end
 
   # --- Resending ---

@@ -93,12 +93,22 @@ defmodule Tymeslot.Availability.AvailabilityScheduleQueries do
   end
 
   @doc """
-  Deletes a schedule. Weekly rows, breaks and overrides cascade at the database
-  level; meeting types referencing it are nilified by the foreign key.
+  Deletes one of a profile's schedules unless its row is the default, and
+  returns how many rows went. The flag is read by the delete itself, so a
+  schedule made the default since the caller read it stays.
+
+  Weekly rows, breaks and overrides cascade at the database level; meeting
+  types referencing it are nilified by the foreign key.
   """
-  @spec delete(AvailabilityScheduleSchema.t()) ::
-          {:ok, AvailabilityScheduleSchema.t()} | {:error, Ecto.Changeset.t()}
-  def delete(%AvailabilityScheduleSchema{} = schedule), do: Repo.delete(schedule)
+  @spec delete_unless_default(integer(), integer()) :: non_neg_integer()
+  def delete_unless_default(id, profile_id) do
+    {count, _rows} =
+      AvailabilityScheduleSchema
+      |> where([s], s.id == ^id and s.profile_id == ^profile_id and not s.is_default)
+      |> Repo.delete_all()
+
+    count
+  end
 
   @doc """
   Clears the default flag on every schedule of a profile.
@@ -106,22 +116,26 @@ defmodule Tymeslot.Availability.AvailabilityScheduleQueries do
   Called inside the `set_default` transaction before flagging the new default,
   so the partial unique index is never violated mid-transaction.
   """
-  @spec clear_default(integer(), Ecto.Repo.t()) :: {non_neg_integer(), nil | [term()]}
-  def clear_default(profile_id, repo \\ Repo) do
+  @spec clear_default(integer()) :: {non_neg_integer(), nil | [term()]}
+  def clear_default(profile_id) do
     AvailabilityScheduleSchema
     |> where([s], s.profile_id == ^profile_id and s.is_default == true)
-    |> repo.update_all(set: [is_default: false])
+    |> Repo.update_all(set: [is_default: false])
   end
 
   @doc """
-  Flags one schedule as the default. Used only inside the `set_default`
-  transaction, after `clear_default/2`.
+  Flags one of a profile's schedules as the default, and returns how many rows
+  were flagged: none when the schedule is gone. Used only inside the
+  `set_default` transaction, after `clear_default/1`.
   """
-  @spec mark_default(integer(), Ecto.Repo.t()) :: {non_neg_integer(), nil | [term()]}
-  def mark_default(schedule_id, repo \\ Repo) do
-    AvailabilityScheduleSchema
-    |> where([s], s.id == ^schedule_id)
-    |> repo.update_all(set: [is_default: true])
+  @spec mark_default(integer(), integer()) :: non_neg_integer()
+  def mark_default(schedule_id, profile_id) do
+    {count, _rows} =
+      AvailabilityScheduleSchema
+      |> where([s], s.id == ^schedule_id and s.profile_id == ^profile_id)
+      |> Repo.update_all(set: [is_default: true])
+
+    count
   end
 
   @doc """

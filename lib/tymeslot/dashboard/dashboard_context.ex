@@ -16,10 +16,14 @@ defmodule Tymeslot.Dashboard.DashboardContext do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Venues
 
+  # One read, and one more if it fails.
+  @status_reads 2
+
   @typep integration_status :: %{
            has_calendar: boolean(),
            calendar_ready: boolean(),
            refused_calendars: [String.t()],
+           unreadable_calendars: [String.t()],
            has_calendar_connection: boolean(),
            has_video: boolean(),
            has_meeting_types: boolean()
@@ -27,7 +31,7 @@ defmodule Tymeslot.Dashboard.DashboardContext do
 
   @doc """
   Returns the default (empty) integration status map.
-  Used as a fallback when the status read times out or fails.
+  Used as a fallback when the status cannot be read.
   """
   @spec default_integration_status() :: integration_status()
   def default_integration_status,
@@ -35,6 +39,7 @@ defmodule Tymeslot.Dashboard.DashboardContext do
       has_calendar: false,
       calendar_ready: false,
       refused_calendars: [],
+      unreadable_calendars: [],
       has_calendar_connection: false,
       has_video: false,
       has_meeting_types: false
@@ -47,8 +52,10 @@ defmodule Tymeslot.Dashboard.DashboardContext do
 
   `has_calendar` says only that such a calendar is connected (polls gate on
   it). `calendar_ready` says the booking page can actually offer times, which
-  it cannot while any calendar's credentials are refused; those calendars are
-  named in `refused_calendars`. See `Calendar.booking_page_health/1`.
+  it cannot while any calendar's credentials are refused, named in
+  `refused_calendars`, or while a server will not let a calendar that blocks
+  times be read, named in `unreadable_calendars`. See
+  `Calendar.booking_page_health/1`.
   `has_calendar_connection` says whether any calendar integration exists at
   all, active or not, so a host whose calendar stopped working can be told to
   repair it rather than to connect one; it is only read when no bookable
@@ -58,9 +65,17 @@ defmodule Tymeslot.Dashboard.DashboardContext do
   tab, a background job, a reconnect) shows on the next mount or refresh
   without any writer having to announce it. Each part is one or two small
   indexed queries on the user's own rows.
+
+  A read that fails is made once more, and only then are the defaults given.
   """
   @spec get_integration_status(integer()) :: integration_status()
-  def get_integration_status(user_id) when is_integer(user_id) do
+  def get_integration_status(user_id) when is_integer(user_id),
+    do: read_integration_status(user_id, @status_reads)
+
+  @spec get_integration_status(nil | any()) :: integration_status()
+  def get_integration_status(_user_id), do: default_integration_status()
+
+  defp read_integration_status(user_id, reads_left) do
     Map.merge(
       calendar_status(Calendar.booking_page_health(user_id), user_id),
       %{
@@ -69,26 +84,28 @@ defmodule Tymeslot.Dashboard.DashboardContext do
       }
     )
   rescue
-    # The status only decides which set-up reminders the sidebar shows, so a
-    # database that cannot answer leaves the dashboard up with the defaults
-    # rather than failing its mount.
+    # The dashboard acts on the status for as long as the page is open (links
+    # to the booking page, new polls and the embed preview are off without a
+    # calendar), so a passing failure must not decide it. A database that fails
+    # twice leaves the dashboard up with the defaults rather than failing its
+    # mount.
     exception ->
-      Logger.warning("Integration status read failed; showing defaults",
+      Logger.warning("Integration status read failed",
         user_id: user_id,
         error: Exception.message(exception)
       )
 
-      default_integration_status()
+      if reads_left > 1,
+        do: read_integration_status(user_id, reads_left - 1),
+        else: default_integration_status()
   end
-
-  @spec get_integration_status(nil | any()) :: integration_status()
-  def get_integration_status(_user_id), do: default_integration_status()
 
   defp calendar_status(:taking_bookings, _user_id),
     do: %{
       has_calendar: true,
       calendar_ready: true,
       refused_calendars: [],
+      unreadable_calendars: [],
       has_calendar_connection: true
     }
 
@@ -99,6 +116,7 @@ defmodule Tymeslot.Dashboard.DashboardContext do
       has_calendar: false,
       calendar_ready: false,
       refused_calendars: [],
+      unreadable_calendars: [],
       has_calendar_connection: Calendar.has_any_integration?(user_id)
     }
 
@@ -109,6 +127,16 @@ defmodule Tymeslot.Dashboard.DashboardContext do
       has_calendar: Calendar.has_bookable_integration?(user_id),
       calendar_ready: false,
       refused_calendars: names,
+      unreadable_calendars: [],
+      has_calendar_connection: true
+    }
+
+  defp calendar_status({:calendars_refused, names}, user_id),
+    do: %{
+      has_calendar: Calendar.has_bookable_integration?(user_id),
+      calendar_ready: false,
+      refused_calendars: [],
+      unreadable_calendars: names,
       has_calendar_connection: true
     }
 

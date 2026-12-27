@@ -178,11 +178,11 @@ defmodule Tymeslot.Telegram.TelegramQueries do
   def delete_integration(%TelegramIntegrationSchema{} = integration),
     do: IntegrationQueries.delete(integration)
 
-  @spec toggle_integration(TelegramIntegrationSchema.t()) ::
+  @spec set_active(TelegramIntegrationSchema.t(), boolean()) ::
           {:ok, TelegramIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
-  def toggle_integration(%TelegramIntegrationSchema{} = integration) do
+  def set_active(%TelegramIntegrationSchema{} = integration, active?) do
     TelegramIntegrationSchema
-    |> IntegrationQueries.toggle_active(integration)
+    |> IntegrationQueries.set_active(integration, active?)
     |> maybe_derive_status()
   end
 

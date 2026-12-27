@@ -288,7 +288,7 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
   `{:ok, answer}` with the document a rewritten resource now holds, or the
   series a split made for the following occurrences (`:tail`).
   """
-  @type answered :: (:ok | {:ok, map()} -> term())
+  @type answered :: (:ok | {:ok, map()} -> map())
 
   @doc """
   The write every edit ends in, once it is known which event it lands on:
@@ -301,7 +301,8 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
   it is written as built. A provider that rewrote a resource the event shares
   with others answers with its new document, and every cached row of the
   resource is given it. `answered` is handed the provider's answer once the
-  write succeeded, before the result is returned; by default it is ignored.
+  write succeeded, and answers what the returned event has besides the edit;
+  by default nothing.
 
   Called by `update_event/4` and by `Tymeslot.CalendarGrid.SeriesEdit`;
   everything else goes through `update_event/4`.
@@ -324,7 +325,7 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
         opts,
         retry,
         address \\ &{:ok, &1},
-        answered \\ fn _answer -> :ok end
+        answered \\ fn _answer -> %{} end
       ) do
     with :ok <- ExchangeItem.ensure_notes_kept(user_id, stored || event, changes, opts),
          {:ok, updated} <- apply_changes(event, changes, opts),
@@ -338,10 +339,34 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
            |> scope_merged_fields(event, changes)
            |> ExchangeItem.put_changed_fields(event, changes)
            |> address.() do
-      write_to_provider(user_id, event, updated, payload, retry, answered)
+      if awaiting_create?(stored, updated, retry),
+        do: join_waiting_create(user_id, stored, updated, payload),
+        else: write_to_provider(user_id, event, updated, payload, retry, answered)
     else
       {:error, reason} -> {:error, %{reason: reason, retry: :not_queued}}
     end
+  end
+
+  # An event whose create is still queued is on no server yet, so an update
+  # could only be answered with "not found". One the edit makes a series
+  # cannot be queued (`queue_retry/5`), and is left to that answer.
+  defp awaiting_create?(%{sync_state: "locally_created"}, updated, :queue_recoverable),
+    do: not Series.member?(updated)
+
+  defp awaiting_create?(_stored, _updated, _retry), do: false
+
+  # The queued create takes the edit along, and a sync is asked for to send it.
+  defp join_waiting_create(user_id, stored, updated, payload) do
+    retry = queue_retry(:queue_recoverable, user_id, updated, payload, :awaiting_create)
+
+    if retry == :queued,
+      do:
+        SeriesEdit.request_sync_unless_backing_off(
+          stored.provider,
+          stored.calendar_integration_id
+        )
+
+    {:error, %{reason: :awaiting_create, retry: retry}}
   end
 
   defp recurrence_scope!(opts) do
@@ -445,21 +470,18 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
   defp write_to_provider(user_id, event, updated, payload, retry, answered) do
     case CalendarEvents.update_event(event.uid, payload, {event.calendar_integration_id, user_id}) do
       :ok ->
-        result = written(user_id, updated, payload)
-        answered.(:ok)
-        result
+        written(user_id, updated, payload)
+        {:ok, Map.merge(updated, answered.(:ok))}
 
       {:ok, %{document: document}} = answer ->
-        result = written(user_id, updated, payload)
+        written(user_id, updated, payload)
         share_document(event, payload, document)
-        answered.(answer)
-        result
+        {:ok, Map.merge(updated, answered.(answer))}
 
       # A split Google or Outlook series, which shares no document.
       {:ok, %{tail: _tail}} = answer ->
-        result = written(user_id, updated, payload)
-        answered.(answer)
-        result
+        written(user_id, updated, payload)
+        {:ok, Map.merge(updated, answered.(answer))}
 
       {:error, reason} ->
         {:error, %{reason: reason, retry: queue_retry(retry, user_id, updated, payload, reason)}}
@@ -472,7 +494,6 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
     # change moved.
     EventVideoRooms.rescheduled(updated)
     ExchangeItem.free_old_time(updated, Map.get(payload, :changed_fields, []))
-    {:ok, updated}
   end
 
   # The provider rewrote the resource at the payload's href, which other

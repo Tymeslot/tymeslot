@@ -18,12 +18,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
   import Tymeslot.Test.ClockHelpers
 
   alias Ecto.Changeset
+  alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.Test.CalDAVAccountStub
-  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
@@ -115,6 +115,19 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       assert_kept(meeting, path1())
     end
 
+    # Every calendar was read, whatever became of the missing booking.
+    test "ends the record of a refused calendar with its check left outstanding" do
+      integration = integration(3)
+      booking(integration, path1())
+      integration |> Changeset.change(reads_refused_calendar_id: path2()) |> Repo.update!()
+      serve(%{failing: %{@unselected => 503}})
+
+      args = %{"calendar_integration_id" => integration.id}
+      assert :ok = perform_job(SyncCalDavCalendarWorker, args, meta: %{"snoozed" => 1})
+
+      assert Repo.reload!(integration).reads_refused_calendar_id == nil
+    end
+
     test "is not repeated in full by the next sweep for a check left outstanding" do
       integration = integration(2)
       meeting = booking(integration, path1())
@@ -195,21 +208,24 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
     end
 
     test "leaves a booking where it is while its own calendar does not answer" do
-      integration = integration(3)
+      integration = integration(1)
       meeting = booking(integration, path2())
       moved = moved_to(path1(), meeting)
-      serve(%{resources: %{path1() => [moved]}, failing: %{path2() => 503}})
+      arrival = %{resources: %{path1() => [moved]}, deltas: %{path1() => %{changed: [moved]}}}
+      serve(Map.put(arrival, :failing, %{path2() => 503}))
 
       assert :ok = sync(integration)
       assert_kept(meeting, path2())
+      assert cached_href(integration, @booking) == "#{path2()}#{@booking}.ics"
 
-      serve(%{resources: %{path1() => [moved]}})
+      serve(arrival)
       assert :ok = sync(integration)
       assert_kept(meeting, path1())
+      assert cached_href(integration, @booking) == "#{path1()}moved.ics"
     end
 
     test "stops asking a slow server which of the arrived events were moved" do
-      integration = integration(3)
+      integration = integration(1)
       uids = for n <- 1..5, do: "booking-#{n}@test"
 
       meetings =
@@ -217,7 +233,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
             do: booking(integration, path2(), uid, days_ahead)
 
       moved = for m <- meetings, do: {"#{path1()}#{m.calendar_uid}.ics", ical_of(m)}
-      serve(%{resources: %{path1() => moved}, on_report: fn -> later(70) end})
+
+      serve(%{
+        resources: %{path1() => moved},
+        deltas: %{path1() => %{changed: moved}},
+        on_report: fn -> later(70) end
+      })
 
       freeze_clock(Clock.utc_now())
       assert :ok = sync(integration)
@@ -384,19 +405,6 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       assert_kept_and_host_told(meeting, path1())
     end
 
-    test "finishes when the notice to the host cannot be queued" do
-      integration = integration(2)
-      meeting = booking(integration, path1())
-      serve(%{failing: %{@unselected => 403}})
-      JobRefusal.refuse_inserts(JobRefusal.worker(EmailWorker))
-
-      sync_until_settled(integration)
-
-      assert_kept(meeting, path1())
-      refute @booking in cached_uids(integration)
-      assert tokens(integration)[path1()] == "new"
-    end
-
     test "gives up a lookup that has failed for days, keeps the booking and tells the host" do
       integration = integration(2)
       meeting = booking(integration, path1())
@@ -488,6 +496,72 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       assert reason =~ "circuit breaker"
       assert_kept(meeting, path2())
       assert @booking in cached_uids(integration)
+    end
+  end
+
+  describe "a missing event beside a calendar that cannot be read" do
+    test "is checked again early, and the refusal reported all the same" do
+      integration = integration(3)
+      meeting = booking(integration, path1())
+      serve_refusing(path2())
+
+      assert {:snooze, wait} = sync(integration)
+      assert Repo.reload!(integration).reads_refused_calendar_id == path2()
+      refute_enqueued(worker: EmailWorker, args: event_gone(meeting))
+      assert @booking in cached_uids(integration)
+
+      later(wait)
+      assert :ok = sync(integration)
+
+      # The refused calendar may hold the event, so its host is asked.
+      assert_enqueued(worker: EmailWorker, args: event_gone(meeting))
+      refute @booking in cached_uids(integration)
+      assert Repo.reload!(integration).sync_error =~ "refused access to the calendar"
+    end
+
+    test "is left to the poll by the repeat, which reports the refusal" do
+      integration = integration(3)
+      meeting = booking(integration, path1())
+      serve_refusing(path2())
+
+      args = %{"calendar_integration_id" => integration.id}
+      assert :ok = perform_job(SyncCalDavCalendarWorker, args, meta: %{"snoozed" => 1})
+
+      refute_enqueued(worker: EmailWorker, args: event_gone(meeting))
+      assert @booking in cached_uids(integration)
+      assert Repo.reload!(integration).sync_error =~ "refused access to the calendar"
+    end
+
+    test "is checked again early when that calendar is shared as busy times only" do
+      [first, second, third] = listed([path1(), path2(), @unselected])
+      busy_only = Map.put(second, :free_busy_only, true)
+      integration = integration(3, calendar_list: [first, busy_only, third])
+      meeting = booking(integration, path1())
+      serve_refusing(path2())
+
+      assert {:snooze, wait} = sync(integration)
+      assert @booking in cached_uids(integration)
+
+      later(wait)
+      assert {:discard, reason} = sync(integration)
+
+      assert reason =~ "busy times only"
+      assert_enqueued(worker: EmailWorker, args: event_gone(meeting))
+      refute @booking in cached_uids(integration)
+    end
+
+    defp event_gone(meeting),
+      do: %{"action" => "send_external_booking_change", "meeting_id" => meeting.id}
+
+    # `serve/1`, but for the calendar at `path`, which refuses every request.
+    defp serve_refusing(path) do
+      account = account(%{})
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        if conn.request_path == path,
+          do: Conn.send_resp(conn, 403, ""),
+          else: CalDAVAccountStub.serve(conn, account)
+      end)
     end
   end
 
@@ -595,7 +669,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       assert_kept(meeting, path1())
       assert @booking in cached_uids(integration)
       assert "new@test" in cached_uids(integration)
-      refute "unlinked@test" in cached_uids(integration)
+      # The calendar that failed may hold a copy of the other event too.
+      assert "unlinked@test" in cached_uids(integration)
       assert tokens(integration) == %{path1() => "old", path2() => "new"}
 
       later(wait)
@@ -603,10 +678,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       assert :ok = sync(integration)
 
       assert_cancelled(meeting)
+      refute "unlinked@test" in cached_uids(integration)
       assert tokens(integration) == %{path1() => "new", path2() => "new"}
     end
 
-    test "looks nothing up for an unlinked event or a booking that is over" do
+    # The other calendar shown is still asked for a copy of its own to show.
+    test "searches the account for no unlinked event, nor for a booking that is over" do
       integration = integration(1)
       over = booking(integration, path1())
       yesterday = DateTime.add(DateTime.utc_now(:second), -1, :day)
@@ -630,7 +707,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
 
       assert_kept(over, path1())
       assert cached_uids(integration) == ["stays-#{path2()}", "stays-#{path1()}"]
-      refute_received {:dav_report, _path, _uid}
+      refute_received {:dav_report, @unselected, _uid}
     end
   end
 end

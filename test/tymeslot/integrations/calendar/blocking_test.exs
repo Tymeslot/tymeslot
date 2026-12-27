@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
 
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Integrations.Calendar.Blocking
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.OwnerActions
@@ -65,6 +66,50 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
       %{id: "team", name: "Team", selected: true},
       %{id: "rota", name: "Rota", selected: true, blocks_availability: false}
     ]
+  end
+
+  describe "blocking_count/1" do
+    @shown_folder %CalendarEntry{id: "folder", name: "Projects", selected: true}
+    @delegated %CalendarEntry{
+      id: "delegated",
+      name: "Calendar",
+      selected: true,
+      owner_address: "sam@example.com"
+    }
+
+    test "counts a mailbox without a main calendar once, beside each delegated one that blocks" do
+      shown_only = %{@delegated | id: "shown-only", blocks_availability: false}
+
+      integration = %{
+        provider: "exchange",
+        calendar_list: [
+          @shown_folder,
+          %{@shown_folder | id: "folder-2"},
+          @delegated,
+          shown_only
+        ]
+      }
+
+      assert Blocking.blocking_count(integration) == 2
+    end
+
+    test "counts a mailbox's main calendar while it is hidden, and no other folder" do
+      main = %CalendarEntry{id: "main", name: "Calendar", primary: true, selected: false}
+      integration = %{provider: "exchange", calendar_list: [main, @shown_folder, @delegated]}
+
+      assert Blocking.blocking_count(integration) == 2
+
+      not_blocking = %{
+        integration
+        | calendar_list: [%{main | blocks_availability: false}, @shown_folder]
+      }
+
+      assert Blocking.blocking_count(not_blocking) == 0
+    end
+
+    test "counts nothing on a connection whose calendars are not listed" do
+      assert Blocking.blocking_count(%{provider: "caldav", calendar_list: nil}) == 0
+    end
   end
 
   describe "OwnerActions.set_calendar_blocking/4" do

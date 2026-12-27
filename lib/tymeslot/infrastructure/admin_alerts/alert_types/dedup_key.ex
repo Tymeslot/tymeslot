@@ -40,6 +40,9 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
     refund_duplicated: {:duplicate_stripe_refund_id, "unknown"},
     # One alert per account: two accounts failing must not collapse into one.
     connect_revocation_failed: {:stripe_account_id, "unknown"},
+    # Raised by the run that revokes the account, which can be repeated: one
+    # alert per account.
+    connect_revoked_while_settling: {:stripe_account_id, "unknown"},
     # A refused key or a revoked account fails every event from that
     # account alike: one alert per account, not one per event.
     connect_event_unmatched: {:stripe_account_id, "unknown"},

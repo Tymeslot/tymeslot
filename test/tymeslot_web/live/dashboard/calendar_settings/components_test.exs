@@ -5,6 +5,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentsTest do
   @moduletag :calendar
 
   import Phoenix.LiveViewTest
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias TymeslotWeb.Dashboard.CalendarSettings.Components
 
   describe "connected_calendars_section" do
@@ -52,7 +53,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentsTest do
         is_active: true,
         needs_reauth: false,
         paused_by_system_at: ~U[2026-12-23 02:00:00Z],
-        calendar_list: [%{id: "work", path: "work", name: "Work", selected: true}],
+        calendar_list: [%CalendarEntry{id: "work", path: "work", name: "Work", selected: true}],
         calendar_paths: ["work"],
         base_url: nil,
         is_primary: false,

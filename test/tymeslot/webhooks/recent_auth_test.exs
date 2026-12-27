@@ -100,7 +100,7 @@ defmodule Tymeslot.Webhooks.RecentAuthTest do
     webhook = insert(:webhook, user: user, is_active: true)
     age_sessions(user)
 
-    assert {:ok, %{is_active: false}} = Webhooks.toggle_webhook(user.id, webhook.id)
+    assert {:ok, %{is_active: false}} = Webhooks.set_webhook_active(user.id, webhook.id, false)
     assert {:ok, _regenerated} = Webhooks.regenerate_token(user.id, webhook.id)
     assert {:ok, _deleted} = Webhooks.delete_webhook(user.id, webhook.id)
     assert Webhooks.list_webhooks(user.id) == []

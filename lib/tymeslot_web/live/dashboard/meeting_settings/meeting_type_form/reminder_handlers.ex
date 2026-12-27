@@ -11,14 +11,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.ReminderHandlers
   alias TymeslotWeb.Components.Shared.ReminderPickerState
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave
 
-  @events ~w(update_reminder_input toggle_custom_reminder add_quick_reminder add_reminder
-             commit_custom_reminder remove_reminder)
-
-  @doc "The events handled here, for the form to route to `handle_event/3`."
-  @spec events() :: [String.t()]
-  def events, do: @events
-
-  @doc "Applies one of `events/0` to the form's socket."
+  @doc "Applies one of `MeetingTypeForm.Events.reminders/0` to the form's socket."
   @spec handle_event(String.t(), map(), Socket.t()) :: Socket.t()
   def handle_event("update_reminder_input", params, socket),
     do:

@@ -89,9 +89,9 @@
   --text-opacity-medium-high: rgba(255, 255, 255, 0.9);
   --text-opacity-medium: rgba(255, 255, 255, 0.85);
   --text-opacity-medium-low: rgba(255, 255, 255, 0.8);
-  --text-opacity-low: rgba(255, 255, 255, 0.7);
-  --text-opacity-subtle: rgba(255, 255, 255, 0.6);
-  --text-opacity-very-subtle: rgba(255, 255, 255, 0.5);
+  --text-opacity-low: rgba(255, 255, 255, 0.78);
+  --text-opacity-subtle: rgba(255, 255, 255, 0.74);
+  --text-opacity-very-subtle: rgba(255, 255, 255, 0.7);
 
   /* Glassmorphism Surface Opacity Levels */
   --surface-transparent: rgba(255, 255, 255, 0.02);
@@ -105,7 +105,6 @@
 
   /* Dark Surface Overlays (for backgrounds) */
   --surface-dark-medium: rgba(0, 0, 0, 0.4);
-  --surface-dark-strong: rgba(0, 0, 0, 0.5);
 
   /* Border Opacity Levels */
   --border-subtle: rgba(255, 255, 255, 0.1);
@@ -260,6 +259,15 @@
   --background-colour-scrim: oklch(from var(--theme-background) 0 0 0 / clamp(0, (l - 0.3) * 1.2, 0.7));
 
   /* Glassmorphism Effects */
+  /* The ground of the booking card and the step band. A gradient preset gets
+     no veil, so the glass alone has to hold the white ink over its brightest
+     stop (Ocean's cyan, Coral's yellow, Forest's green): any lighter and the
+     faint text tiers above drop below 4.5:1 there. */
+  --glass-surface: linear-gradient(135deg, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.6) 100%);
+  /* The palette's secondary text colour, as the card shows it (glass-card.css):
+     lifted towards white, since a mid-tone such as the default slate is under
+     3:1 on the card over those same stops. Keeps a trace of the palette's hue. */
+  --glass-ink-secondary: color-mix(in srgb, var(--theme-text-secondary) 40%, white);
   --glass-blur: 20px;
   --glass-blur-sm: 8px;
   --glass-blur-md: 10px;
@@ -351,8 +359,8 @@
   --guest-remove-ink-hover: #ffffff;
 
   /* Language switcher (shared/components/language-switcher.css) */
-  --lang-switcher-surface: rgba(0, 0, 0, 0.45);
-  --lang-switcher-surface-hover: rgba(0, 0, 0, 0.55);
+  --lang-switcher-surface: rgba(0, 0, 0, 0.6);
+  --lang-switcher-surface-hover: rgba(0, 0, 0, 0.7);
   --lang-switcher-panel-surface: rgba(255, 255, 255, 0.95);
   --lang-switcher-panel-line: rgba(0, 0, 0, 0.1);
   --lang-switcher-item-line: rgba(0, 0, 0, 0.05);

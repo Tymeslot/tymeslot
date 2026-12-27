@@ -50,10 +50,11 @@ defmodule Tymeslot.Emails.EmailScheduler do
   # Meeting emails
 
   defdelegate schedule_confirmation_emails(meeting_id), to: MeetingScheduler
-  defdelegate schedule_video_link_emails(meeting_id), to: MeetingScheduler
+  defdelegate schedule_video_link_emails(meeting_id, opts \\ []), to: MeetingScheduler
   defdelegate schedule_seat_confirmation_emails(meeting_id, participant_id), to: SeatScheduler
   defdelegate schedule_seat_slot_revived_email(meeting_id, participant_id), to: SeatScheduler
   defdelegate schedule_cancellation_emails(meeting_id, opts \\ []), to: MeetingScheduler
+  defdelegate release_cancellation_emails(meeting_id), to: MeetingScheduler
   defdelegate schedule_verification_email(meeting_id, send \\ 1), to: MeetingScheduler
 
   defdelegate schedule_seat_verification_email(meeting_id, participant_id, send \\ 1),
@@ -178,7 +179,7 @@ defmodule Tymeslot.Emails.EmailScheduler do
   defdelegate schedule_calendar_invitation(params), to: CalendarScheduler
   defdelegate schedule_event_update_notification(params), to: CalendarScheduler
   defdelegate schedule_external_booking_change(meeting_id, discrepancy), to: CalendarScheduler
-  defdelegate schedule_calendar_sync_error(meeting_id, error_reason), to: CalendarScheduler
+  defdelegate schedule_calendar_sync_error(meeting, change, error_reason), to: CalendarScheduler
 
   # Planned sessions
 
@@ -240,10 +241,17 @@ defmodule Tymeslot.Emails.EmailScheduler do
   defdelegate schedule_integration_paused_notification(user, integration, type, days_unhealthy),
     to: IntegrationScheduler
 
+  defdelegate schedule_channel_switched_off(channel, integration), to: IntegrationScheduler
+
   defdelegate schedule_video_room_creation_error_notification(user_id, integration_id, code),
     to: IntegrationScheduler
 
+  defdelegate schedule_video_room_out_of_reach(user_id, provider), to: IntegrationScheduler
+
   defdelegate schedule_calendars_removed_notification(user_id, integration_id, calendar_names),
+    to: IntegrationScheduler
+
+  defdelegate schedule_calendar_unreadable_notification(user_id, integration_id, calendar_id),
     to: IntegrationScheduler
 
   defdelegate schedule_admin_alert(recipient, category, severity, message, metadata, opts \\ []),

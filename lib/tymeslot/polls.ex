@@ -74,6 +74,9 @@ defmodule Tymeslot.Polls do
   A host already holding their total of drafts and open polls is refused with
   `{:error, {:total_reached, :open_polls}}` (`Tymeslot.AccountLimits.AccountTotals`),
   and one creating polls too fast with `{:error, {:throttled, message}}`.
+
+  A poll whose emails cannot be queued is not saved
+  (`{:error, :not_scheduled}`).
   """
   @spec create_poll(integer(), map()) ::
           {:ok, PollSchema.t()}
@@ -87,6 +90,7 @@ defmodule Tymeslot.Polls do
              | :poll_full
              | :no_username
              | :no_calendar
+             | :not_scheduled
              | {:rate_limited, non_neg_integer()}
              | AccountTotals.refusal()
              | {:throttled, String.t()}
@@ -156,6 +160,7 @@ defmodule Tymeslot.Polls do
              | :poll_full
              | :no_username
              | :no_calendar
+             | :not_scheduled
              | {:rate_limited, non_neg_integer()}
              | Ecto.Changeset.t()}
   defdelegate publish_draft(id, user_id, attrs), to: Creation
@@ -272,7 +277,7 @@ defmodule Tymeslot.Polls do
   UUID at all, is `{:error, :not_found}`.
   """
   @spec remove_participant(Ecto.UUID.t(), integer(), String.t()) ::
-          :ok | {:error, :not_found | :not_open}
+          :ok | {:error, :not_found | :not_open | :not_scheduled}
   def remove_participant(id, user_id, participant_id) do
     with {:ok, participant_id} <- cast_participant_id(participant_id),
          {:ok, _poll} <-
@@ -360,8 +365,8 @@ defmodule Tymeslot.Polls do
 
   @doc """
   Invites `entries` (from `Tymeslot.Polls.Invitations.parse/1`) to the user's
-  open poll and emails each new invitee their link once the invitations have
-  committed. See `Tymeslot.Polls.Invitations.insert/2`.
+  open poll and emails each new invitee their link, queued with the
+  invitations. See `Tymeslot.Polls.Invitations.insert/2`.
 
   Written under `Tymeslot.Polls.OpenPollLock`, so the reminders it schedules
   are for the deadline the poll holds now.
@@ -382,17 +387,14 @@ defmodule Tymeslot.Polls do
              | :no_username
              | :no_calendar
              | {:rate_limited, non_neg_integer()}
-             | Ecto.Changeset.t()}
+             | term()}
   def invite_participants(id, user_id, entries) do
-    with :ok <- HostReadiness.ensure_calendar(user_id),
-         {:ok, result} <-
-           OpenPollLock.with_locked(id, user_id, fn poll ->
-             with :ok <- ensure_voting_open(poll),
-                  :ok <- HostReadiness.ensure_username(user_id, entries),
-                  do: {:ok, Invitations.insert(poll, entries)}
-           end) do
-      :ok = Invitations.send_invitations(result.invited)
-      {:ok, result}
+    with :ok <- HostReadiness.ensure_calendar(user_id) do
+      OpenPollLock.with_locked(id, user_id, fn poll ->
+        with :ok <- ensure_voting_open(poll),
+             :ok <- HostReadiness.ensure_username(user_id, entries),
+             do: {:ok, Invitations.insert(poll, entries)}
+      end)
     end
   end
 
@@ -401,14 +403,13 @@ defmodule Tymeslot.Polls do
   that it will not go ahead. Only open polls may be cancelled.
   """
   @spec cancel_poll(Ecto.UUID.t(), integer()) ::
-          {:ok, PollSchema.t()} | {:error, :not_found | :not_open | Ecto.Changeset.t()}
+          {:ok, PollSchema.t()} | {:error, :not_found | :not_open | term()}
   def cancel_poll(id, user_id) do
     OpenPollLock.with_locked(id, user_id, fn poll ->
-      with {:ok, cancelled} <- PollQueries.update(PollSchema.cancel_changeset(poll)) do
-        :ok = EmailScheduler.cancel_poll_deadline_jobs(cancelled.id)
-        :ok = EmailScheduler.schedule_poll_cancellation(cancelled)
-        {:ok, cancelled}
-      end
+      with {:ok, cancelled} <- PollQueries.update(PollSchema.cancel_changeset(poll)),
+           :ok = EmailScheduler.cancel_poll_deadline_jobs(cancelled.id),
+           :ok <- EmailScheduler.schedule_poll_cancellation(cancelled),
+           do: {:ok, cancelled}
     end)
   end
 
@@ -544,8 +545,7 @@ defmodule Tymeslot.Polls do
   defp delete_participant(poll, participant_id) do
     case PollParticipantQueries.delete_from_poll(poll.id, participant_id) do
       {1, _rows} ->
-        :ok = after_participant_removed(poll)
-        {:ok, poll}
+        with :ok <- after_participant_removed(poll), do: {:ok, poll}
 
       {0, _rows} ->
         {:error, :not_found}

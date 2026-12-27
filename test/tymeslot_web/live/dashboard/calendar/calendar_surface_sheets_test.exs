@@ -202,7 +202,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSheetsTest do
                "14 – 16 Oct"
              )
 
-      assert has_element?(lv, "#calendar-phone-title[aria-label='Choose a date, 14 to 16 Oct']")
+      assert has_element?(lv, "#calendar-phone-title[aria-label='14 – 16 Oct, choose a date']")
 
       open_dates(lv)
 

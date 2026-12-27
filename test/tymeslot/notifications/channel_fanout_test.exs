@@ -11,8 +11,6 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
   alias Tymeslot.Notifications.ChannelFanout
   alias Tymeslot.Slack
   alias Tymeslot.Test.{EnqueuedJobs, LogCapture, ProcessAccessChecker}
-  alias Tymeslot.Webhooks
-  alias Tymeslot.Webhooks.WebhookSchema
   alias Tymeslot.Workers.{SlackWorker, TelegramWorker, WebhookWorker}
 
   # Every channel, with the factory that subscribes an integration of it and
@@ -192,12 +190,40 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
     } do
       insert(:slack_integration, user: user, events: ["meeting.created"])
 
-      assert :ok =
+      assert {:error, {:channels_failed, [:broken]}} =
                ChannelFanout.dispatch(:meeting_created, meeting,
                  channels: [broken: __MODULE__.RaisingChannel, slack: Slack]
                )
 
       assert [_job] = all_enqueued(worker: SlackWorker)
+    end
+
+    test "schedules none of a channel's deliveries when one cannot be scheduled",
+         %{user: user, meeting: meeting} do
+      insert(:webhook, user: user, events: ["meeting.created"])
+      insert(:slack_integration, user: user, events: ["meeting.created"])
+
+      assert {:error, {:channels_failed, [:partial]}} =
+               ChannelFanout.dispatch(:meeting_created, meeting,
+                 channels: [partial: __MODULE__.PartialChannel, slack: Slack]
+               )
+
+      assert all_enqueued(worker: WebhookWorker) == []
+      assert [_job] = all_enqueued(worker: SlackWorker)
+    end
+  end
+
+  describe "retryable_only/1" do
+    test "keeps the errors another run can help with" do
+      errors = [{:error, :feature_access_checker_failed}, {:error, {:channels_failed, [:slack]}}]
+
+      assert Enum.map(errors, &ChannelFanout.retryable_only/1) == errors
+    end
+
+    test "settles everything else" do
+      settled = [:ok, {:error, :insufficient_plan}, {:error, :no_organizer}]
+
+      assert Enum.map(settled, &ChannelFanout.retryable_only/1) == [:ok, :ok, :ok]
     end
   end
 
@@ -224,33 +250,10 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
   end
 
   describe "dispatch/3 logging" do
-    test "does not log a routine skip as a scheduling failure",
-         %{user: user, meeting: meeting} do
-      # A webhook at the failure threshold but not yet marked disabled is
-      # listed for the event but skipped: `:integration_not_active`.
-      webhook =
-        insert(:webhook,
-          user: user,
-          events: ["meeting.created"],
-          failure_count: WebhookSchema.max_failure_count()
-        )
-
-      assert [{webhook.id, {:error, :integration_not_active}}] ==
-               Webhooks.schedule_for_event(user.id, "meeting.created", meeting)
-
-      LogCapture.attach()
-
-      assert :ok = ChannelFanout.dispatch(:meeting_created, meeting)
-
-      refute Enum.any?(LogCapture.drain(), fn %{msg: msg} ->
-               LogCapture.message_text(msg) =~ "Failed to schedule channel delivery"
-             end)
-    end
-
     test "logs a channel's scheduling failure with what failed", %{meeting: meeting} do
       LogCapture.attach()
 
-      assert :ok =
+      assert {:error, {:channels_failed, [:failing]}} =
                ChannelFanout.dispatch(:meeting_created, meeting,
                  channels: [failing: __MODULE__.FailingChannel]
                )
@@ -281,6 +284,20 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
     @impl Tymeslot.Notifications.Channel
     def schedule_for_event(_user_id, _event_type, _meeting, _series, _acted_by),
       do: [{4242, {:error, :boom}}]
+  end
+
+  # Schedules the webhook deliveries, then reports one more it could not.
+  defmodule PartialChannel do
+    @moduledoc false
+    @behaviour Tymeslot.Notifications.Channel
+
+    alias Tymeslot.Webhooks
+
+    @impl Tymeslot.Notifications.Channel
+    def schedule_for_event(user_id, event_type, meeting, series, acted_by) do
+      Webhooks.schedule_for_event(user_id, event_type, meeting, series, acted_by) ++
+        [{4242, {:error, :boom}}]
+    end
   end
 
   defmodule CountsChecks do

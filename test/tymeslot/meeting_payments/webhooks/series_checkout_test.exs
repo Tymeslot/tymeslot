@@ -18,13 +18,16 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
   import Tymeslot.PaidSeriesTestHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.BookingSeries
   alias Tymeslot.CalendarMock
 
   alias Tymeslot.MeetingPayments.BookingPayments
+  alias Tymeslot.MeetingPayments.HeldMeetings
   alias Tymeslot.MeetingPayments.Provider.Charge
   alias Tymeslot.MeetingPayments.Provider.Event
   alias Tymeslot.MeetingPayments.Providers.Stripe.Objects
   alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.RefundSchema
   alias Tymeslot.MeetingPayments.Webhooks.PaymentLookup
   alias Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments
   alias Tymeslot.Meetings.MeetingSchema
@@ -32,6 +35,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.SendBookingPaymentRefunded
   alias Tymeslot.Workers.SeriesAnnouncementWorker
 
   setup do
@@ -62,6 +66,33 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
       )
 
   defp total, do: 3 * price_cents()
+
+  # Held long enough for the sweep, with `refunded` cents given back and no
+  # completion recorded.
+  defp reverse_early(payment, status, refunded) do
+    payment
+    |> Changeset.change(
+      status: status,
+      refunded_amount_cents: refunded,
+      refunds_made_cents: refunded,
+      inserted_at: DateTime.add(DateTime.utc_now(:second), -2, :hour)
+    )
+    |> Repo.update!()
+  end
+
+  defp complete(:webhook, series) do
+    assert :ok =
+             CheckoutSessionCompleted.handle(completed_event("evt_EARLY", series.id, total()))
+  end
+
+  defp complete(:sweep, series) do
+    StripeStub.expect(
+      :retrieve_checkout_session,
+      completed_event("unused", series.id, total())["data"]["object"]
+    )
+
+    assert {:ok, %{reconciled: 1}} = perform_job(ReconcileAwaitingPayments, %{})
+  end
 
   # A row whose Stripe ids were never attached (the attach failed, or a
   # charge event raced ahead of it).
@@ -150,6 +181,61 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
     assert %{status: :paid, last_event_id: "evt_TWICE"} = Repo.reload!(payment)
     assert length(all_enqueued(worker: CalendarEventWorker, args: %{"action" => "create"})) == 3
     assert [_one] = all_enqueued(worker: SeriesAnnouncementWorker)
+  end
+
+  # A refund or a dispute at Stripe can be recorded while the payment is still
+  # pending, so the completion, delivered or found by the sweep, comes to a
+  # payment that is no longer pending.
+  describe "a payment refunded or disputed before its completion" do
+    for {status, refunded} <- [partially_refunded: 1_000, disputed: 0],
+        by <- [:webhook, :sweep] do
+      test "confirms the series if #{status}, completed by #{by}", ctx do
+        reverse_early(ctx.payment, unquote(status), unquote(refunded))
+        complete(unquote(by), ctx.series)
+
+        assert %{
+                 status: unquote(status),
+                 refunded_amount_cents: unquote(refunded),
+                 paid_at: %DateTime{}
+               } = Repo.reload!(ctx.payment)
+
+        assert statuses() == [:confirmed, :confirmed, :confirmed]
+        assert [_one] = all_enqueued(worker: SeriesAnnouncementWorker)
+      end
+    end
+
+    for by <- [:webhook, :sweep] do
+      test "releases every session if refunded in full, completed by #{by}", ctx do
+        [first | _rest] = BookingSeries.meetings(ctx.series.id)
+        Phoenix.PubSub.subscribe(Tymeslot.PubSub, HeldMeetings.topic(first.id))
+
+        reverse_early(ctx.payment, :refunded, total())
+        complete(unquote(by), ctx.series)
+
+        assert %{status: :refunded, paid_at: %DateTime{}} = Repo.reload!(ctx.payment)
+        assert statuses() == [:expired, :expired, :expired]
+        assert_receive :expired
+
+        assert Repo.all(RefundSchema) == []
+        refute_enqueued(worker: SendBookingPaymentRefunded)
+        refute_enqueued(worker: SeriesAnnouncementWorker)
+        refute_enqueued(worker: CalendarEventWorker)
+      end
+    end
+
+    # No session is stubbed, so asking Stripe for one would be an error.
+    test "is not swept once its sessions no longer await payment", ctx do
+      reverse_early(ctx.payment, :refunded, total())
+
+      Repo.update_all(from(m in MeetingSchema, where: m.series_id == ^ctx.series.id),
+        set: [status: :expired]
+      )
+
+      assert {:ok, %{reconciled: 0, skipped: 0, errors: 0}} =
+               perform_job(ReconcileAwaitingPayments, %{})
+
+      assert Repo.reload!(ctx.payment).paid_at == nil
+    end
   end
 
   test "a completion for a different amount is not the series' payment", %{

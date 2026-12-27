@@ -15,6 +15,7 @@ defmodule Tymeslot.Meetings do
     CalendarExport,
     CalendarMove,
     Cancellation,
+    GuestQueries,
     Guests,
     GuestSchema,
     Listing,
@@ -149,16 +150,24 @@ defmodule Tymeslot.Meetings do
   defdelegate recipients(meeting), to: Recipient, as: :for_meeting
 
   @doc """
-  The attendees to list on a synced calendar event.
+  The people to tell of on a synced calendar event, as the options
+  `Tymeslot.Meetings.CalendarEventBuilder.build_event_data/2` takes.
 
-  Solo meetings return `[]`: the event already carries its one attendee via
-  the meeting's own `attendee_*` fields. Group meetings, whose `attendee_*`
-  columns are always empty, return `recipients/1`: one entry per live
-  participant.
+  `:attendees` is `[]` for a solo meeting: the event already carries its one
+  attendee via the meeting's own `attendee_*` fields. A group meeting, whose
+  `attendee_*` columns are always empty, lists `recipients/1`: one entry per
+  live participant. `:guests` are the guests invited by email, declined ones
+  included, whom the builder leaves out.
   """
-  @spec attendees_for_calendar(MeetingSchema.t()) :: [Recipient.t()]
-  def attendees_for_calendar(meeting) do
-    if group?(meeting), do: recipients(meeting), else: []
+  @spec people_for_calendar(MeetingSchema.t()) :: [
+          attendees: [Recipient.t()],
+          guests: [GuestSchema.t()]
+        ]
+  def people_for_calendar(meeting) do
+    [
+      attendees: if(group?(meeting), do: recipients(meeting), else: []),
+      guests: GuestQueries.list_live_for_meeting(meeting.id)
+    ]
   end
 
   @doc """
@@ -308,6 +317,12 @@ defmodule Tymeslot.Meetings do
     to: MeetingListQueries,
     as: :list_ids_for_organizer
 
+  @doc "Locks `user_id`'s active one-to-one meetings until the caller's transaction ends."
+  @spec lock_active_meetings_for_organizer(integer()) :: :ok
+  defdelegate lock_active_meetings_for_organizer(user_id),
+    to: MeetingQueries,
+    as: :lock_active_for_organizer
+
   @doc """
   How many booking requests this organiser has not yet answered, a series
   request counted once; drives the dashboard's Requests tab badge.
@@ -447,7 +462,7 @@ defmodule Tymeslot.Meetings do
   @spec count_bookings(integer(), DateTime.t(), DateTime.t()) :: non_neg_integer()
   defdelegate count_bookings(organizer_user_id, from, to), to: MeetingAnalyticsQueries
 
-  @doc "Booking counts grouped by `utm_source` (set rows only); primitive for `Analytics.attribution_table/3`."
+  @doc "Booking counts grouped by `utm_source` (set rows only), one per booker; primitive for `Analytics.attribution_table/3`."
   @spec bookings_by_utm_source(integer(), DateTime.t(), DateTime.t()) :: [
           %{utm_source: String.t(), bookings: non_neg_integer()}
         ]
@@ -455,7 +470,7 @@ defmodule Tymeslot.Meetings do
     to: MeetingAnalyticsQueries,
     as: :count_by_utm_source
 
-  @doc "Counts distinct converting visitors (bookings carrying a `visitor_hash`) in the window."
+  @doc "Counts distinct converting visitors (bookers carrying a `visitor_hash`) in the window."
   @spec count_converting_visitors(integer(), DateTime.t(), DateTime.t()) :: non_neg_integer()
   defdelegate count_converting_visitors(organizer_user_id, from, to), to: MeetingAnalyticsQueries
 

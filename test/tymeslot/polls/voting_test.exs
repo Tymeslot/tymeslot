@@ -10,6 +10,7 @@ defmodule Tymeslot.Polls.VotingTest do
   alias Ecto.UUID
   alias Tymeslot.Polls
   alias Tymeslot.Polls.{PollParticipantQueries, PollSchema, Voting}
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.EmailWorker
 
   describe "get_participant/2" do
@@ -213,6 +214,75 @@ defmodule Tymeslot.Polls.VotingTest do
 
       assert [%{args: %{"participant_id" => id}}] = receipt_jobs()
       assert id == pending.id
+    end
+
+    test "saves no votes when the receipt cannot be queued, and saving again sends one", ctx do
+      %{poll: poll, slot_a: slot_a, participant: participant} = ctx
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.action("send_poll_vote_receipt"),
+        :queue_not_available,
+        fn ->
+          assert {:error, :not_scheduled} =
+                   Voting.cast_votes(poll, participant.token, %{slot_a.id => "yes"})
+        end
+      )
+
+      assert %{votes: [], voted_at: nil} =
+               PollParticipantQueries.get_by_poll_and_token(poll.id, participant.token)
+
+      assert all_enqueued() == []
+
+      assert {:ok, _saved} = Voting.cast_votes(poll, participant.token, %{slot_a.id => "yes"})
+      assert [%{args: %{"participant_id" => id}}] = receipt_jobs()
+      assert id == participant.id
+    end
+
+    test "saves no votes when the host's update cannot be queued, and saving again queues both emails" do
+      poll = insert(:poll, notify_on_vote: true)
+      slot = insert(:poll_time_slot, poll: poll)
+      participant = insert(:poll_participant, poll: poll)
+      poll = %{poll | time_slots: [slot]}
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.action("send_poll_vote_digest"),
+        :queue_not_available,
+        fn ->
+          assert {:error, :not_scheduled} =
+                   Voting.cast_votes(poll, participant.token, %{slot.id => "yes"})
+        end
+      )
+
+      assert %{votes: [], voted_at: nil} =
+               PollParticipantQueries.get_by_poll_and_token(poll.id, participant.token)
+
+      # The receipt, queued ahead of the update, went with the votes.
+      assert all_enqueued() == []
+
+      assert {:ok, _saved} = Voting.cast_votes(poll, participant.token, %{slot.id => "yes"})
+      assert [_receipt] = receipt_jobs()
+
+      assert [_digest] =
+               all_enqueued(worker: EmailWorker, args: %{"action" => "send_poll_vote_digest"})
+    end
+
+    test "keeps the votes when the all-voted nudge cannot be queued", ctx do
+      %{poll: poll, slot_a: slot_a, participant: participant} = ctx
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.action("send_poll_host_nudge"),
+        :queue_not_available,
+        fn ->
+          assert {:ok, _saved} =
+                   Voting.cast_votes(poll, participant.token, %{slot_a.id => "yes"})
+        end
+      )
+
+      assert %{votes: [%{response: :yes}], voted_at: %DateTime{}} =
+               PollParticipantQueries.get_by_poll_and_token(poll.id, participant.token)
+
+      assert [_receipt] = receipt_jobs()
+      assert all_enqueued(worker: EmailWorker, args: %{"action" => "send_poll_host_nudge"}) == []
     end
 
     test "a participant's first responses send a receipt, later changes do not", ctx do

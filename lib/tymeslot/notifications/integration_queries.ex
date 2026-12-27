@@ -27,6 +27,7 @@ defmodule Tymeslot.Notifications.IntegrationQueries do
 
   import Ecto.Query, warn: false
 
+  alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.BatchDeleteQueries
   alias Tymeslot.Repo
 
@@ -96,16 +97,25 @@ defmodule Tymeslot.Notifications.IntegrationQueries do
   def delete(integration), do: Repo.delete(integration)
 
   @doc """
-  Atomically increments the `failure_count` column for the integration with
-  the given primary key and returns the updated row.
+  Counts one more failure in a row for the integration with the given primary
+  key, atomically, and returns the updated row. The first failure of the run
+  dates it in `failing_since`. `set` names further columns to write with it.
   """
-  @spec increment_failure(module(), integer()) ::
+  @spec increment_failure(module(), integer(), keyword()) ::
           {:ok, Ecto.Schema.t()} | {:error, :not_found}
-  def increment_failure(schema, id) do
-    case schema
-         |> where([i], i.id == ^id)
-         |> select([i], i)
-         |> Repo.update_all(inc: [failure_count: 1]) do
+  def increment_failure(schema, id, set \\ []) do
+    now = DateTime.truncate(Clock.utc_now(), :second)
+
+    query =
+      from i in schema,
+        where: i.id == ^id,
+        select: i,
+        update: [
+          inc: [failure_count: 1],
+          set: [failing_since: coalesce(i.failing_since, type(^now, :utc_datetime))]
+        ]
+
+    case Repo.update_all(query, set: set) do
       {0, _rows} ->
         {:error, :not_found}
 
@@ -115,19 +125,24 @@ defmodule Tymeslot.Notifications.IntegrationQueries do
   end
 
   @doc """
-  Toggles the integration's `is_active` flag via `schema.state_transition_changeset/2`.
+  Sets the integration's `is_active` flag via `schema.state_transition_changeset/2`.
+  Switching it on ends its run of failures: nothing was sent while it was off,
+  so those before say nothing of the days since.
   """
-  @spec toggle_active(module(), Ecto.Schema.t()) ::
+  @spec set_active(module(), Ecto.Schema.t(), boolean()) ::
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t()}
-  def toggle_active(schema, integration) do
+  def set_active(schema, integration, active?) do
     integration
-    |> schema.state_transition_changeset(%{is_active: !integration.is_active})
+    |> schema.state_transition_changeset(active_attrs(active?))
     |> Repo.update()
   end
 
+  defp active_attrs(true), do: %{is_active: true, failure_count: 0, failing_since: nil}
+  defp active_attrs(false), do: %{is_active: false}
+
   @doc """
-  Stamps the integration as successfully fired right now and resets the
-  failure counter. Applied via `schema.state_transition_changeset/2`.
+  Stamps the integration as successfully fired right now and ends its run of
+  failures. Applied via `schema.state_transition_changeset/2`.
   """
   @spec record_success(module(), Ecto.Schema.t()) ::
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t()}
@@ -135,14 +150,15 @@ defmodule Tymeslot.Notifications.IntegrationQueries do
     integration
     |> schema.state_transition_changeset(%{
       last_triggered_at: DateTime.utc_now(),
-      failure_count: 0
+      failure_count: 0,
+      failing_since: nil
     })
     |> Repo.update()
   end
 
   @doc """
   Re-enables an auto-disabled integration: clears `disabled_at` /
-  `disabled_reason`, resets `failure_count`, and sets `is_active` to true.
+  `disabled_reason`, ends its run of failures, and sets `is_active` to true.
   Applied via `schema.state_transition_changeset/2`.
   """
   @spec enable(module(), Ecto.Schema.t()) ::
@@ -153,7 +169,8 @@ defmodule Tymeslot.Notifications.IntegrationQueries do
       is_active: true,
       disabled_at: nil,
       disabled_reason: nil,
-      failure_count: 0
+      failure_count: 0,
+      failing_since: nil
     })
     |> Repo.update()
   end

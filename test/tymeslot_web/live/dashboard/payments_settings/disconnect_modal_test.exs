@@ -8,10 +8,16 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.DisconnectModalTest do
 
   alias TymeslotWeb.Dashboard.PaymentsSettings.DisconnectModal
 
-  defp render_modal(open, pending_count, outstanding \\ %{count: 0, totals: []}) do
+  defp render_modal(
+         open,
+         pending_count,
+         outstanding \\ %{count: 0, totals: []},
+         settling_count \\ 0
+       ) do
     render_component(&DisconnectModal.disconnect_modal/1,
       open: open,
       pending_count: pending_count,
+      settling_count: settling_count,
       outstanding_refunds: outstanding,
       myself: nil
     )
@@ -56,6 +62,17 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.DisconnectModalTest do
       html = render_modal(true, 0)
 
       refute html =~ "still in progress"
+    end
+
+    test "says what becomes of payments still settling, only when some are" do
+      one = render_modal(true, 0, outstanding(0, []), 1)
+      assert one =~ "1 payment is still settling."
+      assert one =~ "refunded in full if it arrives"
+      assert one =~ "for up to two weeks"
+      refute one =~ "still in progress"
+
+      assert render_modal(true, 0, outstanding(0, []), 2) =~ "2 payments are still settling."
+      refute render_modal(true, 3, outstanding(1, [{"eur", 5000}])) =~ "settling"
     end
 
     # Outstanding refunds are a different set from pending bookings: money the

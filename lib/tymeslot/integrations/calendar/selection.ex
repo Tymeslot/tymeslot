@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
   alias Tymeslot.Integrations.Calendar.CalendarSelectionQueries
   alias Tymeslot.Integrations.Calendar.EventSelection
   alias Tymeslot.Integrations.Calendar.IntegrationWrites
+  alias Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.RemovedCalendars
   alias Tymeslot.Utils.UriUtils
@@ -354,9 +355,11 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
 
   # Dropped once the write commits, never inside a caller's transaction,
   # where a read in between would cache the old answer again.
-  defp invalidate_after_commit({:ok, %{user_id: user_id}} = ok) do
-    unless CalendarIntegrationLockQueries.in_transaction?(),
-      do: Availability.changed(user_id)
+  defp invalidate_after_commit({:ok, %{user_id: user_id} = integration} = ok) do
+    unless CalendarIntegrationLockQueries.in_transaction?() do
+      UncachedCalendars.forget_unused(integration)
+      Availability.changed(user_id)
+    end
 
     ok
   end
@@ -453,6 +456,18 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
 
   def blocking_calendars(calendar_list) when is_list(calendar_list),
     do: calendar_list |> Enum.map(&CalendarEntry.normalize/1) |> Enum.filter(&blocking?/1)
+
+  @doc """
+  The calendars `entries` in the order they take the one cached row of a
+  meeting several of them hold, when none is the booking calendar, which comes
+  before them all: those that block availability first, since the cached reads
+  of busy time take in only rows filed under a blocking calendar, and within
+  each the account's own before those other people share with it. Equals keep
+  their order.
+  """
+  @spec by_precedence([CalendarEntry.t()]) :: [CalendarEntry.t()]
+  def by_precedence(entries),
+    do: Enum.sort_by(entries, &{not &1.blocks_availability, not CalendarEntry.own?(&1)})
 
   @doc """
   Returns the selected entries from a `calendar_list` that are also

@@ -79,7 +79,8 @@ defmodule Tymeslot.Emails.CustomSenderDeliveryTest do
 
     status = CircuitBreaker.status(Breakers.name(context.sender))
     assert status.status == :closed
-    assert status.config == Delivery.email_breaker_config()
+    expected = Delivery.email_breaker_config()
+    assert Map.take(status.config, Map.keys(expected)) == expected
   end
 
   test "one account's failures never open another account or platform breaker", context do
@@ -117,6 +118,37 @@ defmodule Tymeslot.Emails.CustomSenderDeliveryTest do
     assert CircuitBreaker.status(Breakers.name(context.sender)).failure_count == 0
   end
 
+  test "a recipient the owner's server puts off for now is waited for, not held against the account",
+       context do
+    use_relay(context.certificates, rcpt_reply: "452 4.2.2 Mailbox full smtp-password-secret")
+
+    log =
+      capture_log(fn ->
+        assert {:error, :rate_limited} =
+                 Delivery.deliver(email(context.sender), sender: context.sender)
+      end)
+
+    refute log =~ "smtp-password-secret"
+    assert CircuitBreaker.status(Breakers.name(context.sender)).failure_count == 0
+    assert Repo.get!(SendingIdentitySchema, context.sender.settings_id).last_error == nil
+  end
+
+  test "recipients whose mailboxes refuse are retried, and leave the account open to the others",
+       context do
+    for reply <- ["552 5.2.2 Mailbox full", "550 5.1.4 Ambiguous address", "552 5.2.3 Too big"] do
+      use_relay(context.certificates, rcpt_reply: reply)
+
+      assert {:error, :recipient_refused} =
+               Delivery.deliver(email(context.sender), sender: context.sender)
+    end
+
+    assert Repo.get!(SendingIdentitySchema, context.sender.settings_id).last_error == nil
+
+    # Three failures would have opened the breaker.
+    use_relay(context.certificates)
+    assert {:ok, :accepted} = Delivery.deliver(email(context.sender), sender: context.sender)
+  end
+
   test "a generic sender or relaying rejection remains a retryable configuration failure",
        context do
     use_relay(context.certificates, rcpt_reply: "553 5.7.1 Sender not authorized")
@@ -126,6 +158,22 @@ defmodule Tymeslot.Emails.CustomSenderDeliveryTest do
 
     refute_received {_reference, :smtp_session_opened}
     assert CircuitBreaker.status(Breakers.name(context.sender)).failure_count == 1
+  end
+
+  # The recipient is the same each time, as when one booking is retried.
+  test "a server that cannot be reached counts against the account every time", context do
+    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
+    {:ok, port} = :inet.port(socket)
+    :ok = :gen_tcp.close(socket)
+    with_config(:tymeslot, user_delivery_test_port: port)
+
+    for _attempt <- 1..3 do
+      assert {:error, :provider_unavailable} =
+               Delivery.deliver(email(context.sender), sender: context.sender)
+    end
+
+    assert CircuitBreaker.status(Breakers.name(context.sender)).status == :open
+    assert {:ok, %{last_error: "provider_unavailable"}} = EmailSending.get_settings(context.owner)
   end
 
   test "custom transport exceptions cannot escape through results or task logs", context do

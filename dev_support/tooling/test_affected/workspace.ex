@@ -41,6 +41,50 @@ defmodule Tymeslot.TestAffected.Workspace do
     Enum.uniq(String.split(out, "\n", trim: true) ++ working_tree_changes(dir))
   end
 
+  @doc """
+  The commit `changed_files/2` measures from in the repository at `dir`: where
+  the branch left `base`, or `HEAD` without one. Nil when git cannot tell.
+  """
+  @spec base_commit(String.t() | nil, Path.t()) :: String.t() | nil
+  def base_commit(base, dir \\ ".")
+  def base_commit(nil, dir), do: commit(["rev-parse", "--verify", "--quiet", "HEAD"], dir)
+  def base_commit(base, dir), do: commit(["merge-base", base, "HEAD"], dir)
+
+  defp commit(args, dir) do
+    case git(args, dir) do
+      {out, 0} -> String.trim(out)
+      _failed -> nil
+    end
+  end
+
+  @doc "Whether `commit` is `descendant` or one of its ancestors, in the repository at `dir`."
+  @spec ancestor?(String.t(), String.t(), Path.t()) :: boolean()
+  def ancestor?(commit, descendant, dir \\ ".") do
+    commit == descendant or
+      match?({_out, 0}, git(["merge-base", "--is-ancestor", commit, descendant], dir))
+  end
+
+  @doc """
+  The paths that differ between two tree objects of the repository at `dir`, or
+  nil when git no longer has one of them.
+  """
+  @spec changed_between(String.t(), String.t(), Path.t()) :: [String.t()] | nil
+  def changed_between(old, new, dir \\ ".")
+  def changed_between(tree, tree, _dir), do: []
+
+  def changed_between(old, new, dir) do
+    case git(["diff", "--name-only", "-z", old, new, "--"], dir) do
+      {out, 0} -> String.split(out, "\0", trim: true)
+      _failed -> nil
+    end
+  end
+
+  defp git(args, dir) do
+    System.cmd("git", args, cd: dir, env: [], stderr_to_stdout: true)
+  rescue
+    ErlangError -> {"", 1}
+  end
+
   # `--porcelain` rather than `diff`, so staged, unstaged and untracked changes
   # are all seen. An unstaged new test file is exactly the thing you want run.
   defp working_tree_changes(dir) do

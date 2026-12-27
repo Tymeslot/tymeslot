@@ -11,6 +11,11 @@
   color: var(--theme-error-light);
 }
 
+/* The required marker, in the error lines' light red for the same reason. */
+.quill-theme-wrapper .label span {
+  color: var(--theme-error-light);
+}
+
 .form-field__error {
   display: block;
   margin-top: var(--space-3xs);

@@ -16,7 +16,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessor do
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
   alias Tymeslot.Integrations.Calendar.ICalParser
 
-  @spec normalise_events([map()], map()) :: {:ok, [CalendarEvent.t()]}
+  @spec normalise_events([map()], map()) ::
+          {:ok, [CalendarEvent.t()]} | {:error, :response_too_large}
   def normalise_events(raw_events, context) do
     ICalNormaliser.normalise_events(raw_events, context, :caldav)
   end
@@ -26,10 +27,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessor do
   that was skipped as invalid. The server still has such an event, so a full
   fetch must not take it for deleted.
   """
-  @spec normalise_listing([map()], map()) :: {[CalendarEvent.t()], [String.t()]}
+  @spec normalise_listing([map()], map()) ::
+          {:ok, [CalendarEvent.t()], [String.t()]} | {:error, :response_too_large}
   def normalise_listing(raw_events, context) do
-    {events, skipped} = ICalNormaliser.normalise_with_skipped(raw_events, context, :caldav)
-    {events, skipped |> Enum.map(& &1[:href]) |> Enum.uniq()}
+    with {:ok, events, skipped} <-
+           ICalNormaliser.normalise_with_skipped(raw_events, context, :caldav),
+         do: {:ok, events, skipped |> Enum.map(& &1[:href]) |> Enum.uniq()}
   end
 
   @doc """

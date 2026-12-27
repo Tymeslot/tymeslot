@@ -167,20 +167,82 @@ defmodule Tymeslot.Notifications.Email.GuestReminderTest do
       run_reminder(meeting)
     end
 
-    test "a failed guest send leaves that guest unstamped and the job unaffected" do
+    test "a failed guest send fails the job, and the retry reminds only that guest" do
+      meeting = upcoming_meeting()
+      invited_guests(meeting, ["a@example.com", "b@example.com"])
+
+      expect_participant_reminders()
+
+      expect(EmailServiceMock, :send_guest_reminder, 2, fn
+        "a@example.com", _details -> {:error, "smtp timeout"}
+        "b@example.com", _details -> {:ok, "sent"}
+      end)
+
+      assert {:error, {:guest_emails_failed, 1}} = run_reminder(meeting)
+
+      expect(EmailServiceMock, :send_guest_reminder, fn "a@example.com", _details ->
+        {:ok, "sent"}
+      end)
+
+      assert :ok = run_reminder(meeting)
+      assert GuestQueries.list_for_reminder(meeting.id, 24, "hours") == []
+    end
+
+    test "a run that crashes among the guests reminds nobody else a second time" do
+      meeting = upcoming_meeting()
+      invited_guests(meeting, ["a@example.com"])
+
+      assert_crash_reminds_only_guest_again(meeting, fn -> expect_participant_reminders() end)
+    end
+
+    test "nor does one on a group meeting remind its organiser again" do
+      start_time = DateTime.add(DateTime.utc_now(:second), 24, :hour)
+
+      meeting =
+        insert(:group_meeting,
+          start_time: start_time,
+          end_time: DateTime.add(start_time, 1, :hour)
+        )
+
+      seat = insert(:participant, meeting: meeting)
+      {:ok, [guest]} = Guests.create_for_participant(meeting.id, seat.id, ["a@example.com"])
+      {:ok, _guest} = GuestQueries.mark_confirmation_sent(guest, DateTime.utc_now(:second))
+
+      assert_crash_reminds_only_guest_again(meeting, fn ->
+        expect(EmailServiceMock, :send_appointment_reminder_to_organizer, fn _email, _details ->
+          {:ok, "sent"}
+        end)
+      end)
+    end
+
+    # What `expect_others` expects is expected once, for both runs together.
+    defp assert_crash_reminds_only_guest_again(meeting, expect_others) do
+      expect_others.()
+
+      expect(EmailServiceMock, :send_guest_reminder, fn "a@example.com", _details ->
+        raise "node stopping"
+      end)
+
+      assert_raise RuntimeError, "node stopping", fn -> run_reminder(meeting) end
+
+      expect(EmailServiceMock, :send_guest_reminder, fn "a@example.com", _details ->
+        {:ok, "sent"}
+      end)
+
+      assert :ok = run_reminder(meeting)
+    end
+
+    test "a refused guest address neither retries nor discards the reminder job" do
       meeting = upcoming_meeting()
       invited_guests(meeting, ["a@example.com"])
 
       expect_participant_reminders()
 
       expect(EmailServiceMock, :send_guest_reminder, fn "a@example.com", _details ->
-        {:error, "smtp timeout"}
+        {:error, {:recipient_rejected, "550 no such user"}}
       end)
 
-      run_reminder(meeting)
-
-      # Unstamped, so the retry that follows will reach them.
-      assert [%{email: "a@example.com"}] = GuestQueries.list_for_reminder(meeting.id, 24, "hours")
+      assert :ok = run_reminder(meeting)
     end
 
     test "a meeting that has already started reminds nobody, guests included" do

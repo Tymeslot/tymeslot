@@ -117,8 +117,9 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
 
   `:error` for a rule without a known `FREQ` or with an `INTERVAL` below 1,
   which RFC 5545 does not allow and which would never move forward. A value
-  that is not a number, or is out of range, is dropped from a list part
-  (`BYMONTHDAY=1,40` reads as `[1]`); a part left empty is absent.
+  that is not a number, is out of range or repeats an earlier one is dropped
+  from a list part (`BYMONTHDAY=1,40,1` reads as `[1]`); a part left empty is
+  absent.
   """
   @spec parse(String.t()) :: {:ok, t()} | :error
   def parse(rrule) when is_binary(rrule) do
@@ -199,6 +200,37 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
   @spec until_instant(t(), String.t()) :: DateTime.t() | nil
   def until_instant(%__MODULE__{until: nil}, _zone), do: nil
   def until_instant(%__MODULE__{until: until}, zone), do: Until.instant(until, zone)
+
+  @doc """
+  The rule of a floating series, once the series is placed in `zone`: its
+  `UNTIL`, if in UTC, is read as `RRule.Until.place/2` says, and every other
+  part is kept as written.
+  """
+  @spec place_until(String.t(), String.t()) :: String.t()
+  def place_until(rrule, zone) when is_binary(rrule) do
+    case parse(rrule) do
+      {:ok, %__MODULE__{until: until}} when is_binary(until) ->
+        placed = Until.place(until, zone)
+        if placed == until, do: rrule, else: replace_until(rrule, placed)
+
+      _no_until ->
+        rrule
+    end
+  end
+
+  @doc """
+  `rrule` with an `UNTIL` that is an instant in UTC written as `write` gives
+  that instant; any other rule as it is.
+  """
+  @spec shift_until(String.t(), (DateTime.t() -> String.t())) :: String.t()
+  def shift_until(rrule, write) when is_binary(rrule) do
+    with {:ok, %__MODULE__{until: until}} when is_binary(until) <- parse(rrule),
+         %DateTime{} = instant <- Until.utc_instant(until) do
+      replace_until(rrule, write.(instant))
+    else
+      _no_instant -> rrule
+    end
+  end
 
   @doc """
   Builds an `RRULE` value from the editor's option map.
@@ -289,8 +321,9 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
       no occurrences at all (`{:error, :until_before_start}`); the check is
       skipped when no start date is given;
     * `UNTIL` must have the value type of `DTSTART` (RFC 5545 §3.3.10), so it
-      is rewritten as a bare date for an all-day event and as an end-of-day
-      instant for a timed one, as `build/2` would emit it.
+      is rewritten as a bare date for an all-day event, as an end-of-day wall
+      clock for a floating one, and as an end-of-day instant for any other, as
+      `build/2` would emit it.
 
   Only the `UNTIL` part is rewritten; every other part, including ones
   `options/2` does not show, is kept as it was. A `nil` rule stays `nil`.
@@ -301,6 +334,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
 
   ## Options
     - `:all_day` — boolean, default `false`
+    - `:floating` — whether the event's `DTSTART` is floating, default `false`
     - `:start_date` — the event's start date, `Date.t()` or `nil`
     - `:timezone` — the event's timezone, default `nil` (the UTC day)
   """
@@ -315,7 +349,12 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
     case options(rrule, timezone: timezone) do
       %{until: until} ->
         with :ok <- validate_until_after_start(until, Keyword.get(opts, :start_date)) do
-          {:ok, replace_until(rrule, Until.format(until, all_day, timezone))}
+          until =
+            if Keyword.get(opts, :floating, false),
+              do: Until.format_floating(until),
+              else: Until.format(until, all_day, timezone)
+
+          {:ok, replace_until(rrule, until)}
         end
 
       _no_until ->
@@ -563,6 +602,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
             []
         end
       end)
+      |> Enum.uniq()
 
     if days == [], do: nil, else: days
   end
@@ -588,6 +628,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
           _invalid -> []
         end
       end)
+      |> Enum.uniq()
 
     if values == [], do: nil, else: values
   end

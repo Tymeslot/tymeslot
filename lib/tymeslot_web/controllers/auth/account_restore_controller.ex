@@ -80,6 +80,19 @@ defmodule TymeslotWeb.AccountRestoreController do
     |> redirect(to: ~p"/dashboard/integrations?tab=calendars")
   end
 
+  defp after_restore(conn, {:calendars_refused, names}) do
+    conn
+    |> put_flash(
+      :error,
+      dgettext(
+        "auth",
+        "Welcome back. Your account has been restored, but your booking page offers no times, because the calendar server refuses access to %{names}.",
+        names: Enum.join(names, ", ")
+      )
+    )
+    |> redirect(to: ~p"/dashboard/integrations?tab=calendars")
+  end
+
   defp after_restore(conn, _health) do
     conn
     |> put_flash(

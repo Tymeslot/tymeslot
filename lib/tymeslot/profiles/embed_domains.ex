@@ -4,27 +4,55 @@ defmodule Tymeslot.Profiles.EmbedDomains do
 
   Handles parsing, deduplication, and validation of domain lists
   for the embed/iframe security policy.
+
+  Adding and removing apply the one change to the list as it is stored, never
+  to the one on the profile passed in: a tab opened earlier would otherwise
+  write its old list back and allow a site removed since.
   """
 
-  alias Tymeslot.Profiles.ProfileSchema
+  alias Ecto.Changeset
+  alias Tymeslot.Profiles.{ProfileQueries, ProfileSchema}
 
   @type profile :: ProfileSchema.t()
-  @type result(t) :: {:ok, t} | {:error, any()}
 
   @doc """
-  Parses a comma-separated domain string, deduplicates against the profile's
-  existing whitelist, and returns the merged list ready for persistence.
+  Adds the sites in a comma-separated string to the profile's whitelist and
+  returns the profile as stored.
   """
-  @spec add_embed_domains(profile(), String.t()) ::
-          {:ok, [String.t()]} | {:error, :empty_input | {:duplicates, [String.t()]}}
-  def add_embed_domains(%ProfileSchema{} = profile, domains_str) when is_binary(domains_str) do
+  @spec add(profile(), String.t()) ::
+          {:ok, profile()}
+          | {:error, :empty_input | {:duplicates, [String.t()]} | Changeset.t()}
+  def add(%ProfileSchema{} = profile, domains_str) when is_binary(domains_str) do
     input_domains = parse_domain_input(domains_str)
 
-    with :ok <- validate_non_empty_input(input_domains),
-         :ok <- check_no_duplicates(input_domains, profile.allowed_embed_domains) do
-      existing = normalize_existing_domains(profile.allowed_embed_domains)
-      {:ok, existing ++ input_domains}
+    with :ok <- validate_non_empty_input(input_domains) do
+      ProfileQueries.update_embed_domains(profile, fn stored ->
+        with :ok <- check_no_duplicates(input_domains, stored),
+             do: {:ok, normalize(normalize_existing_domains(stored) ++ input_domains)}
+      end)
     end
+  end
+
+  @doc """
+  Removes one site from the profile's whitelist and returns the profile as
+  stored. Removing the last one disables embedding; removing one that is
+  already gone changes nothing.
+  """
+  @spec remove(profile(), String.t()) :: {:ok, profile()} | {:error, Changeset.t()}
+  def remove(%ProfileSchema{} = profile, domain) when is_binary(domain) do
+    ProfileQueries.update_embed_domains(profile, fn stored ->
+      {:ok, stored |> normalize_existing_domains() |> List.delete(domain) |> normalize()}
+    end)
+  end
+
+  @doc """
+  Replaces the profile's whitelist, whatever is stored, with `domains` as
+  `normalize/1` reads them.
+  """
+  @spec replace(profile(), String.t() | [String.t()]) ::
+          {:ok, profile()} | {:error, Changeset.t()}
+  def replace(%ProfileSchema{} = profile, domains) do
+    ProfileQueries.update_embed_domains(profile, fn _stored -> {:ok, normalize(domains)} end)
   end
 
   @doc """

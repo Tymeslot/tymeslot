@@ -391,7 +391,7 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
 
     test "the failure that reaches the limit on the last attempt disables the webhook",
          %{meeting: meeting, ref: ref} do
-      webhook = insert(:webhook, failure_count: 9)
+      webhook = insert(:webhook, one_failure_from_switch_off())
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
         {:ok, %{status: 500, body: "Error"}}

@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.SeatView
+  alias Tymeslot.MeetingTypes.BookerChanges
   alias TymeslotWeb.Components.MeetingUtils
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
@@ -24,11 +25,13 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   alias TymeslotWeb.Themes.Shared.BookingFlow
   alias TymeslotWeb.Themes.Shared.BookingLocation
   alias TymeslotWeb.Themes.Shared.BookingSuccess
+  alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.GuestBooking
   alias TymeslotWeb.Themes.Shared.Journey
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
   alias TymeslotWeb.Themes.Shared.Journey.Progress
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
+  alias TymeslotWeb.Themes.Shared.LiveHelpers.Mount
   alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.PaymentReturnComponents
   alias TymeslotWeb.Themes.Shared.VerificationResend
@@ -139,8 +142,10 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   the chosen time is dropped only when it is no longer among them, with the
   notice of a lost slot where the details open beside the picker and close with
   the time; a failed read changes neither. Once the visitor has moved past that
-  moment, the booking they are completing keeps its time. A package's dates are
-  read again as a whole instead (`BookingFlow.refresh_package/1`).
+  moment, the booking they are completing keeps its time, unless the host gave a
+  date they picked another length (`ChosenLength.changed?/2`): then they choose
+  again, as after a seat update. A package's dates are read again as a whole
+  instead (`BookingFlow.refresh_package/1`).
   """
   @spec handle_refresh_availability(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
@@ -158,12 +163,18 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
   # The day comes last: the month and the week are read in tasks of their own,
   # which run while it holds the page.
-  defp refresh_availability(socket) do
+  defp refresh_availability(%{assigns: before} = socket) do
     socket = AvailabilityHelpers.fetch_month_availability_async(socket)
 
-    if Progress.at_or_before?(socket.assigns, :slot),
-      do: socket |> WeekSlots.refetch() |> refresh_chosen_day(),
-      else: socket
+    refreshed =
+      if Progress.at_or_before?(socket.assigns, :slot),
+        do: socket |> WeekSlots.refetch() |> refresh_chosen_day(),
+        else: socket
+
+    if refreshed.assigns[:selected_time] && slot_moment_reached?(refreshed.assigns) &&
+         ChosenLength.changed?(before, refreshed.assigns),
+       do: choose_again(refreshed, :session_length_changed),
+       else: refreshed
   end
 
   defp refresh_chosen_day(%{assigns: %{selected_date: date}} = socket)
@@ -185,7 +196,9 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   # looking at the times, which show that it went.
   defp flash_closed_details(%{assigns: %{selected_time: time} = assigns} = socket)
        when is_binary(time) do
-    if Progress.collecting_now?(assigns, :attendee), do: flash_slot_taken(socket), else: socket
+    if Progress.collecting_now?(assigns, :attendee),
+      do: flash_refusal(socket, :slot_taken),
+      else: socket
   end
 
   defp flash_closed_details(socket), do: socket
@@ -211,11 +224,15 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_availability_ok(socket, ref, availability_map) do
     Process.demonitor(ref, [:flush])
-    finalize_availability_task(socket, ref, :loaded, availability_map)
+    finalize_availability_task(socket, ref, :loaded, availability_map, & &1)
   end
 
   @doc """
   Handles month availability fetch completion (error).
+
+  The page keeps what to tell the visitor in `:month_availability_error`,
+  worded as a failed day is, so a calendar only its host can reconnect is not
+  passed off as a slow one.
 
   There is no crash counterpart: the fetch runs in a *linked* task, so a
   task that raises takes the LiveView with it and never delivers a
@@ -229,22 +246,28 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
     # A visitor past the read limit (`SlotReads`) is no fault to log, and a
     # script would write a line per click.
-    finalize_availability_task(socket, ref, :error, nil, fn ->
+    finalize_availability_task(socket, ref, :error, nil, fn socket ->
       if reason != :rate_limited,
         do: Logger.warning("Month availability fetch failed", reason: LogFormat.reason(reason))
+
+      assign(
+        socket,
+        :month_availability_error,
+        SlotFetchingHandlerComponent.slot_fetch_error_message(socket, reason)
+      )
     end)
   end
 
   # Applies the terminal availability-task state, but only for the *current*
   # task ref — a stale ref (the user moved on before the fetch finished) is a
-  # no-op. `on_active` runs only when the ref matches, so an error warning is
-  # never emitted for a superseded fetch.
-  defp finalize_availability_task(socket, ref, status, map, on_active \\ fn -> :ok end) do
+  # no-op. `on_active` is given the socket only when the ref matches, so a
+  # superseded fetch neither logs a warning nor leaves an error on the page.
+  defp finalize_availability_task(socket, ref, status, map, on_active) do
     if ref == socket.assigns[:availability_task_ref] do
-      on_active.()
-
       socket =
         socket
+        |> assign(:month_availability_error, nil)
+        |> on_active.()
         |> assign(:month_availability_map, map)
         |> assign(:availability_status, status)
         |> assign(:availability_task, nil)
@@ -450,7 +473,8 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
       {:ok, updated_socket} ->
         updated_socket
         |> WeekSlots.refetch()
-        |> apply_refreshed_seats()
+        |> AvailabilityHelpers.assign_planned_sessions()
+        |> apply_refreshed_seats(socket.assigns)
 
       # The booker's selection stands until a successful refresh (or the
       # submit-time check) says otherwise.
@@ -459,30 +483,39 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
     end
   end
 
-  defp apply_refreshed_seats(socket) do
+  # `before` is the page before the refresh: a booker shown one length must not
+  # be left to book another.
+  defp apply_refreshed_seats(socket, before) do
     selected_time = socket.assigns[:selected_time]
 
     cond do
       is_nil(selected_time) ->
         socket
 
-      slot_still_available?(socket.assigns[:available_slots], selected_time) ->
-        GuestBooking.assign_seat_cap(socket)
+      not slot_still_available?(socket.assigns[:available_slots], selected_time) ->
+        choose_again(socket, :slot_taken)
+
+      ChosenLength.changed?(before, socket.assigns) ->
+        choose_again(socket, :session_length_changed)
 
       true ->
-        socket
-        |> flash_slot_taken()
-        |> BookingFlow.return_to_schedule_for_new_slot(&Runtime.transition_to/3)
+        GuestBooking.assign_seat_cap(socket)
     end
   end
 
-  defp flash_slot_taken(socket) do
-    put_flash(
-      socket,
-      :error,
-      BookingErrorMessage.voiced(:slot_taken, socket.assigns[:theme_id])
-    )
+  defp choose_again(socket, reason) do
+    socket
+    |> flash_refusal(reason)
+    |> BookingFlow.return_to_schedule_for_new_slot(&Runtime.transition_to/3)
   end
+
+  defp flash_refusal(socket, reason),
+    do:
+      put_flash(
+        socket,
+        :error,
+        BookingErrorMessage.voiced(reason, socket.assigns[:theme_id])
+      )
 
   defp slot_still_available?(slots, time) do
     slots
@@ -515,6 +548,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
           socket
           |> assign(:meeting_uid, meeting.uid)
           |> assign(:seat_token, nil)
+          |> assign(:booker_may_change, BookerChanges.allowed?(meeting))
           |> BookingLocation.assign_booked(meeting)
           |> assign(:name, meeting.attendee_name)
           |> assign(:email, meeting.attendee_email)
@@ -637,6 +671,10 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   The same message ends the wait for a payment that did go through but could
   book nothing (the booking had started, say) and is refunded, so the flash
   says which it was.
+
+  A page that found the wait again after a reconnect (`PaymentWait`) has not
+  been through the steps before it, so it arrives on the choices its URL kept
+  (`LiveHelpers.Mount.arrive/2`).
   """
   @spec handle_payment_expired(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
@@ -644,6 +682,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
     case socket.assigns do
       %{current_state: :awaiting_payment, awaiting_payment_meeting: %{} = meeting} ->
         payment = awaited_payment(socket.assigns[:awaiting_payment_hold], meeting)
+        resumed_params = socket.assigns[:resumed_payment_params]
 
         socket =
           socket
@@ -651,12 +690,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
           |> assign(:submission_processed, false)
           |> put_flash(:error, payment_ended_text(payment))
 
-        {:noreply,
-         Runtime.transition_to(
-           socket,
-           Progress.moment_for(socket.assigns.journey, :attendee),
-           %{}
-         )}
+        {:noreply, return_to_attendee(socket, resumed_params)}
 
       # As with `:paid`, only the wait ends on an expiry: a broadcast repeated
       # once the page has moved on (a later booking, its confirmation) moves
@@ -675,6 +709,16 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
   defp payment_ended_text(_unpaid),
     do: dgettext("booking", "Payment was cancelled. Please try booking again.")
+
+  defp return_to_attendee(socket, nil) do
+    Runtime.transition_to(
+      socket,
+      Progress.moment_for(socket.assigns.journey, :attendee),
+      %{}
+    )
+  end
+
+  defp return_to_attendee(socket, resumed_params), do: Mount.arrive(socket, resumed_params)
 
   @doc """
   Ignores a message the scheduling LiveView has no clause for.

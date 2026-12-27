@@ -2,18 +2,16 @@ defmodule Tymeslot.Notifications.Events.Seats do
   @moduledoc """
   The notification events of a seat on a group meeting: booked, cancelled
   and moved, a held slot brought back by a seat, the release of seat confirmations once a video room exists, and
-  the seat's own integration dispatch. `Tymeslot.Notifications.Events`
-  handles the meeting-level events and runs the deferred fan-outs these
-  return.
+  what each tells the integrations. `Tymeslot.Notifications.Events` handles
+  the meeting-level events; these are raised the same way, in the transaction
+  that makes the change.
   """
 
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.SeatView
-  alias Tymeslot.Notifications.Actor
-  alias Tymeslot.Notifications.ChannelFanout
-  alias Tymeslot.Notifications.Events
   alias Tymeslot.Notifications.Events.Guard
   alias Tymeslot.Notifications.Orchestrator
+  alias Tymeslot.Workers.ChannelFanoutWorker
 
   @doc """
   Handles a seat being booked on a group meeting.
@@ -24,16 +22,11 @@ defmodule Tymeslot.Notifications.Events.Seats do
   booking created the meeting — not here, so this never needs to know
   `created_meeting?`.
 
-  The integration dispatchers fire per seat, not per slot, because a booking
+  The integrations hear of each seat, not of the slot, because a booking
   is a person: a host's webhook, Telegram or Slack automation needs to hear
   about the fifth booker as much as the first. Each carries that seat's
   participant (see `Tymeslot.Meetings.SeatView`), since the shared meeting
   row has no attendee of its own.
-
-  The seat is booked inside a transaction, so, as with
-  `Events.meeting_created_deferred/2`, the emails are scheduled now and the
-  integration fan-out is returned as `pending`, for the caller to hand to
-  `Events.dispatch_deferred/1` once the seat has committed.
 
   Options:
     * `:defer_emails?` — the caller has scheduled video-room creation and the
@@ -42,12 +35,11 @@ defmodule Tymeslot.Notifications.Events.Seats do
     * `:emails` — `false` sends no confirmation for the seat, to the booker
       or the host: a seat of a booking series, whose booker and host are
       told about the whole series in one email instead.
-    * `:integrations` — `false` returns no fan-out, as for
-      `Events.meeting_created_deferred/2`.
+    * `:integrations` — `false` tells no integration, as for
+      `Tymeslot.Notifications.Events.meeting_created/2`.
   """
-  @spec seat_booked_deferred(term(), term(), keyword()) ::
-          {{:ok, term()} | {:error, term()}, Events.pending()}
-  def seat_booked_deferred(meeting, participant, opts \\ []) do
+  @spec seat_booked(term(), term(), keyword()) :: {:ok, term()} | {:error, term()}
+  def seat_booked(meeting, participant, opts \\ []) do
     result =
       cond do
         not Keyword.get(opts, :emails, true) ->
@@ -57,18 +49,14 @@ defmodule Tymeslot.Notifications.Events.Seats do
           {:ok, :deferred_to_video_room}
 
         true ->
-          # As for a solo booking: only a storage failure rolls the seat back;
-          # a fault composing its emails would refuse the seat on every retry.
-          :seat_booked
-          |> Guard.send_notifications(meeting, fn ->
+          schedule_emails(:seat_booked, meeting, fn ->
             Orchestrator.schedule_seat_confirmation(meeting, participant)
           end)
-          |> Guard.retryable_only(:seat_booked, meeting)
       end
 
-    if integrations?(opts),
-      do: {result, [{:meeting_created, meeting, {:seat, participant}}]},
-      else: {result, []}
+    with {:ok, _scheduled} <- result,
+         :ok <- tell_integrations(:meeting_created, SeatView.at_event(meeting, participant), opts),
+         do: result
   end
 
   @doc """
@@ -91,7 +79,7 @@ defmodule Tymeslot.Notifications.Events.Seats do
   @spec release_confirmations(term()) :: :ok
   def release_confirmations(%{status: :cancelled}), do: :ok
 
-  # A series' seat is confirmed by its series (`seat_booked_deferred/3`'s
+  # A series' seat is confirmed by its series (`seat_booked/3`'s
   # `emails: false`), even on a session whose first booker's room job is
   # still holding the other seats' confirmations when the series joins it.
   def release_confirmations(meeting) do
@@ -122,18 +110,21 @@ defmodule Tymeslot.Notifications.Events.Seats do
   def seat_cancelled(meeting, participant, opts \\ []) do
     result =
       if Keyword.get(opts, :emails, true) do
-        Orchestrator.schedule_seat_cancellation(
-          meeting,
-          participant,
-          Keyword.get(opts, :slot, :goes_ahead)
-        )
+        schedule_emails(:seat_cancelled, meeting, fn ->
+          Orchestrator.schedule_seat_cancellation(
+            meeting,
+            participant,
+            Keyword.get(opts, :slot, :goes_ahead)
+          )
+        end)
       else
         {:ok, :announced_with_series}
       end
 
-    if integrations?(opts), do: dispatch(:meeting_cancelled, meeting, participant, nil, :attendee)
-
-    result
+    with {:ok, _scheduled} <- result,
+         :ok <-
+           tell_integrations(:meeting_cancelled, SeatView.at_event(meeting, participant), opts),
+         do: result
   end
 
   @doc """
@@ -157,39 +148,45 @@ defmodule Tymeslot.Notifications.Events.Seats do
   @spec seat_rescheduled(term(), term(), term(), term(), keyword()) ::
           {:ok, term()} | {:error, term()}
   def seat_rescheduled(meeting, participant, old_meeting, old_participant, opts \\ []) do
+    moved_from = SeatView.previous(old_meeting, old_participant)
+
     result =
-      Orchestrator.schedule_seat_reschedule(
-        meeting,
-        participant,
-        old_participant,
-        Keyword.get(opts, :old_slot, :goes_ahead)
-      )
+      schedule_emails(:seat_rescheduled, meeting, fn ->
+        Orchestrator.schedule_seat_reschedule(
+          meeting,
+          participant,
+          old_participant,
+          Keyword.get(opts, :old_slot, :goes_ahead)
+        )
+      end)
 
-    dispatch(
-      :meeting_rescheduled,
-      meeting,
-      participant,
-      SeatView.previous(old_meeting, old_participant),
-      :attendee
-    )
-
-    result
+    with {:ok, _scheduled} <- result,
+         :ok <-
+           tell_integrations(
+             :meeting_rescheduled,
+             SeatView.at_event(meeting, participant, nil, moved_from),
+             opts
+           ),
+         do: result
   end
 
-  @doc """
-  Tells the integrations `event` about `participant`'s seat on `meeting`,
-  as that seat's booking (`Tymeslot.Meetings.SeatView`); `previous` is the
-  seat a move replaced, and `acted_by` who gave it up or moved it, which on
-  a single seat is always its attendee: only they hold its links.
-  """
-  @spec dispatch(atom(), term(), term(), SeatView.previous() | nil, Actor.t() | nil) :: term()
-  def dispatch(event, meeting, participant, previous \\ nil, acted_by \\ nil) do
-    Guard.seat_guard(event, meeting, fn ->
-      ChannelFanout.dispatch(event, SeatView.at_event(meeting, participant, nil, previous),
-        acted_by: acted_by
-      )
-    end)
+  # As for a solo booking: only a storage failure rolls the seat's change
+  # back; a fault composing its emails would refuse it on every retry.
+  defp schedule_emails(event, meeting, fun) do
+    event
+    |> Guard.send_notifications(meeting, fun)
+    |> Guard.retryable_only(event, meeting)
   end
 
-  defp integrations?(opts), do: Keyword.get(opts, :integrations, true)
+  # A seat reaches the integrations as its own booking
+  # (`Tymeslot.Meetings.SeatView`). Whoever gave it up or moved it is always
+  # its attendee: only they hold its links.
+  defp tell_integrations(event, seat_view, opts) do
+    if Keyword.get(opts, :integrations, true),
+      do: ChannelFanoutWorker.enqueue(event, seat_view, acted_by(event)),
+      else: :ok
+  end
+
+  defp acted_by(:meeting_created), do: nil
+  defp acted_by(_given_up_or_moved), do: :attendee
 end

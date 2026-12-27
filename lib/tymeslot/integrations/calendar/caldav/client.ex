@@ -27,6 +27,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Client do
     # The integration the client was built for, carried for log context
     # only; a client built from a submitted form has none yet.
     :calendar_integration_id,
+    # The zone of the calendar's owner, on whose clock a read places the events
+    # that name none (`ICalNormaliser.FloatingTimes`). Set by whoever builds the
+    # client to read events for that owner (`ClientManager`, `CalDAV.MissingBookings`).
+    :owner_timezone,
     calendar_paths: [],
     # Every collection on the integration a write is allowed to target, which
     # is not the same as the one this client defaults to. A booking client
@@ -55,6 +59,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Client do
           password: String.t() | nil,
           provider: atom(),
           calendar_integration_id: pos_integer() | nil,
+          owner_timezone: String.t() | nil,
           calendar_paths: [String.t()],
           writable_calendar_paths: [String.t()],
           free_busy_paths: [String.t()],

@@ -1,18 +1,17 @@
 defmodule Tymeslot.Bookings.BestEffortFanOutTest do
   @moduledoc """
-  A booking's integration fan-out (webhooks, Telegram, Slack) runs after the
-  booking commits, so a failure in it cannot cost the booking, and a booking
-  that never commits sends none of it.
+  A booking commits with the job that tells the host's webhooks, Telegram and
+  Slack about it (`Tymeslot.Workers.ChannelFanoutWorker`), so a channel that
+  fails cannot cost the booking. It fails only that job: the other channels
+  are still told, and the job returns an error so that Oban runs it again,
+  which tells the channel still owed and nobody a second time. A booking that
+  never commits queues none of it.
 
-  The fan-out used to run inside the booking transaction, rescued as
-  best-effort. A database error inside it still left the transaction unable
-  to commit, so the booking was lost over a chat notification. Here the
-  database fails the Slack step two ways: its read of the host's
-  integrations finds the table gone (renamed inside this test's sandbox
-  transaction, restored when that rolls back), or its job insert is refused
-  by a trigger.
+  Here the Slack step fails two ways: it raises, its read of the host's
+  integrations finding the table gone (renamed inside this test's sandbox
+  transaction, restored when that rolls back), or its job insert is refused.
 
-  Synchronous: both are DDL, and the Slack switch is application config.
+  Synchronous: the rename is DDL, and the Slack switch is application config.
   """
 
   use Tymeslot.DataCase, async: false
@@ -27,22 +26,25 @@ defmodule Tymeslot.Bookings.BestEffortFanOutTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.MeetingTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0, waiting: 0]
 
   alias ErrorTracker.Error
+  alias Oban.Job
   alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Bookings.CreateAdHoc
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
-  alias Tymeslot.Notifications.DispatchInTransactionError
-  alias Tymeslot.Notifications.Events
   alias Tymeslot.Polls.Confirm
   alias Tymeslot.Polls.PollSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.ChannelFanoutWorker
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SlackWorker
+  alias Tymeslot.Workers.WebhookWorker
 
   setup do
     previous = Application.get_env(:tymeslot, :slack_notifications_allowed)
@@ -53,18 +55,19 @@ defmodule Tymeslot.Bookings.BestEffortFanOutTest do
 
     %{user: user} = create_always_bookable_profile(timezone: "America/New_York")
     insert(:slack_integration, user: user, events: ["meeting.created", "meeting.requested"])
+    insert(:webhook, user: user, events: ["meeting.created", "meeting.requested"])
     meeting_type = insert(:meeting_type, user: user, duration_minutes: 60)
 
     %{user: user, meeting_type: meeting_type}
   end
 
-  describe "a failure in the fan-out after commit" do
-    test "a Slack read the database fails does not cost the booking", %{
+  describe "a booking made on the booking page while Slack fails" do
+    test "commits when the database fails the Slack read, and a retry tells Slack alone", %{
       user: user,
       meeting_type: meeting_type
     } do
       with_config(:error_tracker, enabled: true)
-      Repo.query!("ALTER TABLE slack_integrations RENAME TO slack_integrations_hidden")
+      hide_slack_integrations!()
 
       assert {:ok, %MeetingSchema{} = meeting} =
                Create.execute(
@@ -73,14 +76,15 @@ defmodule Tymeslot.Bookings.BestEffortFanOutTest do
                )
 
       assert_booking_stands(meeting)
+      assert_retry_tells_only_slack(meeting, &restore_slack_integrations!/0)
       assert reported?("Elixir.Postgrex.Error")
     end
 
-    test "a Slack job the database refuses does not cost the booking", %{
+    test "commits when the Slack job is refused, and a retry tells Slack alone", %{
       user: user,
       meeting_type: meeting_type
     } do
-      refuse_slack_jobs!()
+      JobRefusal.refuse_inserts(JobRefusal.worker(SlackWorker))
 
       assert {:ok, %MeetingSchema{} = meeting} =
                Create.execute(
@@ -89,13 +93,17 @@ defmodule Tymeslot.Bookings.BestEffortFanOutTest do
                )
 
       assert_booking_stands(meeting)
-      refute_enqueued(worker: SlackWorker)
+
+      assert_retry_tells_only_slack(meeting, fn ->
+        JobRefusal.refuse_inserts(fn _changeset -> false end)
+      end)
     end
   end
 
   describe "a host's own booking from the dashboard" do
-    test "a Slack read the database fails does not cost the booking", %{user: user} do
-      Repo.query!("ALTER TABLE slack_integrations RENAME TO slack_integrations_hidden")
+    test "commits when the database fails the Slack read, and a retry tells Slack alone",
+         %{user: user} do
+      hide_slack_integrations!()
       start_time = DateTime.utc_now() |> DateTime.add(2, :day) |> DateTime.truncate(:second)
 
       assert {:ok, %MeetingSchema{} = meeting} =
@@ -113,51 +121,59 @@ defmodule Tymeslot.Bookings.BestEffortFanOutTest do
                })
 
       assert_booking_stands(meeting)
+      assert_retry_tells_only_slack(meeting, &restore_slack_integrations!/0)
     end
   end
 
   describe "a poll the host confirms" do
-    test "a Slack read the database fails does not cost the confirmation", %{user: user} do
+    test "is confirmed when the database fails the Slack read, and a retry tells Slack alone",
+         %{user: user} do
       %{poll: poll, slot: slot} = open_poll(user)
-      Repo.query!("ALTER TABLE slack_integrations RENAME TO slack_integrations_hidden")
+      hide_slack_integrations!()
 
       assert {:ok, %MeetingSchema{} = meeting} = Confirm.confirm(poll.id, slot.id, user.id)
 
       assert_booking_stands(meeting)
       assert Repo.get!(PollSchema, poll.id).status == :confirmed
+      assert_retry_tells_only_slack(meeting, &restore_slack_integrations!/0)
     end
 
-    test "a confirmed poll sends one Slack notice", %{user: user} do
+    test "sends one Slack notice", %{user: user} do
       %{poll: poll, slot: slot} = open_poll(user)
 
       assert {:ok, meeting} = Confirm.confirm(poll.id, slot.id, user.id)
+      assert run_channel_fanout() == [:ok]
 
-      assert [_one] = all_enqueued(worker: SlackWorker, args: %{"meeting_id" => meeting.id})
+      assert [_one] = deliveries(SlackWorker, meeting)
     end
   end
 
   describe "a seat on a group meeting" do
-    test "a Slack read the database fails does not cost the seat", %{user: user} do
+    test "is booked when the database fails the Slack read, and a retry tells Slack alone",
+         %{user: user} do
       params = group_meeting_params(user)
-      Repo.query!("ALTER TABLE slack_integrations RENAME TO slack_integrations_hidden")
+      hide_slack_integrations!()
 
       assert {:ok, %MeetingSchema{} = meeting} = Create.execute(params, build_form_data())
 
       assert [_seat] = ParticipantQueries.list_live_for_meeting(meeting.id)
+      assert_retry_tells_only_slack(meeting, &restore_slack_integrations!/0)
     end
 
-    test "each seat sends one Slack notice, about its own booker", %{user: user} do
+    test "sends one Slack notice about each seat's own booker", %{user: user} do
       params = group_meeting_params(user)
 
-      assert {:ok, %{id: meeting_id}} =
+      assert {:ok, %{id: meeting_id} = meeting} =
                Create.execute(params, build_form_data(%{"email" => "first@example.com"}))
 
       assert {:ok, %{id: ^meeting_id}} =
                Create.execute(params, build_form_data(%{"email" => "second@example.com"}))
 
+      assert run_channel_fanout() == [:ok, :ok]
+
       notified =
-        [worker: SlackWorker, args: %{"meeting_id" => meeting_id}]
-        |> all_enqueued()
+        SlackWorker
+        |> deliveries(meeting)
         |> Enum.map(& &1.args["participant_id"])
         |> Enum.sort()
 
@@ -172,7 +188,7 @@ defmodule Tymeslot.Bookings.BestEffortFanOutTest do
     end
   end
 
-  describe "the fan-out runs once, and only for a booking that commits" do
+  describe "the channels are told once, and only of a booking that commits" do
     test "a committed booking sends one Slack notice", %{user: user, meeting_type: meeting_type} do
       assert {:ok, meeting} =
                Create.execute(
@@ -180,89 +196,105 @@ defmodule Tymeslot.Bookings.BestEffortFanOutTest do
                  build_form_data()
                )
 
-      assert [_one] = all_enqueued(worker: SlackWorker, args: %{"meeting_id" => meeting.id})
+      assert run_channel_fanout() == [:ok]
+      assert [_one] = deliveries(SlackWorker, meeting)
     end
 
-    test "a booking that loses its slot sends none", %{user: user, meeting_type: meeting_type} do
+    test "a booking that loses its slot queues none", %{user: user, meeting_type: meeting_type} do
       params = build_meeting_params(user, %{meeting_type_id: meeting_type.id})
       assert {:ok, winner} = Create.execute(params, build_form_data())
 
       assert {:error, :slot_taken} = Create.execute(params, build_form_data())
 
+      assert run_channel_fanout() == [:ok]
       assert [%{args: %{"meeting_id" => meeting_id}}] = all_enqueued(worker: SlackWorker)
       assert meeting_id == winner.id
     end
   end
 
-  # These paths confirm a booking in a transaction of their own, and run the
-  # fan-out once it has committed.
+  # These paths confirm a booking in a transaction of their own, which queues
+  # the announcement with the confirmation.
   describe "paths that confirm a booking" do
     test "approving a request sends one Slack notice", %{user: user} do
-      held =
-        insert_meeting_for_user(user, %{
-          status: :awaiting_approval,
-          approval_requested_at: DateTime.utc_now(:second),
-          approval_deadline_at: DateTime.add(DateTime.utc_now(:second), 1, :day)
-        })
+      held = held_request(user)
 
       assert {:ok, _confirmed} = Approval.approve(held)
+      assert run_channel_fanout() == [:ok]
 
-      assert [_one] =
-               all_enqueued(
-                 worker: SlackWorker,
-                 args: %{"meeting_id" => held.id, "event_type" => "meeting.created"}
-               )
+      assert [%{args: %{"event_type" => "meeting.created"}}] = deliveries(SlackWorker, held)
     end
 
-    # The payment confirmation does exactly this: it activates in its own
-    # transaction and dispatches once that has committed
+    test "an approval stands when the database fails the Slack read, and a retry tells Slack alone",
+         %{user: user} do
+      held = held_request(user)
+      hide_slack_integrations!()
+
+      assert {:ok, %{status: :confirmed}} = Approval.approve(held)
+
+      assert_retry_tells_only_slack(held, &restore_slack_integrations!/0)
+    end
+
+    # The payment confirmation does exactly this: it activates in the
+    # transaction that confirms the booking
     # (`MeetingPayments.Webhooks.CheckoutCompleted`).
     test "activating in the confirming transaction sends one Slack notice", %{user: user} do
       meeting = insert_meeting_for_user(user, %{status: :confirmed})
 
-      assert {:ok, {:ok, pending}} =
+      assert {:ok, :ok} =
                Repo.transaction(fn ->
                  Activation.activate_in_transaction(meeting, with_video_room: true)
                end)
 
-      assert :ok = Activation.after_commit(pending)
-
-      assert [_one] = all_enqueued(worker: SlackWorker, args: %{"meeting_id" => meeting.id})
-    end
-  end
-
-  # Every dispatch goes through `Events.dispatch_deferred/1`, which refuses
-  # to run before the caller's commit.
-  describe "a caller dispatching before its own commit" do
-    test "is refused through the booking path" do
-      assert_raise DispatchInTransactionError, fn ->
-        Repo.transaction(fn -> Activation.after_commit([]) end)
-      end
+      assert run_channel_fanout() == [:ok]
+      assert [_one] = deliveries(SlackWorker, meeting)
     end
 
-    test "is refused through a whole event", %{user: user} do
+    test "a confirming transaction that rolls back queues no announcement", %{user: user} do
       meeting = insert_meeting_for_user(user, %{status: :confirmed})
 
-      assert_raise DispatchInTransactionError, fn ->
-        Repo.transaction(fn -> Events.meeting_created(meeting) end)
-      end
-    end
+      assert {:error, :lost} =
+               Repo.transaction(fn ->
+                 :ok = Activation.activate_in_transaction(meeting, with_video_room: true)
+                 Repo.rollback(:lost)
+               end)
 
-    # Approval guards each step after the commit against an unexpected raise;
-    # this one it lets through.
-    test "is refused through an approval", %{user: user} do
-      held =
-        insert_meeting_for_user(user, %{
-          status: :awaiting_approval,
-          approval_requested_at: DateTime.utc_now(:second),
-          approval_deadline_at: DateTime.add(DateTime.utc_now(:second), 1, :day)
-        })
-
-      assert_raise DispatchInTransactionError, fn ->
-        Repo.transaction(fn -> Approval.approve(held) end)
-      end
+      assert waiting() == []
     end
   end
+
+  # Performs the booking's one fan-out job while Slack fails, heals Slack with
+  # `heal` and performs the same job again, as Oban's retry does.
+  defp assert_retry_tells_only_slack(meeting, heal) do
+    assert [job] = waiting()
+    assert {:error, {:channels_failed, [:slack]}} = ChannelFanoutWorker.perform(job)
+    assert [_webhook] = deliveries(WebhookWorker, meeting)
+    assert deliveries(SlackWorker, meeting) == []
+
+    # A waiting delivery would absorb a repeat of itself, hiding one.
+    Repo.delete_all(where(Job, worker: ^inspect(WebhookWorker)))
+    heal.()
+
+    assert :ok = ChannelFanoutWorker.perform(job)
+    assert [_slack] = deliveries(SlackWorker, meeting)
+    assert deliveries(WebhookWorker, meeting) == []
+  end
+
+  defp deliveries(worker, meeting),
+    do: all_enqueued(worker: worker, args: %{"meeting_id" => meeting.id})
+
+  defp held_request(user) do
+    insert_meeting_for_user(user, %{
+      status: :awaiting_approval,
+      approval_requested_at: DateTime.utc_now(:second),
+      approval_deadline_at: DateTime.add(DateTime.utc_now(:second), 1, :day)
+    })
+  end
+
+  defp hide_slack_integrations!,
+    do: Repo.query!("ALTER TABLE slack_integrations RENAME TO slack_integrations_hidden")
+
+  defp restore_slack_integrations!,
+    do: Repo.query!("ALTER TABLE slack_integrations_hidden RENAME TO slack_integrations")
 
   defp open_poll(user) do
     poll = insert(:poll, user: user, status: :open, timezone: "Etc/UTC", meeting_type_id: nil)
@@ -296,22 +328,4 @@ defmodule Tymeslot.Bookings.BestEffortFanOutTest do
   end
 
   defp reported?(kind), do: Repo.exists?(from(e in Error, where: e.kind == ^kind))
-
-  defp refuse_slack_jobs! do
-    Repo.query!("""
-    CREATE FUNCTION refuse_slack_jobs() RETURNS trigger AS $$
-    BEGIN
-      IF NEW.worker LIKE '%SlackWorker' THEN
-        RAISE EXCEPTION 'slack delivery refused';
-      END IF;
-      RETURN NEW;
-    END
-    $$ LANGUAGE plpgsql
-    """)
-
-    Repo.query!("""
-    CREATE TRIGGER refuse_slack_jobs BEFORE INSERT ON oban_jobs
-    FOR EACH ROW EXECUTE FUNCTION refuse_slack_jobs()
-    """)
-  end
 end

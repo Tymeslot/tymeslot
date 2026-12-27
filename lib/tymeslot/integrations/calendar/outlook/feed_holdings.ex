@@ -153,14 +153,24 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   (`Outlook.MissingBookings`), and their rows stay until it has. The others
   are applied at once (`forget/3`). Answers the uids of the rows that changed,
   or `{:error, reason}`, when the removals have to be reported again.
+
+  `{:error, :account_changed}` when the integration has been connected to
+  another account since `integration` was read: what is gone from the one says
+  nothing of the other.
   """
   @spec remove(CalendarIntegrationSchema.t(), writer(), [removal()]) ::
           {:ok, [String.t()]} | {:error, term()}
   def remove(_integration, _writer, []), do: {:ok, []}
 
   def remove(integration, writer, removals) do
-    with {:ok, unlinked} <- MissingBookings.hold_back(reload(integration), writer, removals),
-         do: forget(integration, writer, unlinked)
+    current = reload(integration)
+
+    if current.provider_account_id == integration.provider_account_id do
+      with {:ok, unlinked} <- MissingBookings.hold_back(current, writer, removals),
+           do: forget(integration, writer, unlinked)
+    else
+      {:error, :account_changed}
+    end
   end
 
   @doc """
@@ -489,6 +499,20 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
       {{Map.fetch!(ranks, calendar), Map.fetch!(order, calendar)}, calendar, yielded}
     end
     |> Enum.sort_by(&elem(&1, 0))
+  end
+
+  @doc """
+  The uids of the meetings a selected calendar that blocks availability,
+  other than `calendar_ids`, holds a copy of while the row is filed
+  elsewhere: with that row gone, their time would still be taken.
+  """
+  @spec held_elsewhere(CalendarIntegrationSchema.t(), [String.t()]) :: MapSet.t(String.t())
+  def held_elsewhere(integration, calendar_ids) do
+    for {{rank, _order}, _calendar, yielded} <- holders(integration, calendar_ids),
+        rank < @places,
+        uid <- Map.keys(yielded),
+        into: MapSet.new(),
+        do: uid
   end
 
   defp yielded(integration, calendar),

@@ -13,6 +13,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Purge do
 
   alias Tymeslot.Auth.AccountDeletion.{ExternalCleanup, FilePurge, Hook}
   alias Tymeslot.Auth.{Session, Telemetry, UserQueries, UserSchema}
+  alias Tymeslot.BookingSeries
   alias Tymeslot.FinancialRetention
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar
@@ -99,6 +100,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Purge do
       with :ok <- confirm_due_for_deletion(user.id, Keyword.get(opts, :only_if_pending, false)),
            :ok <- confirm_still_purgeable(user.id, Keyword.get(opts, :only_if_purgeable)),
            session_hashes = Session.delete_session_rows(user.id),
+           :ok <- lock_meetings_before_payments(user.id),
            :ok <- FinancialRetention.anonymise_host(user.id),
            {:ok, deleted} <- UserQueries.delete_user_row(user) do
         clear_pending_jobs(user.id, Keyword.get(opts, :meeting_ids))
@@ -107,6 +109,16 @@ defmodule Tymeslot.Auth.AccountDeletion.Purge do
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
+  end
+
+  # A release or cancellation locks its series, its meetings and then the
+  # payment it refunds. Scrubbing the payments first and leaving the rest to
+  # the cascade would take them the other way round, and deadlock with one.
+  # Only what is active and one-to-one: a completed checkout locks its payment
+  # first and then the booking still awaiting it, or its seat's group meeting.
+  defp lock_meetings_before_payments(user_id) do
+    :ok = BookingSeries.lock_active_series_for_organizer(user_id)
+    Meetings.lock_active_meetings_for_organizer(user_id)
   end
 
   defp clear_pending_jobs(_user_id, nil), do: :ok

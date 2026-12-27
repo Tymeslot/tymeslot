@@ -33,6 +33,7 @@ defmodule Tymeslot.Availability do
   alias Tymeslot.Availability.TimeSlots
   alias Tymeslot.Availability.WeeklyHours
   alias Tymeslot.Availability.WeekPreview
+  alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Profiles.ProfileSchema
@@ -74,7 +75,10 @@ defmodule Tymeslot.Availability do
   @spec changed(integer() | ProfileSchema.t() | AvailabilityScheduleSchema.t() | nil) :: :ok
   def changed(nil), do: :ok
 
+  # The reads in flight first: with the cache cleared before them, a page view
+  # in between would join a read older than the change and cache its answer.
   def changed(user_id) when is_integer(user_id) do
+    CalendarEvents.detach_reads_in_flight(user_id)
     Cache.invalidate_for_user(user_id)
     broadcast(user_id)
   end

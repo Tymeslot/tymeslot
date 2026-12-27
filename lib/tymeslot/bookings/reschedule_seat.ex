@@ -14,6 +14,11 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   is unique and the cancelled row keeps the old one); the confirmation email
   delivers the new links.
 
+  Everything the move owes is a job queued in that callback too: both events'
+  calendar updates, a new slot's reminders and video room, the reschedule
+  emails and the integrations' notice. The move commits with all of them or
+  not at all.
+
   On `{:error, :slot_full}` (or `:time_conflict`, the target clashing with
   another of the organiser's meetings) the
   transaction rolls back, the old seat stands, and `{:error, :slot_taken}`
@@ -40,7 +45,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   ## A move off the old meeting's last seat
 
   When the mover is the old meeting's only live seat, the old meeting is
-  cancelled inside the move transaction (`SeatRelease.cancel_if_emptied/1`,
+  cancelled inside the move transaction (`SeatRelease.cancel_if_emptied/2`,
   under the row lock the move already holds), and its time is therefore
   not a conflict for the move: a lone participant can shift their seat by
   half an hour within their own hour. Both the calendar re-read and the
@@ -62,7 +67,6 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   alias Tymeslot.Bookings.BookerGuests
   alias Tymeslot.Bookings.CalendarCheck
   alias Tymeslot.Bookings.CalendarJobs
-  alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.Policy
   alias Tymeslot.Bookings.RefusalLog
   alias Tymeslot.Bookings.SeatEffects
@@ -75,6 +79,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.Attribution
   alias Tymeslot.Meetings.GroupMeetingQueries
   alias Tymeslot.Meetings.GroupScheduling
   alias Tymeslot.Meetings.GuestQueries
@@ -95,7 +100,8 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
           required(:date) => String.t(),
           required(:time) => String.t(),
           required(:duration) => integer() | String.t(),
-          required(:user_timezone) => String.t()
+          required(:user_timezone) => String.t(),
+          optional(:shown_end) => DateTime.t() | nil
         }
 
   @spec execute(String.t(), reschedule_params(), integer() | nil) ::
@@ -284,7 +290,8 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   # (`Tymeslot.Meetings.PlannedSessions`), so the new time is not checked
   # against the schedule: only its start is read here. `check_target/5`
   # decides whether a session is there to take it, and gives the times that
-  # session has, whose length need not be the old one's.
+  # session has, whose length need not be the old one's. The seat is held to
+  # the end its booker was shown (`:shown_end`).
   defp new_times(params, old_meeting, meeting_type, config) do
     if FixedDates.sessions?(meeting_type) do
       with {:ok, {start_time, end_time}} <-
@@ -295,7 +302,12 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
                params.user_timezone
              ) do
         {:ok,
-         %{start_time: start_time, end_time: end_time, duration_minutes: old_meeting.duration}}
+         %{
+           start_time: start_time,
+           end_time: end_time,
+           duration_minutes: old_meeting.duration,
+           shown_end: Map.get(params, :shown_end)
+         }}
       end
     else
       Validation.prepare_new_times(params, old_meeting, meeting_type, config)
@@ -329,7 +341,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
            ) do
         %{planned: true} = session ->
           if PlannedSessions.open?(session),
-            do: {:ok, session_times(session)},
+            do: {:ok, Map.merge(new_times, session_times(session))},
             else: {:error, :slot_taken}
 
         _no_open_session ->
@@ -366,7 +378,8 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
         if last_live_seat?(old_meeting, participant), do: old_meeting.uid
       end,
       on_booked: fn booking -> settle_move(booking, old_meeting, participant) end,
-      join_only: FixedDates.sessions?(meeting_type)
+      join_only: FixedDates.sessions?(meeting_type),
+      shown_end: Map.get(new_times, :shown_end)
     )
     |> handle_move(old_meeting, participant)
   end
@@ -378,7 +391,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   # meeting is left out of the conflict check only when `vacate_old_seat/2`
   # does cancel it: beside a held seat it is held again, still on its time.
   # A planned session is never vacated: it stays when its last participant
-  # moves away (`SeatRelease.cancel_if_emptied/1`), as does a meeting with
+  # moves away (`SeatRelease.cancel_if_emptied/2`), as does a meeting with
   # a seat held for a booker still paying.
   defp last_live_seat?(%{planned: true}, _participant), do: false
 
@@ -388,17 +401,21 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
       match?({:ok, %{cancelled_at: nil}}, ParticipantQueries.get(participant.id))
   end
 
-  # Runs inside the seat transaction: vacates the old seat, brings a held
-  # target slot to life, and moves the seat's payment, if it has one, to the
-  # new seat (no price difference is charged or refunded). The outcome
-  # reaches `after_commit/3` as the booking's `:on_booked_result`.
+  # Runs inside the seat transaction: vacates the old seat, gives the new one
+  # what its slot owes, moves the seat's payment, if it has one, to the new
+  # seat (no price difference is charged or refunded), and queues the news of
+  # the move. The new slot as it then stands is the booking's
+  # `:on_booked_result`.
   defp settle_move(booking, old_meeting, participant) do
     with {:ok, vacated} <- vacate_old_seat(old_meeting, participant),
-         {:ok, slot} <- activate_if_held(booking) do
-      :ok =
-        MeetingPayments.move_seat_payment(participant.id, booking.participant, booking.meeting)
-
-      {:ok, %{vacated: vacated, slot: slot}}
+         {:ok, slot} <- settle_new_slot(booking),
+         :ok = MeetingPayments.move_seat_payment(participant.id, booking.participant, slot),
+         {:ok, old_slot} <- settle_old_meeting(old_meeting, vacated),
+         {:ok, _scheduled} <-
+           Seats.seat_rescheduled(slot, booking.participant, old_meeting, participant,
+             old_slot: old_slot
+           ) do
+      {:ok, slot}
     end
   end
 
@@ -408,29 +425,57 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   # transaction, so its status is authoritative here: `SlotActivation`
   # confirms it and schedules what a slot coming to life owes (the calendar
   # event's creation, reminders, the video room). It sends no confirmation:
-  # the mover moved rather than booked, and `after_commit/3` sends their
-  # reschedule emails, which tell the organiser of the slot too. Returns the
-  # confirmed slot, or `nil` when the slot was live or this move created it.
-  defp activate_if_held(%{
+  # the mover moved rather than booked, and their reschedule emails tell the
+  # organiser of the slot too.
+  defp settle_new_slot(%{
          created_meeting?: false,
          meeting: %MeetingSchema{status: :awaiting_verification} = slot,
          participant: seat
        }) do
-    with {:ok, _no_fan_out} <-
-           SlotActivation.activate_seat_in_transaction(slot, seat, emails: false) do
-      MeetingQueries.get_meeting(slot.id)
-    end
+    with :ok <- SlotActivation.activate_seat_in_transaction(slot, seat, emails: false),
+         do: MeetingQueries.get_meeting(slot.id)
   end
 
   # A slot awaiting payment the move confirmed reports `created_meeting?:
-  # true`, as one the move created does, and gets its jobs after commit like
-  # any new slot. One its organiser was told was cancelled is announced as
-  # going ahead after all here, with the move, as a held slot is above.
-  defp activate_if_held(%{created_meeting?: true, meeting: slot, participant: seat}) do
-    with :ok <- SlotActivation.announce_revival(slot, seat, emails: false), do: {:ok, nil}
+  # true`, as one the move created does, and gets its jobs like any new slot.
+  # One its organiser was told was cancelled is announced as going ahead
+  # after all, as a held slot is above.
+  #
+  # A move never defers its own notification to the video-room worker, unlike
+  # a fresh booking's first seat: the mover gets their reschedule email (with
+  # the old event's cancel attachment) at once, and holding it back for a room
+  # that may take a while would leave them without the one email confirming the
+  # old slot is gone. The room is still worth having ready, quietly, for
+  # whoever opens the new event.
+  defp settle_new_slot(%{created_meeting?: true, meeting: slot, participant: seat}) do
+    with :ok <- SlotActivation.announce_revival(slot, seat, emails: false),
+         {:ok, _job} <- SeatEffects.schedule_calendar_job(slot, true),
+         {:ok, _deferred?} <- SeatEffects.schedule_new_slot_effects(slot),
+         do: {:ok, slot}
   end
 
-  defp activate_if_held(_booking), do: {:ok, nil}
+  defp settle_new_slot(%{meeting: slot}) do
+    with {:ok, _job} <- SeatEffects.schedule_calendar_job(slot, false), do: {:ok, slot}
+  end
+
+  # A move that emptied the old meeting cancelled it, or held it for
+  # verification again beside held seats, its calendar event going with it
+  # (`SeatRelease.cancel_if_emptied/2`). The returned
+  # `t:Tymeslot.Meetings.Seats.slot_outcome/0` is what the organiser's one
+  # email about the move then says of the old slot: empty and free, or
+  # cancelled while held seats keep its time. Otherwise the old event is
+  # refreshed so its attendee list drops the mover.
+  defp settle_old_meeting(_old_meeting, {:cancelled, _cancelled_meeting}), do: {:ok, :freed}
+  defp settle_old_meeting(_old_meeting, {:held, _confirmed_meeting}), do: {:ok, :held}
+
+  # Held already: the organiser was told then that its meeting is off, so the
+  # move's email adds nothing about it, and a held slot has no calendar event
+  # to refresh.
+  defp settle_old_meeting(_old_meeting, :already_held), do: {:ok, :goes_ahead}
+
+  defp settle_old_meeting(old_meeting, :seats_remain) do
+    with {:ok, _job} <- CalendarJobs.schedule_job(old_meeting, "update"), do: {:ok, :goes_ahead}
+  end
 
   # Cancels the old seat, then the old meeting if that seat was its last. A
   # failure to cancel an emptied old meeting rolls the whole move back: its
@@ -450,15 +495,19 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
     with %{status: status} when status != :cancelled <-
            GroupMeetingQueries.lock_for_update(old_meeting.id),
          {:ok, %{cancelled_at: nil} = current} <- ParticipantQueries.get(participant.id) do
-      ParticipantQueries.cancel(current)
+      ParticipantQueries.cancel_moved(current)
     else
       _gone -> {:error, :already_cancelled}
     end
   end
 
-  defp handle_move({:ok, booked}, old_meeting, participant) do
+  # Both slots belong to the same meeting type, so one broadcast covers the
+  # freed seat and the taken seat alike; the cache holds availability per
+  # organiser, and both slots are theirs.
+  defp handle_move({:ok, booked}, old_meeting, _participant) do
     Telemetry.booking_rescheduled(:booker)
-    after_commit(old_meeting, participant, booked)
+    SeatEffects.broadcast_and_invalidate(old_meeting)
+    {:ok, %{booked | meeting: booked.on_booked_result}}
   end
 
   defp handle_move({:error, reason}, old_meeting, participant)
@@ -480,9 +529,10 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   # The mover already holds a live seat (`:already_booked`) or a checkout
   # still open (`:seat_held`) at the target slot, found under the lock before
   # the insert; the index catches the rest below. Or the type became a
-  # package since the seat was booked, and the target is one of its dates.
+  # package since the seat was booked, and the target is one of its dates, or
+  # the host gave the target another length than the page showed.
   defp handle_move({:error, reason}, old_meeting, participant)
-       when reason in [:already_booked, :seat_held, :package_only],
+       when reason in [:already_booked, :seat_held, :package_only, :session_length_changed],
        do: log_and_bounce(old_meeting, participant, reason, reason)
 
   defp handle_move({:error, %Ecto.Changeset{} = changeset}, old_meeting, participant) do
@@ -522,91 +572,28 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   # %{participant: map, guest_emails: [String.t()], max_participants: pos_integer}
   # A series' seat stays in its series, at its place, when it moves: the new
   # row is the same occurrence, so the series still confirms it and a room
-  # job releasing held seat confirmations still leaves it out.
+  # job releasing held seat confirmations still leaves it out. Its
+  # attribution and the time it was booked come along too, as the move is no
+  # new booking (`ParticipantSchema.move_away_changeset/2`).
   defp seat_request(participant, guest_emails, max_participants) do
     %{
-      participant: %{
-        name: participant.name,
-        email: participant.email,
-        phone: participant.phone,
-        company: participant.company,
-        message: participant.message,
-        timezone: participant.timezone,
-        locale: participant.locale,
-        custom_field_answers: participant.custom_field_answers,
-        unnamed_guests: participant.unnamed_guests,
-        series_id: participant.series_id,
-        series_position: participant.series_position
-      },
+      participant:
+        Map.merge(Attribution.take(participant), %{
+          name: participant.name,
+          email: participant.email,
+          phone: participant.phone,
+          company: participant.company,
+          message: participant.message,
+          timezone: participant.timezone,
+          locale: participant.locale,
+          custom_field_answers: participant.custom_field_answers,
+          unnamed_guests: participant.unnamed_guests,
+          series_id: participant.series_id,
+          series_position: participant.series_position,
+          booked_at: participant.booked_at || participant.inserted_at
+        }),
       guest_emails: guest_emails,
       max_participants: max_participants
     }
-  end
-
-  # A held slot the move brought to life had its jobs scheduled with the
-  # move (`activate_if_held/1`); it is announced like any other slot here.
-  defp after_commit(
-         old_meeting,
-         old_participant,
-         %{on_booked_result: %{slot: %{} = slot}} = booked
-       ) do
-    booked = %{booked | meeting: slot}
-    finish_move(old_meeting, old_participant, booked)
-  end
-
-  defp after_commit(old_meeting, old_participant, booked) do
-    SeatEffects.schedule_calendar_job(booked.meeting, booked.created_meeting?)
-
-    # A move never defers its own notification to the video-room worker —
-    # unlike a fresh booking's first seat, the mover already gets their
-    # reschedule email (with the old event's cancel attachment) right here;
-    # holding it back for a room that may take a while would leave them
-    # without the one email confirming the old slot is gone. The room is
-    # still worth having ready, quietly, for whoever opens the new event.
-    if booked.created_meeting?, do: SeatEffects.schedule_new_slot_effects(booked.meeting)
-
-    finish_move(old_meeting, old_participant, booked)
-  end
-
-  defp finish_move(old_meeting, old_participant, booked) do
-    # Both slots belong to the same meeting type, so one broadcast covers
-    # the freed seat and the taken seat alike; the cache holds availability
-    # per organiser, and both slots are theirs.
-    SeatEffects.broadcast_and_invalidate(old_meeting)
-
-    old_slot = finish_old_meeting(old_meeting, booked.on_booked_result.vacated)
-
-    Seats.seat_rescheduled(booked.meeting, booked.participant, old_meeting, old_participant,
-      old_slot: old_slot
-    )
-
-    {:ok, booked}
-  end
-
-  # If the move emptied the old meeting, it was cancelled with the move, or
-  # held for verification again beside held seats, and that is finished here
-  # (calendar event deleted). The returned
-  # `t:Tymeslot.Meetings.Seats.slot_outcome/0` is what the organiser's one
-  # email about the move then says of the old slot: empty and free, or
-  # cancelled while held seats keep its time. Otherwise the old event is
-  # refreshed so its attendee list drops the mover.
-  defp finish_old_meeting(_old_meeting, {:cancelled, cancelled_meeting}) do
-    Cancel.finalise_cancellation(cancelled_meeting)
-    :freed
-  end
-
-  defp finish_old_meeting(_old_meeting, {:held, confirmed_meeting}) do
-    SeatRelease.finish_return_to_held(confirmed_meeting)
-    :held
-  end
-
-  # Another leaver held the old slot first: the organiser was told then that
-  # its meeting is off, so the move's email adds nothing about it, and a held
-  # slot has no calendar event to refresh.
-  defp finish_old_meeting(_old_meeting, :already_held), do: :goes_ahead
-
-  defp finish_old_meeting(old_meeting, :seats_remain) do
-    CalendarJobs.schedule_job(old_meeting, "update")
-    :goes_ahead
   end
 end

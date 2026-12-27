@@ -16,7 +16,7 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
   use Tymeslot.DataCase, async: false
 
   @moduletag :bookings
-  @moduletag sync: [:meck, :telemetry]
+  @moduletag sync: :telemetry
 
   use Oban.Testing, repo: Tymeslot.Repo
 
@@ -32,14 +32,15 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
-  alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.Seats
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.ChannelFanoutWorker
   alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
@@ -150,52 +151,46 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
     )
   end
 
-  # `SeatRelease.release/1` cannot be driven into its error branch through
-  # the public API (its own status-transition attrs are always valid), so
-  # the failure is forced with :meck. The leaver's own seat cancellation
-  # must still succeed — only the emptiness check on the meeting failed —
-  # and it must be handled the same as "seats remain" (calendar refreshed,
-  # organiser notified), never crash the caller.
-  test "the emptiness check failing on the last leaver does not crash the cancellation and still refreshes the calendar",
-       %{meeting: meeting, leaver: leaver, stayer: stayer} do
-    assert {:ok, :seat_cancelled} = CancelSeat.execute(leaver.management_token)
+  # A seat and what giving it up owes commit together: the seat's own emails,
+  # the host's channels, and the event's refresh or, for the last seat, its
+  # deletion.
+  for {job, worker} <- [
+        {"calendar job", CalendarEventWorker},
+        {"emails", EmailWorker},
+        {"channel announcement", ChannelFanoutWorker}
+      ] do
+    test "a seat whose #{job} cannot be queued is not given up, nor its meeting cancelled",
+         %{meeting: meeting, leaver: leaver, stayer: stayer} do
+      before = all_enqueued()
 
-    :meck.new(MeetingQueries, [:passthrough])
+      assert {:error, :unavailable} =
+               refusing(unquote(worker), fn -> CancelSeat.execute(leaver.management_token) end)
 
-    :meck.expect(MeetingQueries, :update_meeting_status, fn target, attrs ->
-      if target.id == meeting.id do
-        changeset =
-          %MeetingSchema{}
-          |> Changeset.change()
-          |> Changeset.add_error(:status, "simulated failure")
+      assert Repo.reload!(leaver).cancelled_at == nil
+      assert all_enqueued() == before
 
-        {:error, changeset}
-      else
-        :meck.passthrough([target, attrs])
-      end
-    end)
+      assert {:ok, :seat_cancelled} = CancelSeat.execute(leaver.management_token)
+      before_last = all_enqueued()
 
-    result =
-      try do
-        CancelSeat.execute(stayer.management_token)
-      after
-        :meck.unload(MeetingQueries)
-      end
+      assert {:error, :unavailable} =
+               refusing(unquote(worker), fn -> CancelSeat.execute(stayer.management_token) end)
 
-    # The stayer's own seat is still cancelled even though the meeting-level
-    # emptiness check failed — that check's failure must not be reported as
-    # if the stayer's own cancellation failed.
-    assert {:ok, :seat_cancelled} = result
+      assert Repo.reload!(stayer).cancelled_at == nil
+      assert Repo.get!(MeetingSchema, meeting.id).status == :confirmed
+      assert all_enqueued() == before_last
 
-    # The status flip rolled back — still confirmed, not cancelled and not
-    # left in some third, undefined state.
-    assert Repo.get!(MeetingSchema, meeting.id).status == :confirmed
+      assert {:ok, :meeting_cancelled} = CancelSeat.execute(stayer.management_token)
+      assert Repo.get!(MeetingSchema, meeting.id).status == :cancelled
 
-    assert_enqueued(
-      worker: CalendarEventWorker,
-      args: %{"action" => "update", "meeting_id" => meeting.id}
-    )
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_seat_cancellation_emails", "participant_id" => stayer.id}
+      )
+    end
   end
+
+  defp refusing(worker, fun),
+    do: JobRefusal.with_refused_inserts(JobRefusal.worker(worker), :unavailable, fun)
 
   test "each seat given up counts as one cancelled booking, the last one too",
        %{leaver: leaver, stayer: stayer} do
@@ -474,7 +469,7 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
     [job] =
       all_enqueued(worker: EmailWorker, args: %{"action" => "send_seat_cancellation_emails"})
 
-    assert {:error, _reason} = EmailWorker.perform(%{job | attempt: job.attempt + 1})
+    assert {:snooze, _seconds} = EmailWorker.perform(%{job | attempt: job.attempt + 1})
     assert_received {:guest_send, "reached@example.com"}
     assert_received {:guest_send, "missed@example.com"}
 

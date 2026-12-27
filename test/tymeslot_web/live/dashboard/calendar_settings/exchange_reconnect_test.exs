@@ -106,6 +106,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ExchangeReconnectTest do
     )
     |> render_submit()
 
+    render_async(view, 5_000)
     view
   end
 

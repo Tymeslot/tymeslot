@@ -63,7 +63,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscoveryTest do
     end
   end
 
-  describe "list_item_ids/4" do
+  describe "list_item_ids/5" do
     @from ~U[2026-01-01 00:00:00Z]
     @to ~U[2029-01-01 00:00:00Z]
 
@@ -77,6 +77,49 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscoveryTest do
                {:ok, [{"early", "ck"}, {"across", "ck"}, {"late", "ck"}]}
     end
 
+    # A view the server cannot answer in full is asked for again as its halves.
+    test "splits a view too full to be answered, whichever way the server says so" do
+      for answer <- [
+            ExchangeFixtures.failed_response("FindItem", "ErrorExceededFindCountLimit"),
+            cut_find_item_response("early")
+          ] do
+        answer_find_items(fn
+          1 -> answer
+          2 -> ExchangeFixtures.find_item_response([{"early", "ck"}])
+          3 -> ExchangeFixtures.find_item_response([{"late", "ck"}])
+        end)
+
+        assert ItemDiscovery.list_item_ids(
+                 config(),
+                 :calendar,
+                 ~U[2026-01-01 00:00:00Z],
+                 ~U[2026-01-31 00:00:00Z]
+               ) == {:ok, [{"early", "ck"}, {"late", "ck"}]}
+
+        assert_received {:view, "2026-01-01T00:00:00Z", "2026-01-31T00:00:00Z"}
+        assert_received {:view, "2026-01-01T00:00:00Z", "2026-01-16T00:00:00Z"}
+        assert_received {:view, "2026-01-16T00:00:00Z", "2026-01-31T00:00:00Z"}
+        refute_received {:view, _from, _to}
+      end
+    end
+
+    test "fails the whole read when a single day is too full" do
+      answer_find_items(fn _any -> cut_find_item_response("early") end)
+
+      assert ItemDiscovery.list_item_ids(
+               config(),
+               :calendar,
+               ~U[2026-01-01 00:00:00Z],
+               ~U[2026-01-05 00:00:00Z]
+             ) == {:error, :truncated}
+
+      # Four days, two, one, and no shorter.
+      assert_received {:view, _from, "2026-01-05T00:00:00Z"}
+      assert_received {:view, _from, "2026-01-03T00:00:00Z"}
+      assert_received {:view, _from, "2026-01-02T00:00:00Z"}
+      refute_received {:view, _from, _to}
+    end
+
     test "fails the whole read when a later view fails" do
       answer_find_items(fn
         1 -> ExchangeFixtures.find_item_response([{"early", "ck"}])
@@ -85,6 +128,52 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscoveryTest do
 
       assert ItemDiscovery.list_item_ids(config(), :calendar, @from, @to) ==
                {:error, {:response_code, "ErrorAccessDenied"}}
+    end
+  end
+
+  describe "list_readable_ids/4" do
+    test "names the days it cannot list, and answers the rest and what it got of them" do
+      # Two days: too full as one view and on the first of them.
+      answer_find_items(fn
+        n when n in [1, 2] -> cut_find_item_response("early")
+        3 -> ExchangeFixtures.find_item_response([{"late", "ck"}])
+      end)
+
+      assert ItemDiscovery.list_readable_ids(
+               config(),
+               :calendar,
+               ~U[2026-01-01 00:00:00Z],
+               ~U[2026-01-03 00:00:00Z]
+             ) ==
+               {:ok, [{"early", "ck"}, {"late", "ck"}],
+                [{~U[2026-01-01 00:00:00Z], ~U[2026-01-02 00:00:00Z]}]}
+    end
+
+    test "stops asking after ten such days, and names the rest of the range" do
+      answer_find_items(fn _any -> cut_find_item_response("early") end)
+      from = ~U[2026-01-01 00:00:00Z]
+      to = ~U[2026-03-06 00:00:00Z]
+
+      assert {:ok, [{"early", "ck"}], unlisted} =
+               ItemDiscovery.list_readable_ids(config(), :calendar, from, to)
+
+      assert Enum.count(unlisted, fn {from, to} -> DateTime.diff(to, from, :day) == 1 end) == 10
+
+      # Together they are the whole range, without a gap.
+      assert Enum.reduce(Enum.reverse(unlisted), from, fn {at, until}, at -> until end) == to
+    end
+
+    test "fails when a view fails for any other reason" do
+      answer_find_items(fn _any ->
+        ExchangeFixtures.failed_response("FindItem", "ErrorAccessDenied")
+      end)
+
+      assert ItemDiscovery.list_readable_ids(
+               config(),
+               :calendar,
+               ~U[2026-01-01 00:00:00Z],
+               ~U[2026-01-03 00:00:00Z]
+             ) == {:error, {:response_code, "ErrorAccessDenied"}}
     end
   end
 
@@ -230,12 +319,26 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscoveryTest do
     end)
   end
 
-  # Answers the first request with `fun.(1)`, the second with `fun.(2)`.
+  defp cut_find_item_response(id) do
+    [{id, "ck"}]
+    |> ExchangeFixtures.find_item_response()
+    |> String.replace("<m:RootFolder", ~s(<m:RootFolder IncludesLastItemInRange="false"))
+  end
+
+  # Answers the first request with `fun.(1)`, the second with `fun.(2)`, and
+  # reports the view each asked for to the test process.
   defp answer_find_items(fun) do
     counter = :counters.new(1, [])
+    test_pid = self()
 
     ReqTest.stub(:tymeslot_http, fn conn ->
       :counters.add(counter, 1, 1)
+      {:ok, body, conn} = Conn.read_body(conn)
+
+      [_match, from, to] =
+        Regex.run(~r/<m:CalendarView StartDate="([^"]+)" EndDate="([^"]+)"/, body)
+
+      send(test_pid, {:view, from, to})
 
       conn
       |> Conn.put_resp_content_type("text/xml")

@@ -301,6 +301,8 @@ defmodule Tymeslot.InviteeData.InviteeDataQueries do
           company: nil,
           message: nil,
           custom_field_answers: ^%{},
+          tracking_params: ^%{},
+          visitor_hash: nil,
           management_token: nil,
           management_token_hash: nil,
           updated_at: ^now

@@ -126,4 +126,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.FormatTest do
       assert Format.escape_text("Regular text 123") == "Regular text 123"
     end
   end
+
+  describe "quote_parameter/1" do
+    test "quotes a name with the characters that end a parameter value, unescaped" do
+      assert Format.quote_parameter("Smith, John: Sales; EMEA") == ~s("Smith, John: Sales; EMEA")
+    end
+
+    test "replaces what no parameter value can hold" do
+      assert Format.quote_parameter("Dana \"Dee\"\r\nRoe\x00") == ~s("Dana 'Dee' Roe")
+    end
+  end
 end

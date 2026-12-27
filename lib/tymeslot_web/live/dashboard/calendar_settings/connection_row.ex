@@ -7,6 +7,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.BookingEligibility
   alias Tymeslot.Integrations.Calendar.DisplayHelpers
   alias Tymeslot.Integrations.Calendar.ProviderConfig
@@ -36,6 +37,10 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
   attr :stuck, :map,
     default: nil,
     doc: "Its changes the server kept refusing (`Calendar.stuck_changes/1`), if any"
+
+  attr :booking_ids, :list,
+    default: [],
+    doc: "Its calendars bookings go into"
 
   @spec calendar_connection_row(map()) :: Phoenix.LiveView.Rendered.t()
   def calendar_connection_row(assigns) do
@@ -70,7 +75,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
       title={@display_name}
       type_tag={if @read_only?, do: dgettext("dashboard_calendar_settings", "Read-only")}
       summary={@summary}
-      notice={CardNotice.notice(@integration, @health_state, @stuck)}
+      notice={CardNotice.notice(@integration, @health_state, @stuck, @booking_ids)}
       status={@status}
       active={@integration.is_active}
       toggle_event="toggle_integration"
@@ -341,15 +346,18 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
   # that does to the booking page.
   defp conflict_segment(%{paused_by_system_at: %DateTime{}}, _calendar_list), do: nil
 
-  defp conflict_segment(%{is_active: true}, calendar_list) when calendar_list != [] do
-    selected = Enum.count(calendar_list, & &1.selected)
+  defp conflict_segment(%{is_active: true} = integration, calendar_list)
+       when calendar_list != [] do
+    blocking = Blocking.blocking_count(integration)
 
+    # A mailbox read as a whole counts without being listed, so the total
+    # is never below the calendars checked.
     dngettext(
       "dashboard_calendar_settings",
       "checks %{selected} of %{count} calendar for conflicts",
       "checks %{selected} of %{count} calendars for conflicts",
-      length(calendar_list),
-      selected: selected
+      max(length(calendar_list), blocking),
+      selected: blocking
     )
   end
 
@@ -382,8 +390,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
 
   # Two situations, two sentences, and the provider is what tells them apart.
   # A provider that is read-only by construction gets a plain description: a
-  # subscribed feed blocks time and never takes bookings, which is how it has
-  # always behaved and is nothing to fix. The
+  # subscribed feed never takes bookings, which is nothing to fix. The
   # warning below says "no longer", which is the right thing to tell someone
   # whose writable calendar has become read-only on the server and whose
   # bookings are now failing; saying it about a feed would report a breakage
@@ -395,6 +402,15 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
       feed_segment(integration)
     end
   end
+
+  # A feed set not to block keeps its stored `all_events_busy`, which has
+  # nothing to act on, so whether it blocks is asked first.
+  defp feed_segment(%{calendar_list: [%{blocks_availability: false} | _rest]}),
+    do:
+      dgettext(
+        "dashboard_calendar_settings",
+        "read-only, doesn't block time and takes no bookings"
+      )
 
   defp feed_segment(%{all_events_busy: true}),
     do:

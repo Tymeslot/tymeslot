@@ -241,6 +241,29 @@ defmodule Tymeslot.CalendarGrid.EventSearchTest do
     assert DateTime.compare(start, DateTime.add(@now, 1, :day)) == :eq
   end
 
+  test "an event listing its dates does not crowd out other matches", %{user: user} do
+    integration = insert(:calendar_integration, user: user, provider: "caldav")
+
+    for days <- 1..30 do
+      event(integration, "Shift sync", DateTime.add(@now, days, :day),
+        provider: "caldav",
+        provider_event_id: "/cal/shift.ics",
+        provider_metadata: %{"uid" => "shift", "rdates" => ["2026-11-05T14:00:00Z"]}
+      )
+    end
+
+    event(integration, "Quarterly sync", DateTime.add(@now, 35, :day),
+      provider: "caldav",
+      provider_event_id: "/cal/quarterly.ics",
+      provider_metadata: %{"uid" => "quarterly", "rdates" => []}
+    )
+
+    result = search(user, integration, "sync").events
+
+    assert titles(result) == ["Shift sync", "Quarterly sync"]
+    assert Enum.map(result, & &1.series) == [true, false]
+  end
+
   test "a daily series that has ended does not crowd out other past matches", %{
     user: user,
     integration: integration

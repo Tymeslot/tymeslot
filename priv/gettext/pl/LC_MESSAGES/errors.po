@@ -855,6 +855,7 @@ msgid "is already the address of one of your booking pages"
 msgstr "jest już adresem jednej z twoich stron rezerwacji"
 
 #: lib/tymeslot/booking_pages.ex
+#: lib/tymeslot/meeting_types/slugs.ex
 #, elixir-autogen, elixir-format
 msgid "is already the address of one of your meeting types"
 msgstr "jest już adresem jednego z twoich typów spotkań"

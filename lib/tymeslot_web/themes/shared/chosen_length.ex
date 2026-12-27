@@ -94,6 +94,53 @@ defmodule TymeslotWeb.Themes.Shared.ChosenLength do
     end
   end
 
+  @doc """
+  When the date picked ends, as the page lists it: what a submission says its
+  booker was shown (`:shown_end`), so that a date given another length since
+  is refused. Nil where the page lists no such date.
+  """
+  @spec shown_end(map()) :: DateTime.t() | nil
+  def shown_end(assigns) do
+    case on_slot(listed(assigns), assigns) do
+      [%{ends_at: ends_at}] -> ends_at
+      _not_listed -> nil
+    end
+  end
+
+  @doc "As `shown_end/1`, for each of `starts`, the dates of a series."
+  @spec shown_ends(map(), [DateTime.t()]) :: [DateTime.t() | nil]
+  def shown_ends(assigns, starts) do
+    ends = Map.new(listed(assigns), &{DateTime.to_unix(&1.starts_at), &1.ends_at})
+    Enum.map(starts, &Map.get(ends, DateTime.to_unix(&1)))
+  end
+
+  @doc """
+  Whether a date picked on the page as `before` has it, the slot or any later
+  date of a series, ends at another time as `now` lists it. The assigns of one
+  page around a refresh its visitor did not ask for: the new end takes the place
+  of the one they were shown, so a submission would no longer tell. A date no
+  longer listed is not a changed one.
+  """
+  @spec changed?(map(), map()) :: boolean()
+  def changed?(before, now) do
+    starts = picked_starts(before)
+
+    before
+    |> shown_ends(starts)
+    |> Enum.zip(shown_ends(now, starts))
+    |> Enum.any?(fn {was, is} -> was != nil and is not in [nil, was] end)
+  end
+
+  defp picked_starts(assigns) do
+    later =
+      case assigns do
+        %{series_choice: %{mode: :flexible, starts: starts}} -> starts
+        _one_date -> []
+      end
+
+    Enum.map(on_slot(listed(assigns), assigns), & &1.starts_at) ++ later
+  end
+
   defp dates(assigns) do
     listed = listed(assigns)
 

@@ -129,7 +129,7 @@ defmodule Tymeslot.Precommit.Timings do
     cmd = Keyword.get(opts, :cmd, &Runner.cmd/2)
     capture = Keyword.get(opts, :capture, &Runner.capture/3)
     suite_plan = Keyword.get(opts, :suite_plan, fn -> nil end)
-    on_results = Keyword.get(opts, :on_results, fn _results -> :ok end)
+    on_results = Keyword.get(opts, :on_results, fn _results, _failed_files -> :ok end)
 
     Keyword.merge(opts,
       cmd: fn args, env -> time(timings, {names, suites}, args, [], fn -> cmd.(args, env) end) end,
@@ -141,8 +141,8 @@ defmodule Tymeslot.Precommit.Timings do
         Agent.update(timings.agent, &%{&1 | plan: plan})
         plan
       end,
-      on_results: fn results ->
-        on_results.(results)
+      on_results: fn results, failed_files ->
+        on_results.(results, failed_files)
         finish(timings, results)
       end
     )

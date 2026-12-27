@@ -21,10 +21,10 @@ defmodule Tymeslot.Auth.Invitations do
   enabled social provider. Whether public registration is open makes no
   difference.
 
-  An invitation is pending while its token hash is stored. Accepting it, or
-  any other change to the account's credentials (a password reset requested
-  through "forgot password"), clears the hash. An admin who cancels it
-  (`revoke/2`) deletes the invited account.
+  An invitation is pending while its token hash is stored and the address is
+  unverified. Accepting it, or any other change to the account's credentials (a
+  password reset requested through "forgot password"), clears the hash. An
+  admin who cancels it (`revoke/2`) deletes the invited account.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -86,8 +86,10 @@ defmodule Tymeslot.Auth.Invitations do
   Whether `user` holds an invitation that has not been accepted yet.
   """
   @spec pending?(UserSchema.t()) :: boolean()
-  def pending?(%UserSchema{invitation_token_hash: nil}), do: false
-  def pending?(%UserSchema{}), do: true
+  def pending?(%UserSchema{invitation_token_hash: hash, verified_at: nil}) when is_binary(hash),
+    do: true
+
+  def pending?(%UserSchema{}), do: false
 
   @doc """
   Whether `user`'s pending invitation link has expired, so the invitee needs
@@ -128,8 +130,7 @@ defmodule Tymeslot.Auth.Invitations do
   def resend(actor, user_id) do
     with :ok <- AdminRoles.authorise(actor),
          :ok <- ensure_available(),
-         {:ok, user} <- fetch_pending(user_id),
-         {:ok, user, token} <- AccountTokens.issue(:invitation, user) do
+         {:ok, {user, token}} <- reissue(user_id) do
       log_invitation(:account_invitation_resent, actor, user)
 
       with {:ok, user} <- deliver(user, token) do
@@ -137,6 +138,21 @@ defmodule Tymeslot.Auth.Invitations do
         {:ok, user}
       end
     end
+  end
+
+  # Decided and written under the row lock an acceptance takes too, so the two
+  # cannot overlap: a token written to an account accepted meanwhile would
+  # turn it back into a pending invitation.
+  defp reissue(user_id) do
+    Repo.transaction(fn ->
+      with {:ok, user} <- UserQueries.get_user_for_update(user_id),
+           :ok <- ensure_pending(user),
+           {:ok, user, token} <- AccountTokens.issue(:invitation, user) do
+        {user, token}
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
   end
 
   @doc """
@@ -379,16 +395,6 @@ defmodule Tymeslot.Auth.Invitations do
     case Validation.validate_email(email) do
       {:ok, valid} -> {:ok, valid}
       {:error, _message} -> {:error, :invalid_email}
-    end
-  end
-
-  defp fetch_pending(user_id) do
-    case UserQueries.get_user(user_id) do
-      {:ok, %UserSchema{} = user} ->
-        if pending?(user), do: {:ok, user}, else: {:error, :not_invited}
-
-      {:error, :not_found} ->
-        {:error, :not_found}
     end
   end
 

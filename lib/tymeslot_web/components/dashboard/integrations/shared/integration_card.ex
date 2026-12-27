@@ -19,9 +19,11 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.IntegrationCard d
   wraps instead of being cut off (it truncates from `sm` up, with the full text
   as its hover title), and the footer wraps as a row rather than stacking.
 
-  The card is stateless: the switch pushes `toggle_event` with
-  `phx-value-id={@id}` to `target` (nothing while `toggle_disabled`), and
-  every action is the caller's own markup.
+  The card is stateless: the switch pushes `toggle_event` to `target`
+  (nothing while `toggle_disabled`) with the record's `id` and, as `active`,
+  the state it asks for (`"true"` or `"false"`). The handler stores that state
+  rather than flipping what is stored, which another tab may have changed
+  since this one rendered. Every action is the caller's own markup.
   """
   use TymeslotWeb, :html
 
@@ -159,6 +161,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.IntegrationCard d
           target={@target}
           disabled={@toggle_disabled}
           phx-value-id={@id}
+          phx-value-active={to_string(not @active)}
           aria_label={@title}
           class="shrink-0"
         />

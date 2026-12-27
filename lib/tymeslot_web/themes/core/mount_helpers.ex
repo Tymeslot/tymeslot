@@ -400,13 +400,21 @@ defmodule TymeslotWeb.Themes.Core.MountHelpers do
       |> assign(:booking_window_days, OrganizerHelpers.booking_window_days(profile))
       |> assign(:meeting, meeting)
       |> assign(:meeting_uid, meeting_uid)
-      |> assign(:booking_path, PathHandlers.meeting_booking_path(profile, meeting))
+      |> assign(:booking_path, booking_path(action, profile, meeting))
       |> assign(:loading, false)
       |> assign(:has_theme, true)
       |> assign_page_theme(profile, params)
 
     MeetingManagement.assign_action_specific_data(socket, action, meeting, params)
   end
+
+  # A reschedule restarts on the page the meeting came through, whose type the
+  # meeting itself names; every other page sends the guest to book afresh.
+  defp booking_path(:reschedule, profile, meeting),
+    do: PathHandlers.meeting_booking_path(profile, meeting)
+
+  defp booking_path(_action, profile, meeting),
+    do: PathHandlers.meeting_rebooking_path(profile, meeting)
 
   # The booking pages' resolution: `?theme=`, then the organiser's theme,
   # each only when the catalogue knows it, then the default. The page, its

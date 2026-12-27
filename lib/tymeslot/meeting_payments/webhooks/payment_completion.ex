@@ -19,6 +19,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
   alias Tymeslot.MeetingPayments.ChargeBackfill
   alias Tymeslot.MeetingPayments.PaymentTiming
   alias Tymeslot.MeetingPayments.Provider.Checkout
+  alias Tymeslot.MeetingPayments.RefundedTotal
   alias Tymeslot.MeetingPayments.Telemetry
   alias Tymeslot.MeetingPayments.Workers.BackfillCharge
   alias Tymeslot.Meetings.Approval
@@ -125,11 +126,16 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
     end
   end
 
+  # A dispute or a refund made at the provider can be recorded before this
+  # completion (a charge can be disputed or refunded the instant it is
+  # captured), so the status is the one the money already given back implies
+  # (`RefundedTotal.status_for/2`): `disputed` and the refunded statuses are
+  # kept, and only a payment with nothing given back becomes `paid`.
   @spec mark_paid(BookingPaymentSchema.t(), String.t(), Checkout.t()) ::
           {:ok, BookingPaymentSchema.t()} | {:error, Ecto.Changeset.t()}
   def mark_paid(payment, event_id, %Checkout{payment_id: payment_id}) do
     case BookingPaymentQueries.update(payment, %{
-           status: paid_status(payment.status),
+           status: RefundedTotal.status_for(payment, payment.refunded_amount_cents),
            paid_at: DateTime.utc_now(:second),
            provider_payment_id: payment_id,
            last_event_id: event_id
@@ -142,13 +148,6 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
         err
     end
   end
-
-  # A dispute can land before this completed event (the charge is disputed the
-  # instant it is captured). When it has, the row is already `disputed` — record
-  # the provider's payment and timestamp but keep the dispute status rather than
-  # clobbering it back to `paid`.
-  defp paid_status(:disputed), do: :disputed
-  defp paid_status(_status), do: :paid
 
   @spec emit_payment_succeeded(BookingPaymentSchema.t(), MeetingSchema.t()) :: :ok
   def emit_payment_succeeded(paid, meeting),

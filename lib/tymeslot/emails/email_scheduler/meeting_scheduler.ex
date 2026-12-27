@@ -10,6 +10,17 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
 
   require Logger
 
+  # An email a meeting sends once in its life, as what it reports ended the
+  # meeting. The job can wait a day and a half for the organiser's own email
+  # account (`Tymeslot.Workers.TransactionalEmailDelivery`), so no window is
+  # short enough to forget it; a completed one counts while Oban keeps it.
+  @once_per_meeting [
+    period: :infinity,
+    fields: [:args, :queue],
+    keys: [:action, :meeting_id],
+    states: [:suspended, :available, :scheduled, :executing, :retryable, :completed]
+  ]
+
   @doc """
   Schedules confirmation emails to be sent immediately with high priority.
   """
@@ -33,14 +44,19 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
 
   @doc """
   Schedules the email that brings the join link to the people of a meeting
-  announced before its video room existed
+  announced before its video room existed, or, with `replaces_earlier: true`,
+  whose earlier link no longer works
   (`Tymeslot.Notifications.Email.VideoLinkEmails`). Not deduplicated: the
   caller, `Tymeslot.Meetings.VideoRoomAttachment`, schedules it in the
   transaction that settles the announcement owing it.
   """
-  @spec schedule_video_link_emails(binary()) :: :ok | {:error, term()}
-  def schedule_video_link_emails(meeting_id) do
-    %{"action" => "send_video_link_emails", "meeting_id" => meeting_id}
+  @spec schedule_video_link_emails(binary(), keyword()) :: :ok | {:error, term()}
+  def schedule_video_link_emails(meeting_id, opts \\ []) do
+    %{
+      "action" => "send_video_link_emails",
+      "meeting_id" => meeting_id,
+      "replaces_earlier" => Keyword.get(opts, :replaces_earlier, false)
+    }
     |> EmailWorker.new(queue: :emails, priority: 0)
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
@@ -79,11 +95,11 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   swallowed by the first pair's completed job nor by one still executing.
 
   A pending pair for the same request (identical args) swallows this one,
-  so a repeated call sends nothing twice. A pending pair for an earlier
-  request (another deadline or previous time: a reschedule sent the booking
-  back into the gate while the first pair was waiting or retrying) is
-  deleted first, as the nudge's is: left in place it would swallow this
-  pair and be dropped at the old deadline, or tell both sides the old time.
+  however long it has waited, so a repeated call sends nothing twice. A pending
+  pair for an earlier request (another deadline or previous time: a reschedule
+  sent the booking back into the gate while the first pair was waiting or
+  retrying) is deleted first, as the nudge's is: left in place it would swallow
+  this pair and be dropped at the old deadline, or tell both sides the old time.
   The new pair is a new job, so its legs are claimed afresh.
   """
   @spec schedule_request_emails(term(), keyword()) :: :ok | {:error, term()}
@@ -102,7 +118,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
       queue: :emails,
       priority: 0,
       unique: [
-        period: 300,
+        period: :infinity,
         fields: [:args, :queue],
         keys: [:action, :meeting_id],
         states: [:suspended, :available, :scheduled, :retryable]
@@ -206,7 +222,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     |> EmailWorker.new(
       queue: :emails,
       priority: 0,
-      unique: [period: 300, fields: [:args, :queue], keys: [:action, :meeting_id]]
+      unique: @once_per_meeting
     )
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
@@ -223,7 +239,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     |> EmailWorker.new(
       queue: :emails,
       priority: 0,
-      unique: [period: 300, fields: [:args, :queue], keys: [:action, :meeting_id]]
+      unique: @once_per_meeting
     )
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
@@ -254,7 +270,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     |> EmailWorker.new(
       queue: :emails,
       priority: 0,
-      unique: [period: 300, fields: [:args, :queue], keys: [:action, :meeting_id]]
+      unique: @once_per_meeting
     )
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
@@ -272,7 +288,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     |> EmailWorker.new(
       queue: :emails,
       priority: 0,
-      unique: [period: 300, fields: [:args, :queue], keys: [:action, :meeting_id]]
+      unique: @once_per_meeting
     )
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
@@ -305,11 +321,15 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   reschedule, whose previous time is no longer known. Not unique: every move
   is its own notice.
 
+  The notice says all a confirmation would, so one still waiting to be sent is
+  deleted: it would otherwise go out as well, if it woke first.
+
   The job also carries the time `meeting` moved to and the status the move
   left it in, so a notice overtaken by a later move, a cancellation or a
   pending reschedule request is dropped rather than sent with times it never
-  announced. `moved_by: :host` in `opts` marks a move the host made in their
-  own calendar, which the organiser's copy then says.
+  announced. `opts` say who moved it when that was the host, for the
+  organiser's copy: `moved_by: :host` for a move in their own calendar,
+  `acted_by: :host` for one in Tymeslot. Any other `acted_by` is left out.
   """
   @spec schedule_reschedule_emails(
           %{id: term(), start_time: DateTime.t(), status: MeetingState.status()},
@@ -317,21 +337,29 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
           keyword()
         ) :: :ok | {:error, term()}
   def schedule_reschedule_emails(meeting, original, opts \\ []) do
-    %{
-      "action" => "send_reschedule_emails",
-      "meeting_id" => meeting.id,
-      "rescheduled_to" => DateTime.to_iso8601(meeting.start_time),
-      "status" => Atom.to_string(meeting.status)
-    }
-    |> maybe_put_original(original)
-    |> maybe_put_moved_by(Keyword.get(opts, :moved_by))
-    |> EmailWorker.new(queue: :emails, priority: 0)
-    |> Helpers.insert(meeting_id: meeting.id)
-    |> Helpers.ok()
+    job =
+      %{
+        "action" => "send_reschedule_emails",
+        "meeting_id" => meeting.id,
+        "rescheduled_to" => DateTime.to_iso8601(meeting.start_time),
+        "status" => Atom.to_string(meeting.status)
+      }
+      |> maybe_put_original(original)
+      |> maybe_put_moved_by(Keyword.get(opts, :moved_by))
+      |> maybe_put_acted_by(Keyword.get(opts, :acted_by))
+      |> EmailWorker.new(queue: :emails, priority: 0)
+
+    with {:ok, _scheduled} <- Helpers.insert(job, meeting_id: meeting.id) do
+      EmailJobQueries.delete_jobs_by_action("send_confirmation_emails", meeting.id)
+      :ok
+    end
   end
 
   defp maybe_put_moved_by(args, :host), do: Map.put(args, "moved_by", "host")
   defp maybe_put_moved_by(args, nil), do: args
+
+  defp maybe_put_acted_by(args, :host), do: Map.put(args, "acted_by", "host")
+  defp maybe_put_acted_by(args, _other), do: args
 
   defp maybe_put_original(args, nil), do: args
 
@@ -344,7 +372,9 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   end
 
   @doc """
-  Schedules cancellation emails to be sent immediately with high priority.
+  Schedules cancellation emails to be sent immediately with high priority, or
+  `emails_in:` seconds from now unless `release_cancellation_emails/1` sends
+  them sooner.
 
   `seat_refund:` (`Tymeslot.Meetings.Cancellation.seat_refund/0`) is
   carried to the job as `"seat_refund"`, with string keys, for the
@@ -359,18 +389,30 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     %{"action" => "send_cancellation_emails", "meeting_id" => meeting_id}
     |> Map.merge(seat_refund_arg(Keyword.get(opts, :seat_refund)))
     |> EmailWorker.new(
-      queue: :emails,
-      # Highest priority for cancellations
-      priority: 0,
-      unique: [
-        # 5 minutes uniqueness window
-        period: 300,
-        fields: [:args, :queue],
-        keys: [:action, :meeting_id]
-      ]
+      [
+        queue: :emails,
+        # Highest priority for cancellations
+        priority: 0,
+        unique: [
+          # 5 minutes uniqueness window
+          period: 300,
+          fields: [:args, :queue],
+          keys: [:action, :meeting_id]
+        ]
+      ] ++ held_back(opts[:emails_in])
     )
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
+  end
+
+  defp held_back(nil), do: []
+  defp held_back(seconds), do: [schedule_in: seconds]
+
+  @doc "Sends a meeting's cancellation emails still held back (`emails_in:`) now."
+  @spec release_cancellation_emails(term()) :: :ok
+  def release_cancellation_emails(meeting_id) do
+    {_released, nil} = EmailJobQueries.run_now("send_cancellation_emails", meeting_id)
+    :ok
   end
 
   defp seat_refund_arg(%{choice: choice, outside_window: outside_window} = seat_refund)
@@ -493,13 +535,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     |> EmailWorker.new(
       queue: :emails,
       priority: 1,
-      # The window matches the per-seat jobs this one dispatches to, for the
-      # same reason (see `Tymeslot.Emails.EmailScheduler.SeatScheduler.schedule_seat_email/5`).
-      unique: [
-        period: 3600,
-        fields: [:args, :queue],
-        keys: [:action, :meeting_id, :requested_at]
-      ]
+      unique: Keyword.put(@once_per_meeting, :keys, [:action, :meeting_id, :requested_at])
     )
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()

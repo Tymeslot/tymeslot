@@ -32,8 +32,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
       ids in range, then a batched `GetItem` for their fields. It answers
       *what* each event is: identity, subject, location, change key, which is
       what the dashboard grid renders, and its items are cached as
-      `display_only` rows. `item_client_configs/1` builds the one client per
-      selected folder that read fans out over.
+      `display_only` rows. The sync asks through `list_readable_items/3`, which
+      goes on past a day the server will not list. `item_client_configs/1`
+      builds the one client per selected folder that read fans out over.
 
   The split exists because the item path cannot be relied on to see a
   recurring series. Exchange and current grommunio versions expand it into
@@ -48,8 +49,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   lists must never be merged: they are different populations, and the item one
   is known to be short.
 
-  `list_calendar_items/2` costs one `FindItem` for each two years of the range
-  (`ItemDiscovery.list_item_ids/4`) and one `GetItem` for each batch of the
+  `list_calendar_items/2` costs one `FindItem` for each two years of the range,
+  more where a view is too full to be answered (`ItemDiscovery.list_item_ids/5`),
+  and one `GetItem` for each batch of the
   ids found. `FindItem` is used purely to enumerate: it cannot return an
   item's iCalendar `UID` — the property is silently dropped rather than
   faulted — and a cached event needs a stable uid.
@@ -104,7 +106,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   A written item is addressed afterwards by the **item id the server assigned**,
   never by a uid Tymeslot chose: EWS ignores a `t:UID` sent on create. So
   `create_event/2` answers a `CreatedEvent` carrying that id as its
-  `provider_event_id` and no iCalendar uid at all, which
+  `provider_event_id` and no `uid`, which
   `Meetings.CalendarEventSync` persists as the meeting's `provider_event_id`
   and hands back to `update_event/3` and `delete_event/3`.
 
@@ -123,6 +125,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
+  alias Tymeslot.Integrations.Calendar.Exchange.BookedEvent
   alias Tymeslot.Integrations.Calendar.Exchange.BookingFolder
   alias Tymeslot.Integrations.Calendar.Exchange.BusyIntervals
   alias Tymeslot.Integrations.Calendar.Exchange.Client
@@ -135,8 +138,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalItemQueries
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery
+  alias Tymeslot.Integrations.Calendar.Exchange.KeyedCreate
   alias Tymeslot.Integrations.Calendar.Exchange.MailboxNames
   alias Tymeslot.Integrations.Calendar.Exchange.Requests
+  alias Tymeslot.Integrations.Calendar.Exchange.RequestWindows
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
   alias Tymeslot.Integrations.Calendar.Exchange.Writes
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
@@ -211,7 +216,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
       {:ok, _messages} ->
         {:ok, dgettext("integrations_calendar", "Exchange connection successful")}
 
-      {:error, :not_found} ->
+      {:error, :endpoint_not_found} ->
         {:error,
          dgettext(
            "integrations_calendar",
@@ -417,6 +422,23 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   end
 
   @doc """
+  `list_calendar_items/2` for the sync, over `client`'s own folder, which keeps
+  the rows it has of what the server will not list: the items it could read, and
+  the stretches of the range that hold more of them than the server lists at
+  once (`ItemDiscovery.list_readable_ids/4`).
+  """
+  @spec list_readable_items(map() | CalendarIntegrationSchema.t(), DateTime.t(), DateTime.t()) ::
+          {:ok, [term()], [RequestWindows.window()]} | {:error, term()}
+  def list_readable_items(client, from, to) do
+    config = ClientConfig.new(client)
+    folder = config.calendar_id || :calendar
+
+    with {:ok, ids, unlisted} <- ItemDiscovery.list_readable_ids(config, folder, from, to),
+         {:ok, items} <- ItemDiscovery.fetch_items(config, ids),
+         do: {:ok, items, unlisted}
+  end
+
+  @doc """
   Lists the mailbox's busy intervals over the requested range.
 
   A **live** EWS read, whose answer is the source of truth for availability
@@ -493,18 +515,21 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   update addresses the item by; Exchange has no iCalendar uid to answer with,
   so the `CreatedEvent` carries no `uid`. Its `calendar_id` is the folder
   written to: the one `event_data[:calendar_id]` names, or the booking folder.
+  A booking's, which is written under a `:creation_key`, carries the UID the
+  server gave the item as its `ical_uid` (`Exchange.BookedEvent`).
   """
   @impl Tymeslot.Integrations.Calendar.Provider
   def create_event(client, event_data) do
     config = ClientConfig.new(client)
-
-    folder =
-      chosen_folder(event_data[:calendar_id]) || config.booking_folder_id ||
-        BookingFolder.resolve(client)
+    folder = target_folder(client, config, event_data[:calendar_id])
 
     with {:ok, item_id} <-
-           Writes.create_item(config, Writes.from_event_data(event_data), folder) do
-      {:ok, CreatedEvent.provider_minted(item_id, calendar_id: to_string(folder))}
+           KeyedCreate.create_item(config, Writes.from_event_data(event_data), folder) do
+      {:ok,
+       CreatedEvent.provider_minted(item_id,
+         calendar_id: to_string(folder),
+         ical_uid: if(event_data[:creation_key], do: BookedEvent.ical_uid(config, item_id))
+       )}
     end
   end
 
@@ -534,15 +559,17 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   @doc """
   Removes a booking from the mailbox.
 
-  `opts` is accepted for the behaviour's shape and ignored: EWS deletes an item
-  outright, and this provider sends no cancellations (see
-  `Exchange.Requests`), so there is nothing for a caller to vary.
+  When no item is at `item_id`, `opts[:creation_key]` has the one its create
+  marked looked for (`KeyedCreate.delete_item/4`), in the folder that create
+  wrote to. EWS deletes an item outright, and this provider sends no
+  cancellations (see `Exchange.Requests`).
   """
   @impl Tymeslot.Integrations.Calendar.Provider
-  def delete_event(client, item_id, _opts) do
-    client
-    |> ClientConfig.new()
-    |> Writes.delete_item(item_id)
+  def delete_event(client, item_id, opts) do
+    config = ClientConfig.new(client)
+    folder = target_folder(client, config, opts[:calendar_id])
+
+    KeyedCreate.delete_item(config, item_id, Writes.creation_mark(opts[:creation_key]), folder)
   end
 
   @doc """
@@ -633,6 +660,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
         calendar_list: Map.get(client, :calendar_list)
       }
     ])
+  end
+
+  defp target_folder(client, config, calendar_id) do
+    chosen_folder(calendar_id) || config.booking_folder_id || BookingFolder.resolve(client)
   end
 
   # The folder a create asked for by name. "primary" is the placeholder for an

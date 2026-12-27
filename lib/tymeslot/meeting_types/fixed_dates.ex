@@ -28,6 +28,7 @@ defmodule Tymeslot.MeetingTypes.FixedDates do
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
   alias Tymeslot.MeetingTypes.OfferedTimes
   alias Tymeslot.MeetingTypes.SeriesSettings
+  alias Tymeslot.Validation.Constraints
 
   @doc "Whether `meeting_type` offers planned sessions: a group type with fixed dates."
   @spec sessions?(map() | nil) :: boolean()
@@ -45,6 +46,22 @@ defmodule Tymeslot.MeetingTypes.FixedDates do
     do: Map.get(meeting_type, :max_participants) in [nil, 1]
 
   def offered_times?(_meeting_type), do: false
+
+  @doc """
+  Whether a planned session of `meeting_type` may last `minutes`: any length
+  a meeting type may have, or the type's own duration as it stands, since one
+  saved before the step applied may be off it. `meeting_type` is nil for a
+  session whose type is gone.
+  """
+  @spec check_session_length(term(), map() | nil) :: :ok | {:error, :invalid_duration}
+  def check_session_length(minutes, %{duration_minutes: minutes}), do: :ok
+
+  def check_session_length(minutes, _meeting_type) do
+    if is_integer(minutes) and minutes in Constraints.duration_minutes_range() and
+         rem(minutes, Constraints.duration_step_minutes()) == 0,
+       do: :ok,
+       else: {:error, :invalid_duration}
+  end
 
   @doc """
   `meeting_types` without the fixed-date ones nobody can book any more: a

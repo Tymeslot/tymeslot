@@ -80,6 +80,8 @@ defmodule Tymeslot.InviteeData.SeatHoldErasureQueries do
             company: nil,
             message: nil,
             custom_field_answers: ^%{},
+            tracking_params: ^%{},
+            visitor_hash: nil,
             updated_at: ^now
           ]
         ]

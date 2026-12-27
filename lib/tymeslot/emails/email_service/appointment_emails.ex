@@ -149,7 +149,7 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
         ) ::
           {:ok, any()} | {:error, any()}
   def send_guest_confirmation(guest_email, appointment_details) do
-    BookingDelivery.deliver(appointment_details, fn appointment_details ->
+    deliver_to_guest(appointment_details, fn appointment_details ->
       AppointmentConfirmation.render(:guest, guest_email, appointment_details)
     end)
   end
@@ -247,7 +247,7 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
   @spec send_guest_reschedule(String.t(), Tymeslot.Emails.EmailService.appointment_details()) ::
           {:ok, any()} | {:error, any()}
   def send_guest_reschedule(guest_email, appointment_details) do
-    BookingDelivery.deliver(appointment_details, fn appointment_details ->
+    deliver_to_guest(appointment_details, fn appointment_details ->
       AppointmentRescheduled.render(:guest, guest_email, appointment_details)
     end)
   end
@@ -259,7 +259,7 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
   @spec send_guest_cancellation(String.t(), Tymeslot.Emails.EmailService.appointment_details()) ::
           {:ok, any()} | {:error, any()}
   def send_guest_cancellation(guest_email, appointment_details) do
-    BookingDelivery.deliver(appointment_details, fn appointment_details ->
+    deliver_to_guest(appointment_details, fn appointment_details ->
       AppointmentCancellation.render(:guest, guest_email, appointment_details)
     end)
   end
@@ -300,14 +300,14 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
   @spec send_guest_video_link(String.t(), Tymeslot.Emails.EmailService.appointment_details()) ::
           {:ok, any()} | {:error, any()}
   def send_guest_video_link(guest_email, appointment_details) do
-    BookingDelivery.deliver(appointment_details, fn appointment_details ->
+    deliver_to_guest(appointment_details, fn appointment_details ->
       VideoLinkReady.render(:guest, guest_email, appointment_details)
     end)
   end
 
   @doc """
-  Tells the attendee, or one group participant, that the meeting's end moved
-  in the host's calendar, with an updated calendar entry.
+  Tells the attendee, or one group participant, that the host moved the
+  meeting's end, with an updated calendar entry.
   """
   @spec send_end_change_to_attendee(
           String.t(),
@@ -320,13 +320,14 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
   end
 
   @doc """
-  Tells a guest that the meeting's end moved in the host's calendar, with an
-  updated calendar entry.
+  Tells a guest that the host moved the meeting's end, with an updated
+  calendar entry. `:guests_answer_again` in `appointment_details` has it ask
+  again whether they can attend.
   """
   @spec send_guest_end_change(String.t(), Tymeslot.Emails.EmailService.appointment_details()) ::
           {:ok, any()} | {:error, any()}
   def send_guest_end_change(guest_email, appointment_details) do
-    BookingDelivery.deliver(appointment_details, fn appointment_details ->
+    deliver_to_guest(appointment_details, fn appointment_details ->
       MeetingEndChanged.render(:guest, guest_email, appointment_details)
     end)
   end
@@ -380,7 +381,7 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
   @spec send_guest_reminder(String.t(), Tymeslot.Emails.EmailService.appointment_details()) ::
           {:ok, any()} | {:error, any()}
   def send_guest_reminder(guest_email, appointment_details) do
-    BookingDelivery.deliver(appointment_details, fn appointment_details ->
+    deliver_to_guest(appointment_details, fn appointment_details ->
       AppointmentReminder.render(:guest, guest_email, appointment_details)
     end)
   end
@@ -430,4 +431,7 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
 
     result
   end
+
+  defp deliver_to_guest(appointment_details, render),
+    do: BookingDelivery.deliver(appointment_details, render, recipient: :guest)
 end

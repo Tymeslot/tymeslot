@@ -3,7 +3,7 @@ defmodule TymeslotWeb.Dashboard.Polls.CandidateTimesState do
   `PollForm`'s candidate-time rows on its socket, and the checks that follow
   them: adding and removing a row, the week grid's free and busy times
   (`Tymeslot.Polls.HostAvailability`), and the warnings for a row inside the
-  host's time off or clashing with an event in their calendar
+  host's time off or clashing with another booking or an event in their calendar
   (`SlotWarnings`).
 
   The calendar and availability reads run off the LiveView process with
@@ -58,7 +58,7 @@ defmodule TymeslotWeb.Dashboard.Polls.CandidateTimesState do
         |> assign(
           slots: slots,
           time_off_keys: MapSet.delete(socket.assigns.time_off_keys, key),
-          conflict_keys: MapSet.delete(socket.assigns.conflict_keys, key),
+          clashes: Map.delete(socket.assigns.clashes, key),
           errors: Map.delete(socket.assigns.errors, :slots)
         )
         |> check_calendar()
@@ -91,7 +91,7 @@ defmodule TymeslotWeb.Dashboard.Polls.CandidateTimesState do
   end
 
   @doc """
-  Asks the host's calendar which rows clash with an event, off the LiveView
+  Asks which rows clash with another booking or a calendar event, off the LiveView
   process, whenever the times the rows name change (their time, timezone or
   duration). A newer check replaces one still running.
   """
@@ -104,7 +104,7 @@ defmodule TymeslotWeb.Dashboard.Polls.CandidateTimesState do
         socket
 
       ranges == [] ->
-        assign(socket, checked_ranges: [], conflict_keys: MapSet.new())
+        assign(socket, checked_ranges: [], clashes: %{}, calendar_unread?: false)
 
       true ->
         user_id = socket.assigns.current_user.id
@@ -114,7 +114,7 @@ defmodule TymeslotWeb.Dashboard.Polls.CandidateTimesState do
         |> assign(:checked_ranges, ranges)
         |> start_async(
           :calendar_conflicts,
-          Tasks.with_context(fn -> SlotWarnings.conflict_keys(user_id, draft_id, ranges) end)
+          Tasks.with_context(fn -> SlotWarnings.calendar_check(user_id, draft_id, ranges) end)
         )
     end
   end

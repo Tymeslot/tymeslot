@@ -23,6 +23,7 @@ defmodule Tymeslot.Workers.VideoRoom.LateLinkTest do
   alias Ecto.Changeset
   alias Tymeslot.Emails.EmailService
   alias Tymeslot.EmailServiceMock
+  alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Integrations.Video.Reconnect
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingQueries
@@ -174,6 +175,37 @@ defmodule Tymeslot.Workers.VideoRoom.LateLinkTest do
       assert received_emails()[meeting.attendee_email].subject =~ @link_subject
     end
 
+    test "waits out an email provider's outage in full after waiting for the confirmation",
+         %{meeting: meeting} do
+      provider_down()
+      assert {:snooze, _seconds} = run_room_job(meeting, true, attempt: 5)
+      assert [confirmation] = confirmation_jobs()
+      start_job(confirmation)
+
+      expect_mirotalk_success()
+      assert :ok = run_room_job(meeting, true, attempt: 6)
+      assert [link_job] = link_jobs()
+
+      # As many waits as an outage may take in all.
+      link_job =
+        Enum.reduce(1..12, link_job, fn _wait, job ->
+          assert {:snooze, _seconds} = EmailWorker.perform(%{job | attempt: 1})
+          record_snooze(job)
+        end)
+
+      meeting |> Repo.reload!() |> Changeset.change(attendee_email_sent: true) |> Repo.update!()
+      confirmation |> Changeset.change(state: "completed") |> Repo.update!()
+
+      with_scoped_config(:tymeslot, :email_service_module, EmailServiceMock)
+
+      expect(EmailServiceMock, :send_video_link_to_attendee, fn _email, _details ->
+        {:error, :circuit_open}
+      end)
+
+      assert {:snooze, seconds} = EmailWorker.perform(%{link_job | attempt: 1})
+      assert seconds >= CircuitBreakerSupervisor.email_breaker_recovery_seconds()
+    end
+
     test "is not held up by an email job that died with its node", %{meeting: meeting} do
       provider_down()
       assert {:snooze, _seconds} = run_room_job(meeting, true, attempt: 5)
@@ -224,7 +256,7 @@ defmodule Tymeslot.Workers.VideoRoom.LateLinkTest do
       expect(EmailServiceMock, :send_guest_video_link, fn _email, _details -> {:ok, :sent} end)
 
       assert [job] = link_jobs()
-      assert {:error, _reason} = EmailWorker.perform(%{job | attempt: 1})
+      assert {:snooze, _seconds} = EmailWorker.perform(%{job | attempt: 1})
       assert :ok = EmailWorker.perform(%{job | attempt: 2})
     end
   end
@@ -247,7 +279,7 @@ defmodule Tymeslot.Workers.VideoRoom.LateLinkTest do
     series = insert(:booking_series, organizer_user: user)
 
     meeting = meeting |> Changeset.change(series_id: series.id) |> Repo.update!()
-    Events.meeting_created_deferred(meeting, emails: false)
+    assert {:ok, _scheduled} = Events.meeting_created(meeting, emails: false)
 
     expect_mirotalk_success()
     assert :ok = run_room_job(meeting, false, attempt: 1)
@@ -361,8 +393,7 @@ defmodule Tymeslot.Workers.VideoRoom.LateLinkTest do
       first = insert(:participant, meeting: meeting)
       second = insert(:participant, meeting: meeting)
 
-      assert {{:ok, _scheduled}, _pending} =
-               Seats.seat_booked_deferred(meeting, second, integrations: false)
+      assert {:ok, _scheduled} = Seats.seat_booked(meeting, second, integrations: false)
 
       deliver_emails()
 
@@ -441,6 +472,15 @@ defmodule Tymeslot.Workers.VideoRoom.LateLinkTest do
     job
     |> Repo.reload!()
     |> Changeset.change(state: "executing", attempted_at: started)
+    |> Repo.update!()
+  end
+
+  # What Oban records on a job whose run ended in a snooze.
+  defp record_snooze(job) do
+    job = Repo.reload!(job)
+
+    job
+    |> Changeset.change(meta: Map.update(job.meta, "snoozed", 1, &(&1 + 1)))
     |> Repo.update!()
   end
 

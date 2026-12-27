@@ -94,6 +94,8 @@ defmodule Tymeslot.Auth.UserRegisteredHookTest do
     user_id = user.id
     assert_received {:hook, ^user_id, metadata}
     assert metadata["terms_accepted"] == true
+    assert {:ok, accepted_at, 0} = DateTime.from_iso8601(metadata["terms_accepted_at"])
+    assert DateTime.diff(DateTime.utc_now(), accepted_at) in 0..60
     assert metadata["user_agent"] == "HookTest/1.0"
     assert metadata["source"] == "signup"
   end

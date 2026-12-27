@@ -41,6 +41,8 @@ defmodule Tymeslot.Integrations.Stripe.ResourcesTest do
      "/v1/checkout/sessions", @params},
     {{CheckoutSessions, :retrieve, ["cs_1"]}, :retrieve_checkout_session, "GET",
      "/v1/checkout/sessions/cs_1", %{}},
+    {{CheckoutSessions, :list, [@params]}, :list_checkout_sessions, "GET",
+     "/v1/checkout/sessions", @params},
     {{CheckoutSessions, :expire, ["cs_1"]}, :expire_checkout_session, "POST",
      "/v1/checkout/sessions/cs_1/expire", %{}},
     {{Charges, :retrieve, ["ch_1"]}, :retrieve_charge, "GET", "/v1/charges/ch_1", %{}},

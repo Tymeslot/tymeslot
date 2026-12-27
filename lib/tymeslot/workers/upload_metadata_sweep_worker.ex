@@ -1,13 +1,14 @@
 defmodule Tymeslot.Workers.UploadMetadataSweepWorker do
   @moduledoc """
   Runs `Tymeslot.Media.UploadMetadataSweep` once in the background, stripping
-  location, capture time and device metadata from the files uploaded before
-  uploads were stripped as they are stored.
+  location, capture time and device metadata from the files stored by a release
+  that did not remove it from uploads.
 
-  The job is queued by the `enqueue_upload_metadata_sweep` migration, so an
-  upgraded install runs it on its first boot after the upgrade and never
-  again. It runs inside the app, as the user the app runs as, so rewritten
-  files keep their owner.
+  The job is queued by a migration, one for each release that removes more than
+  the one before (`enqueue_upload_metadata_sweep`,
+  `enqueue_video_track_sweep`), so an upgraded install runs it on its first
+  boot after the upgrade and not again until the next. It runs inside the app,
+  as the user the app runs as, so rewritten files keep their owner.
 
   Files the sweep cannot process are logged one by one and do not fail the
   job: running it again would meet the same files. A crash part-way through

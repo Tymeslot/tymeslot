@@ -46,7 +46,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
 
   describe "typed provider errors through Operations" do
     test "a 404 on update surfaces as :not_found", %{user: user, integration: integration} do
-      expect(GoogleCalendarAPIMock, :update_event, fn _int, "primary", "event-123", _attrs ->
+      expect(GoogleCalendarAPIMock, :update_event, fn _int, "primary", "event123", _attrs ->
         {:error, :not_found, "Event not found"}
       end)
 
@@ -59,7 +59,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
     end
 
     test "a 404 on delete surfaces as :not_found", %{user: user, integration: integration} do
-      expect(GoogleCalendarAPIMock, :delete_event, fn _int, "primary", "event-123" ->
+      expect(GoogleCalendarAPIMock, :delete_event, fn _int, "primary", "event123" ->
         {:error, :not_found, "Event not found"}
       end)
 
@@ -68,7 +68,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
     end
 
     test "an expired token surfaces as :unauthorized", %{user: user, integration: integration} do
-      expect(GoogleCalendarAPIMock, :update_event, fn _int, "primary", "event-123", _attrs ->
+      expect(GoogleCalendarAPIMock, :update_event, fn _int, "primary", "event123", _attrs ->
         {:error, :unauthorized, "Token expired or invalid"}
       end)
 
@@ -95,14 +95,27 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
           provider_event_id: "google-event-gone"
         )
 
+      # No other calendar of the account has the event either.
+      stub(GoogleCalendarAPIMock, :list_calendars, fn _int ->
+        {:ok,
+         [
+           %{"id" => "host@example.com", "primary" => true, "accessRole" => "owner"},
+           %{"id" => "projects", "accessRole" => "writer"}
+         ]}
+      end)
+
+      stub(GoogleCalendarAPIMock, :get_event, fn
+        _int, "primary", "google-event-gone" ->
+          {:ok, %{"id" => "google-event-gone", "status" => "cancelled"}}
+
+        _int, "projects", "google-event-gone" ->
+          {:error, :not_found, "Event not found"}
+      end)
+
       %{meeting: meeting}
     end
 
     test "updating recreates the event Google no longer has", %{meeting: meeting} do
-      expect(GoogleCalendarAPIMock, :update_event, fn _int, "primary", "google-event-gone", _a ->
-        {:error, :not_found, "Event not found"}
-      end)
-
       expect(GoogleCalendarAPIMock, :create_event, fn _int, "primary", _attrs ->
         {:ok, %{"id" => "google-event-recreated"}}
       end)
@@ -116,7 +129,12 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
     test "cancelling succeeds when the event is already gone", %{meeting: meeting} do
       {:ok, meeting} = MeetingQueries.update_meeting(meeting, %{status: :cancelled})
 
-      expect(GoogleCalendarAPIMock, :delete_event, fn _int, "primary", "google-event-gone" ->
+      # Neither the booking's event nor one written by a create that lost its answer.
+      GoogleCalendarAPIMock
+      |> expect(:delete_event, fn _int, "primary", "google-event-gone" ->
+        {:error, :not_found, "Event not found"}
+      end)
+      |> expect(:delete_event, fn _int, "primary", _spare_id ->
         {:error, :not_found, "Event not found"}
       end)
 
@@ -155,7 +173,8 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
 
         event_data = CalendarEventBuilder.build_event_data(meeting)
 
-        assert {:error, :unauthorized} = Operations.create_event(event_data, meeting)
+        assert {:error, {:unauthorized, %{calendar_id: "primary"}}} =
+                 Operations.create_event(event_data, meeting)
       end
 
       test "a update Google refuses for its scope comes back as an error", %{
@@ -164,7 +183,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
       } do
         expect(GoogleCalendarAPIMock, :update_event, fn %CalendarIntegrationSchema{},
                                                         "primary",
-                                                        "event-123",
+                                                        "event123",
                                                         _attrs ->
           {:error, :unauthorized, "Request had insufficient authentication scopes."}
         end)
@@ -183,7 +202,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
       } do
         expect(GoogleCalendarAPIMock, :delete_event, fn %CalendarIntegrationSchema{},
                                                         "primary",
-                                                        "event-123" ->
+                                                        "event123" ->
           {:error, :unauthorized, "Request had insufficient authentication scopes."}
         end)
 

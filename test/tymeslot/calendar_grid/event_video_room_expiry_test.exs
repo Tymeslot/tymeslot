@@ -385,11 +385,9 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomExpiryTest do
       assert Repo.reload!(room).ends_at == DateTime.new!(day, ~T[09:30:00])
     end
 
-    # The server cuts a `FindItem` view at its `FindCountLimit`, earliest
-    # first, so the event may sit past the cut.
-    test "keeps the conversation when a calendar is too busy to read in full", ctx do
+    test "keeps the conversation when a day has more events than the server lists", ctx do
       ExchangeMailbox.limit_find(ctx.mailbox, 3)
-      ExchangeMailbox.crowd(ctx.mailbox, "second-folder", DateTime.utc_now(), 4)
+      ExchangeMailbox.crowd(ctx.mailbox, "second-folder", DateTime.utc_now(), 4, :at_once)
       room = exchange_room(ctx, "item-gone", "ical-gone")
 
       assert :ok = expire(room)

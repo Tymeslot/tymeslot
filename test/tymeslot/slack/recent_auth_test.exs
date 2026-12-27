@@ -230,7 +230,7 @@ defmodule Tymeslot.Slack.RecentAuthTest do
     integration = insert(:slack_integration, user: user, is_active: true)
     age_sessions(user)
 
-    assert {:ok, %{is_active: false} = toggled} = Slack.toggle_integration(integration)
+    assert {:ok, %{is_active: false} = toggled} = Slack.set_integration_active(integration, false)
     assert {:ok, %{channel_id: nil} = disconnected} = Slack.disconnect(toggled)
     assert {:ok, _deleted} = Slack.delete_integration(disconnected)
     assert Slack.list_integrations(user.id) == []

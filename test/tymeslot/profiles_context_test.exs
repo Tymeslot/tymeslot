@@ -11,6 +11,7 @@ defmodule Tymeslot.ProfilesContextTest do
   import Tymeslot.Test.AppUrl
 
   alias Tymeslot.Availability.Schedules
+  alias Tymeslot.BookingPages
   alias Tymeslot.Locales
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.Avatars
@@ -380,6 +381,31 @@ defmodule Tymeslot.ProfilesContextTest do
       }
 
       assert Profiles.display_name(unloaded) == nil
+    end
+
+    test "public_name is the display name, then the username, never a page's address" do
+      named = insert(:profile, full_name: "Ada Host", username: "public-name-ada")
+      assert Profiles.public_name(named) == "Ada Host"
+
+      nameless =
+        insert(:profile,
+          user: insert(:user, name: nil),
+          full_name: " ",
+          username: "public-name-nameless"
+        )
+
+      page = insert(:booking_page, profile: nameless, slug: "audits")
+      assert Profiles.public_name(nameless) == "public-name-nameless"
+
+      on_page = BookingPages.apply_to_profile(nameless, page)
+      assert Profiles.public_name(on_page) == "public-name-nameless"
+    end
+
+    test "public_name is nil without a name or a username" do
+      profile = build(:profile, user: build(:user, name: nil), full_name: nil, username: nil)
+
+      assert Profiles.public_name(profile) == nil
+      assert Profiles.public_name(nil) == nil
     end
 
     test "user_display_name returns nil for nil user" do

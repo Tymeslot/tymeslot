@@ -286,6 +286,26 @@ defmodule Tymeslot.Availability.EventsTest do
       assert event.start_time.minute == 0
     end
 
+    # The end date is exclusive, so these say the event takes no time at all;
+    # what they are written for is the day it starts on.
+    for {name, end_date} <- [on: ~D[2026-01-15], before: ~D[2026-01-14]] do
+      test "an end date #{name} the start date blocks the day it starts on" do
+        event = all_day_event(~D[2026-01-15], unquote(Macro.escape(end_date)))
+        day = {~U[2026-01-14 23:00:00Z], ~U[2026-01-15 23:00:00Z]}
+
+        assert Events.to_interval(event, "Europe/Berlin") == {:ok, day}
+
+        fresh = %{
+          uid: event.uid,
+          start_time: event.start_date,
+          end_time: event.end_date,
+          all_day: true
+        }
+
+        assert Events.to_interval(fresh, "Europe/Berlin") == {:ok, day}
+      end
+    end
+
     test "all-day event in UTC stays at midnight boundaries when viewed in UTC" do
       events = [all_day_event(~D[2025-06-15], ~D[2025-06-16])]
 

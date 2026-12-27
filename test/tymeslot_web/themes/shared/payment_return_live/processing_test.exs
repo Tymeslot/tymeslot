@@ -476,7 +476,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       meeting: meeting,
       host_user_id: user.id,
       status: :refunded,
-      paid_at: now,
+      paid_at: DateTime.add(now, -1, :minute),
       refunded_amount_cents: 5000,
       provider_checkout_id: "cs_PROCESSING_RETURN"
     )

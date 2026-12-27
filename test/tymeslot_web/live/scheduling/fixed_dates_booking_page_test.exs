@@ -205,6 +205,40 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
       end
 
       @tag :capture_log
+      test "a length changed while the form is open sends the visitor back to the dates", %{
+        user: user
+      } do
+        {profile, meeting_type} = setup_page(user, unquote(theme))
+        {view, session} = open_form(profile, meeting_type)
+
+        {:ok, _longer} =
+          PlannedSessions.move(session, user.id, session.start_time, nil, duration_minutes: 120)
+
+        assert_sent_back(view, "08:00 PM")
+        assert live_participants(session) == []
+
+        BookingDriver.pick_time(view, "6:00 PM")
+        unless has_element?(view, "form[data-fact='attendee']"), do: BookingDriver.continue(view)
+        BookingDriver.submit(view, @attendee)
+        wait_until(fn -> has_element?(view, "[data-intent='restart']") end)
+        assert render(view) =~ ~r/2 hours|120 min/
+        assert [%{email: "ada@example.com"}] = live_participants(session)
+      end
+
+      # The page is not told of the change, as when its connection dropped.
+      @tag :capture_log
+      test "a form showing an outdated length books nothing", %{user: user} do
+        {profile, meeting_type} = setup_page(user, unquote(theme))
+        {view, session} = open_form(profile, meeting_type)
+        age(session, :end_time, in_days(3, ~T[20:00:00]))
+
+        BookingDriver.submit(view, @attendee)
+
+        assert_sent_back(view, "08:00 PM")
+        assert live_participants(session) == []
+      end
+
+      @tag :capture_log
       test "a session whose registration has closed cannot be booked", %{user: user} do
         {profile, meeting_type} = setup_page(user, unquote(theme))
 
@@ -368,6 +402,26 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
   end
 
   defp step(view), do: Page.assigns(view).current_state
+
+  # A 90-minute session three days out, picked, with the details form open.
+  defp open_form(profile, meeting_type) do
+    {:ok, session} =
+      PlannedSessions.add(meeting_type, meeting_type.user_id, in_days(3, ~T[18:00:00]))
+
+    {:ok, view, _html} = open(profile)
+    wait_until(fn -> has_element?(view, @entry) end)
+    view |> element(@entry) |> render_click()
+    BookingDriver.pick_time(view, "6:00 PM")
+    unless has_element?(view, "form[data-fact='attendee']"), do: BookingDriver.continue(view)
+
+    {view, session}
+  end
+
+  defp assert_sent_back(view, new_end) do
+    wait_until(fn -> render(view) =~ "The host has changed how long this meeting lasts." end)
+    wait_until(fn -> has_element?(view, @entry, new_end) end)
+    assert Page.assigns(view).selected_time == nil
+  end
 
   defp live_participants(session) do
     Repo.all(

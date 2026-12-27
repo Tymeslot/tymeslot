@@ -43,7 +43,17 @@ defmodule Tymeslot.InviteeDataTest do
         )
 
       group = insert(:group_meeting, [organizer_user: host, status: :completed] ++ ended(10))
-      seat = insert(:participant, meeting: group, email: @email, name: "Ada", phone: "123")
+
+      seat =
+        insert(:participant,
+          meeting: group,
+          email: @email,
+          name: "Ada",
+          phone: "123",
+          visitor_hash: "abc123",
+          tracking_params: %{"ref" => "x"}
+        )
+
       other_seat = insert(:participant, meeting: group, email: "bob@example.com", name: "Bob")
 
       invited = past_meeting(organizer_user: host)
@@ -123,6 +133,8 @@ defmodule Tymeslot.InviteeDataTest do
 
       seat = Repo.get!(ParticipantSchema, ctx.seat.id)
       assert %{name: "", phone: nil, management_token_hash: nil} = seat
+      assert %{visitor_hash: nil, tracking_params: tracking_params} = seat
+      assert tracking_params == %{}
       assert seat.email == "erased-#{seat.id}@erased.invalid"
 
       guest = Repo.get!(GuestSchema, ctx.guest.id)

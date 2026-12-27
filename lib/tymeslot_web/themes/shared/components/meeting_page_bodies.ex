@@ -24,7 +24,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.MeetingPageBodies do
 
   attr :booking_path, :string,
     required: true,
-    doc: "the booking page to send the guest back to (`PathHandlers.meeting_booking_path/2`)"
+    doc: "where the guest can book again (`PathHandlers.meeting_rebooking_path/2`)"
 
   @spec cancel(map()) :: Phoenix.LiveView.Rendered.t()
   def cancel(%{meeting_kept: true} = assigns) do
@@ -128,7 +128,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.MeetingPageBodies do
 
   attr :booking_path, :string,
     required: true,
-    doc: "the booking page to send the guest back to (`PathHandlers.meeting_booking_path/2`)"
+    doc: "where the guest can book again (`PathHandlers.meeting_rebooking_path/2`)"
 
   @spec cancel_confirmed(map()) :: Phoenix.LiveView.Rendered.t()
   def cancel_confirmed(assigns) do

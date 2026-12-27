@@ -74,7 +74,7 @@
 .rhythm-theme-wrapper .input::placeholder,
 .rhythm-theme-wrapper input.input::placeholder,
 .rhythm-theme-wrapper textarea.input::placeholder {
-  color: var(--rhythm-ink-quiet);
+  color: var(--rhythm-ink-placeholder);
 }
 
 .rhythm-theme-wrapper .input:hover,

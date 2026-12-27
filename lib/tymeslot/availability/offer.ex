@@ -396,6 +396,7 @@ defmodule Tymeslot.Availability.Offer do
 
     # Keyed on the proven uid only, so a mover's view is never served to
     # anyone else and an arbitrary link value cannot mint an entry of its own.
+    # The reach of a series session is read from the loaded move, not the link.
     cache_key =
       Cache.availability_range_key(
         user_id,
@@ -404,7 +405,8 @@ defmodule Tymeslot.Availability.Offer do
         request.user_timezone,
         duration_minutes,
         meeting_type && meeting_type.id,
-        moving_uid
+        moving_uid,
+        request[:window_until]
       )
 
     Cache.get_or_compute_events(cache_key, fn ->

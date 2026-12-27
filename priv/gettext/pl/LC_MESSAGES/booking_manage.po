@@ -719,3 +719,23 @@ msgstr "Nie udało się wysłać zgłoszenia. Spróbuj ponownie później."
 #, elixir-autogen, elixir-format
 msgid "To cancel or change this booking, please contact the host. You can reply to your confirmation email."
 msgstr "Aby odwołać lub zmienić tę rezerwację, skontaktuj się z organizatorem. Możesz odpowiedzieć na e-mail z potwierdzeniem."
+
+#: lib/tymeslot_web/controllers/seat_html.ex
+#, elixir-autogen, elixir-format
+msgid "Something went wrong on our side, so you still have your spot. Please try again in a moment."
+msgstr "Coś poszło nie tak po naszej stronie, więc twoje miejsce jest nadal zarezerwowane. Spróbuj ponownie za chwilę."
+
+#: lib/tymeslot_web/controllers/seat_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Spot not cancelled"
+msgstr "Nie odwołano rezerwacji miejsca"
+
+#: lib/tymeslot_web/controllers/seat_html.ex
+#, elixir-autogen, elixir-format
+msgid "Try again"
+msgstr "Spróbuj ponownie"
+
+#: lib/tymeslot_web/controllers/seat_html.ex
+#, elixir-autogen, elixir-format
+msgid "Your spot has not been cancelled"
+msgstr "Rezerwacja miejsca nie została odwołana"

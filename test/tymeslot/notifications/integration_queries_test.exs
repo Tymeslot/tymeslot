@@ -5,6 +5,7 @@ defmodule Tymeslot.Notifications.IntegrationQueriesTest do
   @moduletag :queries
 
   import Tymeslot.Factory
+  import Tymeslot.Test.ClockHelpers
 
   alias Tymeslot.Notifications.IntegrationQueries
   alias Tymeslot.Slack.SlackIntegrationSchema
@@ -99,6 +100,21 @@ defmodule Tymeslot.Notifications.IntegrationQueriesTest do
         assert updated.failure_count == 3
       end
 
+      test "dates the run of failures by its first" do
+        integration = insert(unquote(factory))
+
+        freeze_clock(~U[2026-11-13 09:30:00Z])
+
+        assert {:ok, first} =
+                 IntegrationQueries.increment_failure(unquote(schema), integration.id)
+
+        assert first.failing_since == ~U[2026-11-13 09:30:00Z]
+
+        freeze_clock(~U[2026-11-14 09:30:00Z])
+        assert {:ok, next} = IntegrationQueries.increment_failure(unquote(schema), integration.id)
+        assert next.failing_since == ~U[2026-11-13 09:30:00Z]
+      end
+
       test "returns {:error, :not_found} when row is gone" do
         assert {:error, :not_found} =
                  IntegrationQueries.increment_failure(unquote(schema), -1)
@@ -150,30 +166,29 @@ defmodule Tymeslot.Notifications.IntegrationQueriesTest do
       end
     end
 
-    describe "toggle_active/2 (#{provider})" do
-      test "flips is_active" do
+    describe "set_active/3 (#{provider})" do
+      test "stores the state asked for" do
         integration = insert(unquote(factory), is_active: true)
 
-        assert {:ok, toggled} =
-                 IntegrationQueries.toggle_active(unquote(schema), integration)
+        assert {:ok, off} =
+                 IntegrationQueries.set_active(unquote(schema), integration, false)
 
-        assert toggled.is_active == false
+        assert off.is_active == false
 
-        assert {:ok, toggled_again} =
-                 IntegrationQueries.toggle_active(unquote(schema), toggled)
-
-        assert toggled_again.is_active == true
+        assert {:ok, on} = IntegrationQueries.set_active(unquote(schema), off, true)
+        assert on.is_active == true
       end
     end
 
     describe "record_success/2 (#{provider})" do
-      test "stamps last_triggered_at and resets failure_count" do
-        integration = insert(unquote(factory), failure_count: 5)
+      test "stamps last_triggered_at and ends the run of failures" do
+        integration = insert(unquote(factory), one_failure_from_switch_off())
 
         assert {:ok, updated} =
                  IntegrationQueries.record_success(unquote(schema), integration)
 
         assert updated.failure_count == 0
+        assert updated.failing_since == nil
         assert %DateTime{} = updated.last_triggered_at
       end
     end
@@ -185,7 +200,8 @@ defmodule Tymeslot.Notifications.IntegrationQueriesTest do
             is_active: false,
             disabled_at: DateTime.utc_now(),
             disabled_reason: "too many failures",
-            failure_count: 11
+            failure_count: 11,
+            failing_since: ~U[2026-11-13 09:30:00Z]
           )
 
         assert {:ok, enabled} = IntegrationQueries.enable(unquote(schema), integration)
@@ -194,6 +210,7 @@ defmodule Tymeslot.Notifications.IntegrationQueriesTest do
         assert is_nil(enabled.disabled_at)
         assert is_nil(enabled.disabled_reason)
         assert enabled.failure_count == 0
+        assert enabled.failing_since == nil
       end
     end
   end

@@ -121,7 +121,10 @@ defmodule Tymeslot.Auth.RegistrationCompositionTest do
       assert [hook_job] = all_enqueued(worker: UserRegisteredHookWorker)
       assert hook_job.args["user_id"] == user.id
 
-      assert hook_job.args["metadata"] == %{
+      {accepted_at, metadata} = Map.pop(hook_job.args["metadata"], "terms_accepted_at")
+      assert {:ok, _moment, 0} = DateTime.from_iso8601(accepted_at)
+
+      assert metadata == %{
                "source" => "signup",
                "ip" => "203.0.113.41",
                "user_agent" => "Composition/1.0",

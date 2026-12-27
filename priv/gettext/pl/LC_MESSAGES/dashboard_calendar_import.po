@@ -295,3 +295,16 @@ msgid_plural "%{number} repeating events were not imported, because Tymeslot can
 msgstr[0] "Nie zaimportowano 1 wydarzenia cyklicznego, ponieważ Tymeslot nie może dodawać wydarzeń cyklicznych do kalendarza Exchange."
 msgstr[1] "Nie zaimportowano %{number} wydarzeń cyklicznych, ponieważ Tymeslot nie może dodawać wydarzeń cyklicznych do kalendarza Exchange."
 msgstr[2] "Nie zaimportowano %{number} wydarzeń cyklicznych, ponieważ Tymeslot nie może dodawać wydarzeń cyklicznych do kalendarza Exchange."
+
+#: lib/tymeslot_web/live/dashboard/calendar/import_modal.ex
+#, elixir-autogen, elixir-format
+msgid "1 event could not be read and is left out."
+msgid_plural "%{number} events could not be read and are left out."
+msgstr[0] "Nie udało się odczytać 1 wydarzenia, więc zostanie pominięte."
+msgstr[1] "Nie udało się odczytać %{number} wydarzeń, więc zostaną pominięte."
+msgstr[2] "Nie udało się odczytać %{number} wydarzeń, więc zostaną pominięte."
+
+#: lib/tymeslot_web/live/dashboard/ics_import_flow.ex
+#, elixir-autogen, elixir-format
+msgid "None of the events in this file could be read."
+msgstr "Nie udało się odczytać żadnego z wydarzeń w tym pliku."

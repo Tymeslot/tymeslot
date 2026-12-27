@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider.Payload do
   `Tymeslot.Integrations.Video.Providers.TeamsProvider`.
   """
 
+  alias Tymeslot.Integrations.Shared.GraphTransactionId
   alias Tymeslot.Integrations.Shared.MicrosoftConfig
   alias Tymeslot.Integrations.Video.EventDetails
 
@@ -52,6 +53,11 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider.Payload do
   @doc """
   The body of a new event that carries the Teams meeting itself, for a room
   that cannot live on the booking's own calendar event.
+
+  With a `:creation_key` in `config`, which names this creation of the room,
+  the body carries a `transactionId` (`GraphTransactionId`) made from the key,
+  the integration and the times. The title is left out: a retry whose title
+  changed meanwhile must still be answered with the event already written.
   """
   @spec new_event(window(), map()) :: map()
   def new_event(window, config) do
@@ -59,7 +65,15 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider.Payload do
     |> Map.update!(:subject, &(&1 || @fallback_subject))
     |> event_fields()
     |> Map.merge(online_meeting(config))
+    |> put_transaction_id(window, config)
   end
+
+  defp put_transaction_id(body, window, %{creation_key: key} = config) when is_binary(key) do
+    create = {config[:integration_id], key, window.start_time, window.end_time}
+    Map.put(body, :transactionId, GraphTransactionId.derive(create))
+  end
+
+  defp put_transaction_id(body, _window, _config), do: body
 
   @doc """
   The body that turns an existing event into a Teams meeting.
@@ -89,6 +103,25 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider.Payload do
 
     if subject, do: Map.put(times, :subject, subject), else: times
   end
+
+  @doc """
+  The path of the account's own event `event_id`, or, with a calendar in
+  `config`, of the event in that calendar: one shared with the account, or
+  one the event was moved to.
+
+  Graph ids are base64-like and may carry `/`, `+` or `=`, which must not
+  reach the path unescaped.
+  """
+  @spec event_path(String.t(), map()) :: String.t()
+  def event_path(event_id, config \\ %{})
+
+  def event_path(event_id, %{calendar_event_calendar_id: calendar_id})
+      when is_binary(calendar_id) and calendar_id != "",
+      do: "/me/calendars/#{segment(calendar_id)}/events/#{segment(event_id)}"
+
+  def event_path(event_id, _config), do: "/me/events/#{segment(event_id)}"
+
+  defp segment(id), do: URI.encode(id, &URI.char_unreserved?/1)
 
   @doc """
   The Teams join link on a Graph event, or `nil` when the event has none.

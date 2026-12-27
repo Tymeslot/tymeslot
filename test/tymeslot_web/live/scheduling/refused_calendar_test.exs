@@ -4,7 +4,9 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
   times until the organiser reconnects it. A guest is told the page cannot
   show times, with no promise that retrying helps and no word of which
   calendar failed; the organiser, signed in or holding a preview token, is
-  told which calendar it is and where to reconnect it. A calendar that is
+  told which calendar it is and where to reconnect it. The same goes for a
+  calendar its server will not let be read, which the organiser settles in the
+  calendar settings. A calendar that is
   merely unreachable still tells the guest to try again shortly.
   """
 
@@ -17,6 +19,7 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
   @moduletag :calendar
   @moduletag :live
 
+  alias Ecto.Changeset
   alias Tymeslot.AuthTestHelpers
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -24,12 +27,16 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
+  alias TymeslotWeb.BookingDriver.Page
   alias TymeslotWeb.Live.Scheduling.PreviewToken
   alias TymeslotWeb.ThemeTestMatrix
 
   @calendar_name "Work iCloud"
+  @unreadable_name "Team rota"
   @notice "[data-testid='calendar-refused-notice']"
   @transient "Please try again in a few minutes."
+  @slow "Calendar is loading slowly"
+  @retry "[data-testid='retry-availability']"
   @disconnected "This booking page can&#39;t show times right now."
 
   setup :verify_on_exit!
@@ -45,6 +52,44 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
     end)
 
     :ok
+  end
+
+  # The month is read before a day can be picked, so its notice is the first a
+  # guest sees. Every registered theme, so the shared blocks are covered too.
+  for theme <- ThemeTestMatrix.registered() do
+    describe "the calendar before a day is opened, on #{theme.name}" do
+      setup do
+        BookingTestHelpers.seed_booking_account(
+          unquote(theme.id),
+          "refusedmonth#{unquote(theme.id)}",
+          "America/New_York"
+        )
+      end
+
+      @tag :capture_log
+      test "says the page cannot show times, with no retry, when the calendar is refused",
+           %{conn: conn, profile: profile} do
+        flag_refused()
+        view = open_calendar(conn, profile)
+
+        html = render(view)
+        assert html =~ @disconnected
+        refute html =~ @slow
+        refute has_element?(view, @retry)
+      end
+
+      @tag :capture_log
+      test "offers a retry when the calendar is merely unreachable",
+           %{conn: conn, profile: profile} do
+        view = open_calendar(conn, profile)
+
+        html = render(view)
+        assert html =~ @transient
+        refute html =~ @slow
+        refute html =~ @disconnected
+        assert has_element?(view, @retry)
+      end
+    end
   end
 
   for theme <- ThemeTestMatrix.all() do
@@ -94,6 +139,21 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
                  view,
                  "#{@notice} a[href='/dashboard/integrations?tab=calendars']"
                )
+      end
+
+      @tag :capture_log
+      test "a calendar its server will not let be read is named to the organiser alone",
+           %{conn: conn, profile: profile, user: user} do
+        refuse_reading()
+
+        guest_page = open_day(conn, profile)
+        assert guest_page =~ @disconnected
+        refute guest_page =~ @unreadable_name
+
+        notice = conn |> sign_in(user) |> open_view(profile) |> element(@notice) |> render()
+        assert notice =~ "the calendar server refuses access to #{@unreadable_name}."
+        refute notice =~ "Reconnect"
+        assert notice =~ "/dashboard/integrations?tab=calendars"
       end
 
       @tag :capture_log
@@ -170,17 +230,40 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
 
   defp flag_refused, do: Repo.update_all(CalendarIntegrationSchema, set: [needs_reauth: true])
 
+  defp refuse_reading do
+    for integration <- Repo.all(CalendarIntegrationSchema) do
+      integration
+      |> Changeset.change(
+        reads_refused_calendar_id: "/team/",
+        calendar_list: [%{id: "/team/", name: @unreadable_name, selected: true}]
+      )
+      |> Repo.update!()
+    end
+  end
+
   defp open_view(conn, profile, query \\ "") do
     {:ok, view, _html} = live(conn, "/#{profile.username}?timezone=#{profile.timezone}#{query}")
     view
   end
 
-  # Opens the page, takes the way to the schedule and picks tomorrow, then
-  # returns the page once the day's fetch has failed.
-  defp open_day(conn, profile, query \\ "") do
+  # Opens the page and takes the way to the schedule, where the month's fetch
+  # (and a week view's week) has failed.
+  defp open_calendar(conn, profile, query \\ "") do
     view = open_view(conn, profile, query)
-    BookingDriver.choose_meeting_type(view, hd(BookingDriver.meeting_types(view)))
+
+    # A page that defaults an only type offers no choice of it.
+    type = List.first(BookingDriver.meeting_types(view)) || Page.assigns(view).selected_duration
+    BookingDriver.choose_meeting_type(view, type)
     BookingDriver.continue(view)
+    BookingDriver.load(view)
+    assert Page.assigns(view).availability_status == :error
+    view
+  end
+
+  # Picks tomorrow on the calendar, then returns the page once the day's fetch
+  # has failed.
+  defp open_day(conn, profile, query \\ "") do
+    view = open_calendar(conn, profile, query)
 
     tomorrow =
       profile.timezone

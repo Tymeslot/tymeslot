@@ -324,6 +324,23 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchemaTest do
 
       assert get_change(changeset, :caldav_sync_tokens) == %{"/cal/a/" => "token-a"}
     end
+
+    test "forgets the suspicious listings of a calendar path the owner deselects" do
+      # Kept, they would have the first bad listing after a later reselection
+      # believed at once.
+      since = "2026-04-15T12:00:00Z"
+
+      integration =
+        insert(:calendar_integration,
+          provider: "caldav",
+          calendar_paths: ["/cal/a/", "/cal/b/"],
+          suspicious_listings: %{"/cal/a/" => since, "/cal/b/" => since}
+        )
+
+      changeset = CalendarIntegrationSchema.changeset(integration, %{calendar_paths: ["/cal/a/"]})
+
+      assert get_change(changeset, :suspicious_listings) == %{"/cal/a/" => since}
+    end
   end
 
   describe "CalendarEntry.cast/1 and dump/1" do

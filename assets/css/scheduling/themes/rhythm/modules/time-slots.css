@@ -150,7 +150,7 @@
 .slot-list__slot--hour.slot-list__slot--expanded {
   background: var(--surface-intense);
   border-color: var(--theme-primary);
-  color: var(--theme-primary);
+  color: var(--rhythm-ink-accent);
   box-shadow: var(--shadow-primary-sm);
 }
 

@@ -84,8 +84,9 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyAllDayTest do
     end
   end
 
-  # A provider can send an event with no end. Both paths read it the same
-  # way: a date-only one blocks the host's day, a timed one thirty minutes.
+  # A provider can send an event with no end, or one that says nothing. Both
+  # paths read it the same way: a date-only one blocks the host's day, a timed
+  # one thirty minutes.
   describe "an event without an end" do
     setup :host_in_sydney
 
@@ -107,12 +108,22 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyAllDayTest do
     end
 
     test "a timed one blocks thirty minutes on both paths", ctx do
+      start = DateTime.new!(ctx.holiday, ~T[10:00:00], ctx.timezone)
+      stub_calendar([no_end_event(start, all_day: false)])
+      assert_blocks_half_hour(ctx)
+    end
+
+    test "a timed one ending before it starts blocks thirty minutes too", ctx do
+      start = DateTime.new!(ctx.holiday, ~T[10:00:00], ctx.timezone)
+      ends = DateTime.add(start, -3, :hour)
+      stub_calendar([%{no_end_event(start, all_day: false) | end_time: ends}])
+      assert_blocks_half_hour(ctx)
+    end
+
+    # From 10:00.
+    defp assert_blocks_half_hour(ctx) do
       %{user: user, profile: profile, meeting_type: meeting_type, holiday: day} = ctx
       config = Schedules.booking_config(user.id, meeting_type)
-
-      stub_calendar([
-        no_end_event(DateTime.new!(day, ~T[10:00:00], ctx.timezone), all_day: false)
-      ])
 
       offered = offered(profile, day, "30min", meeting_type: meeting_type)
 
@@ -193,7 +204,9 @@ defmodule Tymeslot.Availability.DisplayBookingConsistencyAllDayTest do
 
   # An event without an end is read as the instant it starts.
   defp ends_at(%{end_time: nil}, starts), do: DateTime.add(starts, 1, :second)
-  defp ends_at(%{end_time: end_time}, _starts), do: utc_instant(end_time)
+
+  defp ends_at(%{end_time: end_time}, starts),
+    do: Enum.max([utc_instant(end_time), DateTime.add(starts, 1, :second)], DateTime)
 
   defp utc_instant(%Date{} = date), do: DateTime.new!(date, ~T[00:00:00], "Etc/UTC")
   defp utc_instant(%DateTime{} = datetime), do: DateTime.shift_zone!(datetime, "Etc/UTC")

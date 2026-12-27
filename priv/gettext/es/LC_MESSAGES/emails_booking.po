@@ -437,6 +437,7 @@ msgid "View receipt: %{url}"
 msgstr "Ver el recibo: %{url}"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
+#: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "WILL YOU BE THERE AT THE NEW TIME?"
 msgstr "¿ASISTIRÁS EN EL NUEVO HORARIO?"
@@ -447,6 +448,7 @@ msgid "WILL YOU BE THERE?"
 msgstr "¿ASISTIRÁS?"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
+#: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Will you be there at the new time?"
 msgstr "¿Asistirás en el nuevo horario?"
@@ -507,6 +509,7 @@ msgid "You've been added as a guest"
 msgstr "Te agregaron a la lista de invitados"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
+#: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Your earlier response applied to the previous time, so please let us know again."
 msgstr "Tu respuesta era para el horario anterior. Dinos de nuevo si asistirás."
@@ -759,3 +762,33 @@ msgstr "Tu enlace de video está listo."
 #, elixir-autogen, elixir-format
 msgid "Manage your package"
 msgstr "Gestionar tu paquete"
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{guest} - the video link you had for the meeting with %{organizer} no longer works. Please use this one instead."
+msgstr "Hola %{guest}: el enlace de video que tenías para la reunión con %{organizer} ya no funciona. Usa este en su lugar."
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{name} - the video link you had for our meeting no longer works. Please use this one instead."
+msgstr "Hola %{name}: el enlace de video que tenías para nuestra reunión ya no funciona. Usa este en su lugar."
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "New video link - %{date} with %{name}"
+msgstr "Nuevo enlace de video – %{date} con %{name}"
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Only the link is new. Open the attached calendar file to replace the old one in your calendar entry."
+msgstr "Solo cambió el enlace. Abre el archivo de calendario adjunto para reemplazar el enlace anterior en el evento de tu calendario."
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Your video link has changed."
+msgstr "Tu enlace de video cambió."
+
+#: lib/tymeslot/emails/templates/meeting_end_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{guest} - the meeting with %{organizer} now ends at %{to} instead of %{from}. It still starts at the same time."
+msgstr "Hola %{guest}: la hora de finalización de la reunión con %{organizer} cambió de %{from} a %{to}. La reunión empieza a la misma hora."

@@ -269,6 +269,16 @@ defmodule Tymeslot.Integrations.MeetingProvisioningGoogleMeetTest do
       end)
     end
 
+    test "waits for the event while its calendar's token cannot be renewed" do
+      booking = meet_booking(provider_event_id: "google-event-1")
+      stub_unreadable_event(booking, {:error, :token_refresh_refused})
+
+      at_seconds(10, fn ->
+        assert MeetingProvisioning.booking_room_placement(booking.meeting) ==
+                 :awaiting_calendar_event
+      end)
+    end
+
     test "makes a Meet of its own once the event has been unreadable for the whole wait" do
       booking = meet_booking(provider_event_id: "google-event-1")
       stub_unreadable_event(booking, {:error, :rate_limited})

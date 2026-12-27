@@ -2,7 +2,8 @@ defmodule Tymeslot.Media.VideoMetadata do
   @moduledoc """
   Removes metadata from uploaded MP4 and WebM videos, so a phone recording's
   location, capture time and device details are not published with it under
-  `/uploads`.
+  `/uploads`. That includes every track that is neither picture nor sound,
+  which is where action cameras and drones record their position.
 
   The file is edited in place and never changes size: each metadata structure
   is overwritten by a padding structure of exactly the same length (an MP4
@@ -15,7 +16,8 @@ defmodule Tymeslot.Media.VideoMetadata do
   A file that is neither, or whose structure does not parse to the end, is
   refused rather than stored with metadata nobody could vouch for. So is one
   built of more structures than a video holds
-  (`Tymeslot.Media.VideoMetadata.Walk`).
+  (`Tymeslot.Media.VideoMetadata.Walk`), and a fragmented MP4 with a track to
+  remove, whose data is not described in one place.
 
   Strips run one at a time on each node, as image strips do: walking a long
   recording takes seconds of disk reads.
@@ -35,7 +37,12 @@ defmodule Tymeslot.Media.VideoMetadata do
                      {:ok, binary()} | :eof | {:error, term()})
 
   @type error ::
-          :unsupported_container | :malformed | :too_many_elements | :busy | File.posix()
+          :unsupported_container
+          | :malformed
+          | :fragmented_data_track
+          | :too_many_elements
+          | :busy
+          | File.posix()
 
   @lock_key {:video_metadata, :strip}
   @lock_wait_ms 30_000

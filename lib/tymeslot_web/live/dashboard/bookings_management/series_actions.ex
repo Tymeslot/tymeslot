@@ -10,8 +10,10 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
   through `Tymeslot.BookingSeries.get_for_organizer/2`, which checks the
   signed-in host owns it; an id from the client is never loaded on its own.
   What the cancellation does, and what it refunds, is
-  `Tymeslot.BookingSeries.cancel_remaining/2`'s; this module maps its
-  outcome to a flash and to the list, which `reload` redraws: the sessions
+  `Tymeslot.BookingSeries.cancel_remaining/2`'s. The series is read again
+  before it: when the sessions to cancel or the refund are no longer what the
+  confirmation said, the host is shown the new ones and asked once more. This
+  module maps the outcome to a flash and to the list, which `reload` redraws: the sessions
   it cancelled are on the page as ordinary cards, and redrawing the page
   re-inserts every one of them. A booked package is such a series too, under
   its own name (`SeriesCopy`).
@@ -23,6 +25,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
 
   alias Tymeslot.BookingSeries
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.MeetingPayments
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Components.Dashboard.Meetings.SeriesCopy
   alias TymeslotWeb.Hooks.ModalHook
@@ -71,7 +74,8 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
        |> ModalHook.show_modal(@cancel_modal, %{
          overview: overview,
          form: blank_form(),
-         error: %{}
+         error: %{},
+         changed?: false
        })}
     end)
   end
@@ -103,9 +107,41 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
     end
   end
 
-  defp confirm(socket, %{overview: overview} = data, params, reload) do
+  defp confirm(socket, %{overview: shown} = data, params, reload) do
     form = refund_form(params)
+    current = current_overview(socket, shown)
+    data = %{data | overview: current}
 
+    if outdated?(shown, current),
+      do: ask_again(socket, data, form),
+      else: resolve_and_cancel(socket, data, params, form, reload)
+  end
+
+  # A session may have started or been cancelled, or the payment changed,
+  # since the dialog was opened.
+  defp current_overview(socket, %{series: series} = shown) do
+    case BookingSeries.get_for_organizer(series.id, socket.assigns.current_user.id) do
+      {:ok, series} -> BookingSeries.organizer_overview(series)
+      # Cancelling refuses it as not found, and says so.
+      {:error, :not_found} -> shown
+    end
+  end
+
+  # With nothing left to cancel there is nothing to confirm again: cancelling
+  # says so.
+  defp outdated?(shown, current), do: current.upcoming > 0 and said(shown) != said(current)
+
+  # What the confirmation tells the host will happen.
+  defp said(overview) do
+    {overview.upcoming, overview.remaining_refund_cents,
+     MeetingPayments.refundable?(overview.payment)}
+  end
+
+  defp ask_again(socket, data, form) do
+    ModalHook.show_modal(socket, @cancel_modal, %{data | form: form, error: %{}, changed?: true})
+  end
+
+  defp resolve_and_cancel(socket, %{overview: overview} = data, params, form, reload) do
     case BookingSeries.resolve_refund_choice(overview.payment, params) do
       {:ok, refund} -> cancel(socket, data, refund, form, reload)
       {:error, reason} -> refuse(socket, data, form, reason)
@@ -155,7 +191,8 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
     ModalHook.show_modal(socket, @cancel_modal, %{
       data
       | form: form,
-        error: form_error(reason, data.overview.series)
+        error: form_error(reason, data.overview.series),
+        changed?: false
     })
   end
 

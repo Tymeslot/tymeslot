@@ -18,9 +18,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalLiveReadShapesTest do
 
   defp busy_starts(ics, range_start, range_end) do
     {:ok, raw_events} = ICalParser.parse(ics)
+    {:ok, occurrences} = ICalNormaliser.expand_occurrences(raw_events, range_start, range_end)
 
-    raw_events
-    |> ICalNormaliser.expand_occurrences(range_start, range_end)
+    occurrences
     |> Enum.filter(&CalendarEvent.blocking?/1)
     |> Enum.map(& &1.start_time)
     |> Enum.sort(DateTime)

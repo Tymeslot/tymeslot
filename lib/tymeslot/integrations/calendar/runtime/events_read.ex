@@ -5,9 +5,11 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
   """
 
   require Logger
+  alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CalDAV.HostAddresses
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Calendar.Shared.FetchAggregate.Outcome
   alias Tymeslot.Integrations.Shared.FailureLevel
@@ -17,18 +19,36 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
   @earliest_offset_seconds -14 * 3600
   @latest_offset_seconds 12 * 3600
 
+  # A server fault can be the query's: one that fails on a narrow time filter
+  # may still answer a wide one.
+  @server_faults [:server_error, :service_unavailable, :malformed_response]
+
+  # The same answer whatever range is asked for, or a wider one still further
+  # out of reach (`:response_too_large`).
+  @range_independent [
+    :circuit_open,
+    :forbidden,
+    :not_found,
+    :gone,
+    :private_address,
+    :tls_error,
+    :response_too_large
+  ]
+
   @doc """
-  Fetches events for the given client with a fallback to full list filtering when needed.
+  Fetches events for the given client, with a second read over a wider range
+  when the first fails for a reason another range could cure (a server fault).
   """
   @spec fetch_events_with_fallback(ProviderAdapter.adapter_client(), DateTime.t(), DateTime.t()) ::
           {:ok, list(map()), String.t()} | {:error, term(), String.t()}
   def fetch_events_with_fallback(client, start_utc, end_utc) do
     case ProviderAdapter.get_events(client, start_utc, end_utc) do
       {:ok, events} ->
+        # A read refused as too large stands: the fallback reads more still.
         normalized = normalize_events(client, events)
         expanded = expand_recurring_events(normalized, start_utc, end_utc)
 
-        wrap_events_result(client, {:ok, expanded})
+        wrap_events_result(client, expanded)
 
       {:error, %Outcome{failed: failed}} = error when failed != [] ->
         # This is a retry-skip optimisation, not the aggregation policy that
@@ -49,27 +69,51 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
 
         wrap_events_result(client, error, :error)
 
-      {:error, :circuit_open} = error ->
-        # The fallback would go through the same open breaker and be refused
-        # too. The error stands: an empty answer here would offer slots over
-        # the host's real conflicts.
-        Logger.debug("Circuit breaker open, skipping fallback",
-          calendar_path: get_calendar_path(client)
-        )
-
-        wrap_events_result(client, error, :error)
-
       error ->
-        Logger.warning("Failed to fetch from calendar, trying fallback",
-          calendar_path: get_calendar_path(client)
-        )
-
-        case fallback_list_events_for_client(client, start_utc, end_utc, error) do
-          {:ok, events} -> wrap_events_result(client, {:ok, events})
-          error -> wrap_events_result(client, error, :error)
-        end
+        if range_independent?(error),
+          do: skip_fallback(client, error),
+          else: read_fallback(client, start_utc, end_utc, error)
     end
   end
+
+  # The error stands: an empty answer here would offer slots over the host's
+  # real conflicts.
+  defp skip_fallback(client, error) do
+    Logger.debug("Primary fetch failed whatever the range, skipping fallback",
+      calendar_path: get_calendar_path(client)
+    )
+
+    wrap_events_result(client, error, :error)
+  end
+
+  defp read_fallback(client, start_utc, end_utc, error) do
+    Logger.warning("Failed to fetch from calendar, trying fallback",
+      calendar_path: get_calendar_path(client)
+    )
+
+    case fallback_list_events_for_client(client, start_utc, end_utc, error) do
+      {:ok, events} -> wrap_events_result(client, {:ok, events})
+      error -> wrap_events_result(client, error, :error)
+    end
+  end
+
+  # Whether a read over another range would fail the same way: an open
+  # breaker, refused credentials, a missing calendar, a rate limit, or a server
+  # that cannot be reached or does not answer. Asking a hanging server again
+  # only keeps the caller, a booking page or a sync job, waiting for longer.
+  defp range_independent?({:error, reason, _message}), do: range_independent?({:error, reason})
+
+  defp range_independent?({:error, {:http_error, status, _body}}),
+    do: range_independent?({:error, {:http_error, status}})
+
+  defp range_independent?({:error, {:http_error, status}}) when is_integer(status),
+    do: status in [401, 403, 404, 408, 410, 429]
+
+  defp range_independent?({:error, reason}) when reason in @server_faults, do: false
+  defp range_independent?({:error, reason}) when reason in @range_independent, do: true
+
+  defp range_independent?({:error, reason}),
+    do: BreakerOutcome.transient?(reason) or BreakerOutcome.permanent_credential_error?(reason)
 
   # The fallback reads `ProviderAdapter.default_window/0`, widened to take in
   # the whole range asked for, and filters the answer to that range. The read
@@ -84,30 +128,27 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
     fallback_read(client, start_utc, end_utc, window)
   end
 
+  # Normalised before filtering, exactly as the primary path does. Google and
+  # Outlook return raw string-keyed API maps here, on which every
+  # `event[:start_time]` below is nil: without this the fallback filters every
+  # event out and reports `{:ok, []}`, which the availability path cannot
+  # distinguish from a genuinely empty calendar and so offers slots straight
+  # over the host's real conflicts. Recurring events are expanded first too, so
+  # their occurrences can be range-filtered.
   defp fallback_read(client, start_utc, end_utc, {window_start, window_end}) do
-    case ProviderAdapter.get_events(client, window_start, window_end) do
-      {:ok, all_events} ->
-        # Normalise before filtering, exactly as the primary path does. Google
-        # and Outlook return raw string-keyed API maps here, on which every
-        # `event[:start_time]` below is nil: without this the fallback filters
-        # every event out and reports `{:ok, []}`, which the availability path
-        # cannot distinguish from a genuinely empty calendar and so offers
-        # slots straight over the host's real conflicts.
-        normalized = normalize_events(client, all_events)
+    with {:ok, all_events} <- ProviderAdapter.get_events(client, window_start, window_end),
+         normalized = normalize_events(client, all_events),
+         {:ok, expanded} <- expand_recurring_events(normalized, start_utc, end_utc) do
+      filtered = Enum.filter(expanded, &overlaps_range?(&1, start_utc, end_utc))
 
-        # Expand recurring events first so their occurrences can be range-filtered
-        expanded = expand_recurring_events(normalized, start_utc, end_utc)
+      Logger.info("Fallback filtering applied",
+        calendar_path: get_calendar_path(client),
+        filtered_count: length(filtered),
+        total_count: length(expanded)
+      )
 
-        filtered = Enum.filter(expanded, &overlaps_range?(&1, start_utc, end_utc))
-
-        Logger.info("Fallback filtering applied",
-          calendar_path: get_calendar_path(client),
-          filtered_count: length(filtered),
-          total_count: length(expanded)
-        )
-
-        {:ok, filtered}
-
+      {:ok, filtered}
+    else
       error ->
         Logger.log(FailureLevel.of(error), "Fallback also failed for calendar",
           calendar_path: get_calendar_path(client),
@@ -120,13 +161,18 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
 
   # Every provider maps its `list_events/2` answer into atom-keyed plain maps,
   # so downstream code can always read :uid, :start_time, etc.
-  # A CalDAV client carries its host's addresses (`ClientManager`), so an
-  # invitation the host declined reads as declined here as it does in sync.
+  # A CalDAV client carries its host's addresses and zone (`ClientManager`), so
+  # an invitation the host declined reads as declined here as it does in sync,
+  # and an event that names no zone takes the same hours.
   defp normalize_events(client, events) do
     events
     |> HostAddresses.mark_declined(Map.get(client, :host_addresses, []))
+    |> FloatingTimes.anchor(owner_timezone(client))
     |> client.provider_module.convert_events()
   end
+
+  defp owner_timezone(%{client: %{owner_timezone: zone}}), do: zone
+  defp owner_timezone(_client), do: nil
 
   # Expands recurring events (those with a recurrence_rule) into individual
   # occurrences within the requested date range, through the same expansion

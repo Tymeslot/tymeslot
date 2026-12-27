@@ -4,7 +4,9 @@ defmodule Tymeslot.Availability.Bookability do
   organiser's say over that.
 
   The rule: an override the organiser set on an all-day event ("Treat as
-  Busy" or "Treat as Free") wins; without one, an event blocks exactly when
+  Busy" or "Treat as Free") wins; without one of its own, a date of a CalDAV
+  series follows the one set on the whole series (`set_series/4`); without
+  either, an event blocks exactly when
   `CalendarEvent.blocking?/1` says, after a subscription that counts every
   event as busy (`all_events_busy`) has made it busy. Whether the calendar
   takes writes plays no part: a free day on a colleague's shared calendar
@@ -37,11 +39,15 @@ defmodule Tymeslot.Availability.Bookability do
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Validation.Constraints
 
   @utc "Etc/UTC"
 
-  @typedoc "The user's choices, by `{calendar_integration_id, uid}`."
+  @typedoc """
+  The user's choices, by `{calendar_integration_id, uid}`: an event's cached
+  uid, or the UID a CalDAV series shares (`Occurrence.shared_uid/1`).
+  """
   @type overrides :: %{{integer(), String.t()} => boolean()}
 
   @doc """
@@ -52,22 +58,46 @@ defmodule Tymeslot.Availability.Bookability do
   @spec set(integer(), integer(), String.t(), boolean()) ::
           :ok | {:error, :not_found | Ecto.Changeset.t()}
   def set(user_id, integration_id, uid, busy?) when is_boolean(busy?) do
-    if CalendarIntegrationQueries.owned_by?(integration_id, user_id) do
-      with {:ok, _override} <-
-             BookabilityOverrideQueries.upsert(user_id, integration_id, uid, busy?) do
-        Availability.changed(user_id)
-      end
-    else
-      {:error, :not_found}
-    end
+    write(user_id, integration_id, fn ->
+      BookabilityOverrideQueries.upsert(user_id, integration_id, uid, busy?)
+    end)
   end
 
   @doc "Puts the event back under the rule."
   @spec clear(integer(), integer(), String.t()) :: :ok | {:error, :not_found}
   def clear(user_id, integration_id, uid) do
+    write(user_id, integration_id, fn ->
+      BookabilityOverrideQueries.delete(user_id, integration_id, uid)
+    end)
+  end
+
+  @doc """
+  As `set/4`, for every date of the CalDAV series that shares `series_uid`
+  (`Occurrence.shared_uid/1`), whichever are cached: the choices made on single
+  dates of it give way.
+  """
+  @spec set_series(integer(), integer(), String.t(), boolean()) ::
+          :ok | {:error, :not_found | Ecto.Changeset.t()}
+  def set_series(user_id, integration_id, series_uid, busy?) when is_boolean(busy?) do
+    write(user_id, integration_id, fn ->
+      BookabilityOverrideQueries.upsert_series(user_id, integration_id, series_uid, busy?)
+    end)
+  end
+
+  @doc "Puts every date of the series back under the rule, as `set_series/4` takes it off."
+  @spec clear_series(integer(), integer(), String.t()) :: :ok | {:error, :not_found}
+  def clear_series(user_id, integration_id, series_uid) do
+    write(user_id, integration_id, fn ->
+      BookabilityOverrideQueries.delete_series(user_id, integration_id, series_uid)
+    end)
+  end
+
+  defp write(user_id, integration_id, fun) do
     if CalendarIntegrationQueries.owned_by?(integration_id, user_id) do
-      :ok = BookabilityOverrideQueries.delete(user_id, integration_id, uid)
-      Availability.changed(user_id)
+      case fun.() do
+        {:error, _changeset} = refused -> refused
+        _written -> Availability.changed(user_id)
+      end
     else
       {:error, :not_found}
     end
@@ -84,14 +114,19 @@ defmodule Tymeslot.Availability.Bookability do
   @doc """
   Whether `event` (a cached event, carrying its integration and uid, with
   its subscription's `all_events_busy` already applied) stops guests booking
-  its time: the organiser's override on an all-day event, otherwise
-  `CalendarEvent.blocking?/1`.
+  its time: the organiser's override on an all-day event, or on the series it
+  is a date of, otherwise `CalendarEvent.blocking?/1`.
   """
   @spec busy_for_bookings?(CalendarEvent.t(), overrides()) :: boolean()
   def busy_for_bookings?(%CalendarEvent{all_day: true} = event, overrides) do
-    Map.get_lazy(overrides, {event.calendar_integration_id, event.uid}, fn ->
+    id = event.calendar_integration_id
+
+    with :error <- Map.fetch(overrides, {id, event.uid}),
+         :error <- Map.fetch(overrides, {id, Occurrence.shared_uid(event)}) do
       CalendarEvent.blocking?(event)
-    end)
+    else
+      {:ok, busy?} -> busy?
+    end
   end
 
   def busy_for_bookings?(%CalendarEvent{} = event, _overrides), do: CalendarEvent.blocking?(event)

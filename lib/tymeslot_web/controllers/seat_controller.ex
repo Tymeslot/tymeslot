@@ -25,6 +25,7 @@ defmodule TymeslotWeb.SeatController do
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest
 
+  alias Tymeslot.BookingPages
   alias Tymeslot.Locales
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.AttendeeView
@@ -153,12 +154,14 @@ defmodule TymeslotWeb.SeatController do
     |> put_layout(html: false)
   end
 
-  # Somewhere to go that is not "close the tab": the host's booking page,
-  # where the visitor can pick another time or simply see what they had.
-  defp booking_page_path(%{organizer_user_id: user_id}) when is_integer(user_id) do
-    case organizer_username(user_id) do
-      {:ok, username} -> "/#{username}"
-      :error -> nil
+  # Somewhere to go that is not "close the tab": where the visitor can pick
+  # another time or simply see what they had, as the seat's emails link.
+  defp booking_page_path(%{organizer_user_id: user_id} = meeting) when is_integer(user_id) do
+    with {:ok, profile} <- Profiles.get_profile_by_user_id(user_id),
+         address when is_binary(address) <- BookingPages.rebooking_address(meeting, profile) do
+      "/" <> address
+    else
+      _no_address -> nil
     end
   end
 
@@ -281,10 +284,19 @@ defmodule TymeslotWeb.SeatController do
     |> render(:not_allowed, reason: reason)
   end
 
-  defp render_error(conn, _not_found) do
+  defp render_error(conn, {:error, :not_found}) do
     conn
     |> put_status(:not_found)
     |> seat_page(dgettext("booking_manage", "Link no longer valid"))
     |> render(:invalid)
+  end
+
+  # The cancellation was undone, because an email it owes could not be queued,
+  # say: the seat is as it was, and the link still works.
+  defp render_error(conn, _not_cancelled) do
+    conn
+    |> put_status(:service_unavailable)
+    |> seat_page(dgettext("booking_manage", "Spot not cancelled"))
+    |> render(:not_cancelled, token: conn.path_params["token"])
   end
 end

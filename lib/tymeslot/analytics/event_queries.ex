@@ -34,6 +34,13 @@ defmodule Tymeslot.Analytics.EventQueries do
 
   def delete_events_older_than(_days), do: {0, nil}
 
+  @doc """
+  When the oldest page view still on record was made, across every organiser of
+  the installation, or `nil` when there is none.
+  """
+  @spec oldest_event_at() :: DateTime.t() | nil
+  def oldest_event_at, do: Repo.aggregate(EventSchema, :min, :inserted_at)
+
   @spec count_visits(integer(), DateTime.t(), DateTime.t()) :: non_neg_integer()
   def count_visits(user_id, from, to) do
     EventSchema

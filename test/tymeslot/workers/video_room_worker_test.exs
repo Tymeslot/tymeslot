@@ -8,6 +8,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTest do
   import Mox
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Ecto.UUID
@@ -126,8 +127,8 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTest do
       _profile = insert(:profile, user: user)
 
       # No Calendars.ReadWrite consent: the provider reports this as
-      # `:invalid_configuration` before touching Graph, and only reconnecting
-      # the integration can change it.
+      # `:insufficient_scope` before touching Graph, and only reconnecting
+      # the integration can change it, which its owner is asked for.
       integration =
         insert(:video_integration,
           user: user,
@@ -149,7 +150,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTest do
         {:error, :no_integration}
       end)
 
-      assert {:discard, "Invalid configuration"} =
+      assert {:discard, "Video integration lacks a required permission"} =
                perform_job(
                  VideoRoomWorker,
                  %{"meeting_id" => meeting.id, "announce" => true},
@@ -159,7 +160,11 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTest do
       # The whole `meeting_created` event was deferred to this job, so a
       # terminal discard that skipped the announcement would silently notify
       # no one of the booking.
-      assert_enqueued(worker: EmailWorker)
+      assert_enqueued(worker: EmailWorker, args: %{"action" => "send_confirmation_emails"})
+
+      flagged = Repo.reload!(integration)
+      assert flagged.needs_reauth
+      assert flagged.sync_error =~ "without permission to create meetings"
     end
   end
 
@@ -454,6 +459,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTest do
       # exists is the point of this job; holding the webhook and dropping it is
       # not.
       assert_enqueued(worker: EmailWorker)
+      run_channel_fanout()
       assert_enqueued(worker: WebhookWorker)
     end
 
@@ -481,6 +487,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTest do
       # The attendees get their emails without a link; the subscriber has to
       # learn about the booking all the same.
       assert_enqueued(worker: EmailWorker)
+      run_channel_fanout()
       assert_enqueued(worker: WebhookWorker)
     end
 
@@ -497,6 +504,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTest do
       # Announcing it again would deliver the attendee a second confirmation and
       # the subscriber a duplicate event.
       refute_enqueued(worker: EmailWorker)
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
     end
   end

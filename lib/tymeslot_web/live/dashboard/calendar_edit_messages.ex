@@ -13,7 +13,14 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
   # What the domain's write gates refuse a move with
   # (`Tymeslot.CalendarGrid.EditGuard.write_gates/3`), worded as `refusal/1`
   # words them.
-  @write_gate_refusals [:booking, :unauthorized, :read_only, :group_booking, :syncing]
+  @write_gate_refusals [
+    :booking,
+    :unauthorized,
+    :read_only,
+    :group_booking,
+    :syncing,
+    :unaddressable_occurrence
+  ]
 
   @doc "The flash level and words for a refusal."
   @spec refusal(term()) :: {:error | :warning, String.t()}
@@ -50,6 +57,8 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
     do:
       {:warning,
        dgettext("dashboard_calendar", "This is a booking. Reschedule or cancel it from Bookings.")}
+
+  def refusal({:error, :unaddressable_occurrence}), do: {:warning, unmatched_series_message()}
 
   def refusal({:error, :moving}), do: {:warning, moving_message()}
 
@@ -122,9 +131,10 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
   def delete_failed_message(%{reason: :recurring_event}, _notify?),
     do: recurring_delete_refused_message()
 
-  # The cached row does not say which occurrence or series the event is.
+  # The cached row does not say which occurrence or series the event is, or its
+  # series is on a clock no occurrence of it can be named on.
   def delete_failed_message(%{reason: reason}, _notify?)
-      when reason in [:unaddressable_occurrence, :unaddressable_series] do
+      when reason in [:unaddressable_occurrence, :unaddressable_series, :unknown_timezone] do
     dgettext(
       "dashboard_calendar_events",
       "This event could not be deleted here. Please delete it in your calendar app."
@@ -311,10 +321,20 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
     )
   end
 
+  @doc "The side panel closed: its event's series was changed elsewhere, and the event is no longer where it was."
+  @spec series_changed_message() :: String.t()
+  def series_changed_message do
+    dgettext(
+      "dashboard_calendar_events",
+      "This event's series has changed. Open the event again to keep editing it."
+    )
+  end
+
   @doc """
   Why a series could not be moved, for each reason `Changes.move_event/3`
   and `Changes.series_move_notes/2` give. Every one means the series is
-  still where it was.
+  still where it was, though after `{:unconfirmed, reason}` a copy of it may
+  turn up on the new calendar too.
   """
   @spec series_move_failed_message(term()) :: String.t()
   def series_move_failed_message(:recurring_event), do: recurring_move_refused_message()
@@ -342,6 +362,13 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
     dgettext(
       "dashboard_calendar_events",
       "That calendar cannot be written to. Please choose another calendar."
+    )
+  end
+
+  def series_move_failed_message({:unconfirmed, _reason}) do
+    dgettext(
+      "dashboard_calendar_events",
+      "The new calendar didn't confirm the move. The series is still on its original calendar, but a copy may appear on the new one. If it does, please delete the copy before moving the series again."
     )
   end
 

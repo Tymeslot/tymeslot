@@ -119,4 +119,36 @@ defmodule Tymeslot.BookingPages.Addresses do
   end
 
   def address_for_meeting(_meeting, username), do: username
+
+  @doc """
+  The address, without the leading slash, at which someone can book
+  `meeting`'s type afresh: the page it came through
+  (`address_for_meeting/2`), the type's own address when no start page need
+  list it (`is_private`), otherwise the host's own page. An invitation-only
+  type leads there too, as its own address refuses a guest whose invitation is
+  spent. nil for a host without a username.
+  """
+  @spec rebooking_address(map(), map() | nil) :: String.t() | nil
+  def rebooking_address(meeting, %{username: username} = profile)
+      when is_binary(username) and username != "" do
+    case address_for_meeting(meeting, username) do
+      ^username -> private_type_address(meeting, profile) || username
+      page_address -> page_address
+    end
+  end
+
+  def rebooking_address(_meeting, _no_username), do: nil
+
+  defp private_type_address(%{meeting_type_id: id, organizer_user_id: user_id}, profile)
+       when is_integer(id) and is_integer(user_id) do
+    case MeetingTypes.get_meeting_type(id, user_id) do
+      %{is_private: true, invitation_only: false, is_active: true, is_archived: false} = type ->
+        profile |> meeting_type_path(type) |> String.trim_leading("/")
+
+      _listed_closed_or_gone ->
+        nil
+    end
+  end
+
+  defp private_type_address(_meeting, _profile), do: nil
 end

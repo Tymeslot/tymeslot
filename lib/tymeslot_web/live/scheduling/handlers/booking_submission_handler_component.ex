@@ -36,24 +36,22 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
 
   alias Phoenix.Component
   alias Phoenix.LiveView
-  alias Tymeslot.BookingPages
   alias Tymeslot.Bookings.DemoOrchestrator
   alias Tymeslot.CustomFields
   alias Tymeslot.Demo
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Locales
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.Meetings
-  alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Meetings.SeatView
+  alias Tymeslot.MeetingTypes.BookerChanges
   alias Tymeslot.Security.Honeypot
   alias Tymeslot.Security.InputProcessor
   alias Tymeslot.Security.ValidationLog
-  alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
   alias TymeslotWeb.Live.Scheduling.BookingConfig
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingGuards
+  alias TymeslotWeb.Live.Scheduling.Handlers.BookingParams
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingRefusal
   alias TymeslotWeb.Live.Scheduling.Handlers.PackageRefusal
   alias TymeslotWeb.Live.Scheduling.PreviewMode
@@ -62,6 +60,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   alias TymeslotWeb.Themes.Shared.BookingSuccess
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
   alias TymeslotWeb.Themes.Shared.PackageBooking
+  alias TymeslotWeb.Themes.Shared.PaymentWait
   alias TymeslotWeb.Themes.Shared.SecurityFields
   alias TymeslotWeb.Themes.Shared.VerificationResend
 
@@ -88,9 +87,9 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       for a held group seat the hold (`:awaiting_payment_hold`), whose topic
       the page listens on
     * `{:slot_taken, socket}` — the chosen slot was booked by someone else
-      between selection and submit; the caller should return the booker to
-      the schedule step with a fresh slot list rather than strand them on
-      the form with the now-invalid slot
+      between selection and submit, or is a date the host gave another length;
+      the caller should return the booker to the schedule step with a fresh
+      slot list rather than strand them on the form with the now-invalid slot
     * `{:series_unavailable, socket}` — sessions of a series could not be
       booked; the socket's series moment already names them
       (`Journey.Facts.Series.merge_lost/2`) and checks the series again, and
@@ -194,6 +193,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       |> assign_booked_identity(meeting, orchestrator)
       |> assign(:meeting_status, meeting.status)
       |> assign(:verification_deadline_at, Map.get(meeting, :verification_deadline_at))
+      |> assign(:booker_may_change, BookerChanges.allowed?(meeting))
       |> VerificationResend.remember(meeting)
       |> BookingLocation.assign_booked(meeting)
       |> assign(:name, validated_data["name"])
@@ -325,7 +325,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       form_data: sanitized_params,
       meeting_params:
         Map.merge(
-          build_meeting_params(socket, sanitized_params),
+          BookingParams.build(socket, sanitized_params),
           socket.assigns[:tracking] || %{}
         )
     }
@@ -378,8 +378,8 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       {:error, :slot_taken} ->
         handle_slot_taken(socket)
 
-      {:error, :booking_limit_reached} ->
-        handle_booking_limit_reached(socket)
+      {:error, reason} when reason in [:booking_limit_reached, :session_length_changed] ->
+        handle_outdated_schedule(socket, reason)
 
       {:error, reason} ->
         BookingRefusal.handle(socket, reason)
@@ -469,16 +469,17 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
     {:slot_taken, socket}
   end
 
-  # A capped day is stale-page territory just like a sniped slot, so reuse
-  # the `:slot_taken` bounce tuple — the flow returns the booker to the
-  # schedule step with refreshed availability, where capped days now render
-  # unavailable. Only the flash copy differs.
-  defp handle_booking_limit_reached(socket) do
+  # A capped day, and a date the host gave another length, are stale-page
+  # territory just like a sniped slot, so reuse the `:slot_taken` bounce
+  # tuple: the flow returns the booker to the schedule step with refreshed
+  # availability, where capped days now render unavailable and the date shows
+  # its new times. Only the flash copy differs.
+  defp handle_outdated_schedule(socket, reason) do
     socket =
       socket
       |> assign(:submitting, false)
       |> assign(:submission_processed, false)
-      |> Flash.put_flash(:error, BookingErrorMessage.message(:booking_limit_reached))
+      |> Flash.put_flash(:error, BookingErrorMessage.message(reason))
 
     {:slot_taken, socket}
   end
@@ -512,54 +513,6 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       true -> Demo.get_orchestrator(socket)
     end
   end
-
-  defp build_meeting_params(socket, sanitized_params) do
-    params = %{
-      date: socket.assigns.selected_date,
-      time: socket.assigns.selected_time,
-      duration: AvailabilityHelpers.duration_minutes(socket),
-      user_timezone: socket.assigns.user_timezone,
-      organizer_user_id: socket.assigns.organizer_user_id,
-      meeting_type_id: get_meeting_type_id(socket),
-      booking_page_id: BookingPages.page_id(socket.assigns[:organizer_profile]),
-      requires_approval: Approval.required?(socket.assigns[:meeting_type]),
-      attendee_locale: socket.assigns[:locale] || Locales.booking_default_locale(),
-      # Always true for public booking flow
-      with_video_room: true,
-      custom_fields_snapshot: Map.get(sanitized_params, "custom_fields_snapshot", []),
-      custom_field_answers: Map.get(sanitized_params, "custom_field_answers", %{}),
-      guest_emails: socket.assigns[:guest_emails] || [],
-      guest_count: socket.assigns[:guest_count] || 0,
-      # Only the chosen option's id travels, with the provider picked within a
-      # video option or the venue picked within an in-person one. What they
-      # mean is re-derived from the host's own meeting type in
-      # `Bookings.Policy`, so a forged id resolves to a location, a provider or
-      # a venue the host already offers.
-      location_option_id: BookingLocation.submitted_option_id(socket.assigns),
-      location_phone: socket.assigns[:location_phone],
-      location_video_integration_id: BookingLocation.submitted_video_id(socket.assigns),
-      location_venue_id: BookingLocation.submitted_venue_id(socket.assigns),
-      invitation_id: invitation_id(socket.assigns[:invitation]),
-      # A paid booking made in an embed waits for its payment in the iframe,
-      # which tells the embedding page (`BookingSuccess`); its Stripe tab
-      # must not redirect as well (`PaymentReturn.HostRedirect`).
-      checkout_from_embed: socket.assigns[:embedded] == true
-    }
-
-    put_series(params, Series.request(socket.assigns))
-  end
-
-  # Only a series travels as `:series`: a single session's params stay as
-  # they always were. A series takes no guests, so any the booker added
-  # before choosing one (the field then hides) are left behind.
-  defp put_series(params, nil), do: params
-
-  defp put_series(params, series),
-    do: Map.merge(params, %{series: series, guest_emails: [], guest_count: 0})
-
-  # The invitation the entry gate let this booking in on, if any.
-  defp invitation_id(%{id: id}), do: id
-  defp invitation_id(nil), do: nil
 
   defp handle_payment_required(socket, meeting, url, sanitized_params) do
     if socket.assigns[:embedded] do
@@ -626,18 +579,12 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       |> assign(:submitting, false)
       |> assign(:awaiting_payment_meeting, meeting)
       |> assign(:awaiting_payment_checkout_url, url)
+      |> PaymentWait.start()
       |> assign(:custom_fields_snapshot, Map.get(sanitized_params, "custom_fields_snapshot", []))
       |> assign(:custom_field_answers, Map.get(sanitized_params, "custom_field_answers", %{}))
       |> assign(:guest_emails, socket.assigns[:guest_emails] || [])
       |> LiveView.push_event("payment_redirect_open_tab", %{url: url})
 
     {:awaiting_payment, socket}
-  end
-
-  defp get_meeting_type_id(socket) do
-    case socket.assigns[:meeting_type] do
-      %{id: id} -> id
-      _other -> nil
-    end
   end
 end

@@ -94,7 +94,8 @@ defmodule Tymeslot.Infrastructure.Metrics do
   Tracks circuit breaker state changes.
 
   `detail` is merged into the event metadata; a transition to `:open`
-  carries the breaker's `:failure_count` and `:last_error` there, and every
+  carries the breaker's `:failure_count`, `:last_error`,
+  `:incident_started_at` and `:alert_after` there, and every
   breaker its `:kind` and `:provider` labels (`:other` for a breaker started
   without them), which are what a metric groups the transitions by.
   """
@@ -195,7 +196,8 @@ defmodule Tymeslot.Infrastructure.Metrics do
            optional(:provider) => atom(),
            optional(:failure_count) => non_neg_integer(),
            optional(:last_error) => String.t() | nil,
-           optional(:incident_started_at) => DateTime.t() | nil
+           optional(:incident_started_at) => DateTime.t() | nil,
+           optional(:alert_after) => non_neg_integer() | :never
          }
 
   @typep parser_measurements :: %{
@@ -295,7 +297,7 @@ defmodule Tymeslot.Infrastructure.Metrics do
       new_state: metadata[:new_state]
     )
 
-    if metadata[:new_state] == :open, do: alert_breaker_open(metadata)
+    if metadata[:new_state] == :open and alert_due?(metadata), do: alert_breaker_open(metadata)
     :ok
   rescue
     exception ->
@@ -307,6 +309,15 @@ defmodule Tymeslot.Infrastructure.Metrics do
 
       :ok
   end
+
+  # The breaker says how long its incident must have lasted
+  # (`CircuitBreaker.start_link/1`, `:alert_after`).
+  defp alert_due?(%{alert_after: :never}), do: false
+
+  defp alert_due?(%{alert_after: alert_after, incident_started_at: %DateTime{} = started_at}),
+    do: DateTime.diff(DateTime.utc_now(), started_at, :millisecond) >= alert_after
+
+  defp alert_due?(_metadata), do: true
 
   # Runs in the breaker's own process, which every caller of the provider
   # asks for permission with a short timeout, so the alert (an Oban insert

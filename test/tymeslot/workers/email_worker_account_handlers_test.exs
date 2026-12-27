@@ -5,8 +5,12 @@ defmodule Tymeslot.Workers.EmailWorkerAccountHandlersTest do
 
   import Mox
   import Tymeslot.Factory
+  import Tymeslot.WorkerTestHelpers
+
   alias Tymeslot.EmailServiceMock
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Notifications.EmailHandlers
+  alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
 
@@ -52,12 +56,12 @@ defmodule Tymeslot.Workers.EmailWorkerAccountHandlersTest do
     end
   end
 
-  describe "handle_email_change_notification/1" do
+  describe "handle_email_change_notification/2" do
     test "successfully sends security notification to old address" do
       user = insert(:user)
       new_email = "new@example.com"
 
-      expect(EmailServiceMock, :send_email_change_notification, fn _user, ^new_email ->
+      expect(EmailServiceMock, :send_email_change_notification, fn _user, ^new_email, _at ->
         {:ok, "sent"}
       end)
 
@@ -79,7 +83,7 @@ defmodule Tymeslot.Workers.EmailWorkerAccountHandlersTest do
     test "returns error when email service fails" do
       user = insert(:user)
 
-      expect(EmailServiceMock, :send_email_change_notification, fn _user, _new_email ->
+      expect(EmailServiceMock, :send_email_change_notification, fn _user, _new_email, _at ->
         {:error, "delivery failed"}
       end)
 
@@ -91,22 +95,12 @@ defmodule Tymeslot.Workers.EmailWorkerAccountHandlersTest do
     end
   end
 
-  describe "handle_email_change_confirmations/1" do
+  describe "handle_email_change_confirmations/2" do
     test "successfully sends confirmations to both old and new addresses" do
-      user = insert(:user)
+      expect_confirmation(:old, {:ok, "sent"})
+      expect_confirmation(:new, {:ok, "sent"})
 
-      expect(EmailServiceMock, :send_email_change_confirmations, fn _user,
-                                                                    "old@example.com",
-                                                                    "new@example.com" ->
-        {{:ok, "sent"}, {:ok, "sent"}}
-      end)
-
-      assert :ok =
-               EmailHandlers.execute_email_action("send_email_change_confirmations", %{
-                 "user_id" => user.id,
-                 "old_email" => "old@example.com",
-                 "new_email" => "new@example.com"
-               })
+      assert :ok = EmailWorker.perform(confirmation_job())
     end
 
     test "discards job when user is not found" do
@@ -118,34 +112,47 @@ defmodule Tymeslot.Workers.EmailWorkerAccountHandlersTest do
                })
     end
 
-    test "returns error when second delivery fails" do
-      user = insert(:user)
+    test "a copy that failed is retried alone, whichever address it was for" do
+      for {failed, sent} <- [{:old, :new}, {:new, :old}] do
+        job = confirmation_job()
+        expect_confirmation(:old, if(failed == :old, do: {:error, "down"}, else: {:ok, "sent"}))
+        expect_confirmation(:new, if(failed == :new, do: {:error, "down"}, else: {:ok, "sent"}))
 
-      expect(EmailServiceMock, :send_email_change_confirmations, fn _user, _old, _new ->
-        {{:ok, "sent"}, {:error, "delivery failed"}}
-      end)
+        assert {:error, "Failed to send email change confirmation emails"} =
+                 EmailWorker.perform(job)
 
-      assert {:error, _reason} =
-               EmailHandlers.execute_email_action("send_email_change_confirmations", %{
-                 "user_id" => user.id,
-                 "old_email" => "old@example.com",
-                 "new_email" => "new@example.com"
-               })
+        # `sent` is a call nothing expects any more.
+        expect_confirmation(failed, {:ok, "sent"})
+        assert :ok = EmailWorker.perform(job)
+        assert DeliveryClaims.claimed?(job.id, "email_change_confirmation:#{sent}")
+      end
     end
 
-    test "returns error when first delivery fails" do
-      user = insert(:user)
+    test "a dead old address ends the job once the new one was written to" do
+      expect_confirmation(:old, {:error, {:recipient_rejected, "550 no such user"}})
+      expect_confirmation(:new, {:ok, "sent"})
 
-      expect(EmailServiceMock, :send_email_change_confirmations, fn _user, _old, _new ->
-        {{:error, "delivery failed"}, {:ok, "sent"}}
+      assert {:discard, reason} = EmailWorker.perform(confirmation_job())
+      assert EmailWorker.expected_outcome?(reason)
+    end
+
+    defp expect_confirmation(role, result) do
+      expect(EmailServiceMock, :send_email_change_confirmation, fn ^role,
+                                                                   _user,
+                                                                   "old@example.com",
+                                                                   "new@example.com",
+                                                                   _at ->
+        result
       end)
+    end
 
-      assert {:error, _reason} =
-               EmailHandlers.execute_email_action("send_email_change_confirmations", %{
-                 "user_id" => user.id,
-                 "old_email" => "old@example.com",
-                 "new_email" => "new@example.com"
-               })
+    defp confirmation_job do
+      persisted_job(EmailWorker, %{
+        "action" => "send_email_change_confirmations",
+        "user_id" => insert(:user).id,
+        "old_email" => "old@example.com",
+        "new_email" => "new@example.com"
+      })
     end
   end
 

@@ -271,7 +271,7 @@
    Contextual alternates are off so Inter does not draw the "x" in "568x320"
    as a multiplication sign. */
 .email-confirmation strong {
-  color: var(--theme-primary);
+  color: var(--rhythm-ink-accent);
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -328,7 +328,7 @@
 }
 
 .booking-detail-value a {
-  color: var(--theme-primary);
+  color: var(--rhythm-ink-accent);
   text-decoration: none;
 }
 

@@ -18,6 +18,7 @@ defmodule Tymeslot.Bookings.FollowCalendarTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Ecto.UUID
@@ -239,6 +240,7 @@ defmodule Tymeslot.Bookings.FollowCalendarTest do
 
       assert {:ok, _updated} = FollowCalendar.execute(meeting, new_start, new_end)
 
+      run_channel_fanout()
       assert all_enqueued(worker: WebhookWorker) != []
     end
 

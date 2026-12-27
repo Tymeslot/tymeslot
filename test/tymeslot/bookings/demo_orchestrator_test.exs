@@ -3,9 +3,11 @@ defmodule Tymeslot.Bookings.DemoOrchestratorTest do
 
   @moduletag :bookings
 
+  alias Ecto.Changeset
   alias Tymeslot.Bookings.DemoOrchestrator
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.MeetingTypes.BookerChanges
   alias Tymeslot.TestMocks
   import Tymeslot.Factory
   import Tymeslot.PackageTestHelpers
@@ -187,6 +189,22 @@ defmodule Tymeslot.Bookings.DemoOrchestratorTest do
                submit_series(user, type, %{mode: :flexible, starts: Enum.reverse(starts)})
 
       assert Enum.map(meetings, & &1.start_time) == starts
+    end
+
+    # A series is changed through its own links, whatever its type says of
+    # single bookings.
+    test "leaves a simulated series, not a single booking, to its booker", %{user: user} do
+      type = user |> flexible_type() |> Changeset.change(allow_booker_changes: false)
+      type = Repo.update!(type)
+      starts = [~U[2026-03-19 09:00:00Z], ~U[2026-03-24 15:00:00Z]]
+
+      assert {:ok, %{meetings: [_first, _second] = sessions}} =
+               submit_series(user, type, %{mode: :flexible, starts: starts})
+
+      assert Enum.reject(sessions, &BookerChanges.allowed?/1) == []
+
+      assert {:ok, single} = submit_series(user, type, nil)
+      refute BookerChanges.allowed?(single)
     end
 
     test "simulates every date of a package, each as long as it was planned", %{user: user} do

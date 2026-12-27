@@ -25,8 +25,9 @@ defmodule Tymeslot.Meetings.PlannedSessions do
     * it is offered until registration closes, at `registration_closes_at`
       or, without one, at its start (`open?/2`), rather than by the type's
       availability schedule;
-    * the host moves it from the meeting type, with everyone on it
-      (`move/4`), rather than asking each participant to book again;
+    * the host moves it or changes its length from the meeting type, with
+      everyone on it (`move/5`), rather than asking each participant to book
+      again;
     * when registration closes, the host is emailed who signed up
       (`Tymeslot.Notifications.Email.PlannedSessionEmails`).
   """
@@ -55,7 +56,6 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   alias Tymeslot.MeetingTypes.OneOffEvents
   alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Repo
-  alias Tymeslot.Validation.Constraints
 
   @type add_error ::
           :not_fixed_dates
@@ -220,10 +220,10 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   under the organiser's schedule lock and in the transaction that stores the
   session, so no booking can land in between.
 
-  Once it is stored, its calendar event, reminders and video room are
-  scheduled exactly as for a slot a first booking created, and a one-off
-  event archived once its sessions were over comes back
-  (`Tymeslot.MeetingTypes.OneOffEvents.reopen/1`).
+  Its calendar event, reminders and video room are scheduled with it, exactly
+  as for a slot a first booking created, and a one-off
+  event archived once its sessions were over is back with it, the calendar it
+  books into blocking again (`Tymeslot.MeetingTypes.OneOffEvents.reopen/1`).
   """
   @spec add(map(), integer(), DateTime.t(), keyword()) ::
           {:ok, Meeting.t()} | {:error, :not_found | add_error()}
@@ -242,15 +242,14 @@ defmodule Tymeslot.Meetings.PlannedSessions do
     duration = Keyword.get(opts, :duration_minutes) || meeting_type.duration_minutes
 
     with :ok <- check_fixed_dates(meeting_type),
-         :ok <- check_duration(duration, meeting_type),
+         :ok <- FixedDates.check_session_length(duration, meeting_type),
          :ok <- check_start(starts_at, now),
          :ok <- check_registration_close(closes_at, starts_at, now),
          {:ok, session} <-
            meeting_type
            |> session_attrs(starts_at, duration, closes_at)
            |> store(meeting_type, now) do
-      :ok = OneOffEvents.reopen(meeting_type)
-      schedule_session_effects(session)
+      SeatEffects.broadcast_and_invalidate(session)
       Telemetry.created_by_host(:planned_session)
       {:ok, session}
     end
@@ -259,7 +258,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   def add(_meeting_type, _user_id, _starts_at, _opts), do: {:error, :not_found}
 
   # The creation takes the schedule lock again, which this transaction then
-  # already holds.
+  # already holds. A session whose jobs cannot be queued is not stored.
   defp store(attrs, meeting_type, now) do
     Repo.transaction(fn ->
       :ok = MeetingConflictQueries.lock_organizer_schedule(meeting_type.user_id)
@@ -267,10 +266,12 @@ defmodule Tymeslot.Meetings.PlannedSessions do
       with {:ok, stored} <- stored_type(meeting_type),
            :ok <- check_fixed_dates(stored),
            :ok <- PackageDates.check_can_add(stored, now),
+           :ok <- OneOffEvents.reopen(stored),
            {:ok, session} <-
              Scheduling.create_group_meeting_with_conflict_check(attrs,
                enforce_booking_limits: false
-             ) do
+             ),
+           :ok <- schedule_session_effects(session) do
         session
       else
         {:error, reason} -> Repo.rollback(reason)
@@ -295,8 +296,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   """
   @spec set_registration_close(Meeting.t(), integer(), DateTime.t() | nil, DateTime.t()) ::
           {:ok, Meeting.t()}
-          | {:error,
-             :not_found | :session_started | :invalid_registration_close | Ecto.Changeset.t()}
+          | {:error, :not_found | :session_started | :invalid_registration_close | term()}
   def set_registration_close(session, user_id, closes_at, now \\ Clock.utc_now())
 
   def set_registration_close(
@@ -315,9 +315,8 @@ defmodule Tymeslot.Meetings.PlannedSessions do
         {:error, :invalid_registration_close}
 
       true ->
-        with {:ok, updated} <- GroupMeetingQueries.set_registration_closes_at(session, closes_at) do
+        with {:ok, updated} <- write_registration_close(session, closes_at, now) do
           SeatEffects.broadcast_and_invalidate(updated)
-          :ok = EmailScheduler.reschedule_registration_closed(session, updated, now)
           {:ok, updated}
         end
     end
@@ -325,14 +324,27 @@ defmodule Tymeslot.Meetings.PlannedSessions do
 
   def set_registration_close(_session, _user_id, _closes_at, _now), do: {:error, :not_found}
 
+  # The organiser's participant list moves with the close, or neither does.
+  defp write_registration_close(session, closes_at, now) do
+    Repo.transaction(fn ->
+      with {:ok, updated} <- GroupMeetingQueries.set_registration_closes_at(session, closes_at),
+           :ok <- EmailScheduler.reschedule_registration_closed(session, updated, now) do
+        updated
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
   @doc """
   Moves `session`, which `user_id` must own, to `starts_at` with everyone
   booked on it, registration closing at `closes_at` (`nil`: at the new
-  start). See `Tymeslot.Meetings.SessionMove`.
+  start), and lasting `:duration_minutes` where given. See
+  `Tymeslot.Meetings.SessionMove`.
   """
-  @spec move(Meeting.t(), integer(), DateTime.t(), DateTime.t() | nil) ::
+  @spec move(Meeting.t(), integer(), DateTime.t(), DateTime.t() | nil, keyword()) ::
           {:ok, Meeting.t()} | {:error, SessionMove.error()}
-  defdelegate move(session, user_id, starts_at, closes_at), to: SessionMove
+  defdelegate move(session, user_id, starts_at, closes_at, opts \\ []), to: SessionMove
 
   @doc """
   The type's next session people can still sign up for, or `nil`. For a
@@ -393,17 +405,6 @@ defmodule Tymeslot.Meetings.PlannedSessions do
     if FixedDates.sessions?(meeting_type), do: :ok, else: {:error, :not_fixed_dates}
   end
 
-  # The type's own duration is taken as it stands: one saved before the step
-  # applied may be off it.
-  defp check_duration(duration, %{duration_minutes: duration}), do: :ok
-
-  defp check_duration(duration, _meeting_type) do
-    if is_integer(duration) and duration in Constraints.duration_minutes_range() and
-         rem(duration, Constraints.duration_step_minutes()) == 0,
-       do: :ok,
-       else: {:error, :invalid_duration}
-  end
-
   defp check_start(starts_at, now) do
     if DateTime.compare(starts_at, now) == :gt, do: :ok, else: {:error, :start_in_past}
   end
@@ -446,19 +447,18 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   # The calendar event, the slot's own jobs (reminders, video room) and the
   # organiser's participant list for when registration closes.
   defp schedule_session_effects(session) do
-    :ok = EmailScheduler.schedule_registration_closed(session)
-
-    with {:ok, _job} <- CalendarJobs.schedule_job(session, "create"),
+    with :ok <- EmailScheduler.schedule_registration_closed(session),
+         {:ok, _job} <- CalendarJobs.schedule_job(session, "create"),
          {:ok, _defer?} <- SeatEffects.schedule_new_slot_effects(session) do
       :ok
     else
-      {:error, reason} ->
-        Logger.error("Failed to schedule the jobs of a planned session",
+      {:error, reason} = error ->
+        Logger.error("Session not planned: its jobs could not be scheduled",
           meeting_id: session.id,
           reason: LogFormat.reason(reason)
         )
-    end
 
-    SeatEffects.broadcast_and_invalidate(session)
+        error
+    end
   end
 end

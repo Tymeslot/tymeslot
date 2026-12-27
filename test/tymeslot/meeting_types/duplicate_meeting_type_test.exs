@@ -259,6 +259,28 @@ defmodule Tymeslot.MeetingTypes.DuplicateMeetingTypeTest do
       assert MeetingTypes.effective_slug(copy) == "vip-copy"
     end
 
+    test "gives the copy a link of its own when another type has the one its name gives" do
+      user = insert(:user)
+      call = insert(:meeting_type, user: user, name: "Дзвінок 30", slug: "call")
+      meeting = insert(:meeting_type, user: user, name: "Зустріч 30", slug: "meeting")
+
+      assert {:ok, first} = MeetingTypes.duplicate_meeting_type(call)
+      assert {:ok, second} = MeetingTypes.duplicate_meeting_type(meeting)
+
+      assert MeetingTypes.effective_slug(first) == "30-copy"
+      assert second.name == "Зустріч 30 (copy)"
+      assert second.slug =~ ~r/\A[a-z2-7]{13}\z/
+    end
+
+    test "gives the copy a link of its own when a booking page has the one its name gives" do
+      user = insert(:user)
+      insert(:booking_page, profile: insert(:profile, user: user), slug: "vip-copy")
+      source = insert(:meeting_type, user: user, name: "VIP")
+
+      assert {:ok, copy} = MeetingTypes.duplicate_meeting_type(source)
+      assert copy.slug =~ ~r/\A[a-z2-7]{13}\z/
+    end
+
     test "refuses a copy of a feature the owner's plan no longer includes" do
       with_scoped_config(:tymeslot, feature_access_checker: __MODULE__.DenyAccessChecker)
       user = insert(:user)

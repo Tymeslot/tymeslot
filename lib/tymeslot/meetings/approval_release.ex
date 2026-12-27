@@ -7,7 +7,11 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   functions here; its moduledoc explains what each exit means and why they
   all race one another. Every release goes through the same single guarded
   write as an approval, `MeetingTransitionQueries.transition_from_awaiting_approval/2`,
-  so exactly one exit wins.
+  so exactly one exit wins. What the attendee paid is refunded in the same
+  transaction as that write (`Tymeslot.Meetings.ApprovalRefunds`), which also
+  queues every job the release owes: taking the hold off the host's calendar
+  and the room off the video provider, and telling the invitee. A release none
+  of these could be queued for is undone, and answers `:not_scheduled`.
   """
 
   require Logger
@@ -16,6 +20,8 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Clock
+  alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.MeetingPayments.RefundSchema
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.ApprovalJobs
   alias Tymeslot.Meetings.ApprovalRefunds
@@ -26,8 +32,12 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   alias Tymeslot.Meetings.ProviderRelease
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Notifications.Orchestrator
+  alias Tymeslot.Repo
   alias Tymeslot.Utils.TextLength
   alias Tymeslot.Validation.Constraints
+
+  @typedoc "What `withdraw_settling/3` runs in the release's transaction."
+  @type settle :: (Meeting.t(), RefundSchema.t() | :none -> term())
 
   @doc """
   Declines a held booking, releasing the slot.
@@ -98,32 +108,51 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   and say who withdrew it: `withdrawn_by: :calendar` for an external
   deletion and `:organizer` for the host, both of which a series is told as
   the host's cancellation, and the default `:attendee` otherwise.
-  Notification is deliberately not sent from here: `Bookings.Cancel` sends
-  its own ordinary cancellation email for every exit it owns, and decline/
-  expire's host-facing wording would be wrong for a withdrawal.
+  Notification is deliberately not sent from here: `Bookings.Cancel` queues
+  its own ordinary cancellation email in `settle` (`withdraw_settling/3`) for
+  every exit it owns, and decline/expire's host-facing wording would be wrong
+  for a withdrawal.
   """
   @spec withdraw(Meeting.t(), keyword()) :: {:ok, Meeting.t()} | {:error, Approval.error()}
   def withdraw(%Meeting{} = meeting, extra_changes \\ []) do
+    with {:ok, released, _settled} <- withdraw_settling(meeting, nil, extra_changes),
+         do: {:ok, released}
+  end
+
+  @doc """
+  Withdraws a held request as `withdraw/2` does, running `settle` in the
+  release's transaction: for a host's cancellation, whose refund must commit
+  with it even when the release leaves the payment to the host
+  (`ApprovalRefunds.refund_unapproved_request/1`).
+
+  `settle` is given the withdrawn meeting and the refund the release recorded
+  itself, or `:none`. What it returns comes back as the third element, `nil`
+  without a `settle` and for a series request, which is withdrawn and
+  refunded whole. Raising or `Repo.rollback/1` undoes the withdrawal, the
+  latter's reason being returned.
+  """
+  @spec withdraw_settling(Meeting.t(), settle() | nil, keyword()) ::
+          {:ok, Meeting.t(), term()} | {:error, Approval.error() | term()}
+  def withdraw_settling(%Meeting{} = meeting, settle, extra_changes \\ []) do
     {withdrawn_by, extra_changes} = Keyword.pop(extra_changes, :withdrawn_by, :attendee)
 
     case SeriesApproval.for_session(meeting, {:withdraw, withdrawn_by, extra_changes}) do
-      :not_in_series -> withdraw_one(meeting, withdrawn_by, extra_changes)
-      answered -> answered
+      :not_in_series -> withdraw_one(meeting, withdrawn_by, extra_changes, settle)
+      {:ok, released} -> {:ok, released, nil}
+      {:error, _reason} = error -> error
     end
   end
 
-  defp withdraw_one(meeting, withdrawn_by, extra_changes) do
+  defp withdraw_one(meeting, withdrawn_by, extra_changes, settle) do
     now = DateTime.truncate(Clock.utc_now(), :second)
     changes = [status: :cancelled, cancelled_at: now] ++ extra_changes
 
-    with_released_meeting(meeting, changes, fn released ->
-      Telemetry.request_withdrawn(withdrawn_by)
-      clear_released_request(released)
+    settle = settle || fn _released, _refund -> nil end
 
-      CommittedStep.run(released, "refund unapproved request", fn ->
-        ApprovalRefunds.refund_unapproved_request(released)
-      end)
-    end)
+    with {:ok, _released, _settled} = result <- release_settling(meeting, changes, settle) do
+      Telemetry.request_withdrawn(withdrawn_by)
+      result
+    end
   end
 
   defp release(meeting, status, extra_changes, %DateTime{} = ended_at) do
@@ -132,20 +161,43 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
     changes =
       [status: status, approval_resolved_at: ended_at, cancelled_at: ended_at] ++ extra_changes
 
-    with_released_meeting(meeting, changes, fn released -> after_release(released) end)
+    announce = fn released, _refund ->
+      with {:error, reason} <- announce_release(released), do: Repo.rollback(reason)
+    end
+
+    case release_settling(meeting, changes, announce) do
+      {:ok, released, _announced} ->
+        Telemetry.request_answered(answer(status))
+        {:ok, released}
+
+      {:error, :not_awaiting_approval} = error ->
+        error
+
+      {:error, reason} ->
+        Logger.error("Release rolled back: what it owes could not be scheduled",
+          meeting_id: meeting.id,
+          reason: LogFormat.reason(reason)
+        )
+
+        {:error, :not_scheduled}
+    end
   end
 
-  defp with_released_meeting(meeting, changes, after_fun) do
-    case MeetingTransitionQueries.transition_from_awaiting_approval(meeting.id, changes) do
-      {:ok, released} ->
+  defp release_settling(meeting, changes, settle) do
+    case release_with_refund(meeting, changes, settle) do
+      {:ok, released, refund, settled} ->
         Logger.info("Booking request released",
           meeting_id: released.id,
           status: released.status
         )
 
         Availability.changed(released.organizer_user_id)
-        after_fun.(released)
-        {:ok, released}
+
+        CommittedStep.run(released, "report release refund", fn ->
+          ApprovalRefunds.report(refund)
+        end)
+
+        {:ok, released, settled}
 
       {:error, :not_awaiting_approval} = error ->
         Logger.info("Release skipped: request no longer held",
@@ -154,50 +206,56 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
         )
 
         error
+
+      {:error, _undone} = error ->
+        error
     end
   end
 
-  # Everything that must happen once the slot is genuinely free again, in the
-  # order that matters: stop the jobs that would contradict the outcome, take
-  # the hold off the host's calendar, take the video room off the provider,
-  # refund whatever the attendee paid for a booking that never got approved,
-  # then tell the invitee, and any guests a reschedule had invited, from email
-  # jobs (`Orchestrator.send_request_outcome_notifications/2`). Each step runs through `CommittedStep.run/3` so a crash
-  # in one cannot stop the next; none of them may fail the transition, which
-  # has already been committed and cannot be undone.
-  defp after_release(%Meeting{status: status} = meeting) do
-    Telemetry.request_answered(answer(status))
-    clear_released_request(meeting)
+  # The release, the refund it owes and its jobs commit together. A request
+  # released by somebody else first has written nothing, so it is returned
+  # rather than rolled back: a caller may hold a transaction of its own.
+  defp release_with_refund(meeting, changes, settle) do
+    released =
+      Repo.transaction(fn ->
+        with {:ok, released} <-
+               MeetingTransitionQueries.transition_from_awaiting_approval(meeting.id, changes) do
+          refund = ApprovalRefunds.refund_unapproved_request(released)
 
-    CommittedStep.run(meeting, "refund unapproved request", fn ->
-      ApprovalRefunds.refund_unapproved_request(meeting)
-    end)
+          with {:error, reason} <- clear_released_request(released), do: Repo.rollback(reason)
 
-    CommittedStep.run(meeting, "announce release", fn -> announce_release(meeting, status) end)
+          {:ok, released, refund, settle(settle, released, refund)}
+        end
+      end)
 
-    :ok
+    with {:ok, result} <- released, do: result
   end
 
+  defp settle(settle, released, {:ok, recorded}), do: settle.(released, recorded)
+  defp settle(settle, released, {:refused, _reason, _context}), do: settle.(released, :none)
+
   @doc """
-  Takes a committed release off its request jobs, the host's calendar and
-  the video provider, each step best-effort (see `after_release/1`).
+  What every release owes, in its transaction: the jobs that would contradict
+  the outcome stopped, the hold taken off the host's calendar and the video
+  room off the provider. An error is the caller's to roll back.
   """
-  @spec clear_released_request(Meeting.t()) :: :ok
+  @spec clear_released_request(Meeting.t()) :: :ok | {:error, term()}
   def clear_released_request(%Meeting{} = meeting) do
-    CommittedStep.run(meeting, "cancel request expiry", fn -> ApprovalJobs.cancel(meeting) end)
-
-    CommittedStep.run(meeting, "cancel request notifications", fn ->
-      Orchestrator.cancel_request_notifications(meeting)
-    end)
-
+    :ok = ApprovalJobs.cancel(meeting)
+    :ok = Orchestrator.cancel_request_notifications(meeting)
     ProviderRelease.release_event_and_room(meeting)
   end
 
   defp answer(:expired), do: :expired
   defp answer(_declined), do: :declined
 
-  defp announce_release(meeting, :expired), do: Events.meeting_request_expired(meeting)
-  defp announce_release(meeting, _declined), do: Events.meeting_declined(meeting)
+  # Tells the invitee, and any guests a reschedule had invited, from email
+  # jobs (`Orchestrator.send_request_outcome_notifications/2`), and the
+  # integrations.
+  defp announce_release(%Meeting{status: :expired} = meeting),
+    do: Events.meeting_request_expired(meeting)
+
+  defp announce_release(meeting), do: Events.meeting_declined(meeting)
 
   @doc """
   Whether releasing this request refunds its payment automatically.

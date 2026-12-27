@@ -299,6 +299,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Card do
             on_change="toggle_type"
             target={@myself}
             phx-value-id={@type.id}
+            phx-value-active={to_string(not @type.is_active)}
             aria_label={
               dgettext("dashboard_meeting_types", "Toggle %{name} availability", name: @type.name)
             }

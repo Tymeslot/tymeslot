@@ -385,3 +385,8 @@ msgstr "Terminy tego typu spotkania rezerwuje się teraz razem, jako jeden pakie
 #, elixir-autogen, elixir-format
 msgid "This meeting type is no longer booked as a package. Please choose a date and time."
 msgstr "Tego typu spotkania nie rezerwuje się już jako pakietu. Wybierz datę i godzinę."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The host has changed how long this meeting lasts. Please check the new times and choose again."
+msgstr "Organizator zmienił czas trwania tego spotkania. Sprawdź nowe godziny i wybierz ponownie."

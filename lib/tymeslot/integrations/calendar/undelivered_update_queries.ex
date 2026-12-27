@@ -124,6 +124,18 @@ defmodule Tymeslot.Integrations.Calendar.UndeliveredUpdateQueries do
     count
   end
 
+  @doc "The uids of the integration's events with failures recorded, for `rekey/3`."
+  @spec event_uids(pos_integer()) :: [String.t()]
+  def event_uids(calendar_integration_id) do
+    Repo.all(
+      from(u in UndeliveredUpdateSchema,
+        where: u.calendar_integration_id == ^calendar_integration_id,
+        distinct: true,
+        select: u.event_uid
+      )
+    )
+  end
+
   @doc """
   Puts the failures recorded on the event `from_uid` of the integration on
   `to_uid`, the uid its sync now caches it under. A guest already recorded

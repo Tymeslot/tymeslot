@@ -13,6 +13,7 @@ defmodule Tymeslot.Analytics do
   alias Tymeslot.Analytics.EventSchema
   alias Tymeslot.Analytics.Fingerprint
   alias Tymeslot.Analytics.MetricsCache
+  alias Tymeslot.Analytics.PreviousPeriod
   alias Tymeslot.Analytics.SaltQueries
   alias Tymeslot.Analytics.Telemetry
   alias Tymeslot.Analytics.UtmExtractor
@@ -113,10 +114,10 @@ defmodule Tymeslot.Analytics do
   defp check_ip_rate(ip), do: RateLimiter.check(:analytics_ip, ip)
 
   @doc """
-  Computes the conversion rate as a formatted percentage string.
+  Computes the conversion rate as a percentage, rounded to one decimal place.
 
-  `converting_visitors` is counted independently from the `meetings` table as
-  the number of distinct `visitor_hash` values on booked meetings. It is NOT
+  `converting_visitors` is counted independently from the bookings as the
+  number of distinct `visitor_hash` values among their bookers. It is NOT
   derived from the `analytics_events` table and is therefore NOT strictly a
   subset of `unique_visitors` (which counts distinct hashes in page-view
   events). The two counts use separate tables, different time windows, and
@@ -124,16 +125,35 @@ defmodule Tymeslot.Analytics do
   exceed unique visitors in production. The `min/2` cap is a structural guard,
   not a rare edge case.
 
-  Formatted to one decimal place (e.g. `"66.7"`). When `unique_visitors` is
-  zero, returns `"0.0"` to avoid a divide-by-zero. The returned string does not
-  include the `%` character — callers append it.
+  When `unique_visitors` is zero, returns `0.0` to avoid a divide-by-zero.
   """
-  @spec conversion_rate(non_neg_integer(), non_neg_integer()) :: String.t()
-  def conversion_rate(_converting_visitors, 0), do: "0.0"
+  @spec conversion_rate(non_neg_integer(), non_neg_integer()) :: float()
+  def conversion_rate(_converting_visitors, 0), do: 0.0
 
-  def conversion_rate(converting_visitors, unique_visitors) do
-    rate = min(100.0, converting_visitors / unique_visitors * 100)
-    :erlang.float_to_binary(rate, decimals: 1)
+  def conversion_rate(converting_visitors, unique_visitors),
+    do: Float.round(min(100.0, converting_visitors / unique_visitors * 100), 1)
+
+  @doc """
+  How many percentage points the conversion rate moved between two periods, to
+  one decimal place, or `nil` when either had no visitors or is not on record:
+  there is no rate to compare then.
+
+  The difference is taken between the rounded rates, so it always agrees with
+  the ones `conversion_rate/2` gives.
+  """
+  @spec conversion_change(
+          %{converting_visitors: non_neg_integer(), unique_visitors: non_neg_integer()},
+          PreviousPeriod.counts()
+        ) :: float() | nil
+  def conversion_change(%{unique_visitors: 0}, _previous), do: nil
+
+  def conversion_change(_current, %{unique_visitors: unique}) when unique in [nil, 0], do: nil
+
+  def conversion_change(current, previous) do
+    rate = conversion_rate(current.converting_visitors, current.unique_visitors)
+    before = conversion_rate(previous.converting_visitors, previous.unique_visitors)
+
+    Float.round(rate - before, 1)
   end
 
   @doc """
@@ -166,6 +186,27 @@ defmodule Tymeslot.Analytics do
     |> Map.put(:referrer_host, UtmExtractor.referrer_host(referrer))
   end
 
+  @doc """
+  `path` with the UTM tags of `params` in its query.
+
+  For a gate that sends a visitor somewhere other than the page they asked
+  for: a web analytics tool reads the tags off the page that opens, so a
+  redirect without them loses where the visit came from. `params` may be the
+  `:not_mounted_at_router` an `on_mount` hook receives.
+  """
+  @spec carry_utm(String.t(), map() | :not_mounted_at_router) :: String.t()
+  def carry_utm(path, params) when is_map(params) do
+    case UtmExtractor.utm_tags(params) do
+      tags when tags == %{} ->
+        path
+
+      tags ->
+        path |> URI.parse() |> URI.append_query(URI.encode_query(tags)) |> URI.to_string()
+    end
+  end
+
+  def carry_utm(path, :not_mounted_at_router), do: path
+
   @type dashboard_metrics :: %{
           from: DateTime.t(),
           to: DateTime.t(),
@@ -173,6 +214,7 @@ defmodule Tymeslot.Analytics do
           unique_visitors: non_neg_integer(),
           bookings: non_neg_integer(),
           converting_visitors: non_neg_integer(),
+          previous: PreviousPeriod.counts(),
           visits_by_day: [map()],
           sources: [map()],
           devices: [map()]
@@ -192,6 +234,12 @@ defmodule Tymeslot.Analytics do
   The bundle is cached for a short TTL per organizer, range and time zone; the
   zone is part of the key because `visits_by_day` is bucketed in it. The
   returned `from` and `to` are the window the cached numbers were computed for.
+  That window is counted back in seconds from now rather than cut at midnight, so
+  neither it nor the one before it depends on the zone.
+
+  `previous` holds the summary counts of the equally long period just before it,
+  each `nil` where that period is not fully on record
+  (`Tymeslot.Analytics.PreviousPeriod`).
   """
   @spec dashboard_metrics(integer(), pos_integer(), String.t()) ::
           {:ok, dashboard_metrics()} | {:error, dashboard_error()}
@@ -234,7 +282,7 @@ defmodule Tymeslot.Analytics do
 
   defp compute_dashboard_metrics(user_id, range_days, time_zone) do
     to = Clock.utc_now()
-    from = DateTime.add(to, -range_days * 86_400, :second)
+    from = to |> DateTime.add(-range_days * 86_400, :second) |> DateTime.truncate(:second)
 
     %{
       from: from,
@@ -243,6 +291,7 @@ defmodule Tymeslot.Analytics do
       unique_visitors: count_unique_visitors(user_id, from, to),
       bookings: count_bookings(user_id, from, to),
       converting_visitors: count_converting_visitors(user_id, from, to),
+      previous: PreviousPeriod.counts(user_id, from, range_days),
       visits_by_day: visits_by_day(user_id, from, to, time_zone),
       sources: attribution_table(user_id, from, to),
       devices: device_breakdown(user_id, from, to)
@@ -293,14 +342,16 @@ defmodule Tymeslot.Analytics do
   Returns per-source attribution rows for the given organizer and window.
 
   Each row merges visit counts (with unique-visitor counts) from analytics
-  events with booking counts and distinct converting-visitor counts from
-  meetings, joined on `utm_source`. Sources present in any dataset are
+  events with booking counts and distinct converting-visitor counts from the
+  bookings, joined on `utm_source`. Sources present in any dataset are
   included — booking-only sources appear with `visits: 0, unique_visitors: 0`,
   and visit-only sources appear with `bookings: 0, converting_visitors: 0`.
 
   `converting_visitors` (distinct bookers who carry a `visitor_hash`) is the
   numerator for the per-source conversion rate; `bookings` remains the raw
-  volume of meetings from that source.
+  volume from that source. Each participant of a group meeting is a booking
+  here, credited to their own source, while `count_bookings/3` counts the
+  meeting once, so the two do not add up.
 
   Ordering: visits descending, then bookings descending, then utm_source
   ascending for deterministic ties.

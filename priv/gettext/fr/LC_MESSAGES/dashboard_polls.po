@@ -362,6 +362,8 @@ msgid "Hide who voted"
 msgstr "Masquer les votes"
 
 #: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't save this poll. Please try again."
 msgstr "Impossible d’enregistrer ce sondage. Veuillez réessayer."
@@ -1031,3 +1033,28 @@ msgstr "Quitter sans enregistrer ?"
 #, elixir-autogen, elixir-format
 msgid "Your changes to this poll are not saved yet. Leaving now discards them."
 msgstr "Vos modifications de ce sondage ne sont pas encore enregistrées. Si vous quittez maintenant, elles seront perdues."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Still checking your calendar for conflicts…"
+msgstr "Vérification des conflits dans votre agenda toujours en cours…"
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so clashes are not flagged."
+msgstr "Votre agenda n’a pas pu être vérifié : les conflits ne sont donc pas signalés."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so this time may clash with an event on it."
+msgstr "Votre agenda n’a pas pu être vérifié : ce créneau chevauche peut-être un événement qui y figure."
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Another booking has this time."
+msgstr "Ce créneau est pris par une autre réservation."
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking this time right now. It may be free again within the hour."
+msgstr "Quelqu’un est en train de réserver ce créneau. Il se libérera peut-être dans l’heure qui vient."

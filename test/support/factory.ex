@@ -288,12 +288,18 @@ defmodule Tymeslot.Factory do
     }
   end
 
-  @spec calendar_integration_factory() ::
+  @doc """
+  A Google integration was listed in full just now unless `last_full_sync_at`
+  is given: one without a recorded listing is due one on a day of the week that
+  depends on its id.
+  """
+  @spec calendar_integration_factory(map()) ::
           Tymeslot.Integrations.Calendar.CalendarIntegrationSchema.t()
-  def calendar_integration_factory do
+  def calendar_integration_factory(attrs) do
     username = sequence(:calendar_username, &"user#{&1}")
+    listed_at = if attrs[:provider] == "google", do: DateTime.utc_now(:second)
 
-    %CalendarIntegrationSchema{
+    integration = %CalendarIntegrationSchema{
       name: sequence(:calendar_name, &"Calendar #{&1}"),
       base_url: "https://calendar.example.com",
       username_encrypted: Encryption.encrypt(username),
@@ -301,8 +307,13 @@ defmodule Tymeslot.Factory do
       provider: "caldav",
       provider_account_id: sequence(:cal_account_id, &"cal-account-#{&1}"),
       is_active: true,
+      last_full_sync_at: listed_at,
       user: build(:user)
     }
+
+    integration
+    |> merge_attributes(attrs)
+    |> evaluate_lazy_attributes()
   end
 
   @spec provider_calendar_event_factory() ::

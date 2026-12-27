@@ -82,7 +82,7 @@ defmodule Tymeslot.EmailSending.GuestNoticeRoutingTest do
         rcpt_replies: %{series.attendee_email => "451 4.3.0 Temporary mailbox failure"}
       )
 
-      assert {:error, _reason} = run(job)
+      assert {:snooze, _seconds} = run(job)
       first = message()
       assert from?(first, @from)
       assert first =~ context.owner.email

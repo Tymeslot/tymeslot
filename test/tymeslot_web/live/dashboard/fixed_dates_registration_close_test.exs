@@ -1,10 +1,10 @@
 defmodule TymeslotWeb.Dashboard.FixedDatesRegistrationCloseTest do
   @moduledoc """
-  Where the dashboard tells the host about registration for fixed dates:
-  moving a date's registration close in the meeting-type form, the meeting
-  type card's next open date (or the lack of one), and the meetings list
-  marking a session whose registration has closed. Driven through the
-  pages' own controls.
+  Where the dashboard edits fixed dates and tells the host about their
+  registration: moving a date, its length or its registration close in the
+  meeting-type form, the meeting type card's next open date (or the lack of
+  one), and the meetings list marking a session whose registration has
+  closed. Driven through the pages' own controls.
   """
 
   use TymeslotWeb.LiveCase, async: true
@@ -193,6 +193,97 @@ defmodule TymeslotWeb.Dashboard.FixedDatesRegistrationCloseTest do
              )
 
       assert Repo.reload!(session).start_time == at(10, ~T[18:00:00])
+    end
+  end
+
+  describe "changing a date's length" do
+    setup ctx do
+      {:ok, session} =
+        PlannedSessions.add(ctx.meeting_type, ctx.meeting_type.user_id, at(10, ~T[18:00:00]),
+          duration_minutes: 60
+        )
+
+      %{session: session, participant: insert(:participant, meeting: session)}
+    end
+
+    defp notices(session) do
+      all_enqueued(
+        worker: Tymeslot.Workers.EmailWorker,
+        args: %{"action" => "send_seat_session_moved", "meeting_id" => session.id}
+      )
+    end
+
+    test "starts from the date's own length and tells everyone booked", ctx do
+      view = edit(ctx.conn, ctx.meeting_type)
+
+      view
+      |> element("[data-testid='edit-session-button'][phx-value-id='#{ctx.session.id}']")
+      |> render_click()
+
+      assert has_element?(view, "input[name='session_edit[length]'][value='60']")
+
+      assert has_element?(
+               view,
+               "[data-testid='edit-session']",
+               "Changing the date, time or length emails the 1 person booked on it."
+             )
+
+      view
+      |> element("input[name='session_edit[length]']")
+      |> render_change(%{"session_edit" => %{"length" => "120"}})
+
+      view |> element("[data-testid='save-session-edit']") |> render_click()
+
+      refute has_element?(view, "[data-testid='edit-session']")
+      changed = Repo.reload!(ctx.session)
+
+      assert {changed.start_time, changed.end_time} ==
+               {at(10, ~T[18:00:00]), at(10, ~T[20:00:00])}
+
+      participant_id = ctx.participant.id
+      assert [%{args: %{"participant_id" => ^participant_id}}] = notices(ctx.session)
+    end
+
+    test "says which lengths a date takes, and changes nothing", ctx do
+      view = edit(ctx.conn, ctx.meeting_type)
+
+      for length <- ["47", "an hour"] do
+        edit_date(view, ctx.session, %{"length" => length})
+        assert has_element?(view, "[data-testid='edit-session']", "Enter a length from 5 to 1440")
+
+        view |> element("button[phx-click='discard_session_edit']") |> render_click()
+      end
+
+      assert Repo.reload!(ctx.session).end_time == ctx.session.end_time
+    end
+
+    test "blames the length, not the time, when it runs into another date", ctx do
+      {:ok, _next} =
+        PlannedSessions.add(ctx.meeting_type, ctx.meeting_type.user_id, at(10, ~T[19:30:00]))
+
+      view = edit(ctx.conn, ctx.meeting_type)
+      edit_date(view, ctx.session, %{"length" => "180"})
+
+      assert has_element?(
+               view,
+               "[data-testid='edit-session']",
+               "This date can't last that long at this time."
+             )
+
+      refute has_element?(view, "[data-testid='edit-session']", "no longer available")
+      assert Repo.reload!(ctx.session).end_time == ctx.session.end_time
+      assert notices(ctx.session) == []
+    end
+
+    test "keeps it when the field is emptied, and tells nobody", ctx do
+      view = edit(ctx.conn, ctx.meeting_type)
+
+      edit_date(view, ctx.session, %{"length" => "", "closes_at" => local(at(9, ~T[12:00:00]))})
+
+      stored = Repo.reload!(ctx.session)
+      assert stored.end_time == ctx.session.end_time
+      assert stored.registration_closes_at == at(9, ~T[12:00:00])
+      assert notices(ctx.session) == []
     end
   end
 

@@ -12,6 +12,7 @@ defmodule Tymeslot.Workers.PollInvitationEmailsTest do
 
   import Tymeslot.Factory
 
+  alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.Workers.EmailWorker
 
   describe "send_poll_invitation" do
@@ -68,6 +69,48 @@ defmodule Tymeslot.Workers.PollInvitationEmailsTest do
                })
 
       refute_receive {:email, _any}, 200
+    end
+  end
+
+  describe "once voting has closed on a poll the host has still to decide" do
+    setup do
+      user = insert(:user)
+      _profile = insert(:profile, user: user, username: "poll-invitation-emails-host")
+      closed_at = DateTime.add(DateTime.utc_now(:second), -1, :hour)
+      poll = insert(:poll, status: :open, user: user, deadline_at: closed_at)
+      insert(:poll_time_slot, poll: poll, start_time: ~U[2030-03-04 10:00:00Z])
+
+      participant =
+        insert(:poll_participant,
+          poll: poll,
+          email: "ada@example.com",
+          voted_at: DateTime.add(closed_at, -1, :hour)
+        )
+
+      %{participant: participant}
+    end
+
+    for action <- ["send_poll_invitation", "send_poll_participant_link"] do
+      test "#{action} asks nobody to vote", %{participant: participant} do
+        assert {:discard, reason} =
+                 perform_job(EmailWorker, %{
+                   "action" => unquote(action),
+                   "participant_id" => participant.id
+                 })
+
+        assert EmailHandlers.expected_discard?(reason)
+        refute_received {:email, _any}
+      end
+    end
+
+    test "the receipt of a vote cast in time is still sent", %{participant: participant} do
+      assert :ok =
+               perform_job(EmailWorker, %{
+                 "action" => "send_poll_vote_receipt",
+                 "participant_id" => participant.id
+               })
+
+      assert_received {:email, %{to: [{_name, "ada@example.com"}]}}
     end
   end
 end

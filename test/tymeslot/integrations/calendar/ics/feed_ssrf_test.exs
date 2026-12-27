@@ -130,7 +130,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
         Conn.send_resp(conn, 200, "BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n")
       end)
 
-      assert {:ok, _events} = Feed.fetch_events("https://feeds.example.com:25/calendar.ics")
+      assert {:ok, _events, []} = Feed.fetch_events("https://feeds.example.com:25/calendar.ics")
       assert_received {:fetched_port, 25}
     end
 
@@ -151,7 +151,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
         end
       )
 
-      assert {:ok, _events} = Feed.fetch_events("https://feeds.example.com:25/calendar.ics")
+      assert {:ok, _events, []} = Feed.fetch_events("https://feeds.example.com:25/calendar.ics")
       assert_received {:fetched, 25, "/moved.ics"}
     end
 
@@ -191,7 +191,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
         end
       )
 
-      assert {:ok, _events} =
+      assert {:ok, _events, []} =
                Feed.fetch_events("https://feeds.example.com/calendar.ics",
                  redirect_port_rule_exempt: true
                )
@@ -214,7 +214,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
         end
       )
 
-      assert {:ok, _events} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
+      assert {:ok, _events, []} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
       assert_received {:fetched_port, 8443}
     end
 
@@ -234,7 +234,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
         end
       )
 
-      assert {:ok, _events} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
+      assert {:ok, _events, []} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
       assert_received {:fetched_port, 25}
     end
   end

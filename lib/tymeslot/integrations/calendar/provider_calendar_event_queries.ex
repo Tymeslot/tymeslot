@@ -36,6 +36,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   @role_display_only EventRole.display_only()
   # What decides when an event blocks.
   @blocking_fields ~w(start_at end_at start_date end_date transparency)a
+  @sync_state_synced "synced"
   @sync_state_locally_deleted "locally_deleted"
 
   # The states a series' stand-in row may be dropped in once its occurrences
@@ -107,7 +108,9 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   start falls in `[now, window_end)`, ordered by start time and capped.
 
   Only timed events are returned — all-day events have no meaningful clock time
-  to fire a desktop reminder against. Busy time with nothing to show
+  to fire a desktop reminder against. Cancelled events and invitations the
+  account holder declined are left out: nobody is to be reminded of a meeting
+  they are not attending. Busy time with nothing to show
   (`busy_only` rows) is left out, as on the grid, so it never takes a place
   under the limit. Reminder filtering (events that actually
   carry reminders) is done by the caller after normalisation.
@@ -135,6 +138,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
     ProviderCalendarEventSchema
     |> where([e], e.calendar_integration_id in ^integration_ids)
     |> where([e], e.role != ^@role_busy_only)
+    |> where([e], is_nil(e.status) or e.status not in ["cancelled", "declined"])
     |> where([e], e.all_day == false and not is_nil(e.start_at))
     |> where([e], e.start_at >= ^now and e.start_at < ^window_end)
     |> where([e], ^Visibility.dynamic_for(rules))
@@ -147,7 +151,9 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   Upserts a list of event attribute maps.
 
   On conflict by (calendar_integration_id, uid) all mutable fields are updated.
-  The `id` and `inserted_at` columns are never touched.
+  The `id` and `inserted_at` columns are never touched. A row holding a local
+  change still waiting for the server keeps its content too, and only records
+  that the event was seen.
 
   A row already cached keeps its own value of the columns `keep` names.
 
@@ -209,17 +215,55 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   end
 
   defp upsert_chunk(entries, keep) do
-    {count, _rows} =
+    {written, _rows} =
       Repo.insert_all(
         ProviderCalendarEventSchema,
         entries,
-        on_conflict: {:replace, replace_fields() -- keep},
+        on_conflict: replace_unless_pending(replace_fields() -- keep),
         conflict_target: [:calendar_integration_id, :uid]
       )
 
     raise_tymeslot_ownership(entries)
 
-    count
+    written + confirm_pending(entries)
+  end
+
+  # A row holding a local change the server has not taken yet (`sync_state`)
+  # keeps that change in its content columns, so what the server returned must
+  # not be written over them: the replay would send the server's own values
+  # back and count as success. Its ETag and document stay with the content; a
+  # replay under an old ETag is refused and re-reads the event
+  # (`CalDAV.Events.update_calendar_event/5`).
+  defp replace_unless_pending(fields) do
+    replaced =
+      for field <- fields do
+        {field, dynamic([_e], fragment("EXCLUDED.?", identifier(^Atom.to_string(field))))}
+      end
+
+    from(e in ProviderCalendarEventSchema,
+      where: e.sync_state == ^@sync_state_synced,
+      update: [set: ^replaced]
+    )
+  end
+
+  # The event was returned all the same, so it is confirmed and not missing.
+  # `updated_at` stays, as the queue replays in its order and takes a row
+  # whose `updated_at` moved for changed.
+  defp confirm_pending(entries) do
+    entries
+    |> Enum.group_by(& &1.calendar_integration_id)
+    |> Enum.reduce(0, fn {integration_id, entries}, total ->
+      synced_at = entries |> Enum.map(& &1.synced_at) |> Enum.max(DateTime)
+
+      {count, _rows} =
+        ProviderCalendarEventSchema
+        |> where([e], e.calendar_integration_id == ^integration_id)
+        |> where([e], e.uid in ^Enum.map(entries, & &1.uid))
+        |> where([e], e.sync_state != ^@sync_state_synced)
+        |> Repo.update_all(set: [synced_at: synced_at, missing_since: nil])
+
+      total + count
+    end)
   end
 
   # `replace_fields/0` omits `:created_by_tymeslot`, so the upsert above sets it
@@ -279,27 +323,6 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
     |> where([e], not is_nil(e.provider_event_id))
     |> select([e], {e.uid, e.provider_event_id})
     |> Repo.all()
-  end
-
-  @doc """
-  Returns the most recent `synced_at` among the given UIDs, or `nil` when no
-  row matches.
-
-  A cached row's `synced_at` only advances when the provider returns that event
-  in a fetch, so the gap between `synced_at` and now is how long the event has
-  been absent from provider responses. The CalDAV deletion circuit breaker uses
-  this to distinguish a transient failed read from a calendar that has genuinely
-  been emptied.
-  """
-  @spec max_synced_at_for_uids(integer(), [String.t()]) :: DateTime.t() | nil
-  def max_synced_at_for_uids(_calendar_integration_id, []), do: nil
-
-  def max_synced_at_for_uids(calendar_integration_id, uids) do
-    ProviderCalendarEventSchema
-    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
-    |> where([e], e.uid in ^uids)
-    |> select([e], max(e.synced_at))
-    |> Repo.one()
   end
 
   @doc """
@@ -380,6 +403,53 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
     event
     |> Changeset.change(last_notified_state: state, ical_sequence: sequence)
     |> Repo.update()
+  end
+
+  # The class of the advisory lock an event's guests are told of it under
+  # (`lock_guest_notices/2`). Arbitrary but must stay stable.
+  @guest_notices_lock_class 715_006
+
+  @doc """
+  Takes the lock the guests of the event `uid` are told of it under, for the
+  rest of the current transaction. Not the event's row lock: a notice locks the
+  series' entries, and through them the integration, before that row, and one
+  that held the row first could deadlock with another notice or with the
+  integration's deletion. Re-entrant within the transaction.
+  """
+  @spec lock_guest_notices(integer(), String.t()) :: :ok
+  def lock_guest_notices(calendar_integration_id, uid) do
+    Repo.query!("SELECT pg_advisory_xact_lock($1, hashtext($2))", [
+      @guest_notices_lock_class,
+      "#{calendar_integration_id}:#{uid}"
+    ])
+
+    :ok
+  end
+
+  @doc """
+  The `last_notified_state` and `ical_sequence` stored for the cached event
+  with the id `id`, or `nil` when the row is gone.
+  """
+  @spec notification_baseline(integer()) ::
+          %{last_notified_state: map(), ical_sequence: non_neg_integer()} | nil
+  def notification_baseline(id) when is_integer(id) do
+    ProviderCalendarEventSchema
+    |> where([e], e.id == ^id)
+    |> select([e], map(e, [:last_notified_state, :ical_sequence]))
+    |> Repo.one()
+  end
+
+  @doc """
+  Replaces the `last_notified_state` of the cached event with the id `id`,
+  leaving its `ical_sequence` alone. Does nothing when the row is gone.
+  """
+  @spec put_last_notified_state(integer(), map()) :: :ok
+  def put_last_notified_state(id, state) when is_integer(id) and is_map(state) do
+    ProviderCalendarEventSchema
+    |> where([e], e.id == ^id)
+    |> Repo.update_all(set: [last_notified_state: state, updated_at: DateTime.utc_now()])
+
+    :ok
   end
 
   @doc "Fetches a single cached event by integration ID and UID."
@@ -557,6 +627,20 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   end
 
   @doc """
+  Deletes the cached row `event`, as `delete_by_uid/2` does, unless it was
+  written to since it was read.
+  """
+  @spec delete_unchanged(ProviderCalendarEventSchema.t()) :: {:ok, :deleted | :not_found}
+  def delete_unchanged(%ProviderCalendarEventSchema{id: id, updated_at: updated_at} = event) do
+    condition = dynamic([e], e.id == ^id and e.updated_at == ^updated_at)
+
+    case delete_rows(event.calendar_integration_id, condition) do
+      0 -> {:ok, :not_found}
+      _count -> {:ok, :deleted}
+    end
+  end
+
+  @doc """
   Bulk-deletes events for the integration whose uid is in `uids`. Returns the
   number of rows deleted.
   """
@@ -633,9 +717,8 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   # independently of provider data (:ical_sequence, :last_notified_state,
   # :video_link, :video_integration_id), and the offline write queue columns
   # (:sync_state, :sync_attempts, :sync_last_attempt_at, :sync_last_error,
-  # :sync_deferred_since) which must survive a server-sourced upsert so
-  # OfflineQueue can still replay the local change after the cache row has
-  # been refreshed.
+  # :sync_deferred_since) which belong to the queue alone. A row holding a
+  # queued change has none of these replaced (`replace_unless_pending/1`).
   #
   # :created_by_tymeslot is excluded so a sync can never clear it: the ownership
   # lookup can miss (a meeting outside the queried window), and that false must

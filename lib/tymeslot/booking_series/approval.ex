@@ -23,10 +23,11 @@ defmodule Tymeslot.BookingSeries.Approval do
   every session still held through the guarded
   `MeetingTransitionQueries.transition_from_awaiting_approval/2` in one transaction.
   A session that cannot be moved rolls back the series, so it is never left
-  half approved. Nothing external happens inside the transaction: the
-  calendar, video, refund and email work runs once it has committed, each
-  step best-effort, in the order `Tymeslot.Meetings.Approval` uses for a
-  single request.
+  half approved. A release records the refund it owes in that transaction
+  too (`Tymeslot.Meetings.ApprovalRefunds`), and queues there the calendar
+  and video work, the host's automations and the emails, so none is owed
+  without the others. Nothing external happens inside it: each is made by its
+  own job.
 
   Only an open series request is answered here (`series_request?/1`): a
   confirmed session moved back into the gate on its own is a single
@@ -47,7 +48,6 @@ defmodule Tymeslot.BookingSeries.Approval do
   alias Tymeslot.Auth
   alias Tymeslot.Auth.UserSchema, as: User
   alias Tymeslot.Availability
-  alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries.Automation
   alias Tymeslot.BookingSeries.Cancel, as: SeriesCancel
@@ -65,7 +65,6 @@ defmodule Tymeslot.BookingSeries.Approval do
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.MeetingTransitionQueries
   alias Tymeslot.Notifications.Actor
-  alias Tymeslot.Notifications.DispatchInTransactionError
   alias Tymeslot.Repo
 
   @typedoc """
@@ -148,7 +147,7 @@ defmodule Tymeslot.BookingSeries.Approval do
         [status: :cancelled, approval_resolved_at: now, cancelled_at: now] ++
           MeetingApproval.decline_changes(reason, now)
 
-      release(series, fn _session -> changes end, &announce_outcome(series, &1, :declined))
+      release_unanswered(series, fn _session -> changes end, :declined)
     end
   end
 
@@ -168,7 +167,7 @@ defmodule Tymeslot.BookingSeries.Approval do
       [status: :expired, approval_resolved_at: ended_at, cancelled_at: ended_at]
     end
 
-    release(series, changes, &announce_outcome(series, &1, :expired))
+    release_unanswered(series, changes, :expired)
   end
 
   @doc """
@@ -181,6 +180,9 @@ defmodule Tymeslot.BookingSeries.Approval do
   the host's. Neither `approval_resolved_at` nor `approval_declined_at` is
   set, as for a single withdrawal. `extra_changes` are written to every
   session (`Bookings.Cancel`'s reason for an external deletion).
+
+  When what the withdrawal owes cannot be queued with it, the series stays
+  held and the reason is returned.
   """
   @spec withdraw(SeriesSchema.t(), withdrawn_by(), keyword()) ::
           {:ok, [Meeting.t()]} | {:error, term()}
@@ -189,7 +191,12 @@ defmodule Tymeslot.BookingSeries.Approval do
     now = DateTime.truncate(Clock.utc_now(), :second)
     changes = [status: :cancelled, cancelled_at: now] ++ extra_changes
 
-    release(series, fn _session -> changes end, &announce_withdrawal(series, &1, withdrawn_by))
+    announce = &announce_withdrawal(series, &1, withdrawn_by)
+
+    with {:ok, _released} = result <- release(series, fn _session -> changes end, announce) do
+      Telemetry.request_withdrawn(withdrawn_by)
+      result
+    end
   end
 
   @doc """
@@ -309,12 +316,8 @@ defmodule Tymeslot.BookingSeries.Approval do
              status: :confirmed,
              approval_resolved_at: DateTime.truncate(now, :second)
            ),
-         {:ok, pending} <-
-           Activation.activate_in_transaction(confirmed,
-             announce: :series,
-             with_video_room: true
-           ) do
-      {confirmed, pending}
+         :ok <- MeetingApproval.settle_confirmation(confirmed, announce: :series) do
+      confirmed
     else
       {:error, reason} -> Repo.rollback(reason)
     end
@@ -325,11 +328,7 @@ defmodule Tymeslot.BookingSeries.Approval do
     Availability.changed(series.organizer_user_id)
     Telemetry.request_answered(:approved)
 
-    Enum.each(confirmed, fn {meeting, pending} ->
-      MeetingApproval.activate_confirmed(meeting, pending)
-    end)
-
-    {:ok, Enum.map(confirmed, &elem(&1, 0))}
+    {:ok, confirmed}
   end
 
   # The host answered after the window the booker was promised: the series
@@ -357,10 +356,26 @@ defmodule Tymeslot.BookingSeries.Approval do
 
   # Release
 
+  # Declined or expired: the host's own answer, or the lack of one.
+  defp release_unanswered(series, changes_for, variant) do
+    case release(series, changes_for, &announce_outcome(series, &1, variant)) do
+      {:ok, _released} = result ->
+        Telemetry.request_answered(variant)
+        result
+
+      {:error, :not_awaiting_approval} = error ->
+        error
+
+      {:error, _reason} ->
+        {:error, :not_scheduled}
+    end
+  end
+
   # `changes_for` gives each held session the columns its release writes.
+  # `announce` queues what tells people of it, in the release's transaction.
   defp release(series, changes_for, announce) do
-    case Repo.transaction(fn -> release_in_transaction(series, changes_for) end) do
-      {:ok, released} ->
+    case Repo.transaction(fn -> release_in_transaction(series, changes_for, announce) end) do
+      {:ok, {released, refund}} ->
         Logger.info("Series request released",
           series_id: series.id,
           status: hd(released).status,
@@ -368,75 +383,78 @@ defmodule Tymeslot.BookingSeries.Approval do
         )
 
         Availability.changed(series.organizer_user_id)
-        after_release(series, released, announce)
+
+        report_refund(series, refund)
         {:ok, released}
 
+      {:error, :not_awaiting_approval} = error ->
+        Logger.info("Series release skipped: the request was already answered",
+          series_id: series.id
+        )
+
+        error
+
       {:error, reason} = error ->
-        Logger.info("Series release skipped", series_id: series.id, reason: reason)
+        Logger.error("Series release rolled back: what it owes could not be scheduled",
+          series_id: series.id,
+          reason: LogFormat.reason(reason)
+        )
+
         error
     end
   end
 
   # Released whole, a series request has nothing left to come: it is closed
-  # with its sessions.
-  defp release_in_transaction(series, changes_for) do
+  # with its sessions, and its one payment refunded with them.
+  defp release_in_transaction(series, changes_for, announce) do
     released = Enum.map(lock_held(series), &release_session(&1, changes_for.(&1)))
     :ok = SeriesCancel.close_in_transaction(series.id)
-    released
+    refund = ApprovalRefunds.refund_unapproved_series(series, released)
+
+    with {:error, reason} <- announce.(released), do: Repo.rollback(reason)
+
+    {released, refund}
   end
 
+  # Taken off the calendar, the video provider and the request's jobs with
+  # its release, as a single request is.
   defp release_session(meeting, changes) do
-    case MeetingTransitionQueries.transition_from_awaiting_approval(meeting.id, changes) do
-      {:ok, released} -> released
+    with {:ok, released} <-
+           MeetingTransitionQueries.transition_from_awaiting_approval(meeting.id, changes),
+         :ok <- MeetingApproval.clear_released_request(released) do
+      released
+    else
       {:error, reason} -> Repo.rollback(reason)
     end
-  end
-
-  # As for a single request: off the calendars, the video provider and the
-  # request jobs first, then the refund, then the people told. Each step is
-  # best-effort: the release has committed and cannot be undone.
-  defp after_release(series, released, announce) do
-    Enum.each(released, &MeetingApproval.clear_released_request/1)
-
-    best_effort(series, "refund unapproved series", fn ->
-      ApprovalRefunds.refund_unapproved_series(series, released)
-    end)
-
-    best_effort(series, "announce release", fn -> announce.(released) end)
   end
 
   # Integrations hear of the series once (`meeting.series_declined`,
   # `meeting.series_request_expired`), as they heard of its request; the
   # booker reads one email.
-  defp announce_outcome(series, released, variant) when variant in [:declined, :expired] do
-    Telemetry.request_answered(variant)
-    announce_release_to_automations(series, released, variant)
-    Notifications.schedule_series_request_outcome(series, released, variant)
-  end
-
-  defp announce_release_to_automations(_series, [], _variant), do: :ok
-
-  defp announce_release_to_automations(series, released, variant) do
-    series
-    |> Automation.request_ended_job(variant, Enum.map(released, & &1.id))
-    |> Oban.insert()
+  defp announce_outcome(series, released, variant) do
+    with {:ok, _job} <-
+           series |> Automation.request_ended_job(variant, ids(released)) |> Oban.insert(),
+         do: Notifications.schedule_series_request_outcome(series, released, variant)
   end
 
   # A withdrawn request is cancelled whole: integrations hear one
-  # `meeting.series_cancelled`, as they heard one `meeting.series_requested`.
+  # `meeting.series_cancelled`, as they heard one `meeting.series_requested`,
+  # and both sides are sent one series cancellation.
   defp announce_withdrawal(series, released, withdrawn_by) do
-    Telemetry.request_withdrawn(withdrawn_by)
-    announce_withdrawal_to_automations(series, released, withdrawn_by)
-    Notifications.schedule_series_cancellation(series, released, cancelled_by(withdrawn_by))
+    with {:ok, _job} <-
+           Notifications.schedule_series_cancellation(
+             series,
+             released,
+             cancelled_by(withdrawn_by)
+           ),
+         {:ok, _job} <-
+           series
+           |> Automation.cancelled_job(ids(released), acted_by(withdrawn_by))
+           |> Oban.insert(),
+         do: :ok
   end
 
-  defp announce_withdrawal_to_automations(_series, [], _withdrawn_by), do: :ok
-
-  defp announce_withdrawal_to_automations(series, released, withdrawn_by) do
-    series
-    |> Automation.cancelled_job(Enum.map(released, & &1.id), acted_by(withdrawn_by))
-    |> Oban.insert()
-  end
+  defp ids(released), do: Enum.map(released, & &1.id)
 
   defp acted_by(:calendar), do: :calendar
   defp acted_by(caller), do: Actor.from_caller(caller)
@@ -463,15 +481,15 @@ defmodule Tymeslot.BookingSeries.Approval do
     end
   end
 
-  # See `Tymeslot.Meetings.Approval`'s own: a raise in one step of work that
-  # follows a committed release must not stop the next.
-  defp best_effort(series, step, fun) do
-    fun.()
+  # The release has committed: a raise reporting its refund must not turn it
+  # into an error.
+  defp report_refund(series, refund) do
+    ApprovalRefunds.report(refund)
   rescue
-    exception in DispatchInTransactionError ->
-      reraise exception, __STACKTRACE__
-
     exception ->
-      ErrorTracking.report_error(exception, __STACKTRACE__, %{step: step, series_id: series.id})
+      ErrorTracking.report_error(exception, __STACKTRACE__, %{
+        step: "report release refund",
+        series_id: series.id
+      })
   end
 end

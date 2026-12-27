@@ -324,8 +324,9 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider do
   # the integration and is never retried. A 400 or 403 (a conversation type
   # Talk will not change, an account no longer allowed to moderate it) and a
   # redirect repeat on every attempt, so they are configuration errors, which
-  # the sync job discards. Anything else, `:rate_limited` included, passes
-  # through for the breaker and the job's retry policy to judge.
+  # the sync job discards. Anything else passes through for the breaker and the
+  # job's retry policy to judge: `:rate_limited`, and a 404 that says nothing
+  # about the conversation, as while Talk is switched off.
   defp lifecycle_result({:ok, _data}, _config), do: :ok
   defp lifecycle_result({:error, :not_found}, _config), do: {:error, :meeting_not_found}
   defp lifecycle_result({:error, :invalid_token}, _config), do: {:error, :meeting_not_found}
@@ -446,7 +447,7 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider do
      )}
   end
 
-  defp connection_failure(:not_found, _config) do
+  defp connection_failure(reason, _config) when reason in [:not_found, {:http_error, 404}] do
     {:unreachable,
      dgettext(
        "integrations_video",

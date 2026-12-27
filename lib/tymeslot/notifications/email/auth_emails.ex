@@ -6,12 +6,15 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
 
   require Logger
 
+  alias Tymeslot.Auth.OAuth.Providers
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.Handler
+  alias Tymeslot.Notifications.Email.JobTime
   alias Tymeslot.Utils.UrlBuilder
 
   @behaviour Handler
@@ -130,10 +133,22 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
   def handle_no_password_to_reset(%{"user_id" => user_id}) do
     with {:ok, user} <- fetch_user(user_id, "no-password-to-reset notice") do
       result =
-        Config.email_service_module().send_no_password_to_reset(user, UrlBuilder.sign_in_url())
+        Config.email_service_module().send_no_password_to_reset(
+          user,
+          sign_in_provider(user),
+          UrlBuilder.sign_in_url()
+        )
 
       notice_outcome(result, user, "no-password-to-reset notice")
     end
+  end
+
+  # The provider to name: the one the account was created with while it is
+  # switched on, else another one linked to it, else none. A password is no way
+  # in for these accounts (`Tymeslot.Auth.Authentication` refuses it).
+  defp sign_in_provider(user) do
+    linked = user |> Providers.linked() |> Enum.map(&Atom.to_string/1)
+    if user.provider in linked, do: user.provider, else: List.first(linked)
   end
 
   @spec handle_signup_attempt_notice(%{String.t() => term()}) ::
@@ -258,12 +273,20 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
     end
   end
 
-  @spec handle_email_change_notification(%{String.t() => term()}) ::
+  @doc """
+  Tells the current address of a requested change. The job is queued with the
+  request, so it dates it (`JobTime`).
+  """
+  @spec handle_email_change_notification(%{String.t() => term()}, Oban.Job.t() | nil) ::
           :ok | {:error, term()} | {:discard, String.t()}
-  def handle_email_change_notification(%{"user_id" => user_id, "new_email" => new_email}) do
+  def handle_email_change_notification(%{"user_id" => user_id, "new_email" => new_email}, job) do
     case UserQueries.get_user_with_profile(user_id) do
       {:ok, user} ->
-        case Config.email_service_module().send_email_change_notification(user, new_email) do
+        case Config.email_service_module().send_email_change_notification(
+               user,
+               new_email,
+               JobTime.queued_at(job)
+             ) do
           {:ok, _result} ->
             Logger.info("Queued email change notification sent",
               user_id: user_id,
@@ -288,38 +311,42 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
     end
   end
 
-  @spec handle_email_change_confirmations(%{String.t() => term()}) ::
+  @doc """
+  Confirms an email change to the old and the new address. Each copy is claimed
+  on the job, so a retry for the one that failed does not send the other again.
+  The job is queued as the change is committed, so it dates it (`JobTime`).
+  """
+  @spec handle_email_change_confirmations(%{String.t() => term()}, Oban.Job.t() | nil) ::
           :ok | {:error, term()} | {:discard, String.t()}
-  def handle_email_change_confirmations(%{
-        "user_id" => user_id,
-        "old_email" => old_email,
-        "new_email" => new_email
-      }) do
-    with {:ok, user} <- UserQueries.get_user_with_profile(user_id),
-         {old_result, new_result} <-
-           Config.email_service_module().send_email_change_confirmations(
-             user,
-             old_email,
-             new_email
-           ) do
-      organizer_success = match?({:ok, _result}, old_result)
-      new_success = match?({:ok, _result}, new_result)
+  def handle_email_change_confirmations(
+        %{"user_id" => user_id, "old_email" => old_email, "new_email" => new_email},
+        job
+      ) do
+    with {:ok, user} <- fetch_user(user_id, "email change confirmations") do
+      job_id = job && job.id
+      changed_at = JobTime.queued_at(job)
+
+      [old_result, new_result] =
+        results =
+        for role <- [:old, :new] do
+          DeliveryClaims.once(job_id, "email_change_confirmation:#{role}", fn ->
+            Config.email_service_module().send_email_change_confirmation(
+              role,
+              user,
+              old_email,
+              new_email,
+              changed_at
+            )
+          end)
+        end
 
       Logger.info("Email change confirmations sent",
         user_id: user_id,
-        old_sent: organizer_success,
-        new_sent: new_success
+        old_sent: DeliveryOutcome.succeeded?(old_result),
+        new_sent: DeliveryOutcome.succeeded?(new_result)
       )
 
-      if organizer_success and new_success do
-        :ok
-      else
-        {:error, "One or more emails failed"}
-      end
-    else
-      {:error, :not_found} ->
-        Logger.warning("User not found for email change confirmations", user_id: user_id)
-        {:discard, @user_gone}
+      DeliveryOutcome.from_results("email change confirmation", [user_id: user_id], results)
     end
   end
 

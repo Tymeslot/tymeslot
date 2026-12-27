@@ -50,7 +50,17 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingMoveTest do
     GoogleMeetFake.start()
 
     original = book_onto_meet_then_move_off(meeting)
+
+    # As when Tymeslot had deleted the event before.
+    MeetingSchema
+    |> Repo.get!(meeting.id)
+    |> Changeset.change(deleted_calendar_event_id: original.provider_event_id)
+    |> Repo.update!()
+
     run_calendar_jobs()
+
+    # The event has just been written, so it stands.
+    assert Repo.get!(MeetingSchema, meeting.id).deleted_calendar_event_id == nil
 
     # Written in place, with the conference left out at
     # `conferenceDataVersion=1`: a new event at the booking's id would be
@@ -136,6 +146,24 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingMoveTest do
     assert back.video_integration_id == meeting.video_integration_id
     assert back.video_room_id == original.provider_event_id
     assert back.meeting_url == @meet_url
+  end
+
+  test "a booking back on Meet before the Meet is taken off has its event left as it is",
+       %{meeting: meeting} do
+    use_runtime_calendar()
+    GoogleMeetFake.start()
+
+    original = book_onto_meet_then_move_off(meeting)
+
+    MeetingSchema
+    |> Repo.get!(meeting.id)
+    |> Changeset.change(video_integration_id: meeting.video_integration_id, location: nil)
+    |> Repo.update!()
+
+    _booked = GoogleMeetFake.requests()
+
+    assert :skipped = CalendarEventReplacement.replace(meeting.id, original.provider_event_id, 1)
+    assert GoogleMeetFake.requests() == []
   end
 
   # The booking's Google event exists, without a Meet, when the booking is
@@ -405,10 +433,12 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingMoveTest do
 
     assert end_uri.path == "/v2/spaces/legacy-space:endActiveConference"
 
-    assert [{:delete, delete_uri, _body}] =
+    # The second is for an event a create that lost its answer may have left.
+    assert [{:delete, delete_uri, _body}, {:delete, spare_uri, _spare_body}] =
              for({:delete, _uri, _body} = req <- requests, do: req)
 
     assert delete_uri.path =~ "/events/#{original.provider_event_id}"
+    refute spare_uri.path =~ "/events/#{original.provider_event_id}"
   end
 
   # The booking's event is written with its Meet and the booking takes it;

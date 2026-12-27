@@ -21,6 +21,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   alias Tymeslot.Integrations.Calendar.CalDAV.EventProcessor
   alias Tymeslot.Integrations.Calendar.CalDAV.Http, as: CalDAVHttp
   alias Tymeslot.Integrations.Calendar.CalDAV.XmlHandler
+  alias Tymeslot.Integrations.Calendar.ICalParser
+  alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Integrations.Calendar.Utils.SafeXml
   alias Tymeslot.Integrations.Calendar.Utils.XmlEscape
 
@@ -50,7 +52,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   `parse_response/2`) are asked for by href before the delta is returned.
 
   Returns `{:ok, {events, deleted_hrefs, new_sync_token}}` on success,
-  `{:error, :sync_token_expired}` when the server responds with 410 Gone,
+  `{:error, :sync_token_expired}` when the server no longer accepts the token,
   `{:error, :response_too_large}` when the delta outgrows the byte budget,
   `{:error, :calendar_data_withheld}` when the data of any one change could
   not be had by href either, or `{:error, reason}` for other failures.
@@ -79,10 +81,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
     # `Depth: 0`, and a compliant server answers any other value with 400. The
     # scope the client wants travels in `<d:sync-level>`, which `build_report/1`
     # already sends. A 410 answers a token the server no longer recognises, so
-    # it means something here that it does not mean on a calendar-query.
+    # it means something here that it does not mean on a calendar-query. So may
+    # a 403 or a 409, the statuses of a failed precondition (RFC 4918, Section
+    # 16): the body then names the one that says so.
     case CalDAVHttp.report(calendar_url, client.username, client.password, report_body,
            depth: "0",
-           status_overrides: %{410 => :sync_token_expired},
+           status_overrides: %{
+             403 => &refused_token/1,
+             409 => &refused_token/1,
+             410 => :sync_token_expired
+           },
            max_response_bytes: @max_delta_bytes
          ) do
       {:ok, %Req.Response{status: 207, body: body}} ->
@@ -102,6 +110,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
         {:error, reason}
     end
   end
+
+  # `DAV:valid-sync-token` (RFC 6578, Section 3.2) is the precondition that the
+  # token is one the server still knows. A refusal that does not name it is
+  # about the calendar, not the token.
+  defp refused_token(%Req.Response{body: body}) when is_binary(body) do
+    with {:ok, doc} <- SafeXml.parse(body),
+         [_named | _rest] <- SafeXml.xpath(doc, ~x"//*[local-name()='valid-sync-token']"l) do
+      :sync_token_expired
+    else
+      _another_refusal -> nil
+    end
+  end
+
+  defp refused_token(_response), do: nil
 
   defp read_response(body, client, calendar_url) do
     with {:withheld, hrefs, {events, removed, new_sync_token}} <-
@@ -245,19 +267,23 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
 
   # An event whose iCalendar body fails to parse is dropped rather than
   # failing the batch: it is malformed at the source, so re-fetching it in
-  # full would produce the same result every cycle.
+  # full would produce the same result every cycle. The sync is told of it.
   #
   # One resource yields one event per `VEVENT` in it, not one event: a
   # recurring event's resource carries the master and one `VEVENT` per
   # occurrence edited on its own. They share the resource's href and ETag,
-  # because that is what those identify.
+  # because that is what those identify. `partly_read` says that the resource
+  # holds more than its events show, so what is missing from them may stand.
   defp parse_event(response) do
-    case EventProcessor.parse_ical_events(response.calendar_data) do
-      {:ok, events} ->
+    case ICalParser.parse_with_skipped(response.calendar_data) do
+      {:ok, events, skipped} ->
+        UnreadEvents.unparsed(:caldav, skipped)
+
         Enum.map(
           events,
           &Map.merge(&1, %{
             href: response.href,
+            partly_read: skipped != [],
             etag: EventProcessor.clean_etag(response.etag),
             # The whole resource, as the full fetch keeps it: the cached row's
             # document, which a grid edit patches in place. Without it each
@@ -266,10 +292,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
           })
         )
 
-      {:error, :no_events} ->
-        []
-
       {:error, _reason} ->
+        UnreadEvents.unparsed(:caldav, [%{}])
         :unparseable
     end
   end

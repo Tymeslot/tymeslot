@@ -33,6 +33,7 @@ defmodule Tymeslot.BookingSeries.CancelTest do
   alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SeriesAutomationWorker
   alias Tymeslot.Workers.VideoSyncWorker
 
@@ -220,6 +221,35 @@ defmodule Tymeslot.BookingSeries.CancelTest do
       assert reload_series(series).cancelled_at == nil
     end
 
+    # The calendar and video jobs are queued by each session's own
+    # cancellation, inside the series'.
+    for {job, worker} <- [
+          {"event's deletion", CalendarEventWorker},
+          {"video room's deletion", VideoSyncWorker},
+          {"email", EmailWorker}
+        ] do
+      test "a series whose #{job} cannot be queued keeps every session", %{series: series} do
+        queued = Enum.map(all_enqueued(), & &1.id)
+
+        assert {:error, :unavailable} =
+                 JobRefusal.with_refused_inserts(
+                   JobRefusal.worker(unquote(worker)),
+                   :unavailable,
+                   fn -> BookingSeries.cancel_remaining(series, caller: :attendee) end
+                 )
+
+        assert statuses() == [:confirmed, :confirmed, :confirmed, :confirmed]
+        assert reload_series(series).cancelled_at == nil
+        assert Enum.map(all_enqueued(), & &1.id) == queued
+
+        assert {:ok, %{cancelled: [_first, _second, _third, _fourth]}} =
+                 BookingSeries.cancel_remaining(series, caller: :attendee)
+
+        assert [_one_email] = email_jobs("send_series_cancellation")
+        assert length(jobs(VideoSyncWorker, "delete")) == 4
+      end
+    end
+
     test "the host cancels with the host's wording", %{host: host, series: series} do
       assert {:ok, %{cancelled: [_first, _second, _third, _fourth]}} =
                BookingSeries.cancel_remaining(series, caller: :organizer, acting_user: host.user)
@@ -396,6 +426,25 @@ defmodule Tymeslot.BookingSeries.CancelTest do
       assert Repo.reload!(second).status == :confirmed
       assert ParticipantSchema.live?(Repo.reload!(other))
       assert [%{args: %{"cancelled_by" => "organizer"}}] = email_jobs("send_series_cancellation")
+    end
+
+    test "a series whose calendar jobs cannot be queued keeps every seat", %{series: series} do
+      assert {:error, :unavailable} =
+               JobRefusal.with_refused_inserts(
+                 JobRefusal.worker(CalendarEventWorker),
+                 :unavailable,
+                 fn -> BookingSeries.cancel_remaining(series, caller: :attendee) end
+               )
+
+      assert [_first, _second, _third] = series_seats()
+      assert Enum.reject(series_seats(), &ParticipantSchema.live?/1) == []
+      assert statuses_of(series_seats()) == [:confirmed, :confirmed, :confirmed]
+      assert email_jobs("send_series_cancellation") == []
+
+      assert {:ok, %{cancelled: [_s1, _s2, _s3]}} =
+               BookingSeries.cancel_remaining(series, caller: :attendee)
+
+      assert [_one_email] = email_jobs("send_series_cancellation")
     end
 
     test "giving up each seat alone closes the series after the last", %{series: series} do

@@ -10,7 +10,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueriesTest do
 
   # Releasing one package after another in any other order than a changed
   # date releases them would have the two wait on each other.
-  test "list_pending_for_host lists single seats, then each package by its series" do
+  test "lock_pending_for_host lists single seats, then each package by its series" do
     host = insert(:user)
     meeting = insert(:group_meeting, organizer_user_id: host.id)
     [low, high] = Enum.sort([UUID.generate(), UUID.generate()])
@@ -39,8 +39,35 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueriesTest do
         {key, payment.id}
       end
 
-    assert Enum.map(BookingPaymentQueries.list_pending_for_host(host.id), & &1.id) ==
+    assert Enum.map(BookingPaymentQueries.lock_pending_for_host(host.id), & &1.id) ==
              [payments.single, payments.low, payments.high]
+  end
+
+  test "count_pending_for_host counts the checkouts that can still be paid" do
+    host = insert(:user)
+
+    open =
+      insert(:booking_payment,
+        meeting: insert(:meeting),
+        host_user_id: host.id,
+        provider_checkout_id: "cs_counted"
+      )
+
+    # No checkout was opened for it, so there is none to cancel.
+    insert(:booking_payment, meeting: insert(:meeting), host_user_id: host.id)
+
+    settling =
+      insert(:booking_payment,
+        meeting: insert(:meeting),
+        host_user_id: host.id,
+        provider_checkout_id: "cs_finished",
+        settling_since: DateTime.utc_now(:second)
+      )
+
+    listed = BookingPaymentQueries.list_pending_for_host(host.id)
+    assert Enum.sort(Enum.map(listed, & &1.id)) == Enum.sort([open.id, settling.id])
+
+    assert BookingPaymentQueries.count_pending_for_host(host.id) == 1
   end
 
   describe "a group meeting's seat payments" do

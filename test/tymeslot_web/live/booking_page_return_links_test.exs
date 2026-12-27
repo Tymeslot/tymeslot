@@ -17,6 +17,7 @@ defmodule TymeslotWeb.BookingPageReturnLinksTest do
   import Tymeslot.Factory
   import TymeslotWeb.LiveNavigationHelpers, only: [live_targets: 1]
 
+  alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.BookingPages
   alias Tymeslot.Meetings.MeetingSchema
@@ -53,6 +54,22 @@ defmodule TymeslotWeb.BookingPageReturnLinksTest do
       )
 
     {page, meeting}
+  end
+
+  # A meeting of a private type, booked at the type's own address in the look
+  # of `theme_id`.
+  defp booked_privately(%{user: user, profile: profile}, theme_id) do
+    profile |> Changeset.change(booking_theme: theme_id) |> Repo.update!()
+    private = insert(:meeting_type, user: user, name: "Coaching", is_private: true)
+
+    insert(:meeting,
+      organizer_user: user,
+      organizer_user_id: user.id,
+      organizer_name: user.name,
+      attendee_timezone: "Etc/UTC",
+      status: :confirmed,
+      meeting_type_id: private.id
+    )
   end
 
   # Each theme words and marks its link its own way; all of them carry the
@@ -110,6 +127,26 @@ defmodule TymeslotWeb.BookingPageReturnLinksTest do
 
         assert click_navigation(view, @choose_new_time) ==
                  "/ben/espanol?locale=en&reschedule_meeting_uid=#{meeting.uid}"
+      end
+
+      # The host's own page does not list a private type.
+      @tag :capture_log
+      test "a private type's guest is sent back to its own address",
+           %{conn: conn, theme_id: theme_id} = context do
+        meeting = booked_privately(context, theme_id)
+
+        {:ok, cancel, _html} = live(conn, ~p"/ben/meeting/#{meeting.uid}/cancel")
+        cancel |> element("[data-testid='keep-meeting']") |> render_click()
+        assert click_navigation(cancel, "a", "Done") == "/ben/coaching"
+
+        {:ok, cancel, _html} = live(conn, ~p"/ben/meeting/#{meeting.uid}/cancel")
+
+        assert {:error, {:redirect, %{to: confirmed_path}}} =
+                 cancel |> element("[data-testid='cancel-meeting']") |> render_click()
+
+        {:ok, confirmed, _html} = live(conn, confirmed_path)
+
+        assert click_navigation(confirmed, "a", "Schedule a New Meeting") == "/ben/coaching"
       end
 
       # LiveView writes the whole target of a live link it cannot follow to

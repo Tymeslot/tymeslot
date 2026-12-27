@@ -13,6 +13,13 @@ defmodule Tymeslot.Infrastructure.ObanLoggerTest do
   alias Tymeslot.Infrastructure.ObanLogger
   alias Tymeslot.Test.LogCapture
 
+  defmodule CrashingPlugin do
+    @moduledoc false
+
+    @spec format_logger_output(Config.t(), map()) :: no_return()
+    def format_logger_output(_conf, _metadata), do: raise("no output for jane.doe@example.com")
+  end
+
   # Runs job:start in a fresh process, as Oban does, and returns the user_id
   # it left in Logger metadata and in the ErrorTracker context.
   defp start_context(job) do
@@ -167,6 +174,24 @@ defmodule Tymeslot.Infrastructure.ObanLoggerTest do
       end
     end
 
+    test "masks the address and the credential a failure quotes" do
+      message = "550 no mailbox jane.doe@example.com, Bearer secret-token-123"
+
+      for state <- [:failure, :discard] do
+        assert {_level, %{event: "job:exception", state: ^state, error: logged}} =
+                 job_line(:exception, %{
+                   job: job(),
+                   state: state,
+                   kind: :error,
+                   reason: %RuntimeError{message: message},
+                   stacktrace: []
+                 })
+
+        assert logged ==
+                 "** (RuntimeError) 550 no mailbox j***@example.com, Bearer [REDACTED]"
+      end
+    end
+
     test "logs a discard that gave no reason at :warning" do
       assert {:warning, %{state: :discard} = line} =
                job_line(:stop, %{job: job(), state: :discard, result: :discard})
@@ -313,6 +338,24 @@ defmodule Tymeslot.Infrastructure.ObanLoggerTest do
 
       assert [%{level: :error} = event] = drain_plugin_events()
       assert report(event).error =~ "pruner crashed"
+    end
+
+    test "masks the address a plugin's error quotes" do
+      error = %RuntimeError{message: "row jane.doe@example.com"}
+
+      plugin_event(:stop, %{plugin: Oban.Pruner, pruned_count: 0, error: error})
+      plugin_event(:exception, %{plugin: Oban.Pruner, kind: :error, reason: error})
+
+      assert [stopped, crashed] = drain_plugin_events()
+      assert report(stopped).error == "** (RuntimeError) row j***@example.com"
+      assert report(crashed).error == "** (RuntimeError) row j***@example.com"
+    end
+
+    test "masks the address quoted by a crash of the handler itself" do
+      plugin_event(:stop, %{plugin: CrashingPlugin})
+
+      assert %{meta: %{error: error}} = LogCapture.await_log("ObanLogger handler failed")
+      assert error == "no output for j***@example.com"
     end
 
     test "logs nothing for a clean run of a plugin with no output to report" do

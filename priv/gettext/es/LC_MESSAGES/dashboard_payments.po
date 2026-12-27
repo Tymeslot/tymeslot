@@ -650,3 +650,10 @@ msgstr "Aún puedes desconectar Stripe."
 #, elixir-autogen, elixir-format
 msgid "%{type} · package, first date %{date}"
 msgstr "%{type} · paquete, primera fecha: %{date}"
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_modal.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} payment is still settling. Its booking will be cancelled, and the payment refunded in full if it arrives. Tymeslot keeps access to your Stripe account until then, for up to two weeks."
+msgid_plural "%{count} payments are still settling. Their bookings will be cancelled, and each payment refunded in full if it arrives. Tymeslot keeps access to your Stripe account until then, for up to two weeks."
+msgstr[0] "Todavía está por llegar el dinero de %{count} pago. Su reserva se cancelará y, si el dinero llega, el pago se reembolsará por completo. Hasta entonces, Tymeslot conserva el acceso a tu cuenta de Stripe, durante dos semanas como máximo."
+msgstr[1] "Todavía está por llegar el dinero de %{count} pagos. Sus reservas se cancelarán y, si el dinero llega, cada pago se reembolsará por completo. Hasta entonces, Tymeslot conserva el acceso a tu cuenta de Stripe, durante dos semanas como máximo."

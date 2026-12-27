@@ -2,9 +2,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   @moduledoc """
   Event handling for the meeting-type form's fixed dates
   (`MeetingTypeForm.FixedDatesSection`): the toggle, planning a date,
-  editing one (moving it, or when its registration closes), and cancelling
-  one. How the dates are booked is handed on to `PackageHandlers`, and a
-  one-to-one type's offered times to `OfferedTimeHandlers`.
+  editing one (moving it, its length, or when its registration closes), and
+  cancelling one. How the dates are booked is handed on to `PackageHandlers`,
+  and a one-to-one type's offered times to `OfferedTimeHandlers`.
 
   The dates are the type's planned sessions (`Tymeslot.Meetings.PlannedSessions`),
   read fresh after every change rather than kept in the form's own state:
@@ -58,16 +58,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     |> Component.assign_new(:editing_session, fn -> nil end)
   end
 
-  @doc """
-  The form's events for the fixed dates, by name; `MeetingTypeForm` hands
-  each of them here.
-  """
-  @spec events() :: [String.t()]
-  def events,
-    do: ~w(toggle_fixed_dates choose_dates_booked update_session_input add_session
-           remove_session cancel_session keep_session edit_session update_session_edit save_session_edit
-           discard_session_edit) ++ OfferedTimeHandlers.events()
-
+  @doc "Applies one of `MeetingTypeForm.Events.sessions/0` to the form's socket."
   @spec handle_event(String.t(), map(), Phoenix.LiveView.Socket.t()) ::
           Phoenix.LiveView.Socket.t()
   def handle_event("toggle_fixed_dates", _params, socket), do: toggle_fixed_dates(socket)
@@ -85,7 +76,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   def handle_event("update_session_edit", %{"session_edit" => params}, socket)
       when is_map(params) and is_map(socket.assigns.editing_session) do
     editing = socket.assigns.editing_session
-    input = Map.merge(editing.input, Map.take(params, ~w(date time closes_at)))
+    input = Map.merge(editing.input, Map.take(params, ~w(date time length closes_at)))
     Component.assign(socket, :editing_session, %{editing | input: input, error: nil})
   end
 
@@ -94,7 +85,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   def handle_event("discard_session_edit", _params, socket),
     do: Component.assign(socket, :editing_session, nil)
 
-  # Any other event of `events/0` is an offered time's.
+  # Any other event of `Events.sessions/0` is an offered time's.
   def handle_event(event, params, socket),
     do: OfferedTimeHandlers.handle_event(event, params, socket)
 
@@ -114,6 +105,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
         id: session.id,
         start_time: session.start_time,
         end_time: session.end_time,
+        length: length_in_minutes(session),
         registration_closes_at: session.registration_closes_at,
         capacity: session.capacity,
         seats_taken: seats_taken,
@@ -127,6 +119,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   end
 
   def rows(_type), do: []
+
+  defp length_in_minutes(session),
+    do: DateTime.diff(session.end_time, session.start_time, :minute)
 
   # Who keeps how the dates of `type` are booked from changing.
   defp dates_lock(%{id: id} = type) when is_integer(id),
@@ -288,16 +283,23 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     end
   end
 
-  # Opens a row for editing, prefilled with its date, time and registration
-  # close in the host's time zone (an empty close: at the start).
+  # Opens a row for editing, prefilled with its length and, in the host's time
+  # zone, its date, time and registration close (an empty close: at the start).
   defp edit(id, socket) do
     timezone = socket.assigns.host_timezone
 
     case Enum.find(socket.assigns[:session_rows] || [], &(&1.id == id and not &1.past?)) do
-      %{start_time: start_time, registration_closes_at: closes_at} ->
+      %{start_time: start_time, length: length, registration_closes_at: closes_at} ->
         [date, time] = start_time |> local_input(timezone) |> String.split("T")
         closes = if closes_at, do: local_input(closes_at, timezone), else: ""
-        input = %{"date" => date, "time" => time, "closes_at" => closes}
+
+        input = %{
+          "date" => date,
+          "time" => time,
+          "length" => Integer.to_string(length),
+          "closes_at" => closes
+        }
+
         Component.assign(socket, :editing_session, %{id: id, input: input, error: nil})
 
       nil ->
@@ -305,15 +307,16 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     end
   end
 
-  # A new date or time moves the session, with everyone on it; otherwise
-  # only its registration close changes.
+  # A new date, time or length moves the session, with everyone on it;
+  # otherwise only its registration close changes.
   defp save_edit(%{assigns: %{editing_session: %{id: id, input: input} = editing}} = socket) do
     %{current_user: %{id: user_id}, host_timezone: timezone} = socket.assigns
 
     with {:ok, starts_at} <- parse_start(input, timezone),
+         {:ok, length} <- parse_length(input["length"]),
          {:ok, closes_at} <- parse_close(input["closes_at"], timezone),
          %{} = session <- owned_session(socket, id),
-         {:ok, _session} <- apply_edit(session, user_id, starts_at, closes_at) do
+         {:ok, _session} <- apply_edit(session, user_id, {starts_at, length}, closes_at) do
       socket
       |> Component.assign(
         editing_session: nil,
@@ -331,10 +334,18 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
 
   defp save_edit(socket), do: socket
 
-  defp apply_edit(session, user_id, starts_at, closes_at) do
-    if DateTime.compare(starts_at, session.start_time) == :eq,
-      do: PlannedSessions.set_registration_close(session, user_id, closes_at),
-      else: PlannedSessions.move(session, user_id, starts_at, closes_at)
+  defp apply_edit(session, user_id, {starts_at, length}, closes_at) do
+    new_length? = length not in [nil, length_in_minutes(session)]
+
+    if new_length? or DateTime.compare(starts_at, session.start_time) != :eq do
+      with {:error, :time_conflict} when new_length? <-
+             PlannedSessions.move(session, user_id, starts_at, closes_at,
+               duration_minutes: length
+             ),
+           do: {:error, :length_conflict}
+    else
+      PlannedSessions.set_registration_close(session, user_id, closes_at)
+    end
   end
 
   defp local_input(datetime, timezone),
@@ -409,7 +420,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     |> LocaleFormat.with_article(:none, Gettext.get_locale(TymeslotWeb.Gettext))
   end
 
-  # Left empty, the date takes the type's own length.
+  # Left empty, a new date takes the type's own length, and one being edited
+  # keeps the length it has.
   defp parse_length(value) when value in [nil, ""], do: {:ok, nil}
 
   defp parse_length(value) when is_binary(value) do
@@ -484,6 +496,13 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
       dgettext(
         "dashboard_meeting_fixed_dates",
         "This time is no longer available. Please choose another time."
+      )
+
+  defp error_message(:length_conflict),
+    do:
+      dgettext(
+        "dashboard_meeting_fixed_dates",
+        "This date can't last that long at this time. Please choose a shorter length or another time."
       )
 
   defp error_message(:invalid_duration) do

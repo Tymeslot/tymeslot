@@ -78,6 +78,13 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.SeriesCopy do
         "This action cannot be undone. The attendee is sent one email listing every cancelled date. The dates stay on your calendar, and those that already took place stay as they are."
       )
 
+  defp package(:changed, _bindings),
+    do:
+      dgettext(
+        "dashboard_booking_series",
+        "The dates to cancel or the refund have changed since you opened this. Check them, then confirm again."
+      )
+
   defp package(:not_found, _bindings),
     do: dgettext("dashboard_booking_series", "That package could not be found.")
 
@@ -143,6 +150,13 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.SeriesCopy do
       dgettext(
         "dashboard_booking_series",
         "This action cannot be undone. The attendee is sent one email listing every cancelled session. Sessions that already took place stay as they are."
+      )
+
+  defp series(:changed, _bindings),
+    do:
+      dgettext(
+        "dashboard_booking_series",
+        "The sessions to cancel or the refund have changed since you opened this. Check them, then confirm again."
       )
 
   defp series(:not_found, _bindings),

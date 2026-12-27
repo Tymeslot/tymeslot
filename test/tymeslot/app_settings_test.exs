@@ -12,7 +12,7 @@ defmodule Tymeslot.AppSettingsTest do
   alias Tymeslot.AdminAlertDelivery.EmailNotifier
   alias Tymeslot.Analytics
   alias Tymeslot.AppSettings
-  alias Tymeslot.AppSettings.Env
+  alias Tymeslot.AppSettings.{AppSettingsQueries, AppSettingsSchema, Env}
   alias Tymeslot.Auth
   alias Tymeslot.Captcha
   alias Tymeslot.Captcha.RecaptchaHelpers
@@ -20,6 +20,27 @@ defmodule Tymeslot.AppSettingsTest do
   alias Tymeslot.Locales
   alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Helpers.ClientIP
+
+  defmodule FailingRepo do
+    # The repo as a database coming back sees it: the next reads the test
+    # asked for raise, the ones after answer from the real one.
+    alias Tymeslot.Repo
+
+    @spec fail_next(pos_integer(), Exception.t()) :: term()
+    def fail_next(count, error), do: Process.put(__MODULE__, {count, error})
+
+    @spec get(module(), integer()) :: struct() | nil
+    def get(schema, id) do
+      case Process.get(__MODULE__) do
+        {count, error} when count > 0 ->
+          Process.put(__MODULE__, {count - 1, error})
+          raise error
+
+        _answering ->
+          Repo.get(schema, id)
+      end
+    end
+  end
 
   setup :restore_app_settings_env
 
@@ -91,7 +112,52 @@ defmodule Tymeslot.AppSettingsTest do
       assert AppSettings.start_loader() == :ignore
       assert Application.get_env(:tymeslot, :registration_enabled) == false
     end
+
+    test "tries again when the database does not answer, and applies the overrides once it does" do
+      assert {:ok, _updated} = AppSettings.update(%{registration_enabled: false})
+      Application.put_env(:tymeslot, :registration_enabled, true)
+      FailingRepo.fail_next(2, connection_error())
+
+      assert AppSettings.start_loader(repo: FailingRepo, retry_delays: [0, 0]) == :ignore
+      assert Application.get_env(:tymeslot, :registration_enabled) == false
+    end
+
+    test "fails the start when the database never answers" do
+      Application.put_env(:tymeslot, :registration_enabled, true)
+      FailingRepo.fail_next(3, connection_error())
+
+      assert {:error, {:app_settings_unreadable, %DBConnection.ConnectionError{}}} =
+               AppSettings.start_loader(repo: FailingRepo, retry_delays: [0, 0])
+
+      # The next read would have answered: every attempt was used.
+      assert AppSettings.start_loader(repo: FailingRepo, retry_delays: []) == :ignore
+    end
+
+    test "fails the start when the database refuses the read" do
+      FailingRepo.fail_next(1, %Postgrex.Error{postgres: %{code: :admin_shutdown}})
+
+      assert {:error, {:app_settings_unreadable, %Postgrex.Error{}}} =
+               AppSettings.start_loader(repo: FailingRepo, retry_delays: [])
+    end
+
+    test "starts on the config values before the migration has created the table" do
+      Application.put_env(:tymeslot, :registration_enabled, true)
+      FailingRepo.fail_next(1, %Postgrex.Error{postgres: %{code: :undefined_table}})
+
+      assert AppSettings.start_loader(repo: FailingRepo, retry_delays: []) == :ignore
+      assert Application.get_env(:tymeslot, :registration_enabled) == true
+    end
+
+    test "a connection error does not stop the admin page from reading the settings" do
+      FailingRepo.fail_next(1, connection_error())
+
+      assert %AppSettingsSchema{registration_enabled: nil} =
+               AppSettingsQueries.get_settings(FailingRepo)
+    end
   end
+
+  defp connection_error,
+    do: %DBConnection.ConnectionError{message: "connection not available"}
 
   describe "effective_values/0" do
     test "marks a DB-overridden setting as :db" do

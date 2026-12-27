@@ -39,6 +39,10 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.Client do
   # real bound: without it the receive timeout would apply per chunk.
   @timeouts [receive_timeout: 15_000, request_timeout: 15_000, connect_options: [timeout: 5_000]]
 
+  # The OCS status of a request no enabled app has a route for, as while the
+  # Talk app is switched off. A missing conversation is 404 there as well.
+  @ocs_route_missing 998
+
   @type credentials :: %{
           required(:base_url) => String.t(),
           required(:client_id) => String.t(),
@@ -50,11 +54,11 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.Client do
   Why a request failed.
 
     * `:unauthorized`: Nextcloud refused the login name or app password (401)
-    * `:not_found`: no such endpoint or conversation (404)
+    * `:not_found`: Talk itself answered that it has no such conversation (404)
     * `{:redirected, location}`: the server answered with a redirect, never followed
     * `{:rejected, status, error}`: a 400 or 403 Talk itself answered, with the OCS `error` key when the body has one
     * `:rate_limited`: Nextcloud's rate limit or brute-force protection refused the calling address (429)
-    * `{:http_error, status}`: any other status outside 2xx
+    * `{:http_error, status}`: any other status outside 2xx, a 404 included that Talk did not word
     * `:invalid_response`: a 2xx whose body is not the OCS JSON envelope
     * `:invalid_token`: the conversation token does not match Talk's token format; no request was sent
     * an exception: the request never completed (transport failure, SSRF refusal)
@@ -202,7 +206,13 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.Client do
     do: ocs_data(body)
 
   defp classify({:ok, %Response{status: 401}}), do: {:error, :unauthorized}
-  defp classify({:ok, %Response{status: 404}}), do: {:error, :not_found}
+
+  # A booking gives up a conversation reported missing, so only Talk's own
+  # word counts: a proxy in front of Nextcloud answers 404 itself while the
+  # server behind it restarts.
+  defp classify({:ok, %Response{status: 404, body: body}}),
+    do: {:error, if(talk_misses_it?(body), do: :not_found, else: {:http_error, 404})}
+
   defp classify({:ok, %Response{status: 429}}), do: {:error, :rate_limited}
 
   defp classify({:ok, %Response{status: status} = response}) when status in 300..399 do
@@ -242,6 +252,14 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.Client do
       {:ok, %{"ocs" => %{"data" => %{"error" => error}}}} when is_binary(error) -> {:ok, error}
       {:ok, %{"ocs" => %{"meta" => meta}}} when is_map(meta) -> {:ok, nil}
       _other -> :not_ocs
+    end
+  end
+
+  defp talk_misses_it?(body) do
+    case decode(body) do
+      {:ok, %{"ocs" => %{"meta" => %{"statuscode" => @ocs_route_missing}}}} -> false
+      {:ok, %{"ocs" => %{"meta" => meta}}} when is_map(meta) -> true
+      _not_ocs -> false
     end
   end
 

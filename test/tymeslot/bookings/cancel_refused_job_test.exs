@@ -1,19 +1,17 @@
 defmodule Tymeslot.Bookings.CancelRefusedJobTest do
   @moduledoc """
-  The database refusing a job a cancellation owes once it has committed: the
-  meeting cannot be cancelled a second time, so the refund and the emails
-  still have to happen.
-
-  Synchronous: the refusal is a trigger (`Tymeslot.Test.JobRefusal`).
+  A cancellation and every job it owes (the calendar event's deletion, the
+  video room's, the emails, the host's channels) commit together: one that
+  cannot be queued leaves the meeting booked and its payment alone, and
+  cancelling again does it all once.
   """
 
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :bookings
   @moduletag :payments
   @moduletag :integration
-  @moduletag sync: :migrations
 
   import Mox
   import Tymeslot.Factory
@@ -22,6 +20,7 @@ defmodule Tymeslot.Bookings.CancelRefusedJobTest do
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
+  alias Tymeslot.MeetingPayments.RefundQueries
   alias Tymeslot.Meetings
   alias Tymeslot.Repo
   alias Tymeslot.StripeStub
@@ -29,8 +28,16 @@ defmodule Tymeslot.Bookings.CancelRefusedJobTest do
   alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.ChannelFanoutWorker
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.VideoSyncWorker
+
+  @jobs [
+    {"calendar event's deletion", CalendarEventWorker},
+    {"video room's deletion", VideoSyncWorker},
+    {"emails", EmailWorker},
+    {"channel announcement", ChannelFanoutWorker}
+  ]
 
   setup :verify_on_exit!
 
@@ -49,68 +56,103 @@ defmodule Tymeslot.Bookings.CancelRefusedJobTest do
     %{host: host, meeting: meeting}
   end
 
-  describe "the video room's deletion refused" do
-    setup do
-      JobRefusal.refuse_jobs(VideoSyncWorker)
+  for {job, worker} <- @jobs do
+    test "a cancellation whose #{job} cannot be queued cancels nothing", %{meeting: meeting} do
+      refusing(unquote(worker), fn ->
+        assert {:error, :unavailable} = Cancel.execute(meeting)
+      end)
+
+      assert_still_booked(meeting)
+
+      assert {:ok, %{status: :cancelled}} = Cancel.execute(meeting)
+      assert_everything_owed_once()
     end
 
-    test "a host's cancellation still refunds and tells everyone", ctx do
-      assert_refunded(ctx)
-      assert_enqueued(worker: CalendarEventWorker, args: %{action: "delete"})
-      assert_told(ctx.meeting)
-    end
+    test "a host's cancellation whose #{job} cannot be queued refunds nothing", ctx do
+      payment =
+        insert(:paid_booking_payment,
+          meeting_id: ctx.meeting.id,
+          host_user_id: ctx.host.id,
+          host_email: ctx.host.email,
+          provider_account_id: "acct_REFUSED_JOB"
+        )
 
-    test "a meeting deleted from the host's calendar still tells everyone", ctx do
-      assert {:ok, %{status: :cancelled}} = Cancel.execute_external(ctx.meeting)
-      assert_told(ctx.meeting)
-    end
+      # Stripe is not stubbed yet, so asking it for the refund would fail here.
+      refusing(unquote(worker), fn ->
+        assert {:error, :unavailable} =
+                 Meetings.cancel_meeting_with_refund(ctx.meeting, ctx.host.id, {:refund, 2000})
+      end)
 
-    test "a cancellation committed by its caller still tells everyone", ctx do
-      cancelled = ctx.meeting |> Changeset.change(status: :cancelled) |> Repo.update!()
+      assert_still_booked(ctx.meeting)
+      assert RefundQueries.list_for_payment(payment.id) == []
 
-      assert :ok = Cancel.finalise_cancellation(cancelled)
-      assert_told(ctx.meeting)
+      StripeStub.expect(:create_refund, 1, &StripeStubResponses.refund(&1, "re_refused_job"))
+
+      assert {:ok, %{status: :cancelled}} =
+               Meetings.cancel_meeting_with_refund(ctx.meeting, ctx.host.id, {:refund, 2000})
+
+      assert BookingPaymentQueries.get(payment.id).refunded_amount_cents == 2000
+      assert_everything_owed_once()
     end
   end
 
-  describe "another job refused" do
-    test "the calendar event's deletion: still refunds and tells everyone", ctx do
-      JobRefusal.refuse_jobs(CalendarEventWorker)
-      assert_refunded(ctx)
-      assert_told(ctx.meeting)
+  # Its calendar event is gone already, so no deletion of it is owed.
+  for {job, worker} <- @jobs, worker != CalendarEventWorker do
+    test "a meeting deleted from the host's calendar stays booked when its #{job} cannot be queued",
+         %{meeting: meeting} do
+      refusing(unquote(worker), fn ->
+        assert {:error, :unavailable} = Cancel.execute_external(meeting)
+      end)
+
+      assert_still_booked(meeting)
+
+      assert {:ok, %{status: :cancelled}} = Cancel.execute_external(meeting)
+      assert all_enqueued(worker: CalendarEventWorker) == []
+      assert_told_once()
     end
 
-    test "the emails: still refunds and clears the calendar and the room", ctx do
-      JobRefusal.refuse_jobs(EmailWorker)
-      assert_refunded(ctx)
-      assert_enqueued(worker: CalendarEventWorker, args: %{action: "delete"})
-      assert_enqueued(worker: VideoSyncWorker)
+    test "a request withdrawn by its booker stays held when its #{job} cannot be queued",
+         %{meeting: meeting} do
+      request =
+        meeting
+        |> Changeset.change(
+          status: :awaiting_approval,
+          approval_requested_at: DateTime.utc_now(:second),
+          approval_deadline_at: DateTime.add(DateTime.utc_now(:second), 1, :day)
+        )
+        |> Repo.update!()
+
+      refusing(unquote(worker), fn ->
+        assert {:error, :unavailable} = Cancel.execute(request)
+      end)
+
+      assert Repo.reload!(request).status == :awaiting_approval
+      assert all_enqueued() == []
+
+      assert {:ok, %{status: :cancelled}} = Cancel.execute(request)
+      assert_told_once()
     end
   end
 
-  defp assert_refunded(ctx) do
-    payment = paid(ctx)
-    StripeStub.expect(:create_refund, 1, &StripeStubResponses.refund(&1, "re_refused_job"))
+  defp refusing(worker, fun),
+    do: JobRefusal.with_refused_inserts(JobRefusal.worker(worker), :unavailable, fun)
 
-    assert {:ok, %{status: :cancelled}} =
-             Meetings.cancel_meeting_with_refund(ctx.meeting, ctx.host.id, {:refund, 2000})
-
-    assert BookingPaymentQueries.get(payment.id).refunded_amount_cents == 2000
+  defp assert_still_booked(meeting) do
+    assert %{status: :confirmed, cancelled_at: nil} = Repo.reload!(meeting)
+    assert all_enqueued() == []
   end
 
-  defp paid(%{host: host, meeting: meeting}) do
-    insert(:paid_booking_payment,
-      meeting_id: meeting.id,
-      host_user_id: host.id,
-      host_email: host.email,
-      provider_account_id: "acct_REFUSED_JOB"
-    )
+  defp assert_everything_owed_once do
+    assert [%{args: %{"action" => "delete"}}] = all_enqueued(worker: CalendarEventWorker)
+    assert_told_once()
   end
 
-  defp assert_told(meeting) do
-    assert_enqueued(
-      worker: EmailWorker,
-      args: %{action: "send_cancellation_emails", meeting_id: meeting.id}
-    )
+  defp assert_told_once do
+    assert [%{args: %{"action" => "delete"}}] = all_enqueued(worker: VideoSyncWorker)
+
+    assert [_emails] =
+             all_enqueued(worker: EmailWorker, args: %{"action" => "send_cancellation_emails"})
+
+    assert [_announcement] = all_enqueued(worker: ChannelFanoutWorker)
   end
 end

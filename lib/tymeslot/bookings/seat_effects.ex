@@ -12,12 +12,10 @@ defmodule Tymeslot.Bookings.SeatEffects do
   `book_seat/3` can half-apply the contract.
 
   Calendar-job scheduling is exposed rather than run automatically: each
-  caller enqueues it at the point that matches its own transaction shape
-  (`CreateGroup` inside `book_seat/3`'s `:on_booked` callback, atomically
-  with the seat; `RescheduleSeat` after commit, since its own `:on_booked`
-  is busy cancelling the old seat). The broadcast and cache invalidation are
-  not durable and always run after commit, so nobody is told about a seat
-  that then rolls back.
+  caller enqueues it, atomically with the seat, inside `book_seat/3`'s
+  `:on_booked` callback. The broadcast and cache invalidation are not durable
+  and always run after commit, so nobody is told about a seat that then rolls
+  back.
   """
 
   alias Ecto.UUID
@@ -27,6 +25,7 @@ defmodule Tymeslot.Bookings.SeatEffects do
   alias Tymeslot.Bookings.CalendarJobs
   alias Tymeslot.Bookings.MeetingAttributes
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Meetings.Attribution
   alias Tymeslot.Meetings.SeatBroadcast
   alias Tymeslot.Notifications.Orchestrator
   alias Tymeslot.Workers.VideoRoomWorker
@@ -35,7 +34,8 @@ defmodule Tymeslot.Bookings.SeatEffects do
 
   # Booker-scoped fields that live on the `meeting_participants` row for a
   # group booking, not on the shared meeting slot. A series is the booker's
-  # too: the slot is a session other bookers share.
+  # too: the slot is a session other bookers share. `slot_attrs/2` drops
+  # their attribution with these.
   @booker_scoped_attrs [
     :series_id,
     :series_position,
@@ -64,7 +64,7 @@ defmodule Tymeslot.Bookings.SeatEffects do
   @spec slot_attrs(map(), String.t()) :: map()
   def slot_attrs(meeting_attrs, title) do
     meeting_attrs
-    |> Map.drop(@booker_scoped_attrs)
+    |> Map.drop(@booker_scoped_attrs ++ Attribution.fields())
     |> Map.merge(%{title: title, summary: title})
   end
 

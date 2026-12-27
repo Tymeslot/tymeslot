@@ -250,6 +250,18 @@ defmodule Tymeslot.Workers.CalendarSyncJobTest do
                        %{provider: :google, outcome: :provider_mismatch}}
     end
 
+    test "a job of another account is discarded as such", %{ref: ref} do
+      integration = insert(:calendar_integration, provider: "outlook")
+      job = job(integration.id)
+      job = %{job | args: Map.put(job.args, "account_id", nil)}
+
+      assert {:discard, "Integration connected to another account"} =
+               CalendarSyncJob.run(job, fn _integration -> flunk("cycle ran") end)
+
+      assert_received {[:tymeslot, :calendar, :sync, :stop], ^ref, _,
+                       %{provider: :outlook, outcome: :account_changed}}
+    end
+
     test "an integration deleted mid-cycle ends as gone", %{ref: ref} do
       integration = insert(:calendar_integration, provider: "caldav")
 

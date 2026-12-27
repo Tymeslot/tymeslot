@@ -25,13 +25,13 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
   A session planned on it again brings it back (`reopen/1`).
   """
 
-  alias Tymeslot.BookingPages
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.BookingEligibility
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.MeetingTypes.{FormValidation, MeetingTypeQueries, SlugRules, Slugs, Telemetry}
+  alias Tymeslot.MeetingTypes.{BookingCalendar, FormValidation, MeetingTypeQueries}
+  alias Tymeslot.MeetingTypes.{MeetingTypeSchema, SlugRules, Slugs, Telemetry}
   alias Tymeslot.Repo
   alias Tymeslot.Utils.TextLength
   alias Tymeslot.Validation.Constraints
@@ -136,11 +136,22 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
     do: MeetingTypeQueries.archive_finished_one_offs(now)
 
   @doc """
-  Brings the event `meeting_type` back from the archive, for a session just
-  planned on it; a type that is no archived event is left as it is.
+  Brings the event `meeting_type` back from the archive, for a session being
+  planned on it; a type that is no archived event is left as it is. Call it
+  inside the transaction that plans the session.
+
+  The calendar the event books into may have been deselected or set to show
+  only while it was archived, so it is made to block again first. The caller
+  drops the host's cached availability once it has committed, as planning a
+  session does anyway.
   """
-  @spec reopen(%{:id => pos_integer(), optional(atom()) => any()}) :: :ok
-  def reopen(%{id: meeting_type_id}), do: MeetingTypeQueries.unarchive_one_off(meeting_type_id)
+  @spec reopen(MeetingTypeSchema.t()) :: :ok | {:error, term()}
+  def reopen(%{one_off: true} = meeting_type) do
+    with {:ok, _promotion} <- BookingCalendar.hold(meeting_type),
+         do: MeetingTypeQueries.unarchive_one_off(meeting_type.id)
+  end
+
+  def reopen(_regular), do: :ok
 
   @doc "Whether `meeting_type` was created as a one-off event."
   @spec one_off?(map() | nil) :: boolean()
@@ -159,7 +170,7 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
       fixed_dates: true,
       one_off: true,
       is_active: true,
-      slug: unique_slug(name, params.user_id, existing),
+      slug: unique_slug(name, params.user_id),
       locations: [location(params.location)],
       calendar_integration_id: Map.get(params, :calendar_integration_id),
       target_calendar_id: Map.get(params, :target_calendar_id)
@@ -190,14 +201,12 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
 
   # The host never chose this link, so one they cannot have is replaced
   # rather than refused.
-  defp unique_slug(name, user_id, existing) do
+  defp unique_slug(name, user_id) do
     slug = SlugRules.from_name(name)
-    taken = MapSet.new(existing, &SlugRules.effective/1)
 
-    if slug == "" or String.length(slug) > SlugRules.max_length() or SlugRules.reserved?(slug) or
-         MapSet.member?(taken, slug) or BookingPages.slug_in_use?(user_id, slug),
-       do: Slugs.generate_random_slug(user_id),
-       else: slug
+    if String.length(slug) > SlugRules.max_length(),
+      do: Slugs.generate_random_slug(user_id),
+      else: Slugs.slug_for_new(user_id, name) || slug
   end
 
   # The labels are the English defaults, which `LocationSelection` shows in

@@ -30,6 +30,7 @@ defmodule Tymeslot.Bookings.Errors do
           :meeting_type_inactive
           | :meeting_type_not_found
           | :slot_taken
+          | :session_length_changed
           | :availability_unverifiable
           | :host_calendar_disconnected
           | :booking_limit_reached
@@ -66,6 +67,8 @@ defmodule Tymeslot.Bookings.Errors do
   # `:host_not_found`/`:host_missing` and `:meeting_type_not_found`/
   # `:meeting_type_missing` are likewise distinct upstream reasons that share
   # one user-facing meaning, so they collapse to a single atom each.
+  # `:session_length_changed` (the host gave a planned date another length than
+  # the page showed) stays its own: the date is still there to be chosen.
   # `:group_bookings_paused` (a group type whose host has lost access to group
   # bookings) reads to the booker exactly as an inactive type does: the page
   # no longer offers it, and a refresh shows as much.
@@ -85,6 +88,7 @@ defmodule Tymeslot.Bookings.Errors do
     meeting_type_missing: :meeting_type_not_found,
     time_conflict: :slot_taken,
     slot_unavailable: :slot_taken,
+    session_length_changed: :session_length_changed,
     availability_unverifiable: :availability_unverifiable,
     some_calendars_unavailable: :availability_unverifiable,
     all_calendars_unavailable: :availability_unverifiable,
@@ -158,10 +162,11 @@ defmodule Tymeslot.Bookings.Errors do
   Classifies a failed read of the organiser's availability, as
   `classify_error/1` does, but tells a refused calendar apart from a
   transient failure: when the read was unverifiable and one of the
-  organiser's calendars is flagged `needs_reauth`, or paused by the system and
-  read live (`Tymeslot.Integrations.Calendar.booking_page_health/1`), the
+  organiser's calendars is flagged `needs_reauth`, paused by the system and
+  read live, or closed to Tymeslot by its server
+  (`Tymeslot.Integrations.Calendar.booking_page_health/1`), the
   result is `:host_calendar_disconnected`. That calendar fails every read
-  until the organiser reconnects it, so the booker must not be told to try again in a
+  until the organiser acts, so the booker must not be told to try again in a
   few minutes. The health is looked up only on that path, never for a read
   that succeeded or failed for another reason.
   """
@@ -170,7 +175,8 @@ defmodule Tymeslot.Bookings.Errors do
 
   def classify_availability_error(reason, organizer_user_id) when is_integer(organizer_user_id) do
     with :availability_unverifiable <- classify_error(reason),
-         {:credentials_refused, _names} <- Calendar.booking_page_health(organizer_user_id) do
+         {refused, _names} when refused in [:credentials_refused, :calendars_refused] <-
+           Calendar.booking_page_health(organizer_user_id) do
       :host_calendar_disconnected
     else
       :taking_bookings -> :availability_unverifiable

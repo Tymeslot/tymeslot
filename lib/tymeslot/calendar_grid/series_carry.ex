@@ -7,7 +7,7 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
   another calendar (`Tymeslot.CalendarGrid.SeriesTransfer`). A series just
   created from the grid is carried the same way into its first sync.
 
-  Three things about a series live in Tymeslot alone:
+  Four things about a series live in Tymeslot alone:
 
     * its video, the `video_link` and `video_integration_id` of its rows. No
       sync writes them: `ProviderCalendarEventQueries.replace_fields/0` leaves
@@ -16,7 +16,8 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
     * the organiser's colour overrides (`Calendar.set_event_colour/3`), each
       keyed by the uid one occurrence is cached under;
     * the notices of guests an update email could not reach
-      (`Tymeslot.CalendarGrid.UndeliveredUpdates`), keyed the same way.
+      (`Tymeslot.CalendarGrid.UndeliveredUpdates`), keyed the same way;
+    * the entries an email about one occurrence put in guests' calendars.
 
   `plan/3` reads them from the series' rows, and so runs before they are
   deleted; `carry/1` writes them once they are. A write that has reached the
@@ -66,6 +67,23 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
     * after a move to another calendar, every occurrence takes the new
       series' UID on the integration it moved to.
 
+  ## The entries in guests' calendars
+
+  A guest emailed about one date of the series on its own holds an entry of
+  that date, recorded under the uid its occurrence is filed under
+  (`Tymeslot.Meetings.AttendeeNotifications.MovedEntries`). An edit of every
+  occurrence that moves it, or a split, files the occurrence under another
+  uid, so the record follows it there as an override does, and takes its new
+  timing even when the guests are not told of the edit. An email about the
+  edit itself is sent afterwards, so the write answers which entry is the
+  edited occurrence's (`guest_entry/1`). The edited occurrence of a split is the
+  first of the new series, whose entry is filed under that series' UID. The
+  record files an Outlook occurrence by its slot too, so there is nothing
+  Outlook's own uids would lose. A move to another calendar carries the record
+  itself (`SeriesTransfer`).
+
+  ## Uids that cannot be followed
+
   An occurrence whose uid carries no stamp has nothing to follow it by.
   Outlook caches every occurrence under an iCalendar UID of its own, which a
   moved or copied series replaces, so an override on an Outlook occurrence is
@@ -87,6 +105,9 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
   alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Integrations.MeetingProvisioning
+  alias Tymeslot.Meetings.AttendeeNotifications.MovedEntries
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
   alias Tymeslot.Utils.MapKeys
   alias Tymeslot.Workers.SeriesVideoWorker
 
@@ -137,8 +158,17 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
             user_id: pos_integer(),
             uid_moves: [{{pos_integer(), String.t()}, {pos_integer(), String.t()} | nil}],
             video: {pos_integer(), String.t()} | nil,
-            video_to: [series()]
+            video_to: [series()],
+            entries: MovedEntries.rewrite() | nil
           }
+
+  @doc """
+  The entry the guests of the event `plan/3` was read for hold, as `carry/1`
+  files it (`MovedEntries.edited/1`), nil when it could not be read.
+  """
+  @spec guest_entry(plan()) :: SeriesEntries.guest_entry() | nil
+  def guest_entry(%{entries: nil}), do: nil
+  def guest_entry(%{entries: entries}), do: MovedEntries.edited(entries)
 
   @doc """
   Reads what `write` of the series `stored` (the cached row of one of its
@@ -174,15 +204,60 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
       user_id: user_id,
       uid_moves: uid_moves(source, parts, stamps(stored)),
       video: carried_video(user_id, stored, source, rows, write),
-      video_to: for({part_rows, series, _shift} <- parts, part_rows != [], do: series)
+      video_to: for({part_rows, series, _shift} <- parts, part_rows != [], do: series),
+      entries: entries(user_id, stored, source, write)
     }
   end
 
+  defp entries(_user_id, _stored, _source, {:moved, _integration_id, _written}), do: nil
+
+  defp entries(user_id, stored, source, {:edited, changes}) do
+    shift = shift(stored, changes)
+
+    MovedEntries.rewritten(
+      stored,
+      Map.merge(stored, changes),
+      user_id,
+      &refiled(&1, source, source, shift, zone(stored))
+    )
+  end
+
+  defp entries(user_id, stored, source, {:split, changes, tail}) do
+    [_head, {_rows, series, shift}] = parts(stored, source, [], {:split, changes, tail})
+    edited = SeriesIdentity.filed_uid(stored)
+
+    MovedEntries.rewritten(stored, Map.merge(stored, changes), user_id, fn filed_uid ->
+      cond do
+        filed_uid == edited -> {series.address, series.uid, :moved}
+        later?(filed_uid, edited) -> refiled(filed_uid, source, series, shift, zone(stored))
+        true -> {source.address, filed_uid, :kept}
+      end
+    end)
+  end
+
+  # Where an entry filed under `filed_uid` is filed once its occurrence is in
+  # `series`: under the same uid where nothing says how it moved.
+  defp refiled(filed_uid, source, series, shift, zone) do
+    case successor(filed_uid, source, series, shift, {:stamped, zone}) do
+      {_integration_id, moved} -> {series.address, moved, :moved}
+      nil -> {series.address, filed_uid, :moved}
+    end
+  end
+
+  defp later?(uid, edited) do
+    with [_uid, _prefix, own] <- Regex.run(@stamped, uid),
+         [_edited, _prefix, slot] <- Regex.run(@stamped, edited) do
+      own > slot
+    else
+      _unstamped -> false
+    end
+  end
+
   @doc """
-  Writes what `plan` carries: moves the colour overrides and the
-  undelivered update notices, and hands the
-  series' video to `Tymeslot.Workers.SeriesVideoWorker` for each series it
-  goes to. Always `:ok`; a failure is logged.
+  Writes what `plan` carries: moves the colour overrides, the undelivered update
+  notices and the entries the guests hold, and hands the series' video to
+  `Tymeslot.Workers.SeriesVideoWorker` for each series it goes to. Always `:ok`;
+  a failure is logged.
   """
   @spec carry(plan()) :: :ok
   def carry(%{user_id: user_id} = plan) do
@@ -192,6 +267,10 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
 
     step("move the series' undelivered update notices", user_id, fn ->
       UndeliveredUpdates.series_rewritten(user_id, plan.uid_moves)
+    end)
+
+    step("move the entries the series' guests hold", user_id, fn ->
+      if plan.entries, do: MovedEntries.refile(plan.entries)
     end)
 
     step("hand over the series' video", user_id, fn ->
@@ -267,7 +346,8 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
     end
   end
 
-  defp nothing(user_id), do: %{user_id: user_id, uid_moves: [], video: nil, video_to: []}
+  defp nothing(user_id),
+    do: %{user_id: user_id, uid_moves: [], video: nil, video_to: [], entries: nil}
 
   # The rows each series the write left takes, with that series and how far
   # the write moved their slots (`:unknown` when it could not be read).

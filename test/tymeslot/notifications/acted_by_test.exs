@@ -17,6 +17,7 @@ defmodule Tymeslot.Notifications.ActedByTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Cancel
@@ -141,6 +142,7 @@ defmodule Tymeslot.Notifications.ActedByTest do
       {new_start, new_end} = a_day_later(meeting)
 
       assert {:ok, _moved} = FollowCalendar.execute(meeting, new_start, new_end)
+      run_channel_fanout()
       assert all_enqueued(worker: TelegramWorker) == []
 
       [job] = all_enqueued(worker: VideoRoomWorker, args: %{"meeting_id" => meeting.id})
@@ -158,11 +160,14 @@ defmodule Tymeslot.Notifications.ActedByTest do
     {new_start, new_end} = a_day_later(moved)
     assert {:ok, _moved} = FollowCalendar.execute(moved, new_start, new_end)
 
+    run_channel_fanout()
     actors = Enum.map(all_enqueued(worker: TelegramWorker), & &1.args["acted_by"])
     assert Enum.sort(actors) == ["attendee", "calendar"]
   end
 
   defp assert_told(event_type, actor) do
+    run_channel_fanout()
+
     for worker <- [TelegramWorker, SlackWorker] do
       assert [%{args: %{"event_type" => ^event_type, "acted_by" => ^actor}}] =
                all_enqueued(worker: worker)

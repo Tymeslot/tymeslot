@@ -56,7 +56,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
         end
       end)
 
-      assert {:ok, [_first, _second], validator} = Feed.fetch_if_changed(@feed, nil)
+      assert {:ok, document, validator} = Feed.fetch_if_changed(@feed, nil)
+      assert {:ok, [_first, _second], []} = Feed.parse(document)
       assert_received {:conditions, []}
 
       assert :not_modified = Feed.fetch_if_changed(@feed, validator)
@@ -70,11 +71,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
 
     test "takes the same body again for an unchanged feed, and another one for a changed feed" do
       stub_ics(@ics)
-      assert {:ok, _events, validator} = Feed.fetch_if_changed(@feed, nil)
+      assert {:ok, _document, validator} = Feed.fetch_if_changed(@feed, nil)
       assert :not_modified = Feed.fetch_if_changed(@feed, validator)
 
       stub_ics(String.replace(@ics, "Retro", "Review"))
-      assert {:ok, events, changed} = Feed.fetch_if_changed(@feed, validator)
+      assert {:ok, document, changed} = Feed.fetch_if_changed(@feed, validator)
+      assert {:ok, events, []} = Feed.parse(document)
       assert Enum.map(events, & &1[:summary]) == ["Sprint planning", "Review"]
       assert changed != validator
     end
@@ -117,7 +119,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
     test "parses every VEVENT in the feed" do
       stub_ics(@ics)
 
-      assert {:ok, events} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
+      assert {:ok, events, []} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
       assert length(events) == 2
       assert Enum.map(events, & &1[:summary]) == ["Sprint planning", "Retro"]
     end
@@ -179,7 +181,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
         end
       )
 
-      assert {:ok, [_first, _second]} =
+      assert {:ok, [_first, _second], []} =
                Feed.fetch_events("https://feeds.example.com/calendar.ics")
     end
 
@@ -187,7 +189,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
       # Three requests: the feed URL, one hop, and a second hop that answers.
       stub_redirect_chain(2)
 
-      assert {:ok, [_first, _second]} =
+      assert {:ok, [_first, _second], []} =
                Feed.fetch_events("https://feeds.example.com/hop/0")
     end
 
@@ -218,7 +220,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
         end
       )
 
-      assert {:ok, [_first, _second]} =
+      assert {:ok, [_first, _second], []} =
                Feed.fetch_events("https://feeds.example.com/calendar.ics")
     end
 

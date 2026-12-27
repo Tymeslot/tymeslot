@@ -34,7 +34,7 @@ defmodule Tymeslot.Bookings.ActivationTest do
   defp activate(meeting, opts \\ []) do
     Repo.transaction(fn ->
       case Activation.activate_in_transaction(meeting, opts) do
-        {:ok, pending} -> pending
+        :ok -> :activated
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
@@ -56,7 +56,7 @@ defmodule Tymeslot.Bookings.ActivationTest do
           approval_deadline_at: DateTime.add(DateTime.utc_now(:second), 24, :hour)
         })
 
-      assert {:ok, _pending} = activate(meeting)
+      assert {:ok, :activated} = activate(meeting)
 
       assert_enqueued(
         worker: EmailWorker,
@@ -80,7 +80,7 @@ defmodule Tymeslot.Bookings.ActivationTest do
       meeting =
         meeting_for(user, %{status: :confirmed, video_integration_id: video_integration.id})
 
-      assert {:ok, _pending} = activate(meeting, with_video_room: true)
+      assert {:ok, :activated} = activate(meeting, with_video_room: true)
 
       assert_enqueued(
         worker: VideoRoomWorker,
@@ -100,7 +100,7 @@ defmodule Tymeslot.Bookings.ActivationTest do
       user = insert(:user)
       meeting = meeting_for(user, %{status: :confirmed, video_integration_id: nil})
 
-      assert {:ok, _pending} = activate(meeting, with_video_room: true)
+      assert {:ok, :activated} = activate(meeting, with_video_room: true)
 
       assert_enqueued(
         worker: EmailWorker,
@@ -119,7 +119,7 @@ defmodule Tymeslot.Bookings.ActivationTest do
       meeting =
         meeting_for(user, %{status: :confirmed, video_integration_id: video_integration.id})
 
-      assert {:ok, _pending} = activate(meeting)
+      assert {:ok, :activated} = activate(meeting)
 
       assert_enqueued(
         worker: VideoRoomWorker,
@@ -139,7 +139,7 @@ defmodule Tymeslot.Bookings.ActivationTest do
       meeting =
         meeting_for(user, %{status: :confirmed, video_integration_id: video_integration.id})
 
-      assert {:ok, _pending} = activate(meeting)
+      assert {:ok, :activated} = activate(meeting)
 
       assert_enqueued(
         worker: VideoRoomWorker,
@@ -159,7 +159,7 @@ defmodule Tymeslot.Bookings.ActivationTest do
       meeting =
         meeting_for(user, %{status: :confirmed, video_integration_id: video_integration.id})
 
-      assert {:ok, _pending} = activate(meeting)
+      assert {:ok, :activated} = activate(meeting)
 
       assert_enqueued(
         worker: VideoRoomWorker,
@@ -179,7 +179,7 @@ defmodule Tymeslot.Bookings.ActivationTest do
       meeting =
         meeting_for(user, %{status: :confirmed, video_integration_id: video_integration.id})
 
-      assert {:ok, _pending} = activate(meeting)
+      assert {:ok, :activated} = activate(meeting)
 
       assert_enqueued(
         worker: VideoRoomWorker,
@@ -196,7 +196,7 @@ defmodule Tymeslot.Bookings.ActivationTest do
       user = insert(:user)
       meeting = meeting_for(user, %{status: :confirmed, video_integration_id: nil})
 
-      assert {:ok, _pending} = activate(meeting)
+      assert {:ok, :activated} = activate(meeting)
 
       assert_enqueued(
         worker: EmailWorker,
@@ -218,7 +218,7 @@ defmodule Tymeslot.Bookings.ActivationTest do
       meeting =
         meeting_for(user, %{status: :confirmed, video_integration_id: video_integration.id})
 
-      assert {:ok, _pending} = activate(meeting)
+      assert {:ok, :activated} = activate(meeting)
 
       assert_enqueued(
         worker: EmailWorker,
@@ -276,7 +276,7 @@ defmodule Tymeslot.Bookings.ActivationTest do
         :simulated_failure
       )
 
-      assert {:ok, _pending} = activate(meeting, with_video_room: true)
+      assert {:ok, :activated} = activate(meeting, with_video_room: true)
 
       refute_enqueued(worker: VideoRoomWorker)
 

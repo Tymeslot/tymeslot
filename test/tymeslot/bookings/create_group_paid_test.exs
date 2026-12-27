@@ -11,6 +11,7 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
   import Mox
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.BookerGuests
@@ -21,6 +22,7 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
   alias Tymeslot.MeetingPayments.SeatPaymentQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
+  alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.Meetings.Seats
@@ -276,6 +278,7 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
     assert {:ok, :payment_required, %{seat_hold: %{status: :held}}} =
              execute(ctx, "one@example.com")
 
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
     refute_enqueued(worker: SlackWorker)
     refute_enqueued(worker: TelegramWorker)
@@ -353,6 +356,30 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
              })
 
     assert {:error, :slot_taken} = execute(ctx, "two@example.com")
+  end
+
+  test "a planned date given another length since the page showed it takes no payment", ctx do
+    type = ctx.meeting_type |> Changeset.change(fixed_dates: true) |> Repo.update!()
+
+    {:ok, date} =
+      PlannedSessions.add(
+        type,
+        ctx.user.id,
+        DateTime.new!(ctx.meeting_params.date, ~T[10:00:00], "Etc/UTC"),
+        duration_minutes: 60
+      )
+
+    shown_end = DateTime.add(date.start_time, 30, :minute)
+
+    assert {:error, :session_length_changed} =
+             execute(ctx, "one@example.com", %{shown_end: shown_end})
+
+    assert Repo.all(SeatHoldSchema) == []
+
+    expect_checkout()
+
+    assert {:ok, :payment_required, %{seat_hold: _hold}} =
+             execute(ctx, "one@example.com", %{shown_end: date.end_time})
   end
 
   test "a free group type books a participant as before", ctx do

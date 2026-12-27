@@ -15,29 +15,53 @@ defmodule Tymeslot.AppSettings.AppSettingsQueries do
   @singleton_id 1
 
   @doc """
-  Returns the singleton settings row. The row is seeded by the migration, so
-  this always returns a struct — never `nil` — except during the brief window
-  before the migration has run, in which case it falls back to a struct with
-  all overrides set to `nil` (i.e. "no overrides, use config defaults").
+  Reads the singleton settings row. A missing row, or a missing table (the
+  migration has not run), reads as a struct with every override `nil`: "no
+  overrides, use config defaults".
+
+  Any other failure is returned rather than read as "no overrides", so that a
+  caller about to put the settings in force can tell an install that has none
+  from a database that did not answer.
+  """
+  @spec fetch_settings(module()) :: {:ok, AppSettingsSchema.t()} | {:error, Exception.t()}
+  def fetch_settings(repo \\ Repo) do
+    {:ok, repo.get(AppSettingsSchema, @singleton_id) || no_overrides()}
+  rescue
+    error in Postgrex.Error ->
+      if missing_table?(error) do
+        Logger.warning("The app_settings table does not exist; using config defaults")
+        {:ok, no_overrides()}
+      else
+        {:error, error}
+      end
+
+    error in DBConnection.ConnectionError ->
+      {:error, error}
+  end
+
+  @doc """
+  `fetch_settings/1` for a page showing the settings: a failed read is logged
+  and shown as "no overrides". It changes nothing that is in force.
   """
   @spec get_settings(module()) :: AppSettingsSchema.t()
   def get_settings(repo \\ Repo) do
-    repo.get(AppSettingsSchema, @singleton_id) || %AppSettingsSchema{id: @singleton_id}
-  rescue
-    # The read can fail at boot before the migration has created the table, or
-    # because the database is briefly unreachable. We fall back to a struct
-    # with all overrides nil ("use config defaults") so the app still starts —
-    # but a failure here silently drops any DB overrides until the next
-    # `AppSettings.load!/0`, so log it loudly to distinguish a genuine failure
-    # from the legitimate "no overrides configured" case (which never reaches
-    # this rescue — it returns the seeded row above).
-    error in [DBConnection.ConnectionError, Postgrex.Error] ->
-      Logger.warning("app_settings read failed; falling back to config defaults",
-        reason: LogFormat.reason(error)
-      )
+    case fetch_settings(repo) do
+      {:ok, settings} ->
+        settings
 
-      %AppSettingsSchema{id: @singleton_id}
+      {:error, error} ->
+        Logger.warning("app_settings read failed; showing config defaults",
+          reason: LogFormat.reason(error)
+        )
+
+        no_overrides()
+    end
   end
+
+  defp no_overrides, do: %AppSettingsSchema{id: @singleton_id}
+
+  defp missing_table?(%Postgrex.Error{postgres: %{code: :undefined_table}}), do: true
+  defp missing_table?(_error), do: false
 
   @doc """
   Updates the singleton settings row with the given attributes.

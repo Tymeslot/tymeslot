@@ -1,16 +1,23 @@
 defmodule Tymeslot.Polls.SlotHealth do
   @moduledoc """
-  Advisory conflict check for a poll's candidate slots against the host's calendar.
+  What stands in the way of a poll's candidate slots: the host's other Tymeslot
+  bookings, and the events on their connected calendars.
 
-  Powers the host's results view: each candidate slot is flagged `:ok` or
-  `:conflict` depending on whether it overlaps a blocking event on the host's
-  calendar. This is a hint only, **not** an authoritative gate. The binding
-  conflict check happens at confirmation time in
-  `Tymeslot.Meetings.Scheduling.create_meeting_with_conflict_check/2`, which,
-  like this hint, counts only what overlaps the slot itself.
+  Powers the host's results view and the create form's warnings.
 
-  Because it is advisory, it degrades gracefully: any failure fetching the
-  host's calendar events returns every slot as `:ok` and never blocks anything.
+  A slot another live booking holds is `:taken`, or `:held` when every booking
+  on it still waits for its payment or for its booker to verify their address,
+  and so may give the time up again shortly. Confirmation
+  (`Tymeslot.Meetings.Scheduling.create_meeting_with_conflict_check/2`) refuses
+  such a slot, weighing the same meetings without buffers, so these two win over
+  whatever the calendar says: a confirmed booking is often an event on it too.
+
+  Any other slot is `:ok` or `:conflict` depending on whether it overlaps a
+  blocking calendar event, or `:unknown` when the calendar could not be read.
+  That answer is a hint only, and blocks nothing: a host may book over an event
+  on purpose. It is also the only check of the connected calendars, which
+  confirmation does not read. An unread calendar is therefore never reported as
+  `:ok`: the host has to be told that nothing was checked.
   """
 
   alias Tymeslot.Availability.Bookability
@@ -19,6 +26,8 @@ defmodule Tymeslot.Polls.SlotHealth do
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
+  alias Tymeslot.Meetings.MeetingConflictQueries
+  alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.TimeRange
 
@@ -26,10 +35,14 @@ defmodule Tymeslot.Polls.SlotHealth do
 
   @task_supervisor Tymeslot.TaskSupervisor
 
-  @type slot_status :: :ok | :conflict
+  @type slot_status :: :ok | :conflict | :unknown | :taken | :held
+
+  @doc "Whether another booking holds a slot of this status, so that confirming it is refused."
+  @spec booked?(slot_status() | nil) :: boolean()
+  def booked?(status), do: status in [:taken, :held]
 
   @doc """
-  Returns a `%{slot_id => :ok | :conflict}` map for every slot in the poll.
+  Returns a `%{slot_id => slot_status()}` map for every slot in the poll.
 
   The poll's `time_slots` association must be loaded. A poll with no slots
   returns an empty map.
@@ -37,7 +50,11 @@ defmodule Tymeslot.Polls.SlotHealth do
   @spec check(map()) :: %{binary() => slot_status()}
   def check(%{time_slots: []}), do: %{}
 
-  def check(%{time_slots: slots} = poll) when is_list(slots) do
+  def check(%{time_slots: slots} = poll) when is_list(slots),
+    do: Map.merge(calendar_health(poll), booked(poll))
+
+  @spec calendar_health(map()) :: %{binary() => slot_status()}
+  defp calendar_health(%{time_slots: slots} = poll) do
     dates = slots |> slot_range() |> fetch_dates()
 
     case fetch_events(poll.user_id, dates) do
@@ -46,31 +63,60 @@ defmodule Tymeslot.Polls.SlotHealth do
         Map.new(slots, &{&1.id, slot_status(&1, busy)})
 
       {:error, reason} ->
-        Logger.warning("Poll slot-health calendar fetch failed; treating all slots as available",
+        Logger.warning("Poll slot-health calendar fetch failed; no time could be checked",
           poll_id: poll.id,
           reason: LogFormat.reason(reason)
         )
 
-        Map.new(slots, &{&1.id, :ok})
+        all_unknown(slots)
     end
   end
 
   @doc """
-  `check/1`, given at most `timeout` milliseconds. A check that runs longer,
-  or crashes, is abandoned and every slot comes back `:ok`, like a failed
-  calendar fetch.
+  `check/1`, giving the calendar at most `timeout` milliseconds. A calendar
+  check that runs longer, or crashes, is abandoned and answers `:unknown`, like
+  a failed fetch; a slot another booking holds is reported all the same.
 
-  Runs the check in a supervised task, so the caller is not linked to it.
+  Runs the calendar check in a supervised task, so the caller is not linked to
+  it.
   """
   @spec check_within(map(), timeout()) :: %{binary() => slot_status()}
-  def check_within(poll, timeout) do
-    task = Tasks.async_nolink(@task_supervisor, fn -> check(poll) end)
+  def check_within(%{time_slots: []}, _timeout), do: %{}
 
-    case Task.yield(task, timeout) || Task.shutdown(task) do
-      {:ok, health} -> health
-      _timeout_or_crash -> Map.new(poll.time_slots, &{&1.id, :ok})
+  def check_within(poll, timeout) do
+    booked = booked(poll)
+    task = Tasks.async_nolink(@task_supervisor, fn -> calendar_health(poll) end)
+
+    calendar =
+      case Task.yield(task, timeout) || Task.shutdown(task) do
+        {:ok, health} -> health
+        _timeout_or_crash -> all_unknown(poll.time_slots)
+      end
+
+    Map.merge(calendar, booked)
+  end
+
+  # The slots other live bookings hold, and only those.
+  @spec booked(map()) :: %{binary() => :taken | :held}
+  defp booked(%{time_slots: slots, user_id: user_id}) do
+    {from, to} = slot_range(slots)
+    meetings = MeetingConflictQueries.list_live_in_window(user_id, from, to, nil)
+
+    for slot <- slots, status = booked_status(slot, meetings), into: %{}, do: {slot.id, status}
+  end
+
+  defp booked_status(slot, meetings) do
+    case Enum.filter(meetings, &overlaps?(slot, [&1])) do
+      [] -> nil
+      on_slot -> if Enum.all?(on_slot, &unsettled?/1), do: :held, else: :taken
     end
   end
+
+  defp unsettled?(meeting),
+    do: MeetingState.awaiting_payment?(meeting) or MeetingState.awaiting_verification?(meeting)
+
+  @spec all_unknown([map()]) :: %{binary() => slot_status()}
+  defp all_unknown(slots), do: Map.new(slots, &{&1.id, :unknown})
 
   # Padded by a day each side: an all-day event blocks the host's local day,
   # which can sit in the UTC day before or after a slot's, and a provider asked
@@ -107,12 +153,11 @@ defmodule Tymeslot.Polls.SlotHealth do
     |> Events.convert_events_to_timezone(Profiles.get_user_timezone(user_id), "Etc/UTC")
   end
 
-  @spec slot_status(map(), [map()]) :: slot_status()
+  @spec slot_status(map(), [map()]) :: :ok | :conflict
   defp slot_status(slot, blocking_events) do
-    if TimeRange.has_conflict_with_events?(slot.start_time, slot.end_time, blocking_events) do
-      :conflict
-    else
-      :ok
-    end
+    if overlaps?(slot, blocking_events), do: :conflict, else: :ok
   end
+
+  defp overlaps?(slot, events),
+    do: TimeRange.has_conflict_with_events?(slot.start_time, slot.end_time, events)
 end

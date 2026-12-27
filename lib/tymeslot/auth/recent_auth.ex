@@ -90,9 +90,10 @@ defmodule Tymeslot.Auth.RecentAuth do
   How `user` confirms who they are once the window has lapsed: `:password`,
   `{:providers, providers}` naming (`%{slug: _, name: _}`, in button order)
   the enabled sign-in providers linked to the account, or `:unavailable`
-  when it has neither (an operator switched its provider off). Such an
-  account can still set a password through the reset link on the sign-in
-  page.
+  when it has neither (an operator switched its provider off). Only the
+  operator can help such an account: an account created through a provider
+  is refused both a password sign-in (`Tymeslot.Auth.Authentication`) and a
+  password reset (`Tymeslot.Auth.PasswordReset`).
 
   The password is the way while this deployment signs in with passwords.
   With `password_auth_enabled` off, a linked provider is, as it is the way

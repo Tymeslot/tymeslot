@@ -362,6 +362,8 @@ msgid "Hide who voted"
 msgstr "Abstimmung ausblenden"
 
 #: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_form.ex
+#: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't save this poll. Please try again."
 msgstr "Diese Umfrage konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
@@ -1031,3 +1033,28 @@ msgstr "Ohne Speichern verlassen?"
 #, elixir-autogen, elixir-format
 msgid "Your changes to this poll are not saved yet. Leaving now discards them."
 msgstr "Ihre Änderungen an dieser Umfrage sind noch nicht gespeichert. Wenn Sie die Seite jetzt verlassen, werden sie verworfen."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Still checking your calendar for conflicts…"
+msgstr "Kalender wird noch auf Konflikte geprüft…"
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so clashes are not flagged."
+msgstr "Ihr Kalender konnte nicht geprüft werden, daher sind Überschneidungen nicht gekennzeichnet."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so this time may clash with an event on it."
+msgstr "Ihr Kalender konnte nicht geprüft werden, daher könnte sich diese Zeit mit einem Ereignis darin überschneiden."
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Another booking has this time."
+msgstr "Für diese Zeit gibt es bereits eine andere Buchung."
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking this time right now. It may be free again within the hour."
+msgstr "Diese Zeit wird gerade von jemandem gebucht. Möglicherweise ist sie innerhalb der nächsten Stunde wieder frei."

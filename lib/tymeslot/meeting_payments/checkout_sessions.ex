@@ -18,6 +18,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
 
   require Logger
 
+  alias Ecto.Changeset
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.BookingPages
   alias Tymeslot.BookingSeries
@@ -220,18 +221,43 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
     #   2. Ask the provider to open the checkout, outside any transaction.
     #   3. Attach the returned checkout id to the row.
     #
-    # If step 2 or 3 fails the row stays `pending` with no session id, which
-    # the `ReconcileAwaitingPayments` sweeper never picks up: it polls the
-    # provider by session id. The caller releases what the row was for instead: a
-    # one-to-one booking's meeting or a series' sessions are expired, and a
-    # seat hold is released with its row failed (`Tymeslot.Bookings.CreateGroup`).
+    # Step 3 is refused when the payment was failed meanwhile, as a host
+    # disconnecting their account does, and the checkout is expired again.
+    #
+    # If step 2 or 3 fails the row is failed here, and the caller releases what
+    # it was for: a one-to-one booking's meeting or a series' sessions are
+    # expired, and a seat hold is released (`Tymeslot.Bookings.CreateGroup`).
+    # A node stopping in between leaves both for the sweeps
+    # (`UnopenedCheckouts`, `Tymeslot.Meetings.Workers.ExpireSeatHolds`).
     # Idempotency on the provider's side is preserved by the intent of the
     # meeting (or the series' or seat hold's), so a retried booking for the
     # same meeting collapses to a single checkout.
     with {:ok, host} <- fetch_host(meeting.organizer_user_id),
          :ok <- check_payments_access(host.id),
-         {:ok, %{booking_payment: booking_payment} = context} <- record_payment(checkout, host),
-         {:ok, opened} <- open_checkout(checkout, context),
+         {:ok, context} <- record_payment(checkout, host),
+         {:error, _reason} = error <- open_and_attach(checkout, context) do
+      fail_unopened(context.booking_payment)
+      error
+    end
+  end
+
+  # The booking has failed already, so a write that fails too is logged and
+  # left to the sweeps.
+  defp fail_unopened(booking_payment) do
+    case BookingPaymentQueries.cancel_if_pending(booking_payment.id, DateTime.utc_now(:second)) do
+      {:ok, _outcome} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning("Could not fail a payment whose checkout did not open",
+          payment_id: booking_payment.id,
+          reason: LogFormat.reason(reason)
+        )
+    end
+  end
+
+  defp open_and_attach(checkout, %{booking_payment: booking_payment} = context) do
+    with {:ok, opened} <- open_checkout(checkout, context),
          {:ok, booking_payment} <- attach_checkout(booking_payment, opened) do
       {:ok, %{checkout_url: opened.url, booking_payment: booking_payment}}
     end
@@ -297,7 +323,29 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   # its id then. A charge event that arrives before that is matched through
   # the payment's metadata (`Webhooks.PaymentLookup`). An id the checkout
   # carries already is kept.
+  #
+  # A payment no longer pending has had its booking released, so its checkout
+  # is expired before anyone is sent to pay it.
   defp attach_checkout(booking_payment, %Checkout{} = opened) do
+    result =
+      Repo.transaction(fn ->
+        with {:ok, %{status: :pending} = locked} <-
+               BookingPaymentQueries.get_for_update(booking_payment.id),
+             {:ok, attached} <- write_checkout(locked, opened) do
+          attached
+        else
+          {:error, %Changeset{} = changeset} -> Repo.rollback(changeset)
+          _released -> Repo.rollback(:payment_not_pending)
+        end
+      end)
+
+    if result == {:error, :payment_not_pending},
+      do: expire_checkout(%{booking_payment | provider_checkout_id: opened.id})
+
+    result
+  end
+
+  defp write_checkout(booking_payment, opened) do
     attrs =
       Map.reject(
         %{

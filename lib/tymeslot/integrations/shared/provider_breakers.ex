@@ -22,6 +22,12 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
   per test like a host's, started on first use, and stopped when the test
   exits. One test tripping a breaker then never refuses another's calls.
 
+  A host breaker never alerts the operator: the server is a customer's or a
+  hosted service's, and its outage is not the operator's to fix. A
+  provider-level breaker guards what every account shares, the deployment's
+  own app credentials and quota included, so it alerts once its incident has
+  outlasted a blip (`@shared_alert_after`). Every opening is logged.
+
   `Tymeslot.Integrations.Calendar.CircuitBreaker` and
   `Tymeslot.Integrations.Video.CircuitBreaker` are the per-kind entry points.
   """
@@ -56,24 +62,63 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
     failure_threshold: 3,
     time_window: :timer.minutes(1),
     recovery_timeout: :timer.minutes(2),
-    half_open_requests: 2
+    half_open_requests: 2,
+    success_clears_failures: false
   }
 
-  # OAuth providers are more lenient (rate limits and API quotas produce
-  # bursts of failures that are not outages); Nextcloud slightly so, for its
-  # heavier server operations. Every other provider takes the defaults.
+  @shared_alert_after :timer.minutes(15)
+
+  # OAuth providers are more lenient, since every account shares the one
+  # breaker; Nextcloud slightly so, for its heavier server operations. Every
+  # other provider takes the defaults.
   @lenient %{failure_threshold: 5, recovery_timeout: :timer.minutes(5)}
+
+  # The rate limits of the OAuth providers are each account's own, while every
+  # account shares their breaker, so it does not count them:
+  #
+  #   * Google Calendar: per user or per calendar. The limits on the whole
+  #     project that name themselves still count.
+  #     https://developers.google.com/workspace/calendar/api/guides/errors
+  #   * Outlook, and Teams rooms, which are Outlook events: per mailbox.
+  #     https://learn.microsoft.com/en-us/graph/throttling-limits
+  #   * Google Meet: per user, and per project. Its answers do not say which.
+  #     https://developers.google.com/workspace/meet/api/guides/limits
+  #   * Zoom: per account.
+  #
+  # The provider-wide limits that cannot be told apart go uncounted too: a job
+  # that meets one waits or backs off by itself.
+  @per_account_limits &BreakerOutcome.classify_per_account_limits/1
+
+  # A customer's own calendar server may be asked for by one booking page
+  # alone, one read after another, and a read of one that hangs takes up to 40
+  # seconds (`CalDAV.Base.read_budget_ms/0`): the window has to hold a
+  # threshold's worth of those. A success clears the count, or a few timeouts
+  # scattered among good reads would open the breaker and leave the booking
+  # page without times.
+  @own_server %{time_window: :timer.minutes(5), success_clears_failures: true}
+
+  # The self-hosted providers, bar those that connect to one service's
+  # fixed address.
+  @own_server_providers Enum.filter(
+                          CalendarProviderConfig.caldav_based_providers() ++
+                            CalendarProviderConfig.ews_providers(),
+                          &is_nil(CalendarProviderConfig.locked_url_for(&1))
+                        )
 
   @kinds %{
     calendar: %{
       label: "Calendar",
       providers: CalendarProviderConfig.providers_with_circuit_breakers(),
-      configs: %{
-        google: @lenient,
-        outlook: @lenient,
-        nextcloud: %{failure_threshold: 4, recovery_timeout: :timer.minutes(3)}
-      },
-      classifiers: %{}
+      configs:
+        @own_server_providers
+        |> Map.new(&{&1, @own_server})
+        |> Map.merge(%{
+          google: @lenient,
+          outlook: @lenient,
+          nextcloud:
+            Map.merge(@own_server, %{failure_threshold: 4, recovery_timeout: :timer.minutes(3)})
+        }),
+      classifiers: %{google: @per_account_limits, outlook: @per_account_limits}
     },
     video: %{
       label: "Video",
@@ -91,9 +136,11 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
           into: %{},
           do: {provider, @lenient}
         ),
-      # Zoom's rate limits are each account's own, so its breaker does not
-      # count them (see `BreakerOutcome.classify_per_account_limits/1`).
-      classifiers: %{zoom: &BreakerOutcome.classify_per_account_limits/1}
+      classifiers: %{
+        google_meet: @per_account_limits,
+        teams: @per_account_limits,
+        zoom: @per_account_limits
+      }
     }
   }
 
@@ -129,7 +176,10 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
 
       Supervisor.child_spec(
         {CircuitBreaker,
-         name: name, config: config(kind, provider), labels: labels(kind, provider)},
+         name: name,
+         config: config(kind, provider),
+         labels: labels(kind, provider),
+         alert_after: alert_after(nil)},
         id: name
       )
     end
@@ -137,6 +187,9 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
 
   # What every breaker of `provider` reports its state changes under.
   defp labels(kind, provider), do: [kind: kind, provider: provider]
+
+  defp alert_after(host) when is_host(host), do: :never
+  defp alert_after(_host), do: @shared_alert_after
 
   @doc """
   The registered name of `provider`'s breaker, or of its breaker for `host`.
@@ -201,7 +254,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
 
       is_host(host) ->
         name = name(kind, provider, host)
-        ensure_started(name, kind, provider)
+        ensure_started(name, kind, provider, host)
         run(name, kind, [provider: provider, host: HostLabel.label(host)], fun, quiet?)
 
       true ->
@@ -219,7 +272,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
         {:error, {:invalid_provider, provider}}
 
       name ->
-        ensure_started(name, kind, provider)
+        ensure_started(name, kind, provider, nil)
         run(name, kind, [provider: provider], fun, quiet?)
     end
   end
@@ -229,7 +282,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
   def call_with_host(kind, provider, host, fun)
       when is_atom(provider) and is_host(host) and is_function(fun, 0) do
     name = name(kind, provider, host)
-    ensure_started(name, kind, provider)
+    ensure_started(name, kind, provider, host)
     run(name, kind, [provider: provider, host: HostLabel.label(host)], fun, false)
   end
 
@@ -307,16 +360,16 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
 
       name ->
         # A provider-level breaker always exists, a test's own included.
-        unless is_host(host), do: ensure_started(name, kind, provider)
+        unless is_host(host), do: ensure_started(name, kind, provider, nil)
         if breaker_exists?(name), do: {:ok, name}, else: {:error, :breaker_not_found}
     end
   end
 
   # The statically named provider breakers are started by
   # `CircuitBreakerSupervisor`; every registered one is started here.
-  defp ensure_started(name, _kind, _provider) when is_atom(name), do: :ok
+  defp ensure_started(name, _kind, _provider, _host) when is_atom(name), do: :ok
 
-  defp ensure_started(name, kind, provider) do
+  defp ensure_started(name, kind, provider, host) do
     unless breaker_exists?(name) do
       DynamicSupervisor.start_child(
         @dynamic_supervisor,
@@ -325,6 +378,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
            name: name,
            config: config(kind, provider),
            labels: labels(kind, provider),
+           alert_after: alert_after(host),
            idle_timeout: CircuitBreaker.default_idle_timeout()
          ] ++ owner()}
       )

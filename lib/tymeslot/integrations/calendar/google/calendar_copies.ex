@@ -43,13 +43,13 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
   its rows to a requested one (`Google.CopyHandover`).
   """
 
-  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarSweepQueries
+  alias Tymeslot.Integrations.Calendar.ReadRefusal.Reads
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
@@ -125,7 +125,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
     integration.calendar_list
     |> Selection.selected_calendars()
     |> Enum.reject(&(&1.id == booking_id))
-    |> Enum.sort_by(&{not &1.blocks_availability, not CalendarEntry.own?(&1)})
+    |> Selection.by_precedence()
     |> Enum.map(& &1.id)
   end
 
@@ -172,6 +172,19 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
   @spec listed?(t(), String.t()) :: boolean()
   def listed?(%__MODULE__{} = copies, calendar_id),
     do: MapSet.member?(copies.listed, canonical_id(copies.integration, calendar_id))
+
+  @doc """
+  What this run learnt of the calendars `calendar_ids`, for `ReadRefusal`: one
+  neither listed nor refused, as the run ended first or on it, was not answered
+  for.
+  """
+  @spec reads(t(), [String.t()]) :: Reads.t()
+  def reads(%__MODULE__{integration: integration} = copies, calendar_ids) do
+    {refused, others} =
+      Enum.split_with(calendar_ids, &(canonical_id(integration, &1) in copies.refused))
+
+    %Reads{refused: refused, unanswered: Enum.reject(others, &listed?(copies, &1))}
+  end
 
   @doc """
   Records that the booking calendar no longer holds the events `refs`, which

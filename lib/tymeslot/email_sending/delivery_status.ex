@@ -8,7 +8,9 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
   So must an account's own sending limit, which can outlast a job's retries,
   though the job waits for it as for any other rate limit.
   A refused access token is neither: the next attempt refreshes it, and tells
-  whether the account still works.
+  whether the account still works. A provider refusing this deployment's OAuth
+  app reads to the owner as a provider they cannot send through for now: the
+  operator has to fix it, but the owner can switch to the platform sender.
 
   The first failure of a healthy identity is news its owner must hear: with
   no fallback to the platform sender, their guests now receive nothing. That
@@ -34,6 +36,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
             sending_limit_reached)
   @ignored [
     :recipient_rejected,
+    :recipient_refused,
     :rate_limited,
     :no_free_slot,
     :circuit_open,
@@ -116,6 +119,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
   @spec outcome(term()) :: outcome()
   def outcome({:ok, :accepted}), do: :healthy
   def outcome({:error, :access_token_rejected}), do: :token_rejected
+  def outcome({:error, :oauth_client_rejected}), do: {:failure, "provider_unavailable"}
   def outcome({:error, reason}) when reason in @ignored, do: :ignore
   def outcome({:error, {:recipient_rejected, _details}}), do: :ignore
 

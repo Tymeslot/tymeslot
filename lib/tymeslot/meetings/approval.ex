@@ -100,7 +100,6 @@ defmodule Tymeslot.Meetings.Approval do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.ApprovalJobs
   alias Tymeslot.Meetings.ApprovalRelease
-  alias Tymeslot.Meetings.CommittedStep
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.MeetingTransitionQueries
@@ -274,11 +273,10 @@ defmodule Tymeslot.Meetings.Approval do
 
   defp do_approve(meeting, now) do
     case confirm(meeting, now) do
-      {:ok, {confirmed, pending}} ->
+      {:ok, confirmed} ->
         Logger.info("Booking request approved", meeting_id: confirmed.id)
         Availability.changed(confirmed.organizer_user_id)
         Telemetry.request_answered(:approved)
-        activate_confirmed(confirmed, pending)
 
         {:ok, confirmed}
 
@@ -303,7 +301,7 @@ defmodule Tymeslot.Meetings.Approval do
 
         error
 
-      # The confirmation emails or reminders could not be enqueued, so the
+      # Something the confirmation owes could not be enqueued, so the
       # approval rolled back and the request is still held for the host to
       # approve again.
       {:error, reason} ->
@@ -316,9 +314,9 @@ defmodule Tymeslot.Meetings.Approval do
     end
   end
 
-  # The confirmation and its emails and reminders commit together: a
-  # confirmed booking whose announcement was claimed but whose emails were
-  # never queued would be one nobody is ever told about.
+  # The confirmation and everything it owes commit together: a confirmed
+  # booking whose announcement was claimed but whose emails were never queued
+  # would be one nobody is ever told about.
   defp confirm(meeting, now) do
     Repo.transaction(fn ->
       with {:ok, confirmed} <-
@@ -326,8 +324,8 @@ defmodule Tymeslot.Meetings.Approval do
                status: :confirmed,
                approval_resolved_at: DateTime.truncate(now, :second)
              ),
-           {:ok, pending} <- Activation.activate_in_transaction(confirmed, with_video_room: true) do
-        {confirmed, pending}
+           :ok <- settle_confirmation(confirmed) do
+        confirmed
       else
         {:error, reason} -> Repo.rollback(reason)
       end
@@ -335,58 +333,39 @@ defmodule Tymeslot.Meetings.Approval do
   end
 
   @doc """
-  Runs what a booking newly confirmed out of the approval gate needs once its
-  confirmation has committed.
+  Queues everything a booking newly confirmed out of the approval gate owes,
+  in the transaction that confirms it: `{:error, reason}` is the caller's cue
+  to roll back.
 
-  `approve/1` calls this once its transaction has committed. It is public
-  because approval is not the only way a held request becomes a confirmed
-  booking: `Tymeslot.Bookings.Reschedule` confirms one outright when its
-  meeting type stopped requiring approval while the request was still held,
-  and that booking needs precisely the same treatment. There is no host answer
-  to guard there — there is no gate left to answer — but the resulting meeting
-  is indistinguishable from an approved one, and it has never been announced
-  to anybody: without this it would have no confirmation email, no ICS, no
-  video room, no reminders and no `meeting.created` webhook, while the request
-  emails' nudge and expiry jobs stayed armed against a booking that is no
-  longer held.
+  It is public because approval is not the only way a held request becomes a
+  confirmed booking: `Tymeslot.Bookings.Reschedule` confirms one outright when
+  its meeting type stopped requiring approval while the request was still
+  held, and that booking needs precisely the same treatment. It has never been
+  announced to anybody: without this it would have no confirmation email, no
+  ICS, no video room, no reminders and no `meeting.created` webhook, while the
+  request emails' nudge and expiry jobs stayed armed against a booking that is
+  no longer held.
 
-  Both callers have already run `Bookings.Activation.activate_in_transaction/2`
-  in the transaction that confirmed the booking, so the video room job, the
-  confirmation emails and the reminders committed with it or not at all;
-  `pending` is the integration fan-out that returned. A booking confirmed
-  before a reschedule sent it back into the gate is announced as rescheduled
-  instead, to the invitee and to every integration
-  (`Orchestrator.send_reapproval_notifications/1`,
-  `Notifications.Events.meeting_created_deferred/2`).
-
-  What is left runs here, in this order: cancel the request's expiry and its
-  nudge, flip the tentative calendar hold to a real event, fan out to
-  webhooks, Telegram and Slack, and send any reapproval notice. Each step is best-effort and is
-  separately retried or logged by its own module; the confirmation stands.
+  In this order: the ordinary activation (`Bookings.Activation`, whose options
+  `activation_opts` adds to), clearing the request's expiry and its nudge,
+  flipping the tentative calendar hold to a real event, and the reapproval
+  notice. A booking confirmed before a reschedule sent it back into the gate is
+  announced as rescheduled instead, to the invitee and to every integration
+  (`Notifications.Events.meeting_reapproved/1`,
+  `Notifications.Events.meeting_created/2`).
   """
-  @spec activate_confirmed(Meeting.t(), Events.pending()) :: :ok
-  def activate_confirmed(%Meeting{} = confirmed, pending) do
-    CommittedStep.run(confirmed, "cancel request expiry", fn ->
-      ApprovalJobs.cancel(confirmed)
-    end)
-
-    CommittedStep.run(confirmed, "cancel request notifications", fn ->
-      Orchestrator.cancel_request_notifications(confirmed)
-    end)
-
-    CommittedStep.run(confirmed, "confirm calendar event", fn ->
-      confirm_calendar_event(confirmed)
-    end)
-
-    CommittedStep.run(confirmed, "announce to integrations", fn ->
-      Activation.after_commit(pending)
-    end)
-
-    CommittedStep.run(confirmed, "send reschedule notifications", fn ->
-      Orchestrator.send_reapproval_notifications(confirmed)
-    end)
-
-    :ok
+  @spec settle_confirmation(Meeting.t(), keyword()) :: :ok | {:error, term()}
+  def settle_confirmation(%Meeting{} = confirmed, activation_opts \\ []) do
+    with :ok <-
+           Activation.activate_in_transaction(
+             confirmed,
+             [with_video_room: true] ++ activation_opts
+           ),
+         :ok <- ApprovalJobs.cancel(confirmed),
+         :ok <- Orchestrator.cancel_request_notifications(confirmed),
+         {:ok, _status} <- confirm_calendar_event(confirmed),
+         {:ok, _scheduled} <- Events.meeting_reapproved(confirmed),
+         do: :ok
   end
 
   @doc "Declines a held booking, releasing the slot. See `ApprovalRelease.decline/2`."
@@ -405,8 +384,13 @@ defmodule Tymeslot.Meetings.Approval do
   @spec withdraw(Meeting.t(), keyword()) :: {:ok, Meeting.t()} | {:error, error()}
   defdelegate withdraw(meeting, extra_changes \\ []), to: ApprovalRelease
 
-  @doc "Clears a committed release's jobs, calendar hold and video room. See `ApprovalRelease.clear_released_request/1`."
-  @spec clear_released_request(Meeting.t()) :: :ok
+  @doc "Withdraws a held request, settling with it. See `ApprovalRelease.withdraw_settling/3`."
+  @spec withdraw_settling(Meeting.t(), ApprovalRelease.settle() | nil, keyword()) ::
+          {:ok, Meeting.t(), term()} | {:error, error() | term()}
+  defdelegate withdraw_settling(meeting, settle, extra_changes \\ []), to: ApprovalRelease
+
+  @doc "Clears a release's jobs, calendar hold and video room, in its transaction. See `ApprovalRelease.clear_released_request/1`."
+  @spec clear_released_request(Meeting.t()) :: :ok | {:error, term()}
   defdelegate clear_released_request(meeting), to: ApprovalRelease
 
   @doc "Whether releasing this request refunds its payment. See `ApprovalRelease.refunds_on_release?/1`."
@@ -429,26 +413,9 @@ defmodule Tymeslot.Meetings.Approval do
   # the event on a missing-event 404, and ends gracefully when there is no
   # calendar integration to update.
   #
-  # Best-effort, like every other calendar write: the approval is committed and
-  # a failed push is retried by the worker rather than undoing it.
-  defp confirm_calendar_event(meeting) do
-    schedule_calendar_confirm(meeting)
-  end
-
-  defp schedule_calendar_confirm(meeting) do
-    case CalendarJobs.schedule_job(meeting, "update") do
-      {:ok, _status} ->
-        :ok
-
-      {:error, reason} ->
-        Logger.error("Failed to schedule calendar update after approval",
-          meeting_id: meeting.id,
-          reason: LogFormat.reason(reason)
-        )
-
-        :ok
-    end
-  end
+  # The push itself is best-effort, like every other calendar write: a failed
+  # one is retried by the worker rather than undoing the approval.
+  defp confirm_calendar_event(meeting), do: CalendarJobs.schedule_job(meeting, "update")
 
   defp started?(%Meeting{start_time: nil}, _now), do: false
 

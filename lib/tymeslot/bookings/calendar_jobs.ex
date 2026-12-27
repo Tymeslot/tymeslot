@@ -8,8 +8,10 @@ defmodule Tymeslot.Bookings.CalendarJobs do
   """
 
   alias Tymeslot.Clock
+  alias Tymeslot.Integrations.Calendar.CalDAV.QueueWiring
   alias Tymeslot.Integrations.Calendar.CalendarEventScheduler
   alias Tymeslot.Meetings.MeetingCalendarQueries
+  alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Workers.CalendarEventWorker
 
   @typedoc "Any map or struct that exposes a UUID `:id` field."
@@ -49,7 +51,7 @@ defmodule Tymeslot.Bookings.CalendarJobs do
         queue: :calendar_events,
         priority: priority,
         unique: [
-          period: 300,
+          period: CalendarEventScheduler.unique_period(),
           fields: [:args, :queue],
           keys: [:action, :meeting_id],
           states: CalendarEventScheduler.unique_states(action)
@@ -61,6 +63,20 @@ defmodule Tymeslot.Bookings.CalendarJobs do
       {:ok, _job} -> {:ok, :scheduled}
       {:error, reason} -> {:error, reason}
     end
+  end
+
+  @doc """
+  Schedules the update of the calendar event of `meeting`, just given a new
+  time, in the transaction that wrote it.
+
+  The host may have deleted that event while its server was down, which cancels
+  the booking once the delete goes through. The booking stands at its new time
+  instead (`QueueWiring.withdraw_cancellation/1`).
+  """
+  @spec schedule_move(MeetingSchema.t()) :: {:ok, atom()} | {:error, any()}
+  def schedule_move(meeting) do
+    :ok = QueueWiring.withdraw_cancellation(meeting)
+    schedule_job(meeting, "update")
   end
 
   @doc """

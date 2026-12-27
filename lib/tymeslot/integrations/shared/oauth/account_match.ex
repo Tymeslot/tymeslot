@@ -12,8 +12,13 @@ defmodule Tymeslot.Integrations.Shared.OAuth.AccountMatch do
   require Logger
 
   @doc """
-  Verifies that the account from a new OAuth callback matches the existing integration.
-  Allows the update when either side has a nil account ID (migration path).
+  Runs `update_fn` when the account a reconnect signed in to may be written to
+  the existing integration.
+
+  A sign-in that names no account is always refused: nothing would say whether
+  it is still the same account, and what was seen in the old one would be
+  looked for in the new. An integration that has no account recorded takes the
+  one the sign-in names.
   """
   @spec verify_account_match(
           map(),
@@ -23,15 +28,9 @@ defmodule Tymeslot.Integrations.Shared.OAuth.AccountMatch do
         when result: {:ok, any()} | {:error, any()}
   def verify_account_match(existing, new_account_id, update_fn) do
     cond do
-      is_nil(existing.provider_account_id) and is_nil(new_account_id) ->
-        update_fn.()
-
-      is_nil(existing.provider_account_id) ->
-        update_fn.()
-
       is_nil(new_account_id) ->
         Logger.warning(
-          "OAuth re-authorization could not verify account identity — id_token decode may have failed",
+          "OAuth re-authorization refused: the sign-in named no account",
           integration_id: existing.id,
           existing_account_id: existing.provider_account_id
         )
@@ -42,7 +41,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.AccountMatch do
            "Could not verify your account identity. Please try again. If the problem persists, remove and re-add the integration."
          )}
 
-      existing.provider_account_id == new_account_id ->
+      existing.provider_account_id in [nil, new_account_id] ->
         update_fn.()
 
       true ->

@@ -65,6 +65,22 @@ defmodule Tymeslot.CalendarGrid.UpcomingRemindersTest do
     assert id == keep.id
   end
 
+  test "does not remind of a declined or cancelled event", %{integration: integration} do
+    for {status, hours} <- [{"declined", 1}, {"cancelled", 2}, {"confirmed", 3}, {"tentative", 4}] do
+      event(integration,
+        summary: status,
+        status: status,
+        start_at: DateTime.add(@now, hours, :hour),
+        reminders: [%{"method" => "popup", "minutes_before" => 10}]
+      )
+    end
+
+    result =
+      CalendarGrid.list_upcoming_events_with_reminders([integration.id], @now, [integration])
+
+    assert Enum.map(result, & &1.summary) == ["confirmed", "tentative"]
+  end
+
   test "returns [] when no integrations are given", %{integration: integration} do
     event(integration,
       start_at: DateTime.add(@now, 2, :hour),

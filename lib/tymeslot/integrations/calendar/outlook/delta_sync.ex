@@ -60,12 +60,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   `graph_delta_link`. Returns `:ok` on success, or `{:error, class}` on
   any failure (already logged with context).
 
-  `{:error, :unauthorized}` means Graph refused the stored credentials. Any
-  other class distinguishes a remote that is briefly unwell (`:transient` — a
-  Graph 5xx, a timeout, an open circuit) from one that needs somebody to act
-  (`:hard` — bad credentials, a failed local write). The caller decides what to
-  do with a job that runs out of retries; only `:transient` is safe to abandon
-  to the next scheduled sweep.
+  `{:error, :unauthorized}` means Graph refused the stored credentials, and
+  `{:error, :oauth_client_rejected}` that Microsoft refused this deployment's
+  own OAuth app, which says nothing about them. Any other class distinguishes a
+  remote that is briefly unwell (`:transient`: a Graph 5xx, a timeout, an open
+  circuit) from one that needs somebody to act (`:hard`: bad credentials, a
+  failed local write). The caller decides what to do with a job that runs out of
+  retries; only `:transient` is safe to abandon to the next scheduled sweep.
 
   The default feed's failure is logged here. Another calendar's is logged
   once a sync by the caller, so its error carries what went wrong as a third
@@ -74,8 +75,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   """
   @spec fetch_and_apply(map(), CalendarFeed.t()) ::
           :ok
-          | {:error, ErrorAnalysis.error_class() | :unauthorized}
-          | {:error, ErrorAnalysis.error_class() | :unauthorized, term()}
+          | {:error, ErrorAnalysis.error_class() | :unauthorized | :oauth_client_rejected}
+          | {:error, ErrorAnalysis.error_class() | :unauthorized | :oauth_client_rejected, term()}
   def fetch_and_apply(integration, feed \\ :default) do
     delta_link = CalendarFeed.link(integration, feed)
 
@@ -110,9 +111,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
     result =
       Tokens.with_access_token(integration, &api_module.refresh_token/1, fn token ->
         # Another calendar's failure is logged once, by the sync cycle.
-        CalendarCircuitBreaker.with_breaker(:outlook, [quiet: feed != :default], fn ->
-          fetch_delta(token, delta_link)
+        :outlook
+        |> CalendarCircuitBreaker.with_breaker([quiet: feed != :default], fn ->
+          Paging.delta_all(token, {:link, delta_link})
         end)
+        |> mark_read_error()
       end)
 
     handle_fetch_result(result, {integration, feed}, read_at)
@@ -129,9 +132,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
     apply_delta({integration, feed}, events, new_delta_link, read_at)
   end
 
-  # CalendarCircuitBreaker.call returns {:error, :circuit_open} when the breaker
-  # is open, and {:error, reason} for errors returned by the function it wraps.
-  # The {:ok, {:error, ...}} shape never occurs — errors are not wrapped in {:ok}.
+  # The breaker answers {:error, :circuit_open} when it is open, and passes the
+  # errors of the function it wraps through as they are, never wrapped in {:ok}.
   defp handle_fetch_result({:error, :circuit_open}, {integration, feed}, _read_at) do
     warn(feed, "Outlook circuit breaker open during delta sync",
       calendar_integration_id: integration.id
@@ -140,7 +142,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
     failed(feed, :transient, {:error, :circuit_open})
   end
 
-  defp handle_fetch_result({:error, :delta_link_expired}, {integration, feed}, _read_at) do
+  defp handle_fetch_result(
+         {:error, :delta_link_expired, {:delta_read, _message}},
+         {integration, feed},
+         _read_at
+       ) do
     warn(feed, "Outlook delta link expired (410); clearing stored link for re-bootstrap",
       calendar_integration_id: integration.id
     )
@@ -183,6 +189,33 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
     )
 
     failed(feed, :unauthorized, refused)
+  end
+
+  defp handle_fetch_result(
+         {:error, :oauth_client_rejected, _message} = refused,
+         {integration, feed},
+         _read_at
+       ) do
+    warn(feed, "Microsoft refused the OAuth app during delta sync",
+      calendar_integration_id: integration.id
+    )
+
+    failed(feed, :oauth_client_rejected, refused)
+  end
+
+  defp handle_fetch_result(
+         {:error, type, {:delta_read, message}},
+         {integration, feed},
+         _read_at
+       ) do
+    fetch_error = {:error, type, message}
+
+    warn(feed, "Outlook delta fetch failed",
+      calendar_integration_id: integration.id,
+      error: format_error(fetch_error)
+    )
+
+    failed(feed, ErrorAnalysis.classify_error(type), fetch_error)
   end
 
   defp handle_fetch_result({:error, reason} = fetch_error, {integration, feed}, _read_at) do
@@ -266,18 +299,19 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   # a booking moved in Outlook unnoticed whenever this sweep sees the change
   # first, which for an integration without a Graph subscription is every time.
   #
-  # It runs before the delta link is persisted: a crash in it leaves the link
-  # where it was, so the next sweep receives the same changes again and
-  # re-applies them (the cache upsert and the reconciliation are idempotent)
-  # rather than skipping the reconciliation for good.
+  # It runs before the delta link is persisted: a crash in it, or a new end it
+  # could not give a booking, leaves the link where it was, so the next sweep
+  # receives the same changes again and re-applies them (the cache upsert and
+  # the reconciliation are idempotent) rather than skipping the reconciliation
+  # for good.
   #
   # The written rows are already filed under the feed's calendar
   # (`FeedHoldings.write/4`), so the grids the broadcast refreshes read them
   # where they belong.
   defp reconcile_and_announce(integration, calendar_events, removed_uids) do
-    Sync.post_commit_reconciliation(integration, calendar_events)
+    followed = Sync.post_commit_reconciliation(integration, calendar_events)
     announce_removed(integration, removed_uids)
-    :ok
+    followed
   end
 
   # A removal frees time whether or not a row stood for it: the booking page
@@ -309,18 +343,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   defp failed(:default, class, _answer), do: {:error, class}
   defp failed(_feed, class, answer), do: {:error, class, answer}
 
-  # The client's {:error, type, message} shape is flattened to the two
-  # elements the caller branches on. A refused credential keeps its message,
-  # marked as the read's own so that it is told apart from the token
-  # refresh's refusal, which has the same shape.
-  defp fetch_delta(token, delta_link) do
-    case Paging.delta_all(token, {:link, delta_link}) do
-      {:ok, _events, _new_delta_link} = ok -> ok
-      {:error, :unauthorized, message} -> {:error, :unauthorized, {:delta_read, message}}
-      {:error, :delta_link_expired, _message} -> {:error, :delta_link_expired}
-      {:error, type, message} -> {:error, {type, message}}
-    end
-  end
+  # The read's own errors are told apart from the token refresh's, which have
+  # the same {:error, type, message} shape and reach the caller unmarked. The
+  # breaker sees them before they are marked, as every Graph client reports
+  # them, since that is the shape it classifies and describes.
+  defp mark_read_error({:error, type, message}), do: {:error, type, {:delta_read, message}}
+  defp mark_read_error(result), do: result
 
   defp build_calendar_events(events, retry, {integration, calendar_id}, read_at) do
     context = %{

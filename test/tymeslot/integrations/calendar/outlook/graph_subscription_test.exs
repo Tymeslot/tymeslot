@@ -19,8 +19,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
 
@@ -401,6 +403,31 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
 
       assert {:ok, %{calendar_sync_status: nil}} = MeetingQueries.get_meeting(meeting.id)
       refute_received {:email, _email}
+    end
+
+    # The link tracks only what changes after it, so none is stored over a
+    # change that was not followed.
+    test "stores no link when a new end's notices cannot be queued, and follows it next time",
+         %{integration: integration} do
+      start_time = DateTime.add(DateTime.utc_now(:second), 86_400, :second)
+      old_end = DateTime.add(start_time, 900, :second)
+      meeting = booking(integration, start_time, end_time: old_end)
+      link = Repo.reload!(integration).graph_delta_link
+
+      expect_snapshot([outlook_event(start_time)])
+
+      JobRefusal.with_refused_inserts(JobRefusal.worker(EmailWorker), :unavailable, fn ->
+        assert {:error, :end_change_not_followed} = GraphSubscription.bootstrap_sync(integration)
+      end)
+
+      assert Repo.reload!(meeting).end_time == old_end
+      assert Repo.reload!(integration).graph_delta_link == link
+
+      expect_snapshot([outlook_event(start_time)])
+      assert {:ok, %{graph_delta_link: new_link}} = GraphSubscription.bootstrap_sync(integration)
+
+      assert new_link =~ "fresh"
+      assert Repo.reload!(meeting).end_time == DateTime.add(start_time, 1800, :second)
     end
   end
 

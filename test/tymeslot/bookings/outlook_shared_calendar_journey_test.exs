@@ -267,14 +267,19 @@ defmodule Tymeslot.Bookings.OutlookSharedCalendarJourneyTest do
   end
 
   defp answer(state, :get, path, _sent) do
-    if String.ends_with?(path, "/calendarView") do
-      events = if String.contains?(path, @shared_calendar), do: state.busy, else: []
-      {ok(200, %{"value" => events}), state}
-    else
-      case state.events[last_segment(path)] do
-        nil -> {not_found(), state}
-        event -> {ok(200, event), state}
-      end
+    case last_segment(path) do
+      "calendarView" ->
+        events = if String.contains?(path, @shared_calendar), do: state.busy, else: []
+        {ok(200, %{"value" => events}), state}
+
+      list when list in ["calendars", "events"] ->
+        {ok(200, %{"value" => []}), state}
+
+      id ->
+        case state.events[id] do
+          nil -> {not_found(), state}
+          event -> {ok(200, event), state}
+        end
     end
   end
 

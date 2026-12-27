@@ -337,6 +337,12 @@ defmodule Tymeslot.BookingSeries do
   def reach_days(days, nil), do: days
   def reach_days(days, %Date{} = until), do: max(days, Date.diff(until, Clock.utc_today()) + 1)
 
+  @doc "Locks `user_id`'s active one-to-one series until the caller's transaction ends."
+  @spec lock_active_series_for_organizer(integer()) :: :ok
+  defdelegate lock_active_series_for_organizer(user_id),
+    to: SeriesQueries,
+    as: :lock_active_for_organizer
+
   @doc """
   What `count` sessions of a meeting type or a booked series cost in all, in
   cents, nil when nothing is charged. See

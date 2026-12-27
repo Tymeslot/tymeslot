@@ -17,6 +17,7 @@ defmodule Tymeslot.Bookings.CreateEmailVerificationTest do
   import Mox
   import Tymeslot.AvailabilityTestHelpers, only: [create_always_bookable_profile: 1]
   import Tymeslot.Test.ClockHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   @moduletag :bookings
   @moduletag :integration
@@ -140,6 +141,7 @@ defmodule Tymeslot.Bookings.CreateEmailVerificationTest do
 
     assert {:ok, %{status: :awaiting_verification}} = book(user, type)
 
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
   end
 

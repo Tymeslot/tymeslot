@@ -34,6 +34,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
     with {:ok, {:vevent, master}} <- find_master(components),
          reference = ContentLines.find("DTSTART", Document.properties(master)),
          :ok <- Timing.ensure_value_type(reference, changes),
+         :ok <- ensure_placeable(components, changes),
          {:ok, move} <- plan_move(components, master, key, changes, zones),
          {:ok, components} <- move_series(components, move, key, zones),
          {:ok, components} <- edit_fields(components, changes, elem(zones, 0), mode),
@@ -49,6 +50,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
     end
   end
 
+  # Only what is written on the series' clock needs one: its timing and its
+  # rule, whose end names an occurrence.
+  defp ensure_placeable(components, changes) do
+    if Enum.any?([:start_time, :end_time, :recurrence_rule], &is_map_key(changes, &1)),
+      do: Document.ensure_placeable(components),
+      else: :ok
+  end
+
   # --- How far the series moves ---
 
   # The shift is how far the edited occurrence moved on the series' wall
@@ -58,7 +67,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
   defp plan_move(components, master, key, %{start_time: start} = changes, zones)
        when is_struct(start) do
     {zone, timezone} = zones
-    own = Enum.find(components, &Document.override_for?(&1, key, zone))
+    slots = Document.slots(components, timezone)
+    own = Enum.find(components, &Document.override_for?(&1, key, slots))
 
     with {:ok, master_duration} <- Shift.duration(Document.properties(master), zone, timezone),
          {:ok, from} <- occurrence_start(own, key, zones),
@@ -102,10 +112,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
 
   # --- Moving every VEVENT ---
 
-  defp move_series(components, move, key, {zone, _timezone} = zones) do
+  defp move_series(components, move, key, {_zone, timezone} = zones) do
+    slots = Document.slots(components, timezone)
+
     Document.map_ok(components, fn
       {:vevent, items} = vevent ->
-        edited? = Document.override_for?(vevent, key, zone)
+        edited? = Document.override_for?(vevent, key, slots)
 
         with {:ok, items} <- move_items(items, move, zones, edited?),
              do: {:ok, {:vevent, items}}
@@ -182,7 +194,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
   defp put_rule(items, %{recurrence_rule: rule}, zone) when is_binary(rule) do
     dtstart = ContentLines.find("DTSTART", Document.properties(items))
 
-    with {:ok, rule} <- RRule.retarget(rule, all_day: Timing.date?(dtstart), timezone: zone) do
+    form = [all_day: Timing.date?(dtstart), floating: Timing.floating?(dtstart)]
+
+    with {:ok, rule} <- RRule.retarget(rule, [timezone: zone] ++ form) do
       line = Properties.build_rrule_line(%{recurrence_rule: rule})
       {:ok, Document.replace_properties(items, ["RRULE"], line)}
     end

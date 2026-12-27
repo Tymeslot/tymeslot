@@ -253,12 +253,12 @@ defmodule Tymeslot.MeetingPayments do
 
   Safe to call on every return from connecting an account: a repeat within a
   minute does nothing while the first resync has not finished
-  (`c:Tymeslot.MeetingPayments.Provider.schedule_resync/1`).
+  (`c:Tymeslot.MeetingPayments.Provider.schedule_resync/2`).
   """
   @spec enqueue_resync_for_account(account()) :: :ok
   def enqueue_resync_for_account(%ConnectAccountSchema{provider_account_id: account_id} = account)
       when is_binary(account_id) do
-    case Providers.module_for(account).schedule_resync(account_id) do
+    case Providers.module_for(account).schedule_resync(account_id, 0) do
       {:ok, _job} ->
         :ok
 

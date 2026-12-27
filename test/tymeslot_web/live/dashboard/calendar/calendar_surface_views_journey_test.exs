@@ -215,7 +215,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceViewsJourneyTest do
              } = ready(lv, %{"phone" => true})
 
       assert has_element?(lv, "#calendar-tab-three_day[aria-current='page']")
-      assert lv |> element("#calendar-phone-title") |> render() =~ "14 to 16 Oct"
+      assert lv |> element("#calendar-phone-title") |> render() =~ "14 – 16 Oct, choose a date"
 
       # 2. Widening the window brings the week back; narrowing it, 3 days.
       hook(lv, "calendar:viewport", %{"phone" => false})

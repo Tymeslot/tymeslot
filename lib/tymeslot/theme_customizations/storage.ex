@@ -120,7 +120,13 @@ defmodule Tymeslot.ThemeCustomizations.Storage do
       {:ok, _stripped_or_unchanged} ->
         :ok
 
-      {:error, reason} when reason in [:unsupported_container, :malformed, :too_many_elements] ->
+      {:error, reason}
+      when reason in [
+             :unsupported_container,
+             :malformed,
+             :fragmented_data_track,
+             :too_many_elements
+           ] ->
         {:error, :invalid_video_format}
 
       {:error, reason} ->

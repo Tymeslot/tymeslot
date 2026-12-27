@@ -14,6 +14,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorkerTest do
   @moduletag sync: :migrations
 
   alias Ecto.Changeset
+  alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.MembershipWorker
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
@@ -110,7 +111,31 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorkerTest do
   test "fails for a retry, scheduling nothing, when an email cannot be scheduled",
        %{args: args} = ctx do
     invited(ctx)
+    refuse_email_jobs!()
 
+    assert {:error, _reason} = perform_job(MembershipWorker, args)
+    assert invitations() == []
+  end
+
+  test "stays held when a later change cannot send its emails along", %{
+    user: user,
+    event: event,
+    args: args
+  } do
+    invited!(user, event, ["new@example.com"])
+    {:ok, held} = args |> MembershipWorker.new() |> Oban.insert()
+
+    now = %{event | attendees: event.attendees ++ [%{"email" => "second@example.com"}]}
+    refuse_email_jobs!()
+
+    assert %{added: {:error, _reason}} =
+             AttendeeNotifications.membership_changed(event, now, user.id)
+
+    assert [%{id: id, args: ^args}] = all_enqueued(worker: MembershipWorker)
+    assert id == held.id
+  end
+
+  defp refuse_email_jobs! do
     Repo.query!("""
     CREATE FUNCTION test_refuse_email_job() RETURNS trigger AS $$
     BEGIN
@@ -125,9 +150,6 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorkerTest do
     FOR EACH ROW WHEN (NEW.worker = 'Tymeslot.Workers.EmailWorker')
     EXECUTE FUNCTION test_refuse_email_job()
     """)
-
-    assert {:error, _reason} = perform_job(MembershipWorker, args)
-    assert invitations() == []
   end
 
   defp invitations do

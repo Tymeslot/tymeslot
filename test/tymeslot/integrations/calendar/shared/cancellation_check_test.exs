@@ -14,10 +14,19 @@ defmodule Tymeslot.Integrations.Calendar.Shared.CancellationCheckTest do
       :server_error,
       :service_unavailable,
       :circuit_open,
-      :lock_timeout
+      :lock_timeout,
+      :oauth_client_rejected,
+      :token_refresh_refused
     ]
 
-    refused = [:forbidden, :not_found, :method_not_allowed, {:unexpected_status, 400}, :unknown]
+    refused = [
+      :refused,
+      :forbidden,
+      :not_found,
+      :method_not_allowed,
+      {:unexpected_status, 400},
+      :unknown
+    ]
 
     assert Enum.filter(passing ++ refused, &CancellationCheck.passing_failure?/1) == passing
   end

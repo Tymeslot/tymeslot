@@ -28,7 +28,9 @@ defmodule Tymeslot.Slack do
   alias Tymeslot.Features
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
+  alias Tymeslot.Notifications.ChannelSwitchOff
   alias Tymeslot.Notifications.EventOptions
+  alias Tymeslot.Notifications.FailureLimit
   alias Tymeslot.Notifications.Telemetry
 
   alias Tymeslot.Slack.{
@@ -164,15 +166,22 @@ defmodule Tymeslot.Slack do
     end
   end
 
-  @spec toggle_integration(SlackIntegrationSchema.t()) ::
+  @doc """
+  Pauses or resumes an integration. One already in the state asked for is
+  returned as it is, with nothing written or reported.
+  """
+  @spec set_integration_active(SlackIntegrationSchema.t(), boolean()) ::
           {:ok, SlackIntegrationSchema.t()}
           | {:error, Ecto.Changeset.t() | Features.access_error() | :invalid_state}
-  def toggle_integration(%SlackIntegrationSchema{} = integration) do
+  def set_integration_active(%SlackIntegrationSchema{is_active: active?} = integration, active?),
+    do: {:ok, integration}
+
+  def set_integration_active(%SlackIntegrationSchema{} = integration, active?) do
     status = SlackIntegrationSchema.status(integration)
 
     if status in [:active, :paused] do
       with :ok <- Features.check_access(integration.user_id, :automations_allowed),
-           do: integration |> SlackQueries.toggle_integration() |> report_state()
+           do: integration |> SlackQueries.set_active(active?) |> report_state()
     else
       {:error, :invalid_state}
     end
@@ -406,8 +415,9 @@ defmodule Tymeslot.Slack do
       event_type,
       meeting.id,
       SeatView.participant_id(meeting),
-      series,
-      acted_by
+      series: series,
+      acted_by: acted_by,
+      start_time: meeting.start_time
     )
   end
 
@@ -433,11 +443,15 @@ defmodule Tymeslot.Slack do
     SlackQueries.record_success(integration)
   end
 
+  @doc """
+  Records a delivery that ended in failure, and switches the integration off
+  once the run of failures reaches `FailureLimit`.
+  """
   @spec record_failure(SlackIntegrationSchema.t(), String.t()) ::
-          {:ok, SlackIntegrationSchema.t()} | {:error, Ecto.Changeset.t() | :not_found}
+          {:ok, SlackIntegrationSchema.t()} | {:error, term()}
   def record_failure(%SlackIntegrationSchema{} = integration, reason) do
     with {:ok, updated} <- SlackQueries.increment_failure(integration) do
-      if updated.failure_count >= max_failure_count() do
+      if FailureLimit.reached?(updated) do
         auto_disable(updated, DisableReason.failure_limit(reason))
       else
         {:ok, updated}
@@ -445,10 +459,13 @@ defmodule Tymeslot.Slack do
     end
   end
 
+  @doc "Switches the integration off for `reason`, telling its owner (`ChannelSwitchOff`)."
   @spec auto_disable(SlackIntegrationSchema.t(), String.t()) ::
-          {:ok, SlackIntegrationSchema.t()} | {:error, Ecto.Changeset.t() | :not_found}
+          {:ok, SlackIntegrationSchema.t()} | {:error, term()}
   def auto_disable(%SlackIntegrationSchema{} = integration, reason) do
-    with {:ok, disabled, previous} <- SlackQueries.auto_disable(integration, reason) do
+    switch_off = fn -> SlackQueries.auto_disable(integration, reason) end
+
+    with {:ok, disabled, previous} <- ChannelSwitchOff.run(:slack, switch_off, &sending?/1) do
       if sending?(previous),
         do: Telemetry.channel_changed(:slack, :disabled, DisableReason.kind(reason))
 
@@ -539,9 +556,6 @@ defmodule Tymeslot.Slack do
       AppEnv.get_env(:tymeslot, :slack_oauth_available, false) == true and
       not is_nil(AppEnv.get_env(:tymeslot, :slack_client_id))
   end
-
-  @spec max_failure_count() :: integer()
-  defp max_failure_count, do: 10
 
   # ============================================================================
   # Error translation for the UI

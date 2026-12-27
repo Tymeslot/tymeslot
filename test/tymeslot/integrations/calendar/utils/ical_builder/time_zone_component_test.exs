@@ -11,6 +11,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.TimeZoneComponentTest do
   @moduletag :integrations
   @moduletag :unit
 
+  import Tymeslot.Test.ICalSeriesFixtures, only: [in_lower_case: 1]
+
   alias Tymeslot.Integrations.Calendar.ICalBuilder
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
   alias Tymeslot.Integrations.Calendar.ICalBuilder.TimeZoneComponent
@@ -232,6 +234,20 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.TimeZoneComponentTest do
         assert Enum.find_index(lines, &(&1 == "BEGIN:VTIMEZONE")) <
                  Enum.find_index(lines, &(&1 == "BEGIN:VEVENT"))
       end
+    end
+
+    test "adds no second VTIMEZONE to a document in lower case that has the zone" do
+      document = ICalBuilder.patch_event_properties(@single, series())
+
+      lines =
+        document
+        |> in_lower_case()
+        |> ICalBuilder.patch_event_properties(series())
+        |> LineFolder.unfold_lines()
+
+      assert Enum.count(lines, &(String.upcase(&1) == "BEGIN:VTIMEZONE")) == 1
+      assert Enum.count(lines, &(String.upcase(&1) == "BEGIN:VEVENT")) == 1
+      assert "DTSTART;TZID=Europe/Berlin:20261005T090000" in lines
     end
 
     test "keeps a single event's edit in UTC" do

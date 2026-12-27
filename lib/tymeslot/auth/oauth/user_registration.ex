@@ -27,6 +27,7 @@ defmodule Tymeslot.Auth.OAuth.UserRegistration do
           required(:email) => String.t() | nil,
           optional(:email_from_provider) => boolean(),
           optional(:terms_accepted) => boolean(),
+          optional(:terms_accepted_at) => String.t() | nil,
           optional(:detected_locale) => String.t() | nil,
           optional(atom()) => term()
         }

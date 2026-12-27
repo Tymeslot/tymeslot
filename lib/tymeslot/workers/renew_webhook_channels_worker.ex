@@ -300,6 +300,10 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorker do
     )
   end
 
+  # Reported to the operator already; the message would hide that.
+  defp handle_renewal({:error, :oauth_client_rejected, _message}, integration, provider),
+    do: log_renewal_failure(integration, provider, :oauth_client_rejected)
+
   defp handle_renewal({:error, _type, reason}, integration, provider),
     do: log_renewal_failure(integration, provider, reason)
 

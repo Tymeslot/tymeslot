@@ -3,15 +3,19 @@ defmodule Tymeslot.MeetingPayments.Workers.ResyncConnectAccount do
   Pulls the latest state of a connected Stripe account and reconciles the
   local `connect_accounts` row.
 
-  Triggered when the host returns to `/dashboard/payments` after connecting
-  (`?return=1`, set by the OAuth callback; `?refresh=1` is only still accepted
-  for old links, nothing produces it now), so the dashboard reflects the new
-  capability flags without having to wait for the next `account.updated`
-  webhook.
+  Scheduled in two cases:
+
+    * the host returns to `/dashboard/payments` after connecting
+      (`?return=1`, set by the OAuth callback; `?refresh=1` is only still
+      accepted for old links, nothing produces it now), so the dashboard
+      reflects the new capability flags without having to wait for the next
+      `account.updated` webhook;
+    * an `account.updated` webhook's place in the order of events is unknown,
+      so only a fresh read tells the account's current state
+      (`ConnectAccounts.apply_account_event/2`).
 
   Delegates the heavy lifting to `ConnectAccounts.apply_account_event/2`,
-  which owns the timestamp ordering guard and the restriction-email
-  side effect.
+  which owns the ordering and the restriction-email side effect.
   """
 
   use Oban.Worker,
@@ -33,12 +37,30 @@ defmodule Tymeslot.MeetingPayments.Workers.ResyncConnectAccount do
   @behaviour ExpectedJobOutcome
 
   @doc """
-  Enqueues a resync of `stripe_account_id`, unless one enqueued in the last
-  minute has yet to finish.
+  Schedules a resync of `stripe_account_id` in `delay_seconds`.
+
+  With no delay, one scheduled in the last minute that has yet to finish
+  stands in for it. With a delay the caller needs the account read after this
+  moment, so only one that has yet to start does: a running one may be past
+  its read already.
   """
-  @spec enqueue(String.t()) :: {:ok, Oban.Job.t()} | {:error, term()}
-  def enqueue(stripe_account_id),
+  @spec schedule(String.t(), non_neg_integer()) :: {:ok, Oban.Job.t()} | {:error, term()}
+  def schedule(stripe_account_id, 0),
     do: %{stripe_account_id: stripe_account_id} |> new() |> Oban.insert()
+
+  def schedule(stripe_account_id, delay_seconds)
+      when is_integer(delay_seconds) and delay_seconds > 0 do
+    %{stripe_account_id: stripe_account_id}
+    |> new(
+      schedule_in: delay_seconds,
+      unique: [
+        keys: [:stripe_account_id],
+        states: [:available, :scheduled, :retryable, :suspended],
+        period: 60
+      ]
+    )
+    |> Oban.insert()
+  end
 
   # A deleted or disconnected account is expected: Stripe answers
   # `resource_missing` for an account it does not know and `account_invalid`

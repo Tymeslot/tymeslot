@@ -38,6 +38,7 @@ defmodule TymeslotWeb.Themes.Folio.WhenMomentTest do
           booking_window_days: 90,
           month_availability_map: %{},
           availability_status: :loaded,
+          month_availability_error: nil,
           calendar_landing: nil,
           selected_date: nil,
           selected_time: nil,
@@ -112,8 +113,12 @@ defmodule TymeslotWeb.Themes.Folio.WhenMomentTest do
     assert [_heading] = Floki.find(doc, to)
   end
 
-  test "an empty month is a neutral notice, the slow-load line keeps the warning style" do
-    doc = when_moment(availability_status: :error)
+  test "an empty month is a neutral notice, a failed load's line keeps the warning style" do
+    doc =
+      when_moment(
+        availability_status: :error,
+        month_availability_error: "Calendar is loading slowly"
+      )
 
     assert [_notice] =
              Floki.find(doc, "[data-testid='folio-month-empty'].folio-calendar__notice--empty")

@@ -49,6 +49,7 @@ defmodule Tymeslot.CalendarGrid.EventPayload do
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.GuestReplies
   alias Tymeslot.Integrations.Calendar.Attendee
+  alias Tymeslot.Integrations.Calendar.Recurrence.Series
   alias Tymeslot.Integrations.Calendar.SeriesPreview
 
   @type context :: %{
@@ -177,7 +178,8 @@ defmodule Tymeslot.CalendarGrid.EventPayload do
   def recurring?(event),
     do:
       is_binary(Map.get(event, :recurrence_rule)) or
-        is_binary(Map.get(event, :recurring_event_id))
+        is_binary(Map.get(event, :recurring_event_id)) or
+        Series.on_listed_dates?(event)
 
   @doc "The id the hook knows an event by."
   @spec id(map()) :: String.t()

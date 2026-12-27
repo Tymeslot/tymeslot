@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.CalDAVAccountStub
 
   @client %{
     base_url: "https://caldav.example.com",
@@ -201,30 +202,41 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
     end
 
     # Counts requests and answers the HEAD probe, the `If-Match: *` update and
-    # the GET as absence; anything after that is handed to `on_recreate`.
+    # the GET as absence; anything after that is handed to `on_recreate`. Neither
+    # the read of a live meeting's event before the update nor the search for it
+    # is counted, and both find none.
     defp stub_missing_event(counter, on_recreate) do
-      ReqTest.stub(:tymeslot_http, fn conn ->
-        :counters.add(counter, 1, 1)
+      ReqTest.stub(:tymeslot_http, fn
+        %{method: method} = conn when method in ["PROPFIND", "REPORT"] ->
+          CalDAVAccountStub.serve(conn, %{calendars: ["/cal/"]})
 
-        case :counters.get(counter, 1) do
-          1 ->
-            assert conn.method == "HEAD"
+        conn ->
+          if conn.method == "GET" and :counters.get(counter, 1) == 0 do
             Conn.send_resp(conn, 404, "")
-
-          2 ->
-            assert conn.method == "PUT"
-            assert Conn.get_req_header(conn, "if-match") == ["*"]
-            Conn.send_resp(conn, 412, "Precondition Failed")
-
-          3 ->
-            assert conn.method == "GET"
-            Conn.send_resp(conn, 404, "")
-
-          _further ->
-            on_recreate.(conn)
-        end
+          else
+            :counters.add(counter, 1, 1)
+            answer_absent(conn, :counters.get(counter, 1), on_recreate)
+          end
       end)
     end
+
+    defp answer_absent(conn, 1, _on_recreate) do
+      assert conn.method == "HEAD"
+      Conn.send_resp(conn, 404, "")
+    end
+
+    defp answer_absent(conn, 2, _on_recreate) do
+      assert conn.method == "PUT"
+      assert Conn.get_req_header(conn, "if-match") == ["*"]
+      Conn.send_resp(conn, 412, "Precondition Failed")
+    end
+
+    defp answer_absent(conn, 3, _on_recreate) do
+      assert conn.method == "GET"
+      Conn.send_resp(conn, 404, "")
+    end
+
+    defp answer_absent(conn, _further, on_recreate), do: on_recreate.(conn)
 
     test "creates the event from the local copy when a live meeting claims the row",
          %{integration: integration} do
@@ -551,11 +563,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
       row = insert_pending_row(integration, sync_state: "locally_modified")
 
       assert :ok =
-               QueueQueries.mark_sync_failed(
-                 integration.id,
-                 row.uid,
-                 "502 Bad Gateway"
-               )
+               QueueQueries.mark_sync_failed(row, "502 Bad Gateway")
 
       after_first = Repo.reload!(row)
       assert after_first.sync_state == "locally_modified"
@@ -563,11 +571,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
       assert after_first.sync_last_error == "502 Bad Gateway"
 
       assert :ok =
-               QueueQueries.mark_sync_failed(
-                 integration.id,
-                 row.uid,
-                 "503 Service Unavailable"
-               )
+               QueueQueries.mark_sync_failed(row, "503 Service Unavailable")
 
       after_second = Repo.reload!(row)
       assert after_second.sync_state == "locally_modified"
@@ -603,7 +607,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
 
       assert first.sync_state == "locally_created"
 
-      updated_attrs = Map.put(base_attrs, :sync_state, "locally_modified")
+      updated_attrs = Map.put(base_attrs, :sync_state, "locally_deleted")
       assert {:ok, 1} = QueueQueries.upsert_queue_entry(updated_attrs)
 
       second =
@@ -612,7 +616,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
           calendar_integration_id: integration.id
         )
 
-      assert second.sync_state == "locally_modified"
+      assert second.sync_state == "locally_deleted"
     end
   end
 end

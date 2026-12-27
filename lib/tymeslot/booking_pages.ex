@@ -196,6 +196,10 @@ defmodule Tymeslot.BookingPages do
   @spec address_for_meeting(map(), String.t() | nil) :: String.t() | nil
   defdelegate address_for_meeting(meeting, username), to: Addresses
 
+  @doc "Where `meeting`'s type can be booked afresh (`Addresses.rebooking_address/2`)."
+  @spec rebooking_address(map(), map() | nil) :: String.t() | nil
+  defdelegate rebooking_address(meeting, profile), to: Addresses
+
   @doc "The meeting types `page` alone lists (`Listing.only_listed_on/1`)."
   @spec only_listed_on(page()) :: [MeetingTypeSchema.t()]
   defdelegate only_listed_on(page), to: Listing
@@ -516,6 +520,19 @@ defmodule Tymeslot.BookingPages do
     case ProfileQueries.id_for_user(user_id) do
       nil -> false
       profile_id -> BookingPageQueries.slug_taken?(profile_id, slug)
+    end
+  end
+
+  @doc """
+  Takes the lock every write of an address of `user_id`'s pages and meeting
+  types takes, until the caller's transaction ends
+  (`BookingPageQueries.lock_addresses/1`). A user without a profile has none.
+  """
+  @spec lock_addresses(integer()) :: :ok
+  def lock_addresses(user_id) when is_integer(user_id) do
+    case ProfileQueries.id_for_user(user_id) do
+      nil -> :ok
+      profile_id -> BookingPageQueries.lock_addresses(profile_id)
     end
   end
 

@@ -158,8 +158,6 @@ defmodule Tymeslot.GettextAudience.Graph do
         "reads and writes go through the followed CalendarBehaviour",
     Tymeslot.Integrations.Calendar.Providers.OAuthProvider =>
       "the Google and Outlook API adapters behind a calendar provider return data, not text",
-    Tymeslot.Notifications.Channel =>
-      "schedules deliveries to the host's own Slack, Telegram and webhook endpoints",
     Tymeslot.Security.EncryptedStorage =>
       "names the tables a module encrypts; its implementations are held for other reasons",
     Tymeslot.ThemeCustomizations.Spec =>

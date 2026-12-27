@@ -379,7 +379,7 @@ msgstr "Enviado agora mesmo"
 #: lib/tymeslot/auth/account_deletion/request.ex
 #, elixir-autogen, elixir-format
 msgid "You are the only admin who can sign in, so this account cannot be deleted yet. Make another account an admin first, or ask the server operator to delete it from the release shell."
-msgstr "É o único administrador que consegue iniciar sessão, por isso esta conta ainda não pode ser eliminada. Torne primeiro outra conta administradora, ou peça ao operador do servidor que a elimine a partir da shell de release."
+msgstr "Nenhum outro administrador consegue entrar, por isso esta conta ainda não pode ser excluída. Primeiro, promova outra conta a administrador, ou peça a quem administra o servidor que exclua esta conta pelo console da release."
 
 #: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #, elixir-autogen, elixir-format
@@ -408,11 +408,6 @@ msgstr "Obrigado, está confirmado. Agora você pode fazer sua alteração."
 
 #: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #, elixir-autogen, elixir-format
-msgid "Your account has no password, and the service you signed up with is not available for signing in at the moment. Set a password with the \"Forgot password\" link on the sign-in page, then try again."
-msgstr "Sua conta não tem senha, e o serviço que você usou para criar a conta não pode ser usado para entrar no momento. Defina uma senha pelo link “Esqueceu a senha?” na página de login e tente novamente."
-
-#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
-#, elixir-autogen, elixir-format
 msgid "Your password"
 msgstr "Sua senha"
 
@@ -425,3 +420,9 @@ msgstr "Escolha o idioma do seu painel e dos e-mails que você recebe. “Autom�
 #, elixir-autogen, elixir-format
 msgid "This change can send your emails, bookings, calendar data or payments somewhere else, so it needs a recent sign-in."
 msgstr "Esta alteração pode enviar seus e-mails, agendamentos, dados do calendário ou pagamentos para outro lugar, por isso exige um login recente."
+
+#: lib/tymeslot/emails/templates/no_password_to_reset.ex
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Your account has no password, and the sign-in service you signed up with has been switched off. Only the operator of this Tymeslot instance can help, so please contact them."
+msgstr "Sua conta não tem senha, e o serviço de login que você usou para criar a conta foi desativado. Só quem administra esta instância do Tymeslot pode ajudar, então entre em contato com essa pessoa."

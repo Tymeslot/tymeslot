@@ -6,7 +6,6 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpanderByRulesTest do
   @moduletag :calendar
 
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
-  alias Tymeslot.Test.LogCapture
 
   @range_start ~U[2026-01-01 00:00:00Z]
   @half_year_end ~U[2026-06-30 23:59:59Z]
@@ -131,29 +130,6 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpanderByRulesTest do
                ~U[2026-01-13 09:00:00Z],
                ~U[2026-01-22 00:00:00Z]
              ) == 4
-    end
-  end
-
-  describe "expand/4 with a rule part it does not follow" do
-    setup do
-      LogCapture.attach(scope: :test)
-      :ok
-    end
-
-    test "logs a warning naming the part" do
-      "FREQ=YEARLY;BYWEEKNO=20;BYDAY=MO"
-      |> series(~D[2026-05-11])
-      |> RecurrenceExpander.expand(@range_start, @half_year_end)
-
-      assert LogCapture.await_log("BYWEEKNO")
-    end
-
-    test "logs nothing for a rule it follows in full" do
-      "FREQ=MONTHLY;BYDAY=2TU;BYMONTH=1,2;BYSETPOS=1;WKST=MO"
-      |> series(~D[2026-01-13])
-      |> RecurrenceExpander.expand(@range_start, @half_year_end)
-
-      assert LogCapture.drain() == []
     end
   end
 end

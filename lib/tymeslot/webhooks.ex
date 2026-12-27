@@ -27,7 +27,9 @@ defmodule Tymeslot.Webhooks do
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
+  alias Tymeslot.Notifications.ChannelSwitchOff
   alias Tymeslot.Notifications.EventOptions
+  alias Tymeslot.Notifications.FailureLimit
   alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Security.EncryptedString
 
@@ -143,30 +145,33 @@ defmodule Tymeslot.Webhooks do
   defp report_removed(result), do: result
 
   @doc """
-  Pauses or resumes one of `user_id`'s webhooks.
+  Pauses or resumes one of `user_id`'s webhooks. One already in the state
+  asked for is returned as it is, with nothing written or reported.
 
   Re-enabling a webhook that was auto-disabled (i.e. `disabled_at` is set)
-  resets the failure bookkeeping (`failure_count`, `disabled_at`,
-  `disabled_reason`) along with `is_active`. The counter must restart: kept at
-  the auto-disable threshold, the very next failed delivery would disable the
-  webhook again.
+  resets the failure bookkeeping (`failure_count`, `failing_since`,
+  `disabled_at`, `disabled_reason`) along with `is_active`. The run of failures
+  must restart: kept past `FailureLimit`, the very next failed delivery would
+  disable the webhook again.
   """
-  @spec toggle_webhook(integer(), integer()) ::
+  @spec set_webhook_active(integer(), integer(), boolean()) ::
           {:ok, WebhookSchema.t()}
           | {:error, :not_found | Ecto.Changeset.t() | Features.access_error()}
-  def toggle_webhook(user_id, id) do
-    with_webhook(user_id, id, fn webhook ->
-      with :ok <- Features.check_access(user_id, :automations_allowed) do
-        case webhook do
-          %WebhookSchema{is_active: false, disabled_at: %DateTime{}} ->
-            webhook |> WebhookQueries.enable_webhook() |> report_state()
+  def set_webhook_active(user_id, id, active?) when is_boolean(active?) do
+    with_webhook(user_id, id, fn
+      %WebhookSchema{is_active: ^active?} = webhook ->
+        {:ok, webhook}
 
-          webhook ->
-            webhook |> WebhookQueries.toggle_webhook() |> report_state()
-        end
-      end
+      webhook ->
+        with :ok <- Features.check_access(user_id, :automations_allowed),
+             do: webhook |> switch(active?) |> report_state()
     end)
   end
+
+  defp switch(%WebhookSchema{disabled_at: %DateTime{}} = webhook, true),
+    do: WebhookQueries.enable_webhook(webhook)
+
+  defp switch(webhook, active?), do: WebhookQueries.set_active(webhook, active?)
 
   # A webhook that comes out of a write switched on has been connected; one
   # switched off has been disabled by its owner.
@@ -185,14 +190,14 @@ defmodule Tymeslot.Webhooks do
   Records a webhook delivery that ended in failure: discarded, or failed on
   its last attempt.
 
-  Atomically increments the failure count and, if the threshold (10 consecutive
-  failed deliveries) is reached, auto-disables the webhook.
+  Counts it and, once the run of failures reaches `FailureLimit`, switches the
+  webhook off and tells its owner (`ChannelSwitchOff`).
   """
   @spec record_delivery_failure(WebhookSchema.t(), String.t()) ::
-          {:ok, WebhookSchema.t()} | {:error, Ecto.Changeset.t() | :not_found}
+          {:ok, WebhookSchema.t()} | {:error, term()}
   def record_delivery_failure(webhook, reason) do
     with {:ok, updated} <- WebhookQueries.increment_failure_count(webhook, reason) do
-      if updated.failure_count >= WebhookSchema.max_failure_count() do
+      if FailureLimit.reached?(updated) do
         auto_disable(updated, DisableReason.failure_limit(reason))
       else
         {:ok, updated}
@@ -203,13 +208,17 @@ defmodule Tymeslot.Webhooks do
   # Counted only when it was the failure that stopped the webhook, not when
   # its owner had paused it or a concurrent failure got there first.
   defp auto_disable(webhook, reason) do
-    with {:ok, disabled, previous} <- WebhookQueries.disable_webhook(webhook, reason) do
-      if match?(%WebhookSchema{is_active: true}, previous),
+    switch_off = fn -> WebhookQueries.disable_webhook(webhook, reason) end
+
+    with {:ok, disabled, previous} <- ChannelSwitchOff.run(:webhook, switch_off, &sending?/1) do
+      if sending?(previous),
         do: Telemetry.channel_changed(:webhook, :disabled, DisableReason.kind(reason))
 
       {:ok, disabled}
     end
   end
+
+  defp sending?(webhook), do: match?(%WebhookSchema{is_active: true}, webhook)
 
   @doc """
   Records a failed attempt of a delivery that will be retried.
@@ -414,30 +423,25 @@ defmodule Tymeslot.Webhooks do
     |> Enum.map(&{&1.id, schedule_delivery(&1, event_type, meeting, series)})
   end
 
-  # The list query does not see the failure threshold, so a webhook that has
-  # reached it but is not yet marked disabled is skipped here.
+  # The list query returns only active webhooks subscribed to the event, so each
+  # one is scheduled as it stands.
   defp schedule_delivery(webhook, event_type, meeting, series) do
-    if WebhookSchema.should_be_active?(webhook) and
-         WebhookSchema.subscribed_to?(webhook, event_type) do
-      # The snapshot pins the status and approval fields as they stand *now*, so
-      # a retried delivery replays what this event asserted rather than whatever
-      # the meeting has become since. Without it a retried `meeting.requested`
-      # would report `status: "confirmed"` under a request envelope once the
-      # host had answered. Everything else about the meeting (guests, its
-      # join link) is still read fresh at delivery, which is what you want for
-      # those. The event's `series` object rides in the snapshot instead, so
-      # a series event's sessions, their join links included, are as they
-      # stood when the event was announced.
-      WebhookWorker.schedule_delivery(
-        webhook.id,
-        event_type,
-        meeting.id,
-        meeting |> MeetingSnapshot.snapshot() |> MeetingSnapshot.put_series(series),
-        SeatView.participant_id(meeting)
-      )
-    else
-      {:error, :integration_not_active}
-    end
+    # The snapshot pins the status and approval fields as they stand *now*, so
+    # a retried delivery replays what this event asserted rather than whatever
+    # the meeting has become since. Without it a retried `meeting.requested`
+    # would report `status: "confirmed"` under a request envelope once the
+    # host had answered. Everything else about the meeting (guests, its
+    # join link) is still read fresh at delivery, which is what you want for
+    # those. The event's `series` object rides in the snapshot instead, so
+    # a series event's sessions, their join links included, are as they
+    # stood when the event was announced.
+    WebhookWorker.schedule_delivery(
+      webhook.id,
+      event_type,
+      meeting.id,
+      meeting |> MeetingSnapshot.snapshot() |> MeetingSnapshot.put_series(series),
+      SeatView.participant_id(meeting)
+    )
   end
 
   # ============================================================================

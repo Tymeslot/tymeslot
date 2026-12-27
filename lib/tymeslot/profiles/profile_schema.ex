@@ -491,8 +491,14 @@ defmodule Tymeslot.Profiles.ProfileSchema do
 
       domains when is_list(domains) ->
         stored = changeset.data.allowed_embed_domains || []
-        domains = Enum.reject(domains, &(&1 in @retired_embed_domains and &1 in stored))
         max_domains = 20
+
+        # A list of nothing but retired entries blocks every site, as `["none"]`.
+        domains =
+          case Enum.reject(domains, &(&1 in @retired_embed_domains and &1 in stored)) do
+            [] -> ["none"]
+            kept -> kept
+          end
 
         if length(domains) > max_domains do
           add_error(

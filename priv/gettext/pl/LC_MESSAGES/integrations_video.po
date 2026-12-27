@@ -253,7 +253,7 @@ msgstr "Adres URL spotkania jest wymagany"
 msgid "Meeting URL must be text"
 msgstr "Adres URL spotkania musi być tekstem"
 
-#: lib/tymeslot/integrations/video/providers/teams_provider.ex
+#: lib/tymeslot/integrations/video/providers/teams_provider/reauth.ex
 #, elixir-autogen, elixir-format
 msgid "Microsoft Teams access was revoked. Please reconnect your Teams account."
 msgstr "Dostęp do Microsoft Teams został cofnięty. Połącz ponownie konto Teams."
@@ -598,11 +598,6 @@ msgstr "Zoom nie ma uprawnienia potrzebnego do tworzenia spotkań. Połącz pono
 msgid "Zoom is missing the permission needed to reschedule meetings. Please reconnect your Zoom account."
 msgstr "Zoom nie ma uprawnienia potrzebnego do zmiany terminu spotkań. Połącz ponownie konto Zoom."
 
-#: lib/tymeslot/integrations/video/providers/zoom_provider.ex
-#, elixir-autogen, elixir-format
-msgid "Zoom token refresh failed after 401. Please reconnect your Zoom account."
-msgstr "Odświeżenie tokena Zoom nie powiodło się po błędzie 401. Połącz ponownie konto Zoom."
-
 #: lib/tymeslot/integrations/video/providers/google_meet_provider.ex
 #, elixir-autogen, elixir-format
 msgid "Google Meet was connected without permission to create meetings. Please reconnect your Google account and allow Google Meet access."
@@ -647,3 +642,8 @@ msgstr "Whereby odrzuciło klucz API. Edytuj tę integrację i wpisz nowy klucz 
 #, elixir-autogen, elixir-format
 msgid "While your account is new, video links can only point to a well-known meeting service, such as Zoom, Google Meet, Microsoft Teams, Webex, Whereby or meet.jit.si. This keeps people from using new accounts to send links to unknown sites. You can use your own address once your account is a few days old."
 msgstr "Dopóki konto jest nowe, link do spotkania wideo może prowadzić tylko do znanej usługi do spotkań online, takiej jak Zoom, Google Meet, Microsoft Teams, Webex, Whereby czy meet.jit.si. Dzięki temu nikt nie wykorzysta nowych kont do rozsyłania linków do nieznanych stron. Własnego adresu możesz użyć, gdy konto będzie miało kilka dni."
+
+#: lib/tymeslot/integrations/video/providers/teams_provider/reauth.ex
+#, elixir-autogen, elixir-format
+msgid "Microsoft Teams was connected without permission to create meetings. Please reconnect your Teams account and allow access to your calendar."
+msgstr "Podłączono Microsoft Teams bez uprawnienia do tworzenia spotkań. Połącz ponownie konto Teams i zezwól na dostęp do kalendarza."

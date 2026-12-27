@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncTest do
 
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.TestMocks
@@ -600,6 +601,43 @@ defmodule Tymeslot.Integrations.Calendar.SyncTest do
                  [],
                  {~U[2026-07-01 00:00:00Z], ~U[2026-07-31 23:59:59Z]}
                )
+    end
+
+    test "lets an empty read through over rows kept while the calendar was off, until a sync completes",
+         %{integration: i, june: june} do
+      Repo.update_all(ProviderCalendarEventSchema,
+        set: [synced_at: ~U[2026-06-01 08:00:00.000000Z]]
+      )
+
+      switched_on = %{i | switched_on_at: ~U[2026-06-02 08:00:00.000000Z]}
+      synced_at = &%{switched_on | last_external_sync_at: &1}
+
+      assert :ok = Sync.refuse_empty_over_populated(synced_at.(nil), "busy_only", [], june)
+
+      assert :ok =
+               Sync.refuse_empty_over_populated(
+                 synced_at.(~U[2026-06-01 08:00:01Z]),
+                 "busy_only",
+                 [],
+                 june
+               )
+
+      # A completed sync may have found the rows unchanged and left them.
+      assert {:error, :empty_feed_with_populated_cache} =
+               Sync.refuse_empty_over_populated(
+                 synced_at.(~U[2026-06-02 08:00:05Z]),
+                 "busy_only",
+                 [],
+                 june
+               )
+
+      # Read since, by a cycle that then failed.
+      Repo.update_all(ProviderCalendarEventSchema,
+        set: [synced_at: ~U[2026-06-02 08:00:03.000000Z]]
+      )
+
+      assert {:error, :empty_feed_with_populated_cache} =
+               Sync.refuse_empty_over_populated(synced_at.(nil), "busy_only", [], june)
     end
 
     test "lets any non-empty read through", %{integration: i, june: june} do

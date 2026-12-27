@@ -52,7 +52,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
       refunded_amount_cents: 0,
       application_fee_cents: 0,
       status: :paid,
-      paid_at: now
+      paid_at: DateTime.add(now, -1, :minute)
     })
 
     meeting
@@ -231,6 +231,14 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
       meeting =
         insert(:meeting, status: :cancelled, cancelled_at: DateTime.add(now, -1, :minute))
 
+      insert(:booking_payment, meeting_id: meeting.id, status: :paid, paid_at: now)
+
+      assert outcome(meeting) == :too_late
+    end
+
+    test "a payment recorded in the second its booking was cancelled is too late" do
+      now = DateTime.utc_now(:second)
+      meeting = insert(:meeting, status: :cancelled, cancelled_at: now)
       insert(:booking_payment, meeting_id: meeting.id, status: :paid, paid_at: now)
 
       assert outcome(meeting) == :too_late

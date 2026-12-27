@@ -25,16 +25,15 @@ defmodule Tymeslot.Bookings.FollowCalendar do
 
   alias Ecto.Changeset
   alias Tymeslot.Availability
-  alias Tymeslot.Bookings.RescheduleLocation
+  alias Tymeslot.Bookings.MoveEffects
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.MeetingCalendarQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.VideoRoomJoinUrls
-  alias Tymeslot.Notifications.{Events, Orchestrator}
+  alias Tymeslot.Notifications.Orchestrator
   alias Tymeslot.Repo
-  alias Tymeslot.Workers.VideoSyncWorker
 
   # The organiser's copy of the reschedule emails says the host moved the
   # meeting rather than naming the attendee, and the chat messages that it was
@@ -67,7 +66,7 @@ defmodule Tymeslot.Bookings.FollowCalendar do
 
     case Repo.transaction(fn -> write(meeting, start_time, end_time, guard) end) do
       {:ok, updated} ->
-        announce(updated, meeting)
+        Availability.changed(updated.organizer_user_id)
         {:ok, updated}
 
       {:error, {:refused, reason}} ->
@@ -101,14 +100,16 @@ defmodule Tymeslot.Bookings.FollowCalendar do
 
   # Written as `Reschedule` writes a new time, less its conflict check: under
   # the row's lock, with the calendar revision moved on from the row as it
-  # stands, and with the reminders re-pinned in the same transaction, so they
-  # commit with the new time or not at all.
+  # stands, and with everything the move owes queued in the same transaction,
+  # so it commits with the new time or not at all.
   defp write(meeting, start_time, end_time, guard) do
     with {:ok, current} <- MeetingQueries.get_meeting_for_update(meeting.id),
          :ok <- refuse_unless(guard.(current)),
          {:ok, updated} <-
            MeetingQueries.update_meeting(current, attrs(current, start_time, end_time)),
-         :ok <- repin_reminders(updated) do
+         :ok <- repin_reminders(updated),
+         :ok <- MoveEffects.sync_provider_room(updated),
+         :ok <- MoveEffects.announce(updated, current, @reschedule_opts) do
       :ok = MeetingCalendarQueries.put_seen_calendar_end(updated.id, updated.end_time)
       # As in `Reschedule`: everyone is told the new times, and the guests
       # answer again for the new one.
@@ -155,55 +156,5 @@ defmodule Tymeslot.Bookings.FollowCalendar do
     end
   rescue
     exception -> {:error, {:reminders_not_settled, exception}}
-  end
-
-  # As after a reschedule: a room still on its way owns the emails and sends
-  # them once its join link exists (`RescheduleLocation.create_room/3`), still
-  # saying the host moved the meeting.
-  defp announce(updated, original) do
-    Availability.changed(updated.organizer_user_id)
-    sync_video_room(updated)
-
-    case RescheduleLocation.create_room(updated, original, @reschedule_opts) do
-      :scheduled -> :ok
-      :not_scheduled -> send_notifications(updated, original)
-    end
-  end
-
-  # A room that is a provider object of its own (Zoom, Meet, a Teams room on
-  # another account) is moved through a retrying job. A Teams meeting attached
-  # to the booking's own Outlook event moved with the event.
-  defp sync_video_room(%{video_room_id: nil}), do: :ok
-  defp sync_video_room(%{organizer_user_id: nil}), do: :ok
-
-  defp sync_video_room(meeting) do
-    case VideoSyncWorker.enqueue(meeting.id, "update") do
-      {:ok, _status} ->
-        :ok
-
-      {:error, reason} ->
-        Logger.warning("Failed to enqueue provider video sync after a calendar move",
-          meeting_id: meeting.id,
-          reason: LogFormat.reason(reason)
-        )
-
-        :ok
-    end
-  end
-
-  defp send_notifications(updated, original) do
-    case Events.meeting_rescheduled(updated, original, @reschedule_opts) do
-      {:ok, _result} ->
-        Logger.info("Calendar move notifications scheduled", meeting_id: updated.id)
-        :ok
-
-      {:error, reason} ->
-        Logger.warning("Failed to send calendar move notifications",
-          meeting_id: updated.id,
-          reason: LogFormat.reason(reason)
-        )
-
-        :ok
-    end
   end
 end

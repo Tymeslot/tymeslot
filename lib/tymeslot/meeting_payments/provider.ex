@@ -158,11 +158,22 @@ defmodule Tymeslot.MeetingPayments.Provider do
               {:ok, term()} | {:error, term()}
 
   @doc """
-  Schedules a background read of the host's account, recorded with
-  `ConnectAccounts.resync/2`. Repeating it within a minute does nothing
-  while the first read has not finished.
+  Drops the end of access `schedule_revocation/2` scheduled, if any: the
+  host has ended the access at the provider.
   """
-  @callback schedule_resync(account_id :: String.t()) :: {:ok, term()} | {:error, term()}
+  @callback cancel_revocation(account_id :: String.t()) :: :ok
+
+  @doc """
+  Schedules a background read of the host's account in `delay_seconds`,
+  recorded with `ConnectAccounts.resync/2`. It must only insert a job, as it
+  is called inside a transaction.
+
+  With no delay, repeating it within a minute does nothing while the first
+  read has not finished. With one, only a read still to start stands in for
+  it: one already running may have read the account too early.
+  """
+  @callback schedule_resync(account_id :: String.t(), delay_seconds :: non_neg_integer()) ::
+              {:ok, term()} | {:error, term()}
 
   @callback error_kind(reason()) :: error_kind()
 

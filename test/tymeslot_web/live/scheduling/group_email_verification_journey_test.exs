@@ -34,6 +34,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
   import Tymeslot.JourneyFixtureHelpers, only: [first_value: 3, seed_organiser: 3]
   import Tymeslot.Test.ClockHelpers
   import Ecto.Query, only: [where: 2]
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Ecto.Changeset
   alias Plug.Test
@@ -104,6 +105,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
     assert [verification] = drain_mailbox()
     assert [{_name, "ana@example.com"}] = verification.to
     refute_received {:calendar_create, _description}
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
     refute dashboard(ctx.user) =~ "Ana Lima"
 
@@ -112,6 +114,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
     assert verify_view |> element("[data-testid='confirm-booking']") |> render_click() =~
              "Your booking is confirmed"
 
+    run_channel_fanout()
     assert_enqueued(worker: WebhookWorker, args: %{"event_type" => "meeting.created"})
     drain()
 
@@ -141,7 +144,9 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
 
     # The first seat's own `meeting.created` stays queued, since webhooks are
     # never run here; the second seat must add nothing to it.
+    run_channel_fanout()
     webhooks = all_enqueued(worker: WebhookWorker)
+    assert [_first_seat_created] = webhooks
 
     # The second booker takes a spot and never confirms it.
     assert book(ctx, @second).id == slot.id
@@ -153,6 +158,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
     assert [{_name, "bea@example.com"}] = verification.to
     refute_received {:calendar_create, _description}
     refute_received {:calendar_update, _description}
+    run_channel_fanout()
     assert all_enqueued(worker: WebhookWorker) == webhooks
 
     html = dashboard(ctx.user)
@@ -189,6 +195,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
     assert drain_mailbox() == []
     refute_received {:calendar_create, _description}
     refute_received {:calendar_update, _description}
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
 
     assert spots_left(ctx) == "#{@capacity} spots left"
@@ -229,6 +236,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
              "Your booking is confirmed"
 
     assert Repo.reload!(slot).status == :confirmed
+    run_channel_fanout()
     assert_enqueued(worker: WebhookWorker, args: %{"event_type" => "meeting.created"})
   end
 
@@ -253,6 +261,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupEmailVerificationJourneyTest do
     assert drain_mailbox() == []
     refute_received {:calendar_create, _description}
     refute_received {:calendar_update, _description}
+    run_channel_fanout()
     refute_enqueued(worker: WebhookWorker)
 
     assert spots_left(ctx) == "#{@capacity} spots left"

@@ -13,7 +13,7 @@ defmodule Tymeslot.Notifications.Email.GroupMeetingEmails do
   already went out. Instead, the meeting-level job here is a dispatcher: it
   enqueues one independently-retryable per-seat job per participant (unique
   per seat and per logical email, see
-  `Tymeslot.Emails.EmailScheduler.SeatScheduler.schedule_seat_email/5`)
+  `Tymeslot.Emails.EmailScheduler.SeatScheduler.schedule_seat_email/6`)
   plus sends the single organiser email inline, and returns `:ok`. A failed
   organiser send retries the whole dispatch, which is safe because
   re-enqueuing an already-unique per-seat job is a no-op.
@@ -154,23 +154,27 @@ defmodule Tymeslot.Notifications.Email.GroupMeetingEmails do
 
   @doc """
   One live participant's notice that the host moved their planned session
-  (`Tymeslot.Meetings.SessionMove`): the reschedule email with an updated
-  entry for their seat's calendar event, and the same for each of their
-  guests. `"from"` is the previous start, which the email names. Sent only
-  while the session still holds and the seat is still theirs.
+  or changed its length (`Tymeslot.Meetings.SessionMove`): the reschedule
+  email, or the new end time email when it still starts when it did, with an
+  updated entry for their seat's calendar event, and the same for each of
+  their guests. `"from"` and `"from_end"` are the previous start and end,
+  which the email names; a job queued without an end tells only of a new
+  start. Sent only while the session still holds and the seat is still theirs.
   """
   @spec handle_seat_session_moved(%{String.t() => term()}, DeliveryClaims.job_id()) ::
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_seat_session_moved(
-        %{"meeting_id" => meeting_id, "participant_id" => participant_id, "from" => from},
+        %{"meeting_id" => meeting_id, "participant_id" => participant_id, "from" => from} = args,
         job_id
       ) do
+    previous = %{start_time: parse_instant(from), end_time: parse_instant(args["from_end"])}
+
     SeatJobs.with_seat(
       meeting_id,
       participant_id,
       "seat session moved email",
       {:live_slot, :live},
-      &send_session_moved(&1, &2, from, job_id)
+      &send_session_moved(&1, &2, previous, job_id)
     )
   end
 
@@ -298,57 +302,99 @@ defmodule Tymeslot.Notifications.Email.GroupMeetingEmails do
     |> SeatJobs.send_result("reschedule request", seat_metadata(meeting, participant))
   end
 
-  defp send_session_moved(meeting, participant, from, job_id) do
-    {:ok, previous, _offset} = DateTime.from_iso8601(from)
+  defp parse_instant(nil), do: nil
 
-    # Moves that fold into one pending notice can end where they began, and
-    # then there is nothing to tell.
-    if DateTime.compare(previous, meeting.start_time) == :eq,
-      do: :ok,
-      else: send_session_moved(meeting, participant, previous, from, job_id)
+  defp parse_instant(iso8601) do
+    {:ok, instant, _offset} = DateTime.from_iso8601(iso8601)
+    instant
   end
 
-  defp send_session_moved(meeting, participant, previous, from, job_id) do
+  # Moves that fold into one pending notice can end where they began, and
+  # then there is nothing to tell.
+  defp send_session_moved(meeting, participant, previous, job_id) do
+    cond do
+      changed?(previous.start_time, meeting.start_time) ->
+        send_session_change(:new_start, meeting, participant, previous, job_id)
+
+      changed?(previous.end_time, meeting.end_time) ->
+        send_session_change(:new_end, meeting, participant, previous, job_id)
+
+      true ->
+        :ok
+    end
+  end
+
+  defp changed?(nil, _current), do: false
+  defp changed?(previous, current), do: DateTime.compare(previous, current) != :eq
+
+  defp send_session_change(change, meeting, participant, previous, job_id) do
     recipient = Recipient.from_participant(participant)
-    details = AppointmentBuilder.from_meeting(meeting, recipient, nil)
 
     details =
-      Map.merge(details, %{
-        original_start_time: previous,
-        original_start_time_attendee_tz:
-          DateTimeUtils.convert_to_timezone(previous, details.attendee_timezone)
-      })
+      meeting
+      |> AppointmentBuilder.from_meeting(recipient, nil)
+      |> put_previous_time(change, previous)
 
-    email_service = Config.email_service_module()
+    {send_to_attendee, send_to_guest} = session_change_emails(change)
     metadata = seat_metadata(meeting, participant)
 
     # Claims name the time announced as well: a later move that folds into
     # this job after a copy went out (a partial send awaiting its retry) is
     # news that copy did not carry, so the retry sends it.
-    claim = "session_moved:#{from}>#{DateTime.to_iso8601(meeting.start_time)}"
+    claim = session_change_claim(previous, meeting)
 
     attendee =
       job_id
       |> DeliveryClaims.once("#{claim}:participant", fn ->
-        email_service.send_reschedule_email_to_attendee(recipient.email, details)
+        send_to_attendee.(recipient.email, details)
       end)
       |> SeatJobs.send_result("session moved", metadata)
 
     guest_results =
       for guest <- GuestQueries.list_notified_for_participant(participant.id) do
         DeliveryClaims.once(job_id, "#{claim}:guest:#{guest.id}", fn ->
-          email_service.send_guest_reschedule(
-            guest.email,
-            GuestNotifications.guest_details(details, guest)
-          )
+          send_to_guest.(guest.email, GuestNotifications.guest_details(details, guest))
         end)
       end
 
-    guests = DeliveryOutcome.from_results("session moved guest", metadata, guest_results)
+    guests = DeliveryOutcome.from_guest_results("session moved guest", metadata, guest_results)
 
     # Every copy is claimed as it goes out, so a retry writes only to whoever
-    # was missed, and a guest's failed copy retries like the participant's.
+    # was missed.
     DeliveryOutcome.combine("session moved", metadata, [attendee, guests])
+  end
+
+  defp put_previous_time(details, :new_start, previous) do
+    Map.merge(details, %{
+      original_start_time: previous.start_time,
+      original_start_time_attendee_tz:
+        DateTimeUtils.convert_to_timezone(previous.start_time, details.attendee_timezone)
+    })
+  end
+
+  # The change reset the guests' answers, so their copy asks again.
+  defp put_previous_time(details, :new_end, previous),
+    do: Map.merge(details, %{original_end_time: previous.end_time, guests_answer_again: true})
+
+  defp session_change_emails(change) do
+    service = Config.email_service_module()
+
+    case change do
+      :new_start ->
+        {&service.send_reschedule_email_to_attendee/2, &service.send_guest_reschedule/2}
+
+      :new_end ->
+        {&service.send_end_change_to_attendee/2, &service.send_guest_end_change/2}
+    end
+  end
+
+  defp session_change_claim(previous, meeting) do
+    claim =
+      "session_moved:#{DateTime.to_iso8601(previous.start_time)}>#{DateTime.to_iso8601(meeting.start_time)}"
+
+    if previous.end_time,
+      do: "#{claim}/#{DateTime.to_iso8601(meeting.end_time)}",
+      else: claim
   end
 
   defp seat_metadata(meeting, participant),

@@ -16,10 +16,20 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   that expired while its payment was being taken (its payment marked
   `failed`) is confirmed after all if its slot is still free, and the
   payment is recorded as paid and a refund of all of it recorded
-  (`Refunds.request_remaining_refund/2`) if the slot has been taken since. Also a
-  no-op when the checkout is not `:paid` (an asynchronous payment method
-  still settling), matching the gate `CheckoutReconciliation.reconcile/1`
-  applies when it reports a checkout here.
+  (`Refunds.request_remaining_refund/2`) if the slot has been taken since.
+  A checkout that is not `:paid` completes nothing, matching the gate
+  `CheckoutReconciliation.reconcile/1` applies when it reports a checkout
+  here; one whose money is still on its way (an asynchronous payment method)
+  is noted on the payment (`SettlingPaymentQueries.record_settling/2`).
+
+  A payment that was still settling when its host's account left Tymeslot,
+  or was frozen for deletion (`BookingPaymentSchema.refund_on_arrival?/1`),
+  is refunded in full when it arrives. That is decided first: its booking is
+  never reinstated, whatever its slot or start time.
+
+  A payment refunded in full before its completion books nothing either: its
+  meeting is expired and the payment recorded, with nothing left to refund.
+  One disputed, or refunded in part, still confirms its meeting.
 
   The payment of a paid series is handed to `Webhooks.SeriesCheckoutCompleted`,
   and that of a held group seat to `Webhooks.SeatCheckoutCompleted`, once
@@ -58,6 +68,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   alias Tymeslot.MeetingPayments.Provider.Checkout
   alias Tymeslot.MeetingPayments.Provider.Event
   alias Tymeslot.MeetingPayments.Refunds
+  alias Tymeslot.MeetingPayments.SettlingPaymentQueries
   alias Tymeslot.MeetingPayments.Telemetry
   alias Tymeslot.MeetingPayments.Webhooks.LockedPayment
   alias Tymeslot.MeetingPayments.Webhooks.PaymentCompletion
@@ -115,6 +126,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   end
 
   defp handle_payment(payment, _event_id, checkout) do
+    if checkout.state == :processing,
+      do: SettlingPaymentQueries.record_settling(payment, DateTime.utc_now(:second))
+
     Logger.info("checkout.session.completed: payment not yet paid, skipping",
       payment_id: payment.id,
       checkout_state: checkout.state
@@ -176,10 +190,10 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   # lock, then finds the meeting no longer awaiting payment and does nothing.
   defp run(payment, event_id, checkout) do
     case complete(payment, event_id, checkout) do
-      {:ok, {:advanced, paid, meeting, pending}} ->
-        after_payment(paid, meeting, pending, checkout)
+      {:ok, {:advanced, paid, meeting}} ->
+        after_payment(paid, meeting, checkout)
 
-      {:ok, {:recovered, paid, meeting, pending}} ->
+      {:ok, {:recovered, paid, meeting}} ->
         Logger.warning(
           "checkout.session.completed: recovery transition — completed event arrived after expiry",
           meeting_id: meeting.id,
@@ -187,7 +201,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
           event_id: event_id
         )
 
-        after_payment(paid, meeting, pending, checkout)
+        after_payment(paid, meeting, checkout)
 
       {:ok, {:refund_scheduled, paid, meeting}} ->
         after_late_refund_scheduled(paid, meeting, event_id)
@@ -213,14 +227,13 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   # handlers (refund/dispute) all look up the row via the charge id, so it is
   # required for them to work. A failure here does not roll back the payment
   # transition: the read is handed to `Workers.BackfillCharge`.
-  defp after_payment(paid, meeting, pending, checkout) do
+  defp after_payment(paid, meeting, checkout) do
     GuestBudget.spend(meeting)
     PaymentCompletion.backfill_charge_id(paid, checkout)
     PaymentCompletion.emit_payment_succeeded(paid, meeting)
     BookingTelemetry.booking_created(:one_to_one, :payment)
     HeldMeetings.broadcast(meeting.id, :paid)
     Availability.changed(meeting.organizer_user_id)
-    Activation.after_commit(pending)
   end
 
   defp after_late_refund_scheduled(paid, meeting, event_id) do
@@ -245,9 +258,11 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
     PaymentCompletion.backfill_charge_id(paid, checkout)
   end
 
-  # `reason` is `:host_pending_deletion`, `:already_started`, or `:released`
-  # for a booking released before its payment was recorded. The waiting
-  # attendee is told the booking will not go ahead.
+  # `reason` is `:host_pending_deletion`, `:already_started`,
+  # `:account_left` for a payment to be refunded on arrival,
+  # `:already_refunded` for one refunded in full before its completion, or
+  # `:released` for a booking released before its payment was recorded. The
+  # waiting attendee is told the booking will not go ahead.
   defp after_refusal(reason, paid, meeting, event_id, checkout) do
     Logger.warning(
       "checkout.session.completed: booking refused and refund scheduled",
@@ -305,6 +320,13 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   # locked next, so the transition is decided from both rows as committed.
   # `slot` says whether the organiser's schedule lock is held with the
   # meeting's slot counted free, which a recovery needs.
+  #
+  # A payment recorded already is a replay, decided before the meeting is
+  # locked: a cancellation or a release locks its meeting first and then the
+  # paid payment it refunds, so waiting for the meeting here would deadlock.
+  defp run_in_transaction(%{paid_at: %DateTime{}}, _event_id, _checkout, _slot),
+    do: {:ok, :no_op}
+
   defp run_in_transaction(%{meeting_id: nil} = payment, event_id, checkout, _slot),
     do: refund_orphaned(payment, event_id, checkout)
 
@@ -321,8 +343,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
              PaymentCompletion.post_payment_status(meeting)
            ),
          {:ok, _job_status} <- PaymentCompletion.schedule_calendar_creation(confirmed),
-         {:ok, pending} <- activate(confirmed) do
-      {:ok, {transition, paid, confirmed, pending}}
+         :ok <- activate(confirmed) do
+      {:ok, {transition, paid, confirmed}}
     else
       :no_op -> {:ok, :no_op}
       {:refuse, reason, meeting} -> refuse(payment, meeting, event_id, checkout, reason)
@@ -332,9 +354,10 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
 
   # The booking is not confirmed: the meeting is put `expired`, or left as it
   # is when released already (cancelled, or expired), and the payment, which
-  # truly was taken, is recorded paid with a refund of all of it, made by its
-  # job, which emails the attendee once the provider has accepted it. No
-  # provider call is made here; see `refund_late_payment/3`.
+  # truly was taken, is recorded paid with a refund of all it has left (none
+  # for one refunded in full already), made by its job, which emails the
+  # attendee once the provider has accepted it. No provider call is made here;
+  # see `refund_late_payment/3`.
   defp refuse(payment, meeting, event_id, checkout, reason) do
     with {:ok, paid} <- PaymentCompletion.mark_paid(payment, event_id, checkout),
          {:ok, released} <- release(meeting),
@@ -345,10 +368,12 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
 
   # The meeting is gone: its host's account was deleted (the meetings go
   # with it and the payment row keeps no meeting), so there is no booking to
-  # confirm. A payment still awaiting its money is recorded paid and refunded
-  # in full like a refused one; one already recorded is a replay of this.
-  defp refund_orphaned(%{status: status} = payment, event_id, checkout)
-       when status in [:pending, :failed] do
+  # confirm. A payment not recorded yet, refunded at the provider before that
+  # or not, is recorded and what it has left refunded like a refused one; one
+  # already recorded is a replay of this.
+  defp refund_orphaned(%{status: status, paid_at: paid_at} = payment, event_id, checkout)
+       when status in [:pending, :failed] or
+              (is_nil(paid_at) and status in [:partially_refunded, :refunded]) do
     with {:ok, paid} <- PaymentCompletion.mark_paid(payment, event_id, checkout),
          {:ok, _refund} <- Refunds.request_remaining_refund(paid, :late_payment) do
       {:ok, {:refused, :meeting_missing, paid, nil}}
@@ -386,7 +411,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
     PaymentCompletion.backfill_charge_id(payment, checkout)
 
     LockedPayment.run(payment, event_id, fn locked ->
-      with {:ok, meeting} <- lock_meeting(locked.meeting_id),
+      with %{paid_at: nil} <- locked,
+           {:ok, meeting} <- lock_meeting(locked.meeting_id),
            {:proceed, :recovered} <- check_transition(meeting, locked),
            {:ok, paid} <- PaymentCompletion.mark_paid(locked, event_id, checkout),
            {:ok, _refund} <- Refunds.request_remaining_refund(paid, :late_payment) do
@@ -408,12 +434,18 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   # Returns `{:proceed, type}` to continue the with-chain, or `:no_op` to
   # short-circuit (falls to the else clause).
   #
+  # A payment to be refunded on arrival is refused before anything else is
+  # asked, so it can take none of the transitions below.
+  #
   # Transitions:
   #   :advanced  — normal happy path (meeting awaiting_payment)
   #   :recovered — completed event arrived after the booking expired and its
   #                payment was failed (the expired webhook, or a disconnect,
   #                ran first); re-confirmed only if the slot is still free,
   #                refunded otherwise (see `complete/3`)
+  #   :refuse    — a meeting awaiting payment whose payment was refunded in full
+  #                before this completion: the attendee has their money back, so
+  #                the meeting is expired rather than confirmed
   #   :refuse    — any other released meeting (one cancelled while its checkout
   #                was open) whose payment is not recorded yet (`paid_at` nil,
   #                whether still pending, failed or already disputed); the
@@ -421,14 +453,23 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   #                reinstated, so this is decided before any slot check
   #   :no_op     — meeting already in a non-recoverable terminal state, or a
   #                payment recorded already (a replay); skip
-  defp check_transition(%{status: :awaiting_payment}, _payment), do: {:proceed, :advanced}
-  defp check_transition(%{status: :expired}, %{status: :failed}), do: {:proceed, :recovered}
+  defp check_transition(meeting, payment) do
+    if BookingPaymentSchema.refund_on_arrival?(payment),
+      do: {:refuse, :account_left, meeting},
+      else: transition(meeting, payment)
+  end
 
-  defp check_transition(%{status: status} = meeting, %{paid_at: nil}) do
+  defp transition(%{status: :awaiting_payment} = meeting, %{status: :refunded}),
+    do: {:refuse, :already_refunded, meeting}
+
+  defp transition(%{status: :awaiting_payment}, _payment), do: {:proceed, :advanced}
+  defp transition(%{status: :expired}, %{status: :failed}), do: {:proceed, :recovered}
+
+  defp transition(%{status: status} = meeting, %{paid_at: nil}) do
     if MeetingState.released_status?(status), do: {:refuse, :released, meeting}, else: :no_op
   end
 
-  defp check_transition(_meeting, _payment), do: :no_op
+  defp transition(_meeting, _payment), do: :no_op
 
   # The public booking page derives occupancy from the organiser's connected
   # calendars alone, so a booking only stops being offered once it has been
@@ -438,15 +479,15 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   # (`schedule_calendar_creation/1`), atomically with the payment/meeting
   # transition.
   #
-  # The video room, the emails and the reminders are `Bookings.Activation`'s,
-  # shared with the free path so the two cannot drift, and they commit with
-  # the transition too: an email that cannot be queued rolls the payment and
+  # The video room, the emails, the reminders and the integration fan-out are
+  # `Bookings.Activation`'s, shared with the free path so the two cannot
+  # drift, and they commit with the transition too: an email that cannot be queued rolls the payment and
   # the meeting back to where they were, the handler answers `:retry_later`,
   # and the provider's redelivery confirms the booking whole. Activation also
   # refuses to confirm a booking that landed in the approval gate: a paid
   # request is not a booking anyone has agreed to, so it takes the request
   # fan-out instead, and `Meetings.Approval` confirms it once the host says
-  # yes. Only the integration fan-out waits for the commit (`after_payment/4`).
+  # yes.
   defp activate(confirmed),
     do: Activation.activate_in_transaction(confirmed, with_video_room: true)
 end

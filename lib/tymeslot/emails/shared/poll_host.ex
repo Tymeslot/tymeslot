@@ -12,9 +12,9 @@ defmodule Tymeslot.Emails.Shared.PollHost do
 
   @spec display_name(PollSchema.t()) :: String.t()
   def display_name(%PollSchema{user: %{profile: %ProfileSchema{} = profile}}) do
-    case Profiles.display_name(profile) do
-      name when is_binary(name) -> name
+    case Profiles.public_name(profile) do
       nil -> MjmlEmail.fetch_from_name()
+      name -> name
     end
   end
 

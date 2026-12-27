@@ -39,7 +39,7 @@ defmodule Tymeslot.Workers.VideoRoom.Recovery do
   """
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Meetings.{MeetingQueries, MeetingSchema}
+  alias Tymeslot.Meetings.{MeetingQueries, MeetingSchema, MeetingState}
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
   alias Tymeslot.MeetingTypes.Reminders
   alias Tymeslot.Workers.VideoRoom.Announcement
@@ -67,11 +67,11 @@ defmodule Tymeslot.Workers.VideoRoom.Recovery do
 
   @doc """
   Whether a discard reason from `decide/2` is an expected end of the job:
-  the meeting started or went away before recovery finished.
+  the meeting started, was called off or went away before recovery finished.
   """
   @spec expected_discard?(term()) :: boolean()
   def expected_discard?(reason),
-    do: reason == @meeting_started or reason == ErrorPolicy.discard_reason(:meeting_not_found)
+    do: reason == @meeting_started or ErrorPolicy.expected_discard?(reason)
 
   @doc """
   Whether this attempt has exhausted ordinary retries and entered recovery.
@@ -204,12 +204,14 @@ defmodule Tymeslot.Workers.VideoRoom.Recovery do
 
   defp decide(meeting_id, recovery_attempt) do
     with {:ok, meeting} <- MeetingQueries.get_meeting(meeting_id),
+         false <- MeetingState.released_status?(meeting.status),
          :gt <- DateTime.compare(meeting.start_time, DateTime.utc_now()),
          {:ok, seconds} <- snooze_seconds(meeting, recovery_attempt) do
       {:snooze, seconds}
     else
       {:error, :not_found} -> {:discard, ErrorPolicy.discard_reason(:meeting_not_found)}
       {:error, :deadline_passed} -> {:discard, "Recovery deadline passed"}
+      true -> {:discard, ErrorPolicy.discard_reason(:meeting_released)}
       _started -> {:discard, @meeting_started}
     end
   end

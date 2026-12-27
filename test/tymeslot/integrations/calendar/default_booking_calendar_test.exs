@@ -16,6 +16,9 @@ defmodule Tymeslot.Integrations.Calendar.DefaultBookingCalendarTest do
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.CalendarEntry
+  alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
+  alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Security.RateLimiter
 
   defp google(user, calendar_list, attrs) do
@@ -23,6 +26,14 @@ defmodule Tymeslot.Integrations.Calendar.DefaultBookingCalendarTest do
       :calendar_integration,
       Keyword.merge([user: user, provider: "google", calendar_list: calendar_list], attrs)
     )
+  end
+
+  defp insert_calendar(integration, calendar) do
+    integration = Repo.reload!(integration)
+
+    integration
+    |> Changeset.change(calendar_list: integration.calendar_list ++ [calendar])
+    |> Repo.update!()
   end
 
   defp entry(integration, calendar_id) do
@@ -41,6 +52,100 @@ defmodule Tymeslot.Integrations.Calendar.DefaultBookingCalendarTest do
     fn -> RateLimiter.check(:integration_write, user_id) end
     |> Stream.repeatedly()
     |> Enum.find(&match?({:error, :rate_limited, _message}, &1))
+  end
+
+  describe "a connection that refused a booking" do
+    setup do
+      user = insert(:user)
+      calendars = [%{id: "work", primary: true, selected: true}, %{id: "team", selected: true}]
+      integration = google(user, calendars, default_booking_calendar_id: "work")
+      insert(:profile, user: user, primary_calendar_integration_id: integration.id)
+      {:ok, _flagged, :new_flag} = WriteRefusal.flag(integration)
+
+      %{user: user, integration: Repo.reload!(integration)}
+    end
+
+    test "takes bookings again in the calendar its owner chooses instead", ctx do
+      assert BookingIntegrationResolver.resolve(ctx.user.id) == nil
+
+      assert %{fallback?: false, default_id: nil, choosable_ids: ["team"]} =
+               Calendar.booking_calendars_by_integration(ctx.user.id, [ctx.integration])[
+                 ctx.integration.id
+               ]
+
+      assert {:ok, %{needs_reauth: false}} =
+               Calendar.set_default_booking_calendar(ctx.user.id, ctx.integration.id, "team")
+
+      assert %{default_booking_calendar_id: "team", sync_error: nil, writes_refused_at: nil} =
+               BookingIntegrationResolver.resolve(ctx.user.id)
+    end
+
+    test "offers the choice while another connection takes the bookings meanwhile", ctx do
+      other =
+        google(
+          ctx.user,
+          [%{id: "side", primary: true, selected: true}, %{id: "b", selected: true}],
+          default_booking_calendar_id: "side"
+        )
+
+      assert %{fallback?: true, choosable_ids: ["b"]} =
+               Calendar.booking_calendars_by_integration(ctx.user.id, [ctx.integration, other])[
+                 other.id
+               ]
+
+      assert {:ok, _updated} =
+               Calendar.set_default_booking_calendar(ctx.user.id, ctx.integration.id, "team")
+
+      assert %{id: resolved_id} = BookingIntegrationResolver.resolve(ctx.user.id)
+      assert resolved_id == ctx.integration.id
+    end
+
+    test "stays flagged when the calendar that refused it is chosen again", ctx do
+      assert {:ok, _updated} =
+               Calendar.set_default_booking_calendar(ctx.user.id, ctx.integration.id, "work")
+
+      assert %{needs_reauth: true, reauth_cause: :write_unauthorized} =
+               Repo.reload!(ctx.integration)
+    end
+
+    test "stays flagged while a meeting type books into the calendar that refused it", ctx do
+      insert(:meeting_type,
+        user: ctx.user,
+        calendar_integration_id: ctx.integration.id,
+        target_calendar_id: "team"
+      )
+
+      {:ok, _flagged, _news} =
+        ctx.integration |> BookingIntegrationResolver.booking_into("team") |> WriteRefusal.flag()
+
+      insert_calendar(ctx.integration, %{id: "rota", selected: true})
+
+      assert {:ok, _updated} =
+               Calendar.set_default_booking_calendar(ctx.user.id, ctx.integration.id, "rota")
+
+      assert %{needs_reauth: true, writes_refused_calendar_id: "team"} =
+               Repo.reload!(ctx.integration)
+    end
+
+    test "offers no choice while something else is wrong with it too", ctx do
+      {:ok, _reflagged} =
+        ReauthHandling.flag_and_notify(
+          :calendar,
+          ctx.integration,
+          "The provider rejected the stored credentials.",
+          :rejected_credentials
+        )
+
+      integration = Repo.reload!(ctx.integration)
+
+      assert %{choosable_ids: []} =
+               Calendar.booking_calendars_by_integration(ctx.user.id, [integration])[
+                 integration.id
+               ]
+
+      assert {:error, :not_bookable} =
+               Calendar.set_default_booking_calendar(ctx.user.id, integration.id, "team")
+    end
   end
 
   describe "set_default_booking_calendar/3" do

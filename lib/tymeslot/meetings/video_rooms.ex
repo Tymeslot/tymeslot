@@ -35,6 +35,7 @@ defmodule Tymeslot.Meetings.VideoRooms do
   alias Tymeslot.Meetings.{
     MeetingQueries,
     MeetingSchema,
+    MeetingState,
     VideoRoomAttachment,
     VideoRoomIntegration,
     VideoRoomJoinUrls
@@ -69,6 +70,9 @@ defmodule Tymeslot.Meetings.VideoRooms do
     - {:ok, meeting} on success with video room attached
     - {:ok, meeting} if the meeting already has a room attached (idempotent)
     - {:error, :meeting_not_found} if meeting doesn't exist
+    - {:error, :meeting_released} if the meeting was cancelled or expired,
+      before the provider was asked for a room or while it was making one,
+      which is then released
     - {:error, :organizer_not_found} if organizer lookup fails
     - {:error, :video_disabled} if video provider is set to "none"
     - {:error, :video_integration_missing} if no video integration configured
@@ -106,6 +110,7 @@ defmodule Tymeslot.Meetings.VideoRooms do
 
   defp attach_video_room(meeting_id) do
     with {:ok, meeting} <- fetch_meeting(meeting_id),
+         :ok <- still_standing(meeting),
          :not_attached <- attached_status(meeting),
          {:ok, user_id} <- VideoRoomIntegration.organizer_user_id(meeting),
          {:ok, :proceed} <- should_create_video_room(meeting, user_id),
@@ -154,6 +159,9 @@ defmodule Tymeslot.Meetings.VideoRooms do
     end
   end
 
+  defp still_standing(%MeetingSchema{status: status}),
+    do: if(MeetingState.released_status?(status), do: {:error, :meeting_released}, else: :ok)
+
   defp attached_status(%MeetingSchema{video_room_id: nil}), do: :not_attached
   defp attached_status(%MeetingSchema{} = meeting), do: {:already_attached, meeting}
 
@@ -199,8 +207,28 @@ defmodule Tymeslot.Meetings.VideoRooms do
       [
         integration_id: meeting.video_integration_id,
         meeting_id: meeting.id,
-        event_details: EventDetails.from_meeting(meeting)
+        event_details: EventDetails.from_meeting(meeting),
+        creation_key: creation_key(meeting)
       ] ++ placement_opts
+    )
+  end
+
+  # The same on every retry of one creation, whichever job makes it, and
+  # different once the booking let go of a room: a provider that replays the
+  # creation would answer with the room deleted since. A reschedule, which can
+  # move the booking off its video location and back, advances
+  # `ical_sequence`, a seat held again takes a new `calendar_uid`, and a room
+  # cleared on its own leaves its `video_room_created_at` behind.
+  defp creation_key(meeting) do
+    Enum.map_join(
+      [
+        meeting.id,
+        meeting.calendar_uid,
+        meeting.ical_sequence,
+        meeting.video_room_created_at
+      ],
+      ":",
+      &to_string/1
     )
   end
 
@@ -324,8 +352,6 @@ defmodule Tymeslot.Meetings.VideoRooms do
           {:ok, map()} | {:error, :join_url_unavailable}
   defp complete_video_room_attrs(meeting, meeting_context, room_id, meeting_url) do
     with {:ok, join_url_attrs} <- VideoRoomJoinUrls.join_url_attrs(meeting, meeting_context) do
-      expiry_time = DateTime.add(meeting.end_time, 1800, :second)
-
       # `uid` is deliberately absent. It is the booking's public identifier,
       # already embedded in the cancel and reschedule links the attendee was
       # sent, so no room may take it over, whatever the provider calls its room.
@@ -333,10 +359,11 @@ defmodule Tymeslot.Meetings.VideoRooms do
        Map.merge(join_url_attrs, %{
          meeting_url: meeting_url,
          video_room_id: room_id,
+         video_room_ical_uid: Map.get(meeting_context.room_data, :ical_uid),
          video_provider: provider_string(meeting_context.provider_type),
          video_room_enabled: true,
          video_room_created_at: DateTime.utc_now(),
-         video_room_expires_at: expiry_time
+         video_room_not_found_at: nil
        })}
     end
   end

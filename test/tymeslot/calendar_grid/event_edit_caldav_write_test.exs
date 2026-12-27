@@ -428,7 +428,8 @@ defmodule Tymeslot.CalendarGrid.EventEditCalDAVWriteTest do
       integration: integration,
       occurrence: occurrence
     } do
-      expect(Tymeslot.HTTPClientMock, :put, fn _url, _body, _headers, _opts ->
+      # A connection that was refused carried nothing, so it is tried again.
+      expect(Tymeslot.HTTPClientMock, :put, 2, fn _url, _body, _headers, _opts ->
         {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 
@@ -560,7 +561,8 @@ defmodule Tymeslot.CalendarGrid.EventEditCalDAVWriteTest do
       occurrence: occurrence,
       sibling: sibling
     } do
-      expect(Tymeslot.HTTPClientMock, :put, fn _url, _body, _headers, _opts ->
+      # A connection that was refused carried nothing, so it is tried again.
+      expect(Tymeslot.HTTPClientMock, :put, 2, fn _url, _body, _headers, _opts ->
         {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 

@@ -439,6 +439,25 @@ defmodule TymeslotWeb.Scheduling.PackageBookingPageTest do
       end
 
       @tag :capture_log
+      test "a date given another length on an open form says the package changed", %{user: user} do
+        %{profile: profile, dates: [_first, second, _third]} =
+          setup_package(user, unquote(theme))
+
+        view = open(profile)
+        to_details(view)
+
+        {:ok, _longer} =
+          PlannedSessions.move(second, user.id, second.start_time, nil, duration_minutes: 120)
+
+        wait_until(fn ->
+          render(view) =~
+            "The dates of this package have changed. Please check them before you book."
+        end)
+
+        assert view |> shown_dates() |> Enum.at(1) |> clock() == "10:00 AM#{@nbsp}– 12:00 PM"
+      end
+
+      @tag :capture_log
       test "a submission that lost a date shows it as full", %{user: user} do
         %{profile: profile, dates: [_first, second, _third]} = setup_package(user, unquote(theme))
         view = open(profile)

@@ -6,22 +6,24 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusy do
   403.
 
   The server answers with one `VFREEBUSY` component listing `FREEBUSY`
-  periods, as `start/end` or `start/duration`. Busy periods (`FBTYPE=BUSY`,
-  the default, `BUSY-TENTATIVE` and `BUSY-UNAVAILABLE`) come back as events
-  in the shape of `t:XmlHandler.parsed_event/0`, opaque and confirmed, so the
-  availability read takes them as it takes any other calendar's; `FREE`
-  periods are dropped. They carry no title or detail: the share grants none.
+  periods, as `start/end` or `start/duration`. `FREE` periods are dropped.
+  Those of any other type are busy, as is one that names none (RFC 5545
+  §3.2.9: a type the reader does not know counts as `BUSY`), and come back as
+  events in the shape of `t:XmlHandler.parsed_event/0`, opaque and confirmed,
+  so the availability read takes them as it takes any other calendar's. They
+  carry no title or detail: the share grants none.
   """
+
+  require Logger
 
   alias Tymeslot.Integrations.Calendar.CalDAV.XmlHandler
   alias Tymeslot.Integrations.Calendar.CalendarEvent
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
 
   # Cached periods carry a synthesised uid. The meeting reconciliation
   # resolves a vanished event to a Tymeslot meeting by uid, so the namespace
   # must be one no meeting or CalDAV event can produce: none admits a colon.
   @cached_uid_prefix "tymeslot:caldav-busy:"
-
-  @busy_types ~w(BUSY BUSY-TENTATIVE BUSY-UNAVAILABLE)
 
   @doc """
   The REPORT body asking for the busy time between `start_time` and
@@ -39,7 +41,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusy do
 
   @doc """
   The busy periods of a `VFREEBUSY` response from the calendar at
-  `calendar_path`, as events. A period that does not parse is skipped.
+  `calendar_path`, as events. A period that does not parse is skipped, so that
+  one of them does not close the booking page, and counted in the log.
 
   `{:error, :not_free_busy}` for a body holding no `VFREEBUSY` at all (a
   Multi-Status, a proxy's error page, nothing): that is not an answer saying
@@ -50,14 +53,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusy do
   def parse(body, calendar_path) when is_binary(body) do
     unfolded = unfold(body)
 
-    if unfolded =~ ~r/^BEGIN:VFREEBUSY\r?$/m do
-      events =
+    if unfolded =~ ~r/^BEGIN:VFREEBUSY\r?$/im do
+      {intervals, unreadable} =
         unfolded
         |> String.split(~r/\r?\n/)
         |> Enum.flat_map(&busy_periods/1)
-        |> Enum.map(&to_event(&1, calendar_path))
+        |> Enum.split_with(&(&1 != :error))
 
-      {:ok, events}
+      log_unreadable(length(unreadable), calendar_path)
+
+      {:ok, Enum.map(intervals, &to_event(&1, calendar_path))}
     else
       {:error, :not_free_busy}
     end
@@ -67,29 +72,26 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusy do
   defp unfold(body), do: String.replace(body, ~r/\r?\n[ \t]/, "")
 
   defp busy_periods(line) do
-    case Regex.run(~r/^FREEBUSY(;[^:]*)?:(.+)$/i, String.trim_trailing(line)) do
-      [_line, params, periods] -> if busy?(params), do: parse_periods(periods), else: []
-      [_line, periods] -> parse_periods(periods)
-      nil -> []
-    end
+    {name_and_params, periods} = ContentLines.split_value(line)
+
+    if name_and_params =~ ~r/^FREEBUSY(;|$)/i and busy?(name_and_params),
+      do: periods |> String.split(",", trim: true) |> Enum.map(&parse_period(String.trim(&1))),
+      else: []
   end
 
-  defp busy?(params) do
-    case Regex.run(~r/;FBTYPE=([^;]+)/i, params) do
-      nil -> true
-      [_match, type] -> String.upcase(type) in @busy_types
-    end
+  defp busy?(name_and_params) do
+    type = ContentLines.parameter(name_and_params, "FBTYPE") || "BUSY"
+    type |> String.trim() |> String.upcase() != "FREE"
   end
 
-  defp parse_periods(periods) do
-    periods
-    |> String.split(",")
-    |> Enum.flat_map(fn period ->
-      case parse_period(String.trim(period)) do
-        {:ok, interval} -> [interval]
-        :error -> []
-      end
-    end)
+  # Without the times: they are somebody's day.
+  defp log_unreadable(0, _calendar_path), do: :ok
+
+  defp log_unreadable(count, calendar_path) do
+    Logger.warning("Skipping CalDAV busy periods that could not be read",
+      calendar_path: calendar_path,
+      count: count
+    )
   end
 
   defp parse_period(period) do
@@ -97,13 +99,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusy do
          {:ok, start} <- parse_stamp(start),
          {:ok, finish} <- parse_end(start, finish),
          :gt <- DateTime.compare(finish, start) do
-      {:ok, {start, finish}}
+      {start, finish}
     else
       _unparseable -> :error
     end
   end
 
-  defp parse_end(start, "P" <> _rest = duration) do
+  defp parse_end(start, <<char, _rest::binary>> = duration) when char in [?P, ?+] do
     case parse_duration(duration) do
       {:ok, seconds} -> {:ok, DateTime.add(start, seconds, :second)}
       :error -> :error
@@ -127,7 +129,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusy do
 
   defp parse_stamp(_other), do: :error
 
-  @duration ~r/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/
+  @duration ~r/^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/
 
   defp parse_duration(duration) do
     case Regex.run(@duration, duration) do

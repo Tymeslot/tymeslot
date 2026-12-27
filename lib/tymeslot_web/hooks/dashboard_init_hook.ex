@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Hooks.DashboardInitHook do
 
   import Phoenix.LiveView
   import Phoenix.Component
+  alias Tymeslot.Analytics
   alias Tymeslot.AppEnv
   alias Tymeslot.CalendarGrid
   alias Tymeslot.Dashboard.DashboardContext
@@ -24,7 +25,7 @@ defmodule TymeslotWeb.Hooks.DashboardInitHook do
 
   @spec on_mount(:default, map(), map(), Phoenix.LiveView.Socket.t()) ::
           {:cont, Phoenix.LiveView.Socket.t()} | {:halt, Phoenix.LiveView.Socket.t()}
-  def on_mount(:default, _params, _session, socket) do
+  def on_mount(:default, params, _session, socket) do
     user = socket.assigns[:current_user]
 
     cond do
@@ -33,7 +34,7 @@ defmodule TymeslotWeb.Hooks.DashboardInitHook do
         {:cont, socket}
 
       !Onboarding.onboarding_completed?(user) ->
-        {:halt, redirect(socket, to: ~p"/onboarding")}
+        {:halt, redirect(socket, to: Analytics.carry_utm(~p"/onboarding", params))}
 
       true ->
         mount_dashboard_data(user, socket)
@@ -140,12 +141,13 @@ defmodule TymeslotWeb.Hooks.DashboardInitHook do
       _result -> :ok
     end)
 
-    # Unlike integration status, the profile has no stand-in: every section
+    # A read that timed out or failed is made again for both, synchronously like
+    # the time-format and payments reads below. The status has defaults to fall
+    # back on (`get_integration_status/1`); the profile has none: every section
     # keys its queries off `profile.id` and every save writes the row, so an
     # unsaved struct only moves the crash to the host's first save and throws
-    # away what they typed. A load that timed out or failed is retried here,
-    # synchronously like the time-format and payments reads below; if the
-    # database cannot answer that either, the mount fails and LiveView rejoins.
+    # away what they typed. If the database cannot answer the second load
+    # either, the mount fails and LiveView rejoins.
     profile =
       case Enum.at(results, 0) do
         {_task, {:ok, value}} -> value
@@ -155,7 +157,7 @@ defmodule TymeslotWeb.Hooks.DashboardInitHook do
     integration_status =
       case Enum.at(results, 1) do
         {_task, {:ok, value}} -> value
-        _timeout_or_error -> DashboardContext.default_integration_status()
+        _timeout_or_error -> DashboardContext.get_integration_status(user.id)
       end
 
     {profile, integration_status}

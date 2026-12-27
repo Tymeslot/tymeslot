@@ -18,6 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesTransfer, as: OutlookSeriesTransfer
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
+  alias Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Meetings.MeetingSchema
@@ -34,15 +35,23 @@ defmodule Tymeslot.Integrations.Calendar.Events do
 
   # A repeat rule the provider has no pattern for, or one it would move onto
   # days the organiser never chose, is refused the same way every time, as is
-  # a request the provider declined outright.
+  # a request the provider declined outright. `:unauthorized` and
+  # `:access_refused` here are a grant that does not cover the write, and
+  # `:former_calendar_refused` a calendar that takes no write any more, nor new
+  # bookings; a password server's refused login is `:login_refused`, which the
+  # next sync may find accepted again (`Management.settle_refused_write/2`).
   @non_queueable_errors [
                           :unauthorized,
+                          :access_refused,
                           :not_found,
                           :meeting_not_found,
                           :rate_limited,
                           :refused,
                           :conference_refused,
                           :booking_calendar_unavailable,
+                          :former_calendar_refused,
+                          :event_search_refused,
+                          :event_calendar_not_ours,
                           :rule_not_supported_by_outlook,
                           :day_missing_in_some_months
                         ] ++
@@ -83,6 +92,14 @@ defmodule Tymeslot.Integrations.Calendar.Events do
       when is_integer(user_id) do
     behaviour_module().get_events_for_range_fresh(user_id, start_date, end_date)
   end
+
+  @doc """
+  Keeps later reads of `user_id`'s events from sharing one already under way,
+  which may have started before a change just made. Callers already waiting on
+  that read still get its answer.
+  """
+  @spec detach_reads_in_flight(user_id()) :: :ok
+  defdelegate detach_reads_in_flight(user_id), to: RequestCoalescer, as: :detach_user
 
   # ---------------------------
   # CRUD
@@ -165,11 +182,15 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   `{:error, :not_found}` only when none does (a cancelled event counts as
   none), `{:error, :unsupported}` when the provider cannot fetch a single
   event, and `{:error, :no_calendar_integration}` for an integration that is
-  not the user's or no longer active. See
+  not the user's or no longer active. For a meeting, its own event is fetched
+  from the calendar a write to it goes to. See
   `Tymeslot.Integrations.Calendar.Runtime.EventOperations.fetch_event/2`.
   """
-  @spec fetch_event(map(), {integration_id(), user_id()}) ::
+  @spec fetch_event(map(), {integration_id(), user_id()} | MeetingSchema.t()) ::
           {:ok, list()} | {:error, :not_found} | {:error, term()}
+  def fetch_event(event_ref, %MeetingSchema{} = meeting),
+    do: behaviour_module().fetch_event(event_ref, meeting)
+
   def fetch_event(event_ref, {integration_id, user_id} = context)
       when is_integer(integration_id) and is_integer(user_id) do
     behaviour_module().fetch_event(event_ref, context)
@@ -182,6 +203,14 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   event is addressed by its provider-native id rather than its iCal UID.
   Outlook and CalDAV count an event that is not there as deleted, unless
   `missing: :error` asks for `{:error, :not_found}`, as Google always answers.
+
+  `creation_key:` names the create that wrote the event, as in `create_event/2`.
+  Exchange looks for the event by it when there is none at the id given.
+  Outlook and Google delete the event it wrote as well as the one at that id.
+  `ical_uid:` is the event's iCalendar UID, by which Outlook looks for one
+  that has moved to another calendar, where it has another id. Asked with it,
+  Outlook has looked everywhere before it counts an event as deleted; for any
+  other provider the caller looks (`Tymeslot.Integrations.Calendar.MovedEvent`).
 
   On a CalDAV-family calendar, `occurrence:` (see
   `Tymeslot.Integrations.Calendar.CalDAV.Events.occurrence/0`) deletes only
@@ -301,6 +330,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   `{:error, reason}` with nothing written, including `:not_found` when the
   source integration is not the user's and `:no_destination_calendar` when
   the destination integration or collection is not one they can write to.
+  After `{:error, {:unconfirmed, reason}}` the destination may hold a copy.
   """
   @spec move_caldav_series(
           user_id(),
@@ -459,8 +489,8 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   @doc """
   Whether a failed calendar write is worth queueing for a later retry.
 
-  Authorisation failures, missing events or meetings, and rate limiting are
-  not: replaying the same write cannot succeed, or must wait on the
+  Authorisation failures, missing events or meetings, a refused search for an
+  event that is not where it was, and rate limiting are not: replaying the same write cannot succeed, or must wait on the
   provider's own retry schedule rather than the next sync cycle.
   """
   @spec queueable_error?(term()) :: boolean()

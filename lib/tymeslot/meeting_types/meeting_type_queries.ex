@@ -307,8 +307,8 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   end
 
   @doc """
-  The calendars of `calendar_integration_id` the user's meeting types name as
-  their booking calendar (`target_calendar_id`), each once.
+  The calendars of `calendar_integration_id` the user's unarchived meeting
+  types name as their booking calendar (`target_calendar_id`), each once.
   """
   @spec target_calendar_ids(integer(), integer()) :: [String.t()]
   def target_calendar_ids(user_id, calendar_integration_id) do
@@ -316,7 +316,26 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
       from(mt in MeetingTypeSchema,
         where:
           mt.user_id == ^user_id and mt.calendar_integration_id == ^calendar_integration_id and
-            not is_nil(mt.target_calendar_id),
+            not is_nil(mt.target_calendar_id) and not mt.is_archived,
+        distinct: true,
+        select: mt.target_calendar_id
+      )
+    )
+  end
+
+  @doc """
+  What the user's unarchived meeting types that book into
+  `calendar_integration_id` name as their calendar there, each once: `nil`
+  for one that leaves it to the integration's default. The type
+  `leaving_id`, about to stop booking there, is left out.
+  """
+  @spec targets_without(integer(), integer(), integer() | nil) :: [String.t() | nil]
+  def targets_without(user_id, calendar_integration_id, leaving_id) do
+    Repo.all(
+      from(mt in MeetingTypeSchema,
+        where:
+          mt.user_id == ^user_id and mt.calendar_integration_id == ^calendar_integration_id and
+            not mt.is_archived and mt.id != ^(leaving_id || 0),
         distinct: true,
         select: mt.target_calendar_id
       )
@@ -368,7 +387,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
 
   @doc """
   Every `{calendar_integration_id, target_calendar_id}` pair the user's
-  meeting types name, each once.
+  unarchived meeting types name, each once.
   """
   @spec calendar_targets(integer()) :: [{integer(), String.t()}]
   def calendar_targets(user_id) do
@@ -376,7 +395,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
       from(mt in MeetingTypeSchema,
         where:
           mt.user_id == ^user_id and not is_nil(mt.calendar_integration_id) and
-            not is_nil(mt.target_calendar_id),
+            not is_nil(mt.target_calendar_id) and not mt.is_archived,
         distinct: true,
         select: {mt.calendar_integration_id, mt.target_calendar_id}
       )

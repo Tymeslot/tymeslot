@@ -41,6 +41,55 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRowTest do
       assert ConnectionRow.calendar_summary(several) == "checks 1 of 2 calendars for conflicts"
     end
 
+    test "leaves a calendar set to show only out of the conflict check" do
+      integration =
+        summary_integration(
+          is_active: true,
+          calendar_list: [
+            %CalendarEntry{id: "a", name: "A", selected: true},
+            %CalendarEntry{id: "b", name: "B", selected: true, blocks_availability: false}
+          ]
+        )
+
+      assert ConnectionRow.calendar_summary(integration) ==
+               "checks 1 of 2 calendars for conflicts"
+    end
+
+    test "counts an Exchange main calendar that blocks while hidden, not its other folders" do
+      integration =
+        summary_integration(
+          provider: "exchange",
+          is_active: true,
+          calendar_list: [
+            %CalendarEntry{id: "main", name: "Calendar", primary: true, selected: false},
+            %CalendarEntry{id: "projects", name: "Projects", selected: true},
+            %CalendarEntry{id: "travel", name: "Travel", selected: true}
+          ]
+        )
+
+      assert ConnectionRow.calendar_summary(integration) =~
+               "checks 1 of 3 calendars for conflicts"
+    end
+
+    test "never checks more calendars than it counts" do
+      integration =
+        summary_integration(
+          provider: "exchange",
+          is_active: true,
+          calendar_list: [
+            %CalendarEntry{
+              id: "delegated",
+              name: "Calendar",
+              selected: true,
+              owner_address: "sam@example.com"
+            }
+          ]
+        )
+
+      assert ConnectionRow.calendar_summary(integration) =~
+               "checks 2 of 2 calendars for conflicts"
+    end
+
     test "warns when a writable provider's configured booking target has turned read-only" do
       integration =
         summary_integration(
@@ -157,6 +206,31 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRowTest do
 
       assert ConnectionRow.calendar_summary(integration) ==
                "read-only, blocks time but takes no bookings"
+    end
+
+    # The stored `all_events_busy` outlives the choice not to block.
+    test "says a subscribed feed set not to block does not block, whatever it counts as busy" do
+      for all_events_busy <- [false, true] do
+        integration =
+          summary_integration(
+            provider: "ics_url",
+            is_active: true,
+            all_events_busy: all_events_busy,
+            calendar_list: [
+              %CalendarEntry{
+                id: "cal-feed",
+                name: "Team feed",
+                read_only: true,
+                primary: true,
+                selected: true,
+                blocks_availability: false
+              }
+            ]
+          )
+
+        assert ConnectionRow.calendar_summary(integration) ==
+                 "checks 0 of 1 calendar for conflicts · read-only, doesn't block time and takes no bookings"
+      end
     end
 
     # Only the OAuth providers record an account email, so before this the line

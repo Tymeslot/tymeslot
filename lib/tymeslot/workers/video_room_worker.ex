@@ -68,8 +68,8 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
 
   # Terminal failures that still owe the attendees a booking: there will never
   # be a link, so the announcement goes out now rather than after the attempts
-  # are spent. Every terminal reason belongs here except `:meeting_not_found`,
-  # where there is no booking left to announce.
+  # are spent. Every terminal reason belongs here except `:meeting_not_found`
+  # and `:meeting_released`, where there is no booking left to announce.
   @announce_without_room [
     :video_integration_missing,
     :video_integration_inactive,
@@ -99,7 +99,7 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
 
   @behaviour ExpectedJobOutcome
 
-  # A missing meeting, an integration only the user can restore, and a
+  # A missing or cancelled meeting, an integration only the user can restore, and a
   # meeting that started before recovery finished are expected; failed
   # credentials, configuration and exhausted recovery are not.
   @impl ExpectedJobOutcome
@@ -164,7 +164,7 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
   `meeting.rescheduled` is raised once the room exists, or without a link if
   creation ultimately fails, and not at all if the meeting is rescheduled again
   first: that reschedule announces itself. `opts` are passed on to the
-  reschedule emails (`moved_by: :host`, see `Announcement.rescheduled/3`).
+  reschedule emails and chat messages (see `Announcement.rescheduled/3`).
   """
   @spec schedule_video_room_creation_with_reschedule_announcement(
           MeetingSchema.t(),
@@ -257,6 +257,15 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
 
       {:ok, {:error, :calendar_event_pending}} ->
         wait_for_calendar_event(meeting_id, args)
+
+      # Cancelled or expired, possibly while the provider made the room.
+      # Whoever ended the meeting told its people, so nothing is announced.
+      {:ok, {:error, :meeting_released}} ->
+        Logger.info("Meeting was cancelled or expired, not adding a video room",
+          meeting_id: meeting_id
+        )
+
+        {:discard, ErrorPolicy.discard_reason(:meeting_released)}
 
       {:ok, {:error, reason}} ->
         reason

@@ -5,15 +5,24 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
   reached, has been replayed to it.
 
   Enqueued by `Dispatcher.schedule_membership/4` from
-  `AttendeeNotifications.membership_changed/3`, with the attendees as they
+  `AttendeeNotifications.membership_changed/4`, with the attendees as they
   stood before the first change saved. Until the replay has succeeded the
   job snoozes (`ReplayWait`); once it has, the emails are worked out from
   those attendees and the event as the replay left it, so a guest added and
   removed again before the replay hears nothing, and a later saved change
-  does not invite or cancel anyone twice.
+  does not invite or cancel anyone twice. A change made once the replay has
+  succeeded, but before the job checks again, takes the job over and sends
+  its emails at once. An event created while the calendar
+  could not be reached waits here too (`AttendeeNotifications.event_queued/3`),
+  with nobody attending before it.
+
+  A sync replaces the row of a new repeating event with one per occurrence, so
+  its guests are invited from the first of those, under the series' own uid.
 
   An event gone by then, deleted or dropped by the replay as elapsed, owes
-  nobody anything here: the delete tells its own guests.
+  nobody anything here: the delete tells its own guests, and a move to another
+  calendar sends what is held before the row goes
+  (`AttendeeNotifications.send_held_membership/3`).
 
   Nothing is charged to the organiser's sending budget here, where a
   refusal could only be retried into a discarded job and the emails lost:
@@ -26,8 +35,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Meetings.AttendeeNotifications
+  alias Tymeslot.Meetings.AttendeeNotifications.Membership
   alias Tymeslot.Meetings.AttendeeNotifications.ReplayWait
   alias Tymeslot.Repo
 
@@ -42,7 +51,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
           }
         } = job
       ) do
-    case ProviderCalendarEventQueries.get_by_uid(integration_id, uid) do
+    case Membership.held_event(integration_id, uid) do
       {:error, :not_found} ->
         Logger.info("AttendeeNotifications.MembershipWorker skipped — event not found",
           calendar_integration_id: integration_id

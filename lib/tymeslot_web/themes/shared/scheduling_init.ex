@@ -34,6 +34,7 @@ defmodule TymeslotWeb.Themes.Shared.SchedulingInit do
     # `LiveHelpers.Mount` calls it.
     |> assign(:week_start, :monday)
     |> assign(:month_availability_map, nil)
+    |> assign(:month_availability_error, nil)
     |> assign(:availability_status, :not_loaded)
     |> assign(:availability_task, nil)
     |> assign(:availability_task_ref, nil)

@@ -96,7 +96,7 @@ defmodule Tymeslot.Polls.SlotHealthTest do
       assert SlotHealth.check(poll) == %{slot.id => :ok}
     end
 
-    test "degrades to all-:ok when the calendar fetch fails" do
+    test "every slot is :unknown when the calendar fetch fails" do
       poll = insert(:poll)
 
       slot_a =
@@ -119,7 +119,7 @@ defmodule Tymeslot.Polls.SlotHealthTest do
 
       poll = %{poll | time_slots: [slot_a, slot_b]}
 
-      assert SlotHealth.check(poll) == %{slot_a.id => :ok, slot_b.id => :ok}
+      assert SlotHealth.check(poll) == %{slot_a.id => :unknown, slot_b.id => :unknown}
     end
 
     test "an all-day event blocks the host's local day" do
@@ -210,6 +210,83 @@ defmodule Tymeslot.Polls.SlotHealthTest do
     end
   end
 
+  describe "a slot another booking holds" do
+    setup do
+      TestMocks.setup_calendar_mocks(events: [])
+      poll = insert(:poll)
+
+      [slot, free] =
+        for {hour, position} <- [{10, 0}, {14, 1}] do
+          insert(:poll_time_slot,
+            poll: poll,
+            start_time: at(hour),
+            end_time: at(hour + 1),
+            position: position
+          )
+        end
+
+      %{poll: %{poll | time_slots: [slot, free]}, slot: slot, free: free}
+    end
+
+    for status <- [:confirmed, :pending, :awaiting_approval] do
+      test "is :taken by one that is #{status}", %{poll: poll, slot: slot, free: free} do
+        booking(poll, unquote(status), at(10), at(11))
+
+        assert SlotHealth.check(poll) == %{slot.id => :taken, free.id => :ok}
+      end
+    end
+
+    for status <- [:awaiting_payment, :awaiting_verification] do
+      test "is :held by one that is #{status}", %{poll: poll, slot: slot, free: free} do
+        booking(poll, unquote(status), at(10), at(11))
+
+        assert SlotHealth.check(poll) == %{slot.id => :held, free.id => :ok}
+      end
+    end
+
+    test "is :taken when only one of its bookings is unsettled", %{poll: poll, slot: slot} do
+      half_past = DateTime.add(at(10), 30, :minute)
+      booking(poll, :awaiting_payment, at(10), half_past)
+      booking(poll, :confirmed, half_past, at(11))
+
+      assert SlotHealth.check(poll)[slot.id] == :taken
+    end
+
+    test "is free of a cancelled booking, one that only touches it, and another host's", %{
+      poll: poll,
+      slot: slot,
+      free: free
+    } do
+      booking(poll, :cancelled, at(10), at(11))
+      booking(poll, :confirmed, at(9), at(10))
+      booking(insert(:poll), :confirmed, at(10), at(11))
+
+      assert SlotHealth.check(poll) == %{slot.id => :ok, free.id => :ok}
+    end
+
+    # A confirmed booking is an event on the host's calendar as well.
+    test "says so rather than naming a calendar conflict", %{poll: poll, slot: slot, free: free} do
+      TestMocks.setup_calendar_mocks(events: [event(at(10), at(11)), event(at(14), at(15))])
+      booking(poll, :confirmed, at(10), at(11))
+
+      assert SlotHealth.check(poll) == %{slot.id => :taken, free.id => :conflict}
+    end
+
+    test "says so when the calendar cannot be read", %{poll: poll, slot: slot, free: free} do
+      booking(poll, :confirmed, at(10), at(11))
+      expected = %{slot.id => :taken, free.id => :unknown}
+
+      TestMocks.setup_calendar_mocks(result: {:error, :all_calendars_unavailable})
+      assert SlotHealth.check(poll) == expected
+
+      stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _from, _to ->
+        raise "provider blew up"
+      end)
+
+      assert SlotHealth.check_within(poll, 5_000) == expected
+    end
+  end
+
   describe "check_within/2" do
     setup do
       poll = insert(:poll)
@@ -226,7 +303,7 @@ defmodule Tymeslot.Polls.SlotHealthTest do
       assert SlotHealth.check_within(poll, 5_000) == %{slot.id => :conflict}
     end
 
-    test "degrades to all-:ok when the check outlasts the timeout", %{poll: poll, slot: slot} do
+    test "every slot is :unknown when the check outlasts the timeout", %{poll: poll, slot: slot} do
       test_pid = self()
 
       stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _from, _to ->
@@ -239,9 +316,26 @@ defmodule Tymeslot.Polls.SlotHealthTest do
 
       # The fetch never answers, so the timeout decides however long it is;
       # it only has to outlast the check reaching the fetch on a loaded machine.
-      assert SlotHealth.check_within(poll, 1_000) == %{slot.id => :ok}
+      assert SlotHealth.check_within(poll, 1_000) == %{slot.id => :unknown}
       assert_received :fetch_started
     end
+
+    test "every slot is :unknown when the check crashes", %{poll: poll, slot: slot} do
+      stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _from, _to ->
+        raise "provider blew up"
+      end)
+
+      assert SlotHealth.check_within(poll, 5_000) == %{slot.id => :unknown}
+    end
+  end
+
+  defp booking(poll, status, start_time, end_time) do
+    insert(:meeting,
+      organizer_user_id: poll.user_id,
+      status: status,
+      start_time: start_time,
+      end_time: end_time
+    )
   end
 
   # A poll with one slot on an all-day event the host's calendar caches, and

@@ -19,11 +19,15 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Dispatcher do
 
   ## Semantics
 
-    * `schedule_update(event_id, kind)` — enqueue (or replace) an `:update`
+    * `schedule_update(event_id, kind)`: enqueue (or replace) an `:update`
       job scheduled `@debounce_seconds` in the future.
-    * `cancel_pending/3` — delete any scheduled/available Worker jobs for the
+    * `cancel_pending/3`: delete any scheduled/available Worker jobs for the
       given event + kind, including a legacy `:delete` job.
-    * `pending?/2` — whether any scheduled/available Worker job exists for
+    * `send_pending/2`: do the work of the jobs waiting for the given events
+      + kind now, before the rows they would read are deleted.
+    * `schedule_membership/4` and `take_membership/1`: hold a change of who
+      attends for the event, and take over what is held.
+    * `pending?/2`: whether any scheduled/available Worker job exists for
       the given event + kind.
 
   Uniqueness is keyed on `{event_id, kind, action}`. Direct `Repo.*` calls for
@@ -31,9 +35,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Dispatcher do
   `RepoCallBoundary` check.
   """
 
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
+  alias Tymeslot.Meetings.AttendeeNotifications.ChangeNotice
   alias Tymeslot.Meetings.AttendeeNotifications.DispatcherQueries
   alias Tymeslot.Meetings.AttendeeNotifications.MembershipWorker
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
+  alias Tymeslot.Repo
 
   @debounce_seconds 120
 
@@ -100,6 +107,22 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Dispatcher do
   end
 
   @doc """
+  Takes over the emails `schedule_membership/4` holds for `event`, dropping
+  the job: who attended before the changes it holds, or nil when none waits.
+  Call it in the transaction that sends them, so that they stay held if it
+  fails.
+  """
+  @spec take_membership(map()) :: [map()] | nil
+  def take_membership(%{calendar_integration_id: integration_id, uid: uid})
+      when is_integer(integration_id) and is_binary(uid) do
+    with %{"attendees_before" => before} <-
+           DispatcherQueries.take_membership(MembershipWorker, integration_id, uid),
+         do: before
+  end
+
+  def take_membership(_event), do: nil
+
+  @doc """
   Deletes the waiting jobs for the event + kind, for the hold the caller
   knew was due at `due_at` (`pending_due_at/2`): `{:ok, :cancelled}` when
   there was one. When nothing was waiting, `{:ok, :sent}` if that hold has
@@ -120,6 +143,43 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Dispatcher do
       DispatcherQueries.sent_for?(Worker, event_id, kind, due_at) -> {:ok, :sent}
       true -> {:ok, :none}
     end
+  end
+
+  @doc """
+  Sends what the jobs waiting for any of `events`, cached rows about to be
+  deleted, would, and completes those jobs, which would find no row to read.
+  The emails carry the event itself, so they too are independent of the row,
+  and tell of it as given: a caller whose own write has already changed the
+  row passes it as it was before.
+
+  `:ok` when nothing was waiting. An event whose update could not be sent
+  keeps its job and does not stop the others; the first such error is
+  answered.
+  """
+  @spec send_pending([ProviderCalendarEventSchema.t()], event_kind) :: :ok | {:error, term}
+  def send_pending(events, kind) when is_list(events) do
+    kind = Atom.to_string(kind)
+    waiting = DispatcherQueries.pending_event_ids(Worker, Enum.map(events, & &1.id), kind)
+
+    events
+    |> Enum.filter(&(&1.id in waiting))
+    |> Enum.map(&send_now(&1, kind))
+    |> Enum.find(:ok, &match?({:error, _reason}, &1))
+  end
+
+  defp send_now(event, kind) do
+    event = Repo.preload(event, :calendar_integration)
+    notes = ChangeNotice.read_notes(event)
+
+    sent =
+      Repo.transaction(fn ->
+        # None left to complete: the job started, or was cancelled, meanwhile.
+        with true <- DispatcherQueries.complete_pending(Worker, event.id, kind) > 0,
+             {:error, reason} <- ChangeNotice.send(event, notes, :snapshot),
+             do: Repo.rollback(reason)
+      end)
+
+    with {:ok, _sent_or_none_left} <- sent, do: :ok
   end
 
   @doc "When the waiting job for the event + kind is due, or nil when none is waiting."

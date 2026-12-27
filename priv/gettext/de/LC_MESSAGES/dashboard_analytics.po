@@ -53,7 +53,6 @@ msgstr "Die Buchungsanalyse ist in dieser Installation nicht aktiviert."
 msgid "Booking analytics started collecting on %{date}. Dates before then show no data, so longer ranges will look sparse until more history builds up."
 msgstr "Die Buchungsanalyse hat am %{date} mit der Erfassung begonnen. Für frühere Zeitpunkte liegen keine Daten vor, daher wirken längere Zeiträume spärlich, bis mehr Verlaufsdaten vorliegen."
 
-#: lib/tymeslot_web/live/dashboard/analytics_live/sources_table.ex
 #: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
 #, elixir-autogen, elixir-format
 msgid "Bookings"
@@ -166,3 +165,37 @@ msgstr "Traffic-Quellen"
 #, elixir-autogen, elixir-format
 msgid "Analytics are temporarily unavailable. Please try refreshing in a moment."
 msgstr "Die Analyse ist vorübergehend nicht verfügbar. Bitte versuchen Sie es gleich noch einmal."
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/sources_table.ex
+#, elixir-autogen, elixir-format
+msgid "Sign-ups"
+msgstr "Anmeldungen"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} fewer than in the previous period"
+msgid_plural "%{count} fewer than in the previous period"
+msgstr[0] "%{count} weniger als im Vorzeitraum"
+msgstr[1] "%{count} weniger als im Vorzeitraum"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} more than in the previous period"
+msgid_plural "%{count} more than in the previous period"
+msgstr[0] "%{count} mehr als im Vorzeitraum"
+msgstr[1] "%{count} mehr als im Vorzeitraum"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{points} percentage points higher than in the previous period"
+msgstr "%{points} Prozentpunkte höher als im Vorzeitraum"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "%{points} percentage points lower than in the previous period"
+msgstr "%{points} Prozentpunkte niedriger als im Vorzeitraum"
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
+#, elixir-autogen, elixir-format
+msgid "Same as in the previous period"
+msgstr "Unverändert zum Vorzeitraum"

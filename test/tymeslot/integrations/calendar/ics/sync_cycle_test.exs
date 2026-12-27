@@ -162,7 +162,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
       stub_conditional_feed(feed(["a@example.com"]))
       assert :ok = SyncCycle.run(integration)
 
-      # What a deactivated subscription's cache is left as.
+      # What pruning leaves of a cache whose events are all over.
       {:ok, 0} = IntegrationCacheQueries.replace_cached_rows(integration.id, :all, [])
 
       assert :ok = SyncCycle.run(integration)

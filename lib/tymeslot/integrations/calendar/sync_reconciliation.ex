@@ -23,6 +23,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.Calendar.TimingChange
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Profiles
 
@@ -47,8 +48,15 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
   Safe to call outside any transaction. Idempotent — availability cache
   invalidation, a PubSub re-broadcast, and time-change reconciliation are
   all safe to repeat.
+
+  Every event is seen to, then `{:error, :end_change_not_followed}` is returned
+  if a meeting could not be given the end its event shows, which the meetings
+  context has logged. A provider reports a change once, so a sync that keeps a
+  cursor must not advance it then: the end is followed when the event is read
+  again.
   """
-  @spec post_commit_reconciliation(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) :: :ok
+  @spec post_commit_reconciliation(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) ::
+          :ok | {:error, :end_change_not_followed}
   def post_commit_reconciliation(_integration, []), do: :ok
 
   def post_commit_reconciliation(%CalendarIntegrationSchema{} = integration, calendar_events)
@@ -104,11 +112,14 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
       if Enum.any?(calendar_events, & &1.all_day),
         do: Profiles.get_user_timezone(integration.user_id)
 
-    for cal_event <- calendar_events,
-        meeting <- List.wrap(booking_meeting(cal_event, meetings_by_identifier)),
-        do: fun.(meeting, cal_event, host_zone)
+    results =
+      for cal_event <- calendar_events,
+          meeting <- List.wrap(booking_meeting(cal_event, meetings_by_identifier)) do
+        ExternalCalendar.withdraw_missing_notice(meeting, cal_event.provider_calendar_id)
+        fun.(meeting, cal_event, host_zone)
+      end
 
-    :ok
+    Enum.find(results, :ok, &(&1 != :ok))
   end
 
   # A booking the host turned into a recurring series comes back as the
@@ -127,16 +138,17 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
     case TimingChange.classify(meeting, cal_event, host_zone) do
       :moved ->
         # A Tymeslot write to the event that finished at or after the
-        # event's `synced_at` may be missing from it. The Outlook sweep and
-        # re-bootstrap stamp `synced_at` with when their read began; other
-        # paths stamp it just after the read, leaving only the read itself
-        # uncovered.
+        # event's `synced_at` may be missing from it, so every read stamps
+        # its events with when it began, not with when it was answered.
         reconcile(integration.id, cal_event.provider_event_id, cal_event.uid, :modified,
           snapshot_at: cal_event.synced_at
         )
 
+        :ok
+
       {:end_moved, end_time} ->
-        ExternalCalendar.apply_external_end_change(meeting, end_time)
+        with {:error, _logged} <- ExternalCalendar.apply_external_end_change(meeting, end_time),
+             do: {:error, :end_change_not_followed}
 
       # The timing the calendar showed at its first read, accepted then.
       :accepted ->
@@ -197,9 +209,16 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
      `Repo.transaction` (e.g. the CalDAV atomic reconciler) and only the
      post-commit reconciliation side effects remain.
   2. The linked meeting (if any) is reconciled with `:deleted`. Reconcile
-     failures are logged as warnings and do not abort the remaining refs —
-     a failed auto-cancellation reverts its own sync status and is retried
-     by the next sync run.
+     failures are logged as warnings and do not abort the remaining refs. A
+     cancellation that failed is tried again by a job of its own, as a
+     provider may never report the deletion again
+     (`Tymeslot.Meetings.ExternalDeletion`).
+
+  A caller that looked the events up first passes `asked_about:`, a map from
+  the id of each meeting it asked about to the event and time it asked for
+  (`CalendarEventMapping.missing_notice/1`). A meeting that has another by now
+  is left alone: the answer is not about it, and a reschedule queues the write
+  of its event along with the new time.
 
   Both steps are batched: the whole list costs two `DELETE`s and one `SELECT`
   rather than roughly three round-trips per ref, which matters because the
@@ -230,7 +249,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
       SeriesRules.forget_orphans(integration.id)
     end
 
-    reconcile_deleted_meetings(integration, refs)
+    reconcile_deleted_meetings(integration, refs, Keyword.get(opts, :asked_about, %{}))
   end
 
   # Mirrors the per-ref precedence exactly: a ref carrying a uid is deleted by
@@ -259,7 +278,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
     :ok
   end
 
-  defp reconcile_deleted_meetings(integration, refs) do
+  defp reconcile_deleted_meetings(integration, refs, asked_about) do
     # A `deletion_ref()` carries the same two identifiers a meeting does, so it
     # feeds the shared identity rule (`Tymeslot.Meetings.CalendarEventLink`)
     # directly. A CalDAV booking stores no href, so a ref reaches it only by
@@ -277,9 +296,17 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
     # id arriving as separate deletions. The repeat is already harmless
     # downstream, so this only saves the second round-trip.
     |> Enum.uniq_by(& &1.id)
+    |> Enum.filter(&still_asked_about?(&1, asked_about))
     |> Enum.each(&reconcile_deleted_meeting(integration, &1))
 
     :ok
+  end
+
+  defp still_asked_about?(%{id: meeting_id} = meeting, asked_about) do
+    case asked_about do
+      %{^meeting_id => notice} -> CalendarEventMapping.missing_notice(meeting) == notice
+      _not_looked_up -> true
+    end
   end
 
   defp reconcile_deleted_meeting(integration, meeting) do

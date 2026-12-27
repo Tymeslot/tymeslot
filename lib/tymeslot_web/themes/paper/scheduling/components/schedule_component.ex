@@ -255,7 +255,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ScheduleComponent do
             week_start={@week_start}
             timezone={@user_timezone}
             booking_window_days={@booking_window_days}
-            availability_status={@availability_status}
+            error={@month_availability_error}
             empty={@month_empty}
             selected_date={@selected_date}
             target={@myself}
@@ -412,7 +412,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ScheduleComponent do
   attr :week_start, :atom, required: true, doc: "the flow's `:week_start`"
   attr :timezone, :string, required: true
   attr :booking_window_days, :integer, required: true
-  attr :availability_status, :any, default: nil
+  attr :error, :string, default: nil
   attr :empty, :boolean, default: false
   attr :selected_date, :string, default: nil
   attr :target, :any, required: true
@@ -455,9 +455,9 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ScheduleComponent do
         </div>
       </div>
 
-      <p :if={@availability_status == :error} class="paper-calendar__notice" role="status">
-        {dgettext("booking", "Calendar is loading slowly")}
-        <.retry_availability target={@target} />
+      <p :if={@error} class="paper-calendar__notice" role="status">
+        {@error}
+        <.retry_availability target={@target} message={@error} />
       </p>
 
       <p

@@ -40,10 +40,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
   What a listing answered: the events that could be read, the hrefs of the
   resources read whole, and the hrefs of the ones that were not. A resource
   is among the latter when any event in it could not be read; the events
-  beside that one are still listed.
+  beside that one are still listed, and it is among `skipped`, with its href
+  and whatever could be read of it.
   """
   @type listing :: %{
           required(:events) => [parsed_event()],
+          required(:skipped) => [map()],
           required(:read_hrefs) => [String.t()],
           required(:unreadable_hrefs) => [String.t()]
         }
@@ -260,11 +262,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
 
     {parsed, unparsed} =
       resources
-      |> Enum.map(&{&1, ICalParser.parse_counting_skipped(&1.calendar_data)})
+      |> Enum.map(&{&1, ICalParser.parse_with_skipped(&1.calendar_data)})
       |> Enum.split_with(&match?({_resource, {:ok, _events, _skipped}}, &1))
 
-    {whole, partial} = Enum.split_with(parsed, &match?({_resource, {:ok, _events, 0}}, &1))
-    unreadable = Enum.map(unparsed ++ partial, &elem(&1, 0))
+    {whole, partial} = Enum.split_with(parsed, &read_whole?/1)
+    unreadable = unparsed ++ partial
     log_unreadable(unreadable, length(whole), Keyword.get(opts, :log_context, []))
 
     if (parsed == [] and unparsed != []) or cut_short?(resources, opts[:calendar_url]) do
@@ -273,8 +275,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
       {:ok,
        %{
          events: Enum.flat_map(parsed, &resource_events/1),
-         read_hrefs: whole |> Enum.map(&elem(&1, 0)) |> hrefs(),
-         unreadable_hrefs: hrefs(unreadable)
+         skipped: Enum.flat_map(partial, &skipped_events/1),
+         read_hrefs: hrefs_of(whole),
+         unreadable_hrefs: hrefs_of(unreadable)
        }}
     end
   rescue
@@ -282,6 +285,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
       Logger.error("XML parsing error", error: LogFormat.reason(e))
       {:error, "Failed to parse calendar query response"}
   end
+
+  defp read_whole?({_resource, {:ok, _events, skipped}}), do: skipped == []
+
+  defp skipped_events({resource, {:ok, _events, skipped}}),
+    do: Enum.map(skipped, &Map.put(&1, :href, String.trim(resource.href)))
 
   # Namespace-agnostic XPath throughout: CalDAV servers use many different
   # prefixes (D:, d:, none, C:, cal:), so only local-name() matches them all.
@@ -374,7 +382,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
   # The counts, sizes and statuses tell a server that withholds the data from
   # one that sends something else. The bodies are the owner's calendar and are
   # never logged.
-  defp log_unreadable(unreadable, readable_count, log_context) do
+  defp log_unreadable(parsed, readable_count, log_context) do
+    unreadable = Enum.map(parsed, &elem(&1, 0))
+
     Logger.warning(
       "CalDAV server returned resources without readable calendar data",
       Keyword.merge(log_context,
@@ -405,6 +415,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
       do: [],
       else: resources |> Enum.filter(&without_data?/1) |> hrefs()
   end
+
+  defp hrefs_of(parsed), do: parsed |> Enum.map(&elem(&1, 0)) |> hrefs()
 
   defp hrefs(resources) do
     resources
@@ -611,6 +623,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
 
   defp build_prop_element(:supported_report_set), do: "<d:supported-report-set/>"
   defp build_prop_element(:current_user_principal), do: "<d:current-user-principal/>"
+  defp build_prop_element(:owner), do: "<d:owner/>"
+  defp build_prop_element(:share_access), do: "<d:share-access/>"
 
   defp build_prop_element(:calendar_home_set),
     do: "<c:calendar-home-set xmlns:c=\"urn:ietf:params:xml:ns:caldav\"/>"

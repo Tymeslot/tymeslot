@@ -157,7 +157,11 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
   defp simulate(%{meeting_params: %{series: request}} = params, organizer, _start_time, rng)
        when is_map(request) do
     with {:ok, planned} <- planned_sessions(params, request) do
-      sessions = Enum.map(planned, &%{mock_meeting(params, organizer, &1, rng) | uid: nil})
+      in_series = %{uid: nil, series_id: UUID.generate()}
+
+      sessions =
+        Enum.map(planned, &Map.merge(mock_meeting(params, organizer, &1, rng), in_series))
+
       {:ok, %{series: %{uid: nil, mode: request[:mode]}, meetings: sessions}}
     end
   end
@@ -190,6 +194,7 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
       |> Map.merge(%{
         id: rng.(99_999),
         organizer_user_id: params.organizer_user_id,
+        meeting_type_id: meeting_params[:meeting_type_id],
         meeting_url: generate_demo_meeting_url(rng),
         organizer_meeting_url: generate_demo_meeting_url(rng),
         status: mock_status(meeting_params),

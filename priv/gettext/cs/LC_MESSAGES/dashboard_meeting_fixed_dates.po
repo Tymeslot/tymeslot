@@ -105,14 +105,6 @@ msgstr "Ponechte uzávěrku registrace prázdnou, chcete-li přijímat přihlá�
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
-msgid "Moving the date emails the %{count} person booked on it the new time."
-msgid_plural "Moving the date emails the %{count} people booked on it the new time."
-msgstr[0] "Po přesunu termínu dostane %{count} přihlášená osoba nový čas e-mailem."
-msgstr[1] "Po přesunu termínu dostanou %{count} přihlášené osoby nový čas e-mailem."
-msgstr[2] "Po přesunu termínu dostane %{count} přihlášených osob nový čas e-mailem."
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
-#, elixir-autogen, elixir-format
 msgid "No dates planned yet."
 msgstr "Zatím nejsou naplánované žádné termíny."
 
@@ -367,3 +359,16 @@ msgstr "Tyto termíny si právě někdo rezervuje, proto toto nastavení nelze z
 #, elixir-autogen, elixir-format
 msgid "Someone is booking this package right now, so dates can't be added or removed. Try again later. You can still move a date."
 msgstr "Tento balíček si právě někdo rezervuje, proto termíny nelze přidávat ani odebírat. Zkuste to prosím později. Přesunout termíny ale stále můžete."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Changing the date, time or length emails the %{count} person booked on it."
+msgid_plural "Changing the date, time or length emails the %{count} people booked on it."
+msgstr[0] "Po změně data, času nebo délky dostane %{count} přihlášená osoba e-mail."
+msgstr[1] "Po změně data, času nebo délky dostanou %{count} přihlášené osoby e-mail."
+msgstr[2] "Po změně data, času nebo délky dostane %{count} přihlášených osob e-mail."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This date can't last that long at this time. Please choose a shorter length or another time."
+msgstr "Tento termín nemůže v tomto čase trvat tak dlouho. Zvolte prosím kratší délku nebo jiný čas."

@@ -74,12 +74,12 @@ defmodule Tymeslot.SlackChannelTelemetryTest do
   test "the owner pausing and resuming is disabled, then connected", %{ref: ref} do
     integration = insert(:slack_integration, is_active: true)
 
-    assert {:ok, paused} = Slack.toggle_integration(integration)
+    assert {:ok, paused} = Slack.set_integration_active(integration, false)
 
     assert_received {[:tymeslot, :automation, :channel_changed], ^ref, %{count: 1},
                      %{channel: :slack, change: :disabled, reason: :none}}
 
-    assert {:ok, _resumed} = Slack.toggle_integration(paused)
+    assert {:ok, _resumed} = Slack.set_integration_active(paused, true)
 
     assert_received {[:tymeslot, :automation, :channel_changed], ^ref, %{count: 1},
                      %{channel: :slack, change: :connected, reason: :none}}
@@ -158,8 +158,7 @@ defmodule Tymeslot.SlackChannelTelemetryTest do
   end
 
   test "reaching the failure limit disables it for that reason", %{ref: ref} do
-    # One below the limit of ten.
-    integration = insert(:slack_integration, failure_count: 9)
+    integration = insert(:slack_integration, one_failure_from_switch_off())
 
     assert {:ok, %{is_active: false}} = Slack.record_failure(integration, "internal_error")
 

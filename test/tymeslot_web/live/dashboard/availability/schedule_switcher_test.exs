@@ -100,7 +100,8 @@ defmodule TymeslotWeb.Live.Dashboard.Availability.ScheduleSwitcherTest do
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/availability?schedule=#{source.id}")
 
-      # Bounded, so a naming loop fails this test instead of hanging the suite.
+      # Bounded, so a naming loop fails this test instead of hanging the suite,
+      # with room for a machine loaded by parallel test partitions.
       duplicate_source = fn ->
         Task.await(
           Task.async(fn ->
@@ -108,7 +109,7 @@ defmodule TymeslotWeb.Live.Dashboard.Availability.ScheduleSwitcherTest do
             view |> element("[phx-click='toggle_schedule_menu']") |> render_click()
             view |> element("[phx-click='duplicate_schedule']") |> render_click()
           end),
-          5_000
+          25_000
         )
       end
 
@@ -415,6 +416,75 @@ defmodule TymeslotWeb.Live.Dashboard.Availability.ScheduleSwitcherTest do
       assert Enum.any?(Schedules.list_for_profile(profile.id), &(&1.id == other.id))
       assert has_element?(view, "#schedule-tabs-tab-#{other.id}")
       refute render(view) =~ "Schedule deleted"
+    end
+  end
+
+  describe "a page left behind by a change made in another tab" do
+    setup %{conn: conn, profile: profile} do
+      other = insert(:availability_schedule, profile: profile, name: "Evening hours")
+      {:ok, view, _html} = live(conn, ~p"/dashboard/availability?schedule=#{other.id}")
+      view |> element("[phx-click='toggle_schedule_menu']") |> render_click()
+
+      %{view: view, other: other}
+    end
+
+    test "refuses to delete a schedule that has become the default, and shows it as such", %{
+      view: view,
+      profile: profile,
+      other: other
+    } do
+      view |> element("[phx-click='show_delete_schedule_modal']") |> render_click()
+      {:ok, _promoted} = Schedules.set_default(other)
+
+      view |> element("#delete-schedule-modal button", "Delete Schedule") |> render_click()
+
+      assert view |> element("#app-flash-group-error") |> render() =~
+               "Your default schedule cannot be deleted."
+
+      assert Schedules.get_default(profile.id).id == other.id
+      assert has_element?(view, "#delete-schedule-modal[style*='display: none']")
+      assert has_element?(view, "#schedule-tabs-tab-#{other.id}[aria-selected='true']")
+
+      # The reloaded copy knows it is the default, so deleting is not offered.
+      view |> element("[phx-click='toggle_schedule_menu']") |> render_click()
+      assert has_element?(view, "[phx-click='show_schedule_form'][phx-value-mode='rename']")
+      refute has_element?(view, "[phx-click='show_delete_schedule_modal']")
+    end
+
+    test "refuses to make a deleted schedule the default, and drops it from the page", %{
+      view: view,
+      profile: profile,
+      default_schedule: default_schedule,
+      other: other
+    } do
+      {:ok, _deleted} = Schedules.delete(other)
+
+      view |> element("[phx-click='set_default_schedule']") |> render_click()
+
+      assert view |> element("#app-flash-group-error") |> render() =~
+               "This item no longer exists."
+
+      refute render(view) =~ "Default schedule updated"
+      assert Schedules.get_default(profile.id).id == default_schedule.id
+      refute has_element?(view, "#schedule-tabs-tab-#{other.id}")
+      assert has_element?(view, "#schedule-tabs-tab-#{default_schedule.id}[aria-selected='true']")
+    end
+
+    test "drops a schedule already deleted when its deletion is confirmed", %{
+      view: view,
+      default_schedule: default_schedule,
+      other: other
+    } do
+      view |> element("[phx-click='show_delete_schedule_modal']") |> render_click()
+      {:ok, _deleted} = Schedules.delete(other)
+
+      view |> element("#delete-schedule-modal button", "Delete Schedule") |> render_click()
+
+      assert view |> element("#app-flash-group-error") |> render() =~
+               "This item no longer exists."
+
+      refute has_element?(view, "#schedule-tabs-tab-#{other.id}")
+      assert has_element?(view, "#schedule-tabs-tab-#{default_schedule.id}[aria-selected='true']")
     end
   end
 

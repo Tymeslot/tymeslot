@@ -119,6 +119,21 @@ defmodule Tymeslot.Precommit.RunnerTest do
       assert output =~ ~r/ok      credo\n  not run  sobelow \(no web code changed\)/
     end
 
+    test "says beside a step's result what it was narrowed to" do
+      steps = [{"credo", ["credo"], :dev}, {"xref", ["xref"], :dev}]
+
+      output =
+        capture_plain(fn ->
+          assert Runner.run(steps, false,
+                   cmd: stub(%{["credo"] => 0, ["xref"] => 0}),
+                   details: %{"credo" => "1 file (changed since the pass at 12:03)"}
+                 ) == :ok
+        end)
+
+      assert output =~
+               "ok      credo: 1 file (changed since the pass at 12:03)\n  ok      xref\n"
+    end
+
     test "an empty run with everything skipped passes" do
       output =
         capture_plain(fn ->

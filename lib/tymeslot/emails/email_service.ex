@@ -72,6 +72,12 @@ defmodule Tymeslot.Emails.EmailService do
           optional(atom()) => term()
         }
 
+  @typedoc """
+  A calendar that cannot be read and so closes its host's booking page: the name
+  they know it by, and whether bookings go into it.
+  """
+  @type unreadable_calendar :: %{name: String.t(), takes_bookings?: boolean()}
+
   @doc """
   Enqueues an email built by a deployment-configured template module, for
   delivery by a background job that retries, and snoozes through an open
@@ -226,7 +232,7 @@ defmodule Tymeslot.Emails.EmailService do
   defdelegate send_account_invitation(user, invitation_url), to: AuthEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
-  defdelegate send_no_password_to_reset(user, sign_in_url), to: AuthEmails
+  defdelegate send_no_password_to_reset(user, provider, sign_in_url), to: AuthEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_signup_attempt_notice(user, sign_in_url, reset_url), to: AuthEmails
@@ -250,10 +256,11 @@ defmodule Tymeslot.Emails.EmailService do
     to: AccountEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
-  defdelegate send_email_change_notification(user, new_email), to: AccountEmails
+  defdelegate send_email_change_notification(user, new_email, requested_at), to: AccountEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
-  defdelegate send_email_change_confirmations(user, old_email, new_email), to: AccountEmails
+  defdelegate send_email_change_confirmation(role, user, old_email, new_email, changed_at),
+    to: AccountEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_custom_sender_failing(user, category), to: AccountEmails
@@ -268,6 +275,9 @@ defmodule Tymeslot.Emails.EmailService do
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_calendar_sync_error(meeting, error_reason), to: CalendarEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_calendar_change_error(meeting, change, error_reason), to: CalendarEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_external_booking_change(meeting, organizer_email, discrepancy),
@@ -307,11 +317,21 @@ defmodule Tymeslot.Emails.EmailService do
     to: IntegrationEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_channel_switched_off(user, channel, name, reason), to: IntegrationEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_video_room_creation_error_notification(user, integration),
     to: IntegrationEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_video_room_out_of_reach(user, provider, meetings), to: IntegrationEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_calendars_removed_notification(user, integration, calendar_names),
+    to: IntegrationEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_calendar_unreadable_notification(user, integration, calendar),
     to: IntegrationEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour

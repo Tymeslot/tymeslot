@@ -304,6 +304,96 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesOverrideTest do
     end
   end
 
+  describe "an override named in another zone than the series'" do
+    # 10:00 in Berlin on 11 May 2026 is 09:00 in London.
+    @london_slot "RECURRENCE-ID;TZID=Europe/London:20260511T090000"
+
+    defp series_with_london_override do
+      calendar(
+        @vtimezone <>
+          master("DTSTART;TZID=Europe/Berlin:20260504T100000") <>
+          override(@london_slot, "Moved in London")
+      )
+    end
+
+    test "is edited in place" do
+      result =
+        put!(series_with_london_override(), "20260511T100000", %{summary: "Renamed"}, nil)
+
+      assert [_master, override] = vevents(result)
+      assert @london_slot in override
+      assert "SUMMARY:Renamed" in override
+    end
+
+    test "goes with its occurrence" do
+      result = exclude!(series_with_london_override(), "20260511T100000", nil)
+
+      assert [_master] = vevents(result)
+      assert "EXDATE;TZID=Europe/Berlin:20260511T100000" in lines(result)
+    end
+
+    test "is not taken for the occurrence at the hour written" do
+      result = exclude!(series_with_london_override(), "20260511T090000", nil)
+      assert override_in(result, @london_slot)
+    end
+
+    test "is found by a zone only the document defines" do
+      document =
+        series_with_london_override()
+        |> String.replace("TZID=Europe/London", "TZID=Customized Time Zone")
+        |> String.replace(
+          "BEGIN:VTIMEZONE",
+          String.replace(
+            custom_london(),
+            "\n",
+            "\r\n"
+          ) <> "BEGIN:VTIMEZONE",
+          global: false
+        )
+
+      assert [_master] = document |> exclude!("20260511T100000", nil) |> vevents()
+    end
+
+    # Berlin's clock, an hour behind.
+    defp custom_london do
+      custom_vtimezone()
+      |> String.replace("+0100", "+0000")
+      |> String.replace("+0200", "+0100")
+    end
+  end
+
+  describe "an override that names a date of an all-day series with a time" do
+    defp days_with_timed_override do
+      calendar(
+        master("DTSTART;VALUE=DATE:20260504") <>
+          """
+          BEGIN:VEVENT
+          UID:weekly-sync@example.com
+          DTSTAMP:20260401T090000Z
+          RECURRENCE-ID:20260511T000000Z
+          DTSTART;VALUE=DATE:20260513
+          SUMMARY:Moved
+          END:VEVENT
+          """
+      )
+    end
+
+    test "is edited in place" do
+      result = put!(days_with_timed_override(), "20260511", %{summary: "Renamed"}, nil)
+
+      assert [_master, override] = vevents(result)
+      assert "RECURRENCE-ID:20260511T000000Z" in override
+      assert "SUMMARY:Renamed" in override
+    end
+
+    test "goes with its occurrence" do
+      result = exclude!(days_with_timed_override(), "20260511", nil)
+
+      assert [_master] = vevents(result)
+      assert "EXDATE;VALUE=DATE:20260511" in lines(result)
+    end
+  end
+
   describe "round trip through the sync's parser and normaliser" do
     defp berlin_instant(%Date{} = date, %Time{} = time),
       do: date |> DateTime.new!(time, "Europe/Berlin") |> DateTime.shift_zone!("Etc/UTC")

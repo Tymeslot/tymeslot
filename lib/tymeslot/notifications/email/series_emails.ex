@@ -29,8 +29,10 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   alias Tymeslot.Meetings.ApprovalToken
   alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.Handler
+  alias Tymeslot.Notifications.Relevance
 
   @behaviour Handler
 
@@ -38,6 +40,7 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   @series_cancelled "Series cancelled"
   @nothing_live "No session of the series is still booked"
   @nothing_cancelled "None of the sessions is cancelled"
+  @nothing_ahead "Every session is already over"
   @nothing_held "No session of the series is awaiting approval"
   @outcome_changed "No session of the series is released that way"
 
@@ -49,6 +52,7 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
         @series_cancelled,
         @nothing_live,
         @nothing_cancelled,
+        @nothing_ahead,
         @nothing_held,
         @outcome_changed
       ]
@@ -58,8 +62,8 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   session of the series in its place ("Session 2 of 4"), a session already
   cancelled by the time it runs marked so rather than left out, so the
   count in the subject is the count in the list. A paid series shows the
-  total it was paid. Discarded when the series
-  was cancelled, or none of its sessions is still booked.
+  total it was paid. Discarded when the series was cancelled, none of its
+  sessions is still booked, or all of those are over.
   """
   @spec handle_series_confirmation(%{String.t() => term()}, DeliveryClaims.job_id()) ::
           :ok | {:error, term()} | {:discard, String.t()}
@@ -68,7 +72,9 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
       occurrences = SeriesQueries.list_occurrences(series)
 
       with :ok <- not_cancelled(series),
-           {[_first | _rest], gone} <- Enum.split_with(occurrences, &Notifications.live?/1) do
+           {[_first | _rest] = live, gone} <-
+             Enum.split_with(occurrences, &Notifications.live?/1),
+           :ok <- any_relevant(live, &Relevance.meeting_end/1) do
         details =
           SeriesBuilder.build(series, occurrences,
             cancelled: Enum.map(gone, & &1.id),
@@ -87,7 +93,8 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   The cancellation of the sessions `occurrence_ids` names (meeting ids, or
   seat ids on a group type), to the booker and the organiser, worded for
   whoever cancelled them (`cancelled_by`). Only the named sessions that are
-  cancelled are listed.
+  cancelled are listed. Discarded once that is news for none of them
+  (`Tymeslot.Notifications.Relevance.cancellation/1`).
   """
   @spec handle_series_cancellation(%{String.t() => term()}, DeliveryClaims.job_id()) ::
           :ok | {:error, term()} | {:discard, String.t()}
@@ -96,20 +103,31 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
         job_id
       ) do
     with_series(series_id, fn series ->
-      case Notifications.cancelled_occurrences(series, ids) do
-        [] ->
-          {:discard, @nothing_cancelled}
+      with [_first | _rest] = cancelled <- Notifications.cancelled_occurrences(series, ids),
+           :ok <- any_relevant(cancelled, &Relevance.cancellation/1) do
+        details =
+          series
+          |> SeriesBuilder.build(cancelled)
+          |> Map.put(:cancelled_by, cancelled_by(cancelled_by))
 
-        cancelled ->
-          details =
-            series
-            |> SeriesBuilder.build(cancelled)
-            |> Map.put(:cancelled_by, cancelled_by(cancelled_by))
-
-          send_both("series_cancellation", details, :send_series_cancellation, job_id)
+        send_both("series_cancellation", details, :send_series_cancellation, job_id)
+      else
+        [] -> {:discard, @nothing_cancelled}
+        {:discard, _reason} = discard -> discard
       end
     end)
   end
+
+  # Whether the email still matters for one of `occurrences` at least, by the
+  # moment `until` gives for its meeting.
+  defp any_relevant(occurrences, until) do
+    if Enum.any?(occurrences, &(&1 |> meeting_of() |> until.() |> Relevance.relevant?())),
+      do: :ok,
+      else: {:discard, @nothing_ahead}
+  end
+
+  defp meeting_of(%ParticipantSchema{meeting: meeting}), do: meeting
+  defp meeting_of(meeting), do: meeting
 
   @doc """
   The request of a series held for approval: to the organiser, with every

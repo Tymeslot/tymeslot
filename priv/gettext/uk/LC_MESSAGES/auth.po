@@ -893,3 +893,8 @@ msgstr "Це ім'я задовге. Використайте не більше 
 #, elixir-autogen, elixir-format
 msgid "Wrong address? Start again"
 msgstr "Неправильна адреса? Почати спочатку"
+
+#: lib/tymeslot_web/controllers/auth/account_restore_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Welcome back. Your account has been restored, but your booking page offers no times, because the calendar server refuses access to %{names}."
+msgstr "З поверненням. Ваш обліковий запис відновлено, але ваша сторінка бронювання не пропонує слотів, бо сервер календаря відмовляє в доступі (%{names})."

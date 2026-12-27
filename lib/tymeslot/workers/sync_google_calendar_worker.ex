@@ -15,6 +15,9 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorker do
   use Oban.Worker,
     queue: :calendar_events,
     max_attempts: 5,
+    # After every write of a booking, and after a requested sync
+    # (`Tymeslot.Workers.SyncRequest`).
+    priority: 4,
     unique: [
       period: 300,
       keys: [:calendar_integration_id],
@@ -133,7 +136,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorker do
   end
 
   # Google is refusing the credentials themselves: either the token refresh
-  # failed, so the grant is gone, or a 403 named insufficient permissions.
+  # named the grant as gone, or a 403 named insufficient permissions.
   # Rate limiting and a Calendar-less account are classified ahead of this in
   # `Google.ApiStatus`, so nothing merely transient lands here
   # and no retry can re-authorise anything.

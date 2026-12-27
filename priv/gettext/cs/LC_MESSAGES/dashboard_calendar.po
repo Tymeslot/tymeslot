@@ -335,7 +335,6 @@ msgstr "Kalendář"
 msgid "Choose a date"
 msgstr "Vybrat datum"
 
-#: lib/tymeslot_web/live/dashboard/calendar/phone_header.ex
 #: lib/tymeslot_web/live/dashboard/calendar/toolbar.ex
 #, elixir-autogen, elixir-format
 msgid "Choose a date, %{period}"
@@ -840,3 +839,8 @@ msgstr "Účet %{account} je po opakovaných chybách pozastavený. Jeho událos
 #, elixir-autogen, elixir-format
 msgid "How to resume it"
 msgstr "Jak účet obnovit"
+
+#: lib/tymeslot_web/live/dashboard/calendar/phone_header.ex
+#, elixir-autogen, elixir-format
+msgid "%{period}, choose a date"
+msgstr "%{period}, vybrat datum"

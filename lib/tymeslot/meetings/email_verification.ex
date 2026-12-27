@@ -185,8 +185,8 @@ defmodule Tymeslot.Meetings.EmailVerification do
                deadline_after: now
              ),
            {:ok, _scheduled} <- schedule_calendar_event(verified),
-           {:ok, pending} <- Activation.activate_in_transaction(verified, with_video_room: true) do
-        {verified, pending}
+           :ok <- Activation.activate_in_transaction(verified, with_video_room: true) do
+        verified
       else
         {:error, reason} -> Repo.rollback(reason)
       end
@@ -244,10 +244,9 @@ defmodule Tymeslot.Meetings.EmailVerification do
       else: {:ok, :not_needed}
   end
 
-  defp verify_outcome({:ok, {verified, pending}}, _meeting) do
+  defp verify_outcome({:ok, verified}, _meeting) do
     EmailVerificationJobs.cancel(verified)
     GuestBudget.spend(verified)
-    :ok = Activation.after_commit(pending)
     Availability.changed(verified.organizer_user_id)
     Telemetry.booking_created(:one_to_one, :email_verification)
     Telemetry.email_verification(:verified)

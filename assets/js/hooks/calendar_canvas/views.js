@@ -102,7 +102,10 @@ export const ViewsMixin = {
   drawView(model) {
     this.keepViewScroll();
     const today = isoFromDay(Math.floor(model.now / MINUTES_PER_DAY));
-    if (isTimeGrid(this.view)) return this.weekStrip(today) + renderGrid({ ...model, metrics: metricsFor(Boolean(this.phone)) });
+    if (isTimeGrid(this.view)) {
+      this.drawnMetrics = metricsFor(Boolean(this.phone));
+      return this.weekStrip(today) + renderGrid({ ...model, metrics: this.drawnMetrics });
+    }
 
     if (this.view === "month") {
       return renderMonth({

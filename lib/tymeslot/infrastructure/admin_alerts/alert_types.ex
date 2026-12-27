@@ -24,7 +24,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
 
   @registry %{
     calendar_sync_error: %{category: "Calendar", severity: :error},
-    invalid_calendar_event: %{category: "Calendar", severity: :warning},
+    invalid_calendar_event: %{category: "Calendar", severity: :info},
     calendar_channels_silent: %{category: "Calendar", severity: :warning},
     integration_health_failure: %{category: "System", severity: :error},
     integration_health_recovery: %{category: "System", severity: :info},
@@ -41,6 +41,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
     refund_failure_reversed: %{category: "Payment", severity: :warning},
     refund_duplicated: %{category: "Payment", severity: :error},
     connect_revocation_failed: %{category: "Payment", severity: :error},
+    connect_revoked_while_settling: %{category: "Payment", severity: :error},
     connect_event_unmatched: %{category: "Payment", severity: :error},
     account_deletion_stalled: %{category: "Account", severity: :error},
     account_deletion_held_last_admin: %{category: "Account", severity: :warning},
@@ -48,7 +49,6 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
     recipient_email_rejected: %{category: "Email", severity: :info},
     configured_email_exhausted: %{category: "Email", severity: :error},
     user_registered_hook_failed: %{category: "System", severity: :error},
-    group_meeting_release_failed: %{category: "Booking", severity: :error},
     upload_delete_failed: %{category: "System", severity: :warning},
     account_files_delete_failed: %{category: "Account", severity: :error},
     security_event_burst: %{category: "Security", severity: :warning},

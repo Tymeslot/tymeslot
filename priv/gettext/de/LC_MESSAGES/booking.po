@@ -34,11 +34,6 @@ msgid "Bookings available up to %{advance}"
 msgstr "Termine sind %{advance} buchbar"
 
 #: lib/tymeslot_web/live/scheduling/handlers/slot_fetching_handler_component.ex
-#: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
-#: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
-#: lib/tymeslot_web/themes/quill/scheduling/components/schedule_component.ex
-#: lib/tymeslot_web/themes/shared/blocks/day_chips.ex
-#: lib/tymeslot_web/themes/shared/blocks/month_calendar.ex
 #, elixir-autogen, elixir-format
 msgid "Calendar is loading slowly"
 msgstr "Kalender lädt langsam"
@@ -211,11 +206,6 @@ msgstr "Zeitzone wählen"
 #, elixir-autogen, elixir-format
 msgid "Select…"
 msgstr "Auswählen…"
-
-#: lib/tymeslot_web/themes/rhythm/scheduling/components/schedule_component.ex
-#, elixir-autogen, elixir-format
-msgid "Service slow"
-msgstr "Dienst reagiert langsam"
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
@@ -609,6 +599,7 @@ msgid "Something went wrong"
 msgstr "Etwas ist schiefgelaufen"
 
 #: lib/tymeslot_web/themes/core/error_boundary.ex
+#: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Something went wrong on this page. Please try again."
 msgstr "Auf dieser Seite ist etwas schiefgelaufen. Bitte versuchen Sie es erneut."
@@ -1041,3 +1032,13 @@ msgid "Group session: you have %{taken} of %{count} spot."
 msgid_plural "Group session: you have %{taken} of %{count} spots."
 msgstr[0] "Gruppentermin: Sie haben %{taken} von %{count} Plätzen."
 msgstr[1] "Gruppentermin: Sie haben %{taken} von %{count} Plätzen."
+
+#: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
+#, elixir-autogen, elixir-format
+msgid "See what to do"
+msgstr "Was ist zu tun?"
+
+#: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Visitors see no times here, because the calendar server refuses access to %{names}."
+msgstr "Besucher sehen hier keine Zeiten, weil der Kalenderserver den Zugriff auf %{names} verweigert."

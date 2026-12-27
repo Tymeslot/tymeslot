@@ -7,6 +7,11 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer do
 
   This is NOT a cache - each unique request will hit the API.
   It only deduplicates identical concurrent requests.
+
+  A fetch reads the calendars as they were when it started, so a request made
+  after a change must not join one started before it. `detach_user/1` marks
+  that point: the user's fetches in flight still answer the callers already
+  waiting on them, and the next request starts a fetch of its own.
   """
 
   use GenServer
@@ -47,11 +52,24 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer do
     GenServer.call(__MODULE__, {:coalesce, key, fetch_fn}, Base.coalescer_call_timeout_ms())
   end
 
+  @doc """
+  Detaches `user_id`'s fetches in flight, so that no later request joins
+  them. The callers already waiting on one still get its result.
+  """
+  @spec detach_user(integer()) :: :ok
+  def detach_user(user_id) do
+    GenServer.call(__MODULE__, {:detach_user, user_id})
+  catch
+    # With the server restarting there is no fetch left to join.
+    :exit, {:noproc, _call} -> :ok
+  end
+
   # Server Callbacks
 
   @impl GenServer
   def init(_opts) do
-    # State structure: %{requests: %{key => %{task_ref: ref, waiters: [from], start_time: timestamp}}}
+    # State structure: %{requests: %{key => %{task_ref: ref, task_pid: pid, waiters: [from], start_time: timestamp}}}
+    # A detached request is kept under `{:detached, ref, key}`, which no caller asks for.
     {:ok, %{requests: %{}}}
   end
 
@@ -87,6 +105,19 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer do
     end
   end
 
+  def handle_call({:detach_user, user_id}, _from, state) do
+    requests =
+      Map.new(state.requests, fn
+        {{^user_id, _start_date, _end_date} = key, request} ->
+          {{:detached, request.task_ref, key}, request}
+
+        other ->
+          other
+      end)
+
+    {:reply, :ok, %{state | requests: requests}}
+  end
+
   @impl GenServer
   def handle_info({ref, _result}, state) when is_reference(ref) do
     # Consume unexpected task messages to avoid warnings
@@ -97,7 +128,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer do
   @impl GenServer
   def handle_info({:DOWN, ref, :process, _pid, reason}, state) do
     # Task process died - find and clean up the request
-    case find_key_by_ref(state.requests, ref) do
+    case find_key(state.requests, :task_ref, ref) do
       nil ->
         {:noreply, state}
 
@@ -125,7 +156,11 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer do
   end
 
   @impl GenServer
-  def handle_info({:coalescer_result, key, _pid, result}, state) do
+  def handle_info({:coalescer_result, pid, result}, state) do
+    # Found by its task, not by the key it was asked for: a detached request
+    # is no longer under that key, and another may be.
+    key = find_key(state.requests, :task_pid, pid)
+
     case Map.pop(state.requests, key) do
       {nil, _value} ->
         {:noreply, state}
@@ -155,10 +190,9 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer do
     {:noreply, state}
   end
 
-  defp find_key_by_ref(requests, ref) do
-    Enum.find_value(requests, fn
-      {k, %{task_ref: ^ref}} -> k
-      _other -> nil
+  defp find_key(requests, field, value) do
+    Enum.find_value(requests, fn {key, request} ->
+      if Map.fetch!(request, field) == value, do: key
     end)
   end
 
@@ -207,7 +241,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer do
               {:error, {:task_failed, kind}}
           end
 
-        send(parent, {:coalescer_result, key, self(), result})
+        send(parent, {:coalescer_result, self(), result})
       end)
 
     ref = Process.monitor(pid)

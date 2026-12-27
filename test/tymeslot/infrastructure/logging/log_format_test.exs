@@ -63,6 +63,36 @@ defmodule Tymeslot.Infrastructure.Logging.LogFormatTest do
     end
   end
 
+  describe "text/1" do
+    test "masks an address and a credential, and adds no quotes" do
+      assert LogFormat.text("550 <alice@example.com> refused, Bearer abc.def") ==
+               "550 <a***@example.com> refused, Bearer [REDACTED]"
+    end
+  end
+
+  describe "banner/3" do
+    test "masks what an exception's message quotes" do
+      assert LogFormat.banner(:error, %RuntimeError{message: "no mailbox alice@example.com"}) ==
+               "** (RuntimeError) no mailbox a***@example.com"
+    end
+  end
+
+  describe "job_error/2" do
+    test "returns an atom as it is" do
+      assert LogFormat.job_error("Send failed", :econnrefused) == :econnrefused
+    end
+
+    test "heads the masked reason with the summary" do
+      assert LogFormat.job_error("Send failed", {550, "no mailbox alice@example.com"}) ==
+               ~s(Send failed: {550, "no mailbox a***@example.com"})
+    end
+
+    test "adds no quotes to a string reason" do
+      assert LogFormat.job_error("Send failed", "no mailbox alice@example.com") ==
+               "Send failed: no mailbox a***@example.com"
+    end
+  end
+
   describe "stacktrace/1" do
     test "renders each frame's arity, never its arguments" do
       # The shape a FunctionClauseError leaves at the top of its stacktrace:

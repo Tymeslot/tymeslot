@@ -18,7 +18,11 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
       a replaced series master's room on;
     * an Exchange sync taking over the rows the dashboard wrote ahead of it
       (`Exchange.StandInQueries.settle/2` and `adopt/2`);
-    * the CalDAV reconciler's atomic upsert-and-delete;
+    * a sync handing rows over to the uid their event now has
+      (`FormerUidQueries.take_over/2`);
+    * the CalDAV reconciler's atomic upsert-and-delete, which then updates the
+      meetings whose events it found deleted (nothing takes this lock while it
+      holds a meeting row);
     * the cache's pruning (`prune_ended_before/1`,
       `prune_inactive_integrations/0`), one integration at a time, since a
       multi-row delete across the table could meet a reconciler's rows in
@@ -85,8 +89,11 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   alias Tymeslot.Integrations.Calendar.BookabilityOverrideQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.ListedDateChoiceQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.RowBatches
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Repo
 
@@ -214,6 +221,11 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
     * `:keep` - further columns a row put back keeps;
     * `:read_at` - when the read behind `events_attrs` began. A row written
       since is not deleted: the read may have been too early to hold it.
+    * `:unlisted` - stretches of a calendar the read could not answer for in
+      full, as `{provider_calendar_id, from, to}`. The calendar's rows
+      overlapping one are not deleted.
+    * `:unread` - the `provider_event_id`s of events the read could not make
+      anything of. Their rows, every occurrence's included, are not deleted.
   """
   @spec replace_cached_rows(pos_integer(), scope(), [map()], keyword()) ::
           {:ok, non_neg_integer()} | {:error, term()}
@@ -228,16 +240,23 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
         |> where([e], e.calendar_integration_id == ^calendar_integration_id)
         |> where_scope(scope)
         |> where_written_before(opts[:read_at])
+        |> where_listed(calendar_integration_id, Keyword.get(opts, :unlisted, []))
+        |> where_read(Keyword.get(opts, :unread, []))
         |> select([e], {e.uid, map(e, ^[:created_by_tymeslot | local_fields])})
         |> Repo.delete_all()
 
       replaced = Map.new(rows)
 
-      {:ok, count} =
+      count =
         events_attrs
         |> Enum.map(&keep_local_fields(&1, replaced[&1.uid], local_fields))
-        |> ProviderCalendarEventQueries.upsert_batch(keep)
+        |> RowBatches.split()
+        |> Enum.sum_by(fn batch ->
+          {:ok, count} = ProviderCalendarEventQueries.upsert_batch(batch, keep)
+          count
+        end)
 
+      ListedDateChoiceQueries.hand_on(calendar_integration_id, events_attrs)
       drop_orphaned_overrides(calendar_integration_id, scope, Map.keys(replaced))
       count
     end)
@@ -245,6 +264,24 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
 
   defp where_written_before(query, nil), do: query
   defp where_written_before(query, read_at), do: where(query, [e], e.updated_at < ^read_at)
+
+  defp where_listed(query, calendar_integration_id, unlisted) do
+    Enum.reduce(unlisted, query, fn {provider_calendar_id, from, to}, query ->
+      kept =
+        ProviderCalendarEventSchema
+        |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+        |> where([e], e.provider_calendar_id == ^provider_calendar_id)
+        |> ProviderCalendarEventQueries.where_overlapping_range(from, to)
+        |> select([e], e.id)
+
+      where(query, [e], e.id not in subquery(kept))
+    end)
+  end
+
+  defp where_read(query, []), do: query
+
+  defp where_read(query, unread),
+    do: where(query, [e], is_nil(e.provider_event_id) or e.provider_event_id not in ^unread)
 
   defp keep_local_fields(attrs, nil, _local_fields), do: attrs
 
@@ -312,13 +349,19 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   Deletes all cached events belonging to inactive integrations, one
   integration at a time under its cache lock. Returns how many rows each
   integration that lost any lost, by id.
+
+  One whose availability is read from the cache
+  (`ProviderConfig.cached_availability?/1`) keeps its events: they are all it
+  has to block with from the moment it is switched on again until a sync has
+  got through.
   """
   @spec prune_inactive_integrations() :: %{pos_integer() => pos_integer()}
   def prune_inactive_integrations do
     prune_per_integration(
       from(e in ProviderCalendarEventSchema,
         join: i in assoc(e, :calendar_integration),
-        where: i.is_active == false
+        where: i.is_active == false,
+        where: i.provider not in ^ProviderConfig.cached_availability_provider_strings()
       )
     )
   end

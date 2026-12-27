@@ -250,6 +250,25 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.HttpTest do
                Http.report(url, "user", "pass", "<calendar-query/>")
     end
 
+    test "lets a status override read the response, and falls back to the shared status table" do
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        {:ok, body, conn} = Conn.read_body(conn)
+        Conn.send_resp(conn, 403, body)
+      end)
+
+      url = "https://caldav.example.com/calendars/user/personal/"
+
+      overrides = %{
+        403 => fn response -> if response.body == "expired", do: :sync_token_expired end
+      }
+
+      assert {:error, :sync_token_expired} =
+               Http.report(url, "user", "pass", "expired", status_overrides: overrides)
+
+      assert {:error, :forbidden} =
+               Http.report(url, "user", "pass", "private", status_overrides: overrides)
+    end
+
     test "abandons a body past the caller's byte budget as too large, not as a network failure" do
       ReqTest.stub(:tymeslot_http, fn conn ->
         conn

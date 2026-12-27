@@ -621,3 +621,8 @@ msgstr "Váš účet %{provider} byl odpojen a Tymeslot smazal svůj přístup 
 #, elixir-autogen, elixir-format
 msgid "Your %{provider} account has reached its sending limit. It can send again once %{provider} lifts the limit, which can take several hours."
 msgstr "Váš účet %{provider} dosáhl limitu odesílání. Znovu bude moci odesílat, jakmile %{provider} omezení zruší, což může trvat několik hodin."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{provider} is refusing this Tymeslot instance, not your account. Ask whoever runs this instance to put it right. You do not need to connect your account again."
+msgstr "%{provider} odmítá tuto instanci Tymeslot, nikoli váš účet. Požádejte provozovatele této instance o nápravu. Svůj účet znovu připojovat nemusíte."

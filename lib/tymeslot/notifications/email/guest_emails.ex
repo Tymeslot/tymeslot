@@ -7,14 +7,15 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
 
   The solo and group handlers (`GroupMeetingEmails`) share one send loop. Each
   guest is stamped on success, so a retry only reaches the guests a previous
-  run missed. Platform guest sends stay best effort; custom SMTP guest
-  failures are returned so the booking job can retry or snooze.
+  run missed, and a guest's failure is returned so that the job comes back
+  for them, whoever else it has already reached. An address the provider
+  refuses is the exception: it neither keeps a job going nor discards it
+  (`DeliveryOutcome.from_guest_results/3`).
   """
 
   require Logger
 
   alias Tymeslot.Emails.AppointmentBuilder
-  alias Tymeslot.EmailSending.Sender
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.GuestQueries
@@ -41,8 +42,8 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
   The job names its guests, and only those of them still without
   `confirmation_sent_at` are sent to: the guests already on the meeting hear
   nothing, and a retry does not repeat a send that succeeded. A failed send
-  is returned as an error so Oban retries it; a guest the provider rejects
-  outright is not, since no retry can reach them. A meeting that has since
+  is returned as an error so the job comes back for it; a guest the provider
+  refuses is not. A meeting that has since
   been cancelled, moved or started is discarded rather than announced.
   """
   @spec handle_guest_invitations(%{String.t() => term()}) ::
@@ -120,9 +121,9 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
 
   @doc """
   Sends every guest in `guests` their confirmation through `send_to_guests/4`
-  and leaves failures unstamped. Platform guest failures are logged without
-  changing the caller's outcome. Custom SMTP failures are returned so a
-  retry or snooze can reach those guests without repeating successful copies.
+  and leaves failures unstamped. They are returned, a refused address
+  excepted, so a retry or snooze can reach those guests without repeating
+  successful copies.
 
   Shared by `MeetingEmails` and `GroupMeetingEmails`: the loop is identical
   for a meeting's guests and one participant's guests, they only differ in how
@@ -140,8 +141,8 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
   @doc """
   Reminds the meeting's guests for one configured offset, stamping each guest
   per offset so a retry after a partial send re-emails only the guests it has
-  not reached. Platform failures are best effort; custom SMTP failures are
-  returned so the caller retries the still-pending guest reminders.
+  not reached. Failures are returned as by `send_confirmations/4`, so the
+  caller retries the still-pending guest reminders.
 
   A group-booking guest is reminded from their own participant's view of the
   meeting, and a guest with a language and timezone of their own in those
@@ -182,12 +183,8 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
     |> guest_result(meeting, "reminder")
   end
 
-  # Custom SMTP has an independent breaker and connection budget. Returning
-  # its refusals keeps an accepted booking from silently losing guest copies.
-  defp guest_result(results, %{email_sender: %Sender{kind: :custom_sender}} = meeting, kind),
-    do: DeliveryOutcome.from_results("guest #{kind}", [meeting_id: meeting.id], results)
-
-  defp guest_result(_results, _meeting, _kind), do: :ok
+  defp guest_result(results, meeting, kind),
+    do: DeliveryOutcome.from_guest_results("guest #{kind}", [meeting_id: meeting.id], results)
 
   defp send_claimed(guest, claimed_at, meeting, appointment_details, email_service) do
     details = GuestNotifications.guest_details(appointment_details, guest)
@@ -224,28 +221,13 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
         :ok
 
       guests ->
-        results =
-          send_to_guests(
-            guests,
-            meeting,
-            AppointmentBuilder.from_meeting(meeting),
-            Config.email_service_module()
-          )
-
-        case Enum.reject(results, &settled?/1) do
-          [] ->
-            :ok
-
-          failures ->
-            {:error,
-             DeliveryOutcome.first_actionable(failures) || "Failed to send guest invitations"}
-        end
+        guests
+        |> send_to_guests(
+          meeting,
+          AppointmentBuilder.from_meeting(meeting),
+          Config.email_service_module()
+        )
+        |> guest_result(meeting, "invitation")
     end
   end
-
-  # Delivered, or rejected outright by the provider: either way, retrying
-  # the job cannot change the outcome for this guest.
-  defp settled?({:ok, _result}), do: true
-  defp settled?({:error, {:recipient_rejected, _reason}}), do: true
-  defp settled?(_result), do: false
 end

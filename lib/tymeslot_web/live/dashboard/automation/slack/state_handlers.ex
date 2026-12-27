@@ -23,10 +23,11 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.StateHandlers do
 
   @spec handle_toggle_active(map(), Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
-  def handle_toggle_active(%{"id" => id}, socket) do
+  def handle_toggle_active(%{"id" => id, "active" => active}, socket)
+      when active in ["true", "false"] do
     case AutomationHelpers.get_slack_for_user(socket, id) do
       {:ok, integration} ->
-        case Slack.toggle_integration(integration) do
+        case Slack.set_integration_active(integration, active == "true") do
           {:ok, _updated} ->
             Flash.info(dgettext("dashboard_automation_chat", "Integration status updated"))
             {:noreply, AutomationHelpers.maybe_load_slack(socket)}

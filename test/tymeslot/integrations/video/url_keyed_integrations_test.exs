@@ -80,7 +80,7 @@ defmodule Tymeslot.Integrations.Video.UrlKeyedIntegrationsTest do
 
       test "an edit onto an inactive integration's address is refused too", %{user: user} = ctx do
         {:ok, held} = connect(ctx, unquote(new_url))
-        {:ok, _inactive} = Video.toggle_integration(user.id, held.id)
+        {:ok, _inactive} = Video.set_integration_active(user.id, held.id, false)
         {:ok, integration} = connect(ctx, unquote(old_url))
 
         assert {:error, :duplicate_integration} = edit(ctx, integration, unquote(new_url))

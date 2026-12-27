@@ -357,11 +357,14 @@ defmodule Tymeslot.Timezones.Data do
     2. Surrounding double-quote strip (RFC 5545 §3.2.18 permits quoted TZID
        parameter values — Zimbra, for example, emits `TZID="Europe/Brussels"`)
     3. Second whitespace trim (in case the quotes wrapped padded content)
-    4. Windows zone → IANA mapping (Microsoft Graph's `originalStartTimeZone`
+    4. The IANA name at the end of a TZID with a prefix of its writer's own
+       (RFC 5545 §3.2.19): programs built on libical, such as Evolution, write
+       `/freeassociation.sourceforge.net/Europe/London`
+    5. Windows zone → IANA mapping (Microsoft Graph's `originalStartTimeZone`
        frequently carries Windows zone names like `"Romance Standard Time"`)
-    5. Offset-style `GMT±HHMM` / `UTC±HH` TZID → `Etc/GMT∓N` (whole-hour
+    6. Offset-style `GMT±HHMM` / `UTC±HH` TZID → `Etc/GMT∓N` (whole-hour
        offsets only; Apple Calendar and Outlook emit these)
-    6. Legacy IANA rename (`Europe/Kiev` → `Europe/Kyiv`)
+    7. Legacy IANA rename (`Europe/Kiev` → `Europe/Kyiv`)
 
   Returns `nil` for nil, non-binary, or empty input. Does **not** validate the
   result against the curated city list — callers that need validation should
@@ -380,11 +383,23 @@ defmodule Tymeslot.Timezones.Data do
 
     case cleaned do
       "" -> nil
-      other -> other |> windows_to_iana() |> map_offset_tzid() |> normalize()
+      other -> other |> without_prefix() |> windows_to_iana() |> map_offset_tzid() |> normalize()
     end
   end
 
   def sanitize(_other), do: nil
+
+  # Only a name of a region and a place, which has two or three segments, is
+  # looked for: a single word at the end may be the writer's own.
+  defp without_prefix("/" <> path = tz) do
+    segments = String.split(path, "/")
+
+    [3, 2]
+    |> Enum.map(&(segments |> Enum.take(-&1) |> Enum.join("/")))
+    |> Enum.find(tz, &valid?/1)
+  end
+
+  defp without_prefix(tz), do: tz
 
   defp windows_to_iana(tz) do
     case WindowsZones.to_iana(tz) do

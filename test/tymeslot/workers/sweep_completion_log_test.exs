@@ -83,6 +83,16 @@ defmodule Tymeslot.Workers.SweepCompletionLogTest do
     assert {:info, "ReconcileAwaitingPayments sweep complete"} in visible_lines()
   end
 
+  test "a booking released because its checkout never opened is reported" do
+    insert(:meeting,
+      status: :awaiting_payment,
+      updated_at: DateTime.add(DateTime.utc_now(:second), -2, :hour)
+    )
+
+    assert {:ok, %{released: 1}} = perform_job(ReconcileAwaitingPayments, %{})
+    assert {:info, "ReconcileAwaitingPayments sweep complete"} in visible_lines()
+  end
+
   test "a stuck job cleaned is reported" do
     stuck_since = DateTime.add(DateTime.utc_now(), -13, :hour)
 

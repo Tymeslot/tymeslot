@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Properties do
       format_datetime: 1,
       format_naive_datetime: 1,
       escape_text: 1,
+      quote_parameter: 1,
       sanitize_ical_value: 1
     ]
 
@@ -395,7 +396,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Properties do
   defp owner_attendee_line(_owner, _event), do: nil
 
   defp with_cn(property, name, email) when is_binary(name) and name != "",
-    do: "#{property};CN=#{escape_text(name)}:mailto:#{email}"
+    do: "#{property};CN=#{quote_parameter(name)}:mailto:#{email}"
 
   defp with_cn(property, _name, email), do: "#{property}:mailto:#{email}"
 
@@ -421,13 +422,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Properties do
 
   def build_organizer_line(%{organizer_email: email} = event, _mode)
       when is_binary(email) and email != "" do
-    case Map.get(event, :organizer_name) do
-      name when is_binary(name) and name != "" ->
-        "ORGANIZER;SCHEDULE-AGENT=CLIENT;CN=#{escape_text(name)}:mailto:#{sanitize_ical_value(email)}"
-
-      _missing ->
-        "ORGANIZER;SCHEDULE-AGENT=CLIENT:mailto:#{sanitize_ical_value(email)}"
-    end
+    with_cn(
+      "ORGANIZER;SCHEDULE-AGENT=CLIENT",
+      Map.get(event, :organizer_name),
+      sanitize_ical_value(email)
+    )
   end
 
   def build_organizer_line(_event, _mode), do: nil

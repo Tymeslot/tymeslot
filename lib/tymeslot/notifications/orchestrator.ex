@@ -275,7 +275,8 @@ defmodule Tymeslot.Notifications.Orchestrator do
 
   `seat_refund:` (`Tymeslot.Meetings.Cancellation.seat_refund/0`) tells
   the organiser's email of a group session the host cancelled whether its
-  paid seats are being refunded, how many and how much.
+  paid seats are being refunded, how many and how much. `emails_in:` holds
+  the emails back that many seconds.
   """
   @spec send_cancellation_notifications(%{atom() => term()}, keyword()) ::
           {:ok, atom()} | {:error, term()}
@@ -288,15 +289,11 @@ defmodule Tymeslot.Notifications.Orchestrator do
     end
   end
 
-  defp schedule_cancellation(worker_module, meeting_id, opts) do
-    case Keyword.fetch(opts, :seat_refund) do
-      {:ok, seat_refund} ->
-        worker_module.schedule_cancellation_emails(meeting_id, seat_refund: seat_refund)
+  defp schedule_cancellation(worker_module, meeting_id, []),
+    do: worker_module.schedule_cancellation_emails(meeting_id)
 
-      :error ->
-        worker_module.schedule_cancellation_emails(meeting_id)
-    end
-  end
+  defp schedule_cancellation(worker_module, meeting_id, opts),
+    do: worker_module.schedule_cancellation_emails(meeting_id, opts)
 
   @doc """
   Schedules the confirmation email job for one seat on a group meeting.
@@ -387,7 +384,8 @@ defmodule Tymeslot.Notifications.Orchestrator do
   booking email, so a mail outage delays them rather than losing them, and
   the reschedule does not wait on the mail provider. The job carries the time
   the booking moved from, which the meeting row no longer holds, and `opts`
-  (`moved_by: :host` for a move the host made in their own calendar).
+  (`moved_by: :host` for a move the host made in their own calendar,
+  `acted_by: :host` for one they made in Tymeslot).
   """
   @spec send_reschedule_notifications(%{atom() => term()}, %{atom() => term()}, keyword()) ::
           {:ok, atom()} | {:error, term()}
@@ -401,20 +399,19 @@ defmodule Tymeslot.Notifications.Orchestrator do
   Sends the reschedule notices for a booking whose new time the host has just
   approved.
 
-  A reschedule of a confirmed booking on a meeting type requiring approval
-  holds the new time until the host answers, so the move is only final — and
-  only announced as such — on approval. Such a booking already had its
-  confirmation (`Activation` leaves it alone because the sent flags are still
-  set), and to both sides it is a move of a meeting they already have, so it
-  goes out as the reschedule notice with an updated calendar entry rather than
-  a second "new booking" confirmation. The time it was moved from is not kept
-  past the request emails, so these notices carry the new time alone.
+  A reschedule of a confirmed booking on a meeting type requiring approval holds
+  the new time until the host answers, so the move is final, and announced as
+  such, only on approval. To both sides it is a move of a meeting they already
+  have, so it goes out as the reschedule notice with an updated calendar entry,
+  and `Activation` schedules its reminders but no "new booking" confirmation.
+  The time it was moved from is not kept past the request emails, so these
+  notices carry the new time alone.
 
   A first approval (no `first_announced_at`) sends nothing here: the regular
   confirmation announces it.
 
-  Scheduled like `send_reschedule_notifications/2`, from a retrying email job
-  that also writes to the guests who had been invited.
+  Scheduled like `send_reschedule_notifications/3`, from a retrying email job
+  that also writes to every guest, whether or not they had been invited yet.
   """
   @spec send_reapproval_notifications(%{atom() => term()}) ::
           {:ok, atom()} | {:error, term()}

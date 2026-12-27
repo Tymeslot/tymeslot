@@ -92,6 +92,15 @@ defmodule Tymeslot.Analytics.UtmExtractor do
     end)
   end
 
+  @doc "The UTM tags `params` carries, without the empty ones."
+  @spec utm_tags(map() | nil) :: %{optional(atom()) => String.t()}
+  def utm_tags(params) do
+    params
+    |> extract()
+    |> Map.delete(:tracking_params)
+    |> Map.reject(fn {_key, value} -> value in [nil, ""] end)
+  end
+
   @spec referrer_host(String.t() | nil) :: String.t() | nil
   def referrer_host(nil), do: nil
   def referrer_host(""), do: nil

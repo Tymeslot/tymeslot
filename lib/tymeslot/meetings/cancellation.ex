@@ -6,9 +6,10 @@ defmodule Tymeslot.Meetings.Cancellation do
   underneath: the meeting is local state, the refund is a Stripe call that
   cannot be rolled back. This module owns the rule connecting them so that the
   rule is stated once, rather than reconstructed at each place a host can
-  cancel from. The refund is recorded with the decision
-  (`MeetingPayments.refund_now/4`) and finished by Tymeslot: a refund Stripe
-  has not confirmed yet stays pending and is retried until it goes through.
+  cancel from. The refund is recorded in the cancellation's own transaction
+  (`MeetingPayments.request_refund/4`) and finished by Tymeslot: a refund
+  Stripe has not confirmed yet stays pending and is retried until it goes
+  through.
 
   ## The refund rule
 
@@ -29,8 +30,11 @@ defmodule Tymeslot.Meetings.Cancellation do
 
   ## Ordering
 
-  The meeting is cancelled first and refunded second. The reverse order would
-  risk refunding an attendee whose meeting then fails to cancel, leaving them
+  The meeting is cancelled and its refund recorded together, with the job
+  that makes it, so a server stopped at any point after that still refunds
+  the attendee; a refund that cannot be recorded cancels nothing. Stripe is
+  asked second, once that has committed: the reverse order would risk
+  refunding an attendee whose meeting then fails to cancel, leaving them
   with a live booking they have been paid back for. A refund Stripe has not
   answered yet is no failure (`{:ok, cancelled, :refund_pending}`): it is
   recorded and Tymeslot keeps trying. The bad case is a refund Stripe
@@ -39,11 +43,13 @@ defmodule Tymeslot.Meetings.Cancellation do
   `:refund_failed` reason, so callers can say so rather than reporting a
   failed cancellation.
 
-  The cancellation is announced third, once the refund has settled either
-  way. The host's cancellation email tells them what they still hold for the
-  booking, and it reads the payment when it is built: announced before the
-  refund, it would report the full amount as outstanding for a refund that
-  went through a moment later.
+  The cancellation is announced with it, but its emails are held back until
+  the refund has settled either way. The host's cancellation email tells them
+  what they still hold for the booking, and it reads the payment when it is
+  built: sent before the refund, it would report the full amount as
+  outstanding for a refund that went through a moment later. A server stopped
+  while Stripe is asked leaves them to go out once the refund's own job has
+  had its turn.
 
   ## A group session
 
@@ -87,10 +93,11 @@ defmodule Tymeslot.Meetings.Cancellation do
   the session cancelled, and the host is told (`Refunds.FailureNotice`).
   Once committed, each released hold's checkout is expired
   (a payment completing anyway is refunded, its hold having been released
-  for a cancelled meeting) and its booker's payment page told, and the
-  cancellation is announced. The organiser's email is told of the seats
-  settled under the lock and what each held then (`t:seat_refund/0`), so it
-  names exactly the refunds recorded, or the money left with the host.
+  for a cancelled meeting) and its booker's payment page told. The
+  announcement commits with the cancellation: the organiser's email is told of
+  the seats settled under the lock and what each held then
+  (`t:seat_refund/0`), so it names exactly the refunds recorded, or the money
+  left with the host.
   """
 
   alias Tymeslot.Bookings.Cancel
@@ -99,11 +106,16 @@ defmodule Tymeslot.Meetings.Cancellation do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.PackageRefunds
+  alias Tymeslot.MeetingPayments.Refunds
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.Meetings.SeatHolds
+  alias Tymeslot.Notifications.Events
 
   @refusals [:not_paid, :outside_refund_window, :under_dispute]
+
+  # How long the refund's own job is given before the emails that report on it.
+  @refund_job_seconds 60
 
   @typedoc "Why a payment can no longer be refunded (`MeetingPayments.refund_refusal/1`)."
   @type refund_refusal :: :not_paid | :outside_refund_window | :under_dispute
@@ -333,17 +345,34 @@ defmodule Tymeslot.Meetings.Cancellation do
   # authenticated dashboard, where cancelling the whole meeting is the host's
   # own decision.
   #
-  # The announcement waits for the refund, whichever way it went: the host's
+  # The emails wait for the refund, whichever way it went: the host's
   # cancellation email reports what they still hold for the booking, read from
-  # the payment when the email is built.
+  # the payment when the email is built. Queued with the cancellation, they go
+  # out on their own should this process stop first, after the job that then
+  # makes the refund.
   #
-  # A refund left pending (`:stuck` included) is Tymeslot's to finish.
+  # A request still awaiting approval is withdrawn, and its release refunds it
+  # whole (`ApprovalRefunds`). One that leaves the refund to the host, a
+  # meeting confirmed before a reschedule sent it back through the gate or a
+  # session of a paid series, is refunded what the host chose, recorded in the
+  # withdrawal's transaction as a cancellation's is.
+  #
+  # A refund left pending (`:stuck` included) is Tymeslot's to finish. Its job
+  # runs late enough to leave the first attempt to this call.
   defp cancel_and_refund(meeting, payment, host_user_id, amount_cents) do
-    with {:ok, cancelled} <- Cancel.execute(meeting, caller: :organizer, announce: false) do
+    record = fn _cancelled -> {:ok, record_refund(payment, host_user_id, amount_cents)} end
+
+    with {:ok, cancelled, recorded} <-
+           Cancel.execute_settling(meeting, record,
+             caller: :organizer,
+             announcement: [emails_in: Refunds.safety_delay_seconds() + @refund_job_seconds],
+             on_withdrawn: fn
+               _withdrawn, :none -> record_refund(payment, host_user_id, amount_cents)
+               _withdrawn, release_refund -> {:pending, release_refund}
+             end
+           ) do
       try do
-        case MeetingPayments.refund_now(payment, amount_cents, :cancellation,
-               host_user_id: host_user_id
-             ) do
+        case make_refund(recorded) do
           {:ok, _refund} ->
             {:ok, cancelled}
 
@@ -354,33 +383,48 @@ defmodule Tymeslot.Meetings.Cancellation do
             {:error, {:refund_failed, reason}}
         end
       after
-        Cancel.announce(cancelled, acted_by: :host)
+        Events.release_cancellation_emails(cancelled)
       end
     end
   end
+
+  # Inside the cancellation's or withdrawal's transaction, the meeting row
+  # locked. A refusal is kept as the outcome, the meeting staying cancelled.
+  # A payment read as unpaid is refused without taking its lock, which a
+  # completion of its checkout may hold while it waits for the meeting's; that
+  # completion then refunds it, finding the meeting cancelled.
+  defp record_refund(%{paid_at: nil} = payment, _host_user_id, _amount_cents),
+    do: MeetingPayments.refund_refusal(payment)
+
+  defp record_refund(payment, host_user_id, amount_cents) do
+    MeetingPayments.request_refund(payment, amount_cents, :cancellation,
+      host_user_id: host_user_id
+    )
+  end
+
+  # The request turned out to be a series', withdrawn and refunded whole.
+  defp make_refund(nil), do: {:pending, nil}
+
+  # Recorded by the withdrawal itself, its job due at once.
+  defp make_refund({:pending, _refund} = left_to_its_job), do: left_to_its_job
+  defp make_refund({:ok, refund}), do: Refunds.execute_now(refund)
+  defp make_refund({:error, _refusal} = refused), do: refused
 
   defp cancel_group(meeting, organizer_user_id, refund?, opts) do
     settle = &settle_seats(&1, organizer_user_id, refund?, opts[:seat_payment_ids])
 
     case Cancel.execute_settling(meeting, settle,
            caller: :organizer,
-           announce: false,
+           announcement: &seat_announcement(&1, refund?),
            guard: package_guard(meeting, opts[:withdraw])
          ) do
       # A request still awaiting approval is withdrawn, not cancelled, and
       # runs no settlement: nothing of it was paid for as a seat.
       {:ok, withdrawn, nil} ->
-        Cancel.announce(withdrawn, acted_by: :host)
         {:ok, withdrawn}
 
       {:ok, cancelled, settled} ->
         Cancel.abandon_seat_checkouts(cancelled, settled.released_holds)
-
-        Cancel.announce(cancelled,
-          seat_refund: seat_refund(settled, refund?),
-          acted_by: :host
-        )
-
         {:ok, cancelled}
 
       {:error, _reason} = error ->
@@ -505,7 +549,9 @@ defmodule Tymeslot.Meetings.Cancellation do
 
   # The organiser's email names the very seats settled above, at what each
   # still held: the same seats and sums whether they are being refunded or
-  # not.
-  defp seat_refund(%{seat_money: money}, refund?),
-    do: Map.put(money, :choice, if(refund?, do: :full, else: :none))
+  # not. A withdrawn request settled no seat.
+  defp seat_announcement(nil, _refund?), do: []
+
+  defp seat_announcement(%{seat_money: money}, refund?),
+    do: [seat_refund: Map.put(money, :choice, if(refund?, do: :full, else: :none))]
 end

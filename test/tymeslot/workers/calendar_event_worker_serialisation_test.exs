@@ -81,6 +81,10 @@ defmodule Tymeslot.Workers.CalendarEventWorkerSerialisationTest do
       running = running_job(meeting.id, "update", started: -1)
       expect_calendar_update_success()
 
+      expect(Tymeslot.CalendarMock, :fetch_event, fn _ref, read ->
+        {:ok, [booked_event(read)]}
+      end)
+
       spent = %{job(running.id + 1, meeting.id, "update") | meta: %{"snoozed" => 99}}
 
       assert :ok = CalendarEventWorker.perform(spent)

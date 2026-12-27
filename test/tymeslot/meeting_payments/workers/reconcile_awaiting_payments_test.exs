@@ -17,6 +17,8 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.Test.JobRefusal
+  alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.EmailWorker
 
   defp insert_stale_pending(opts) do
     inserted_at =
@@ -27,11 +29,17 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
     meeting = insert(:meeting, Keyword.get(opts, :meeting, status: :awaiting_payment))
 
     bp =
-      insert(:booking_payment,
-        meeting: meeting,
-        status: :pending,
-        provider_account_id: "acct_TEST",
-        provider_checkout_id: Keyword.get(opts, :session_id, "cs_RECONCILE_STALE")
+      insert(
+        :booking_payment,
+        Keyword.merge(
+          [
+            meeting: meeting,
+            status: :pending,
+            provider_account_id: "acct_TEST",
+            provider_checkout_id: Keyword.get(opts, :session_id, "cs_RECONCILE_STALE")
+          ],
+          Keyword.get(opts, :payment, [])
+        )
       )
 
     # Backdate inserted_at to make the row stale.
@@ -207,5 +215,103 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
       reloaded = BookingPaymentQueries.get(bp.id)
       assert reloaded.status == :pending
     end
+  end
+
+  # The refund or the dispute was recorded while the payment was pending, and
+  # the completion that would have settled the booking never arrived.
+  describe "perform/1 for a payment refunded or disputed before its completion" do
+    for {status, refunded} <- [partially_refunded: 2000, disputed: 0] do
+      test "confirms the booking if #{status}, once" do
+        {meeting, bp} = insert_reversed_early(unquote(status), unquote(refunded))
+
+        assert {:ok, %{reconciled: 1}} = perform_job(ReconcileAwaitingPayments, %{})
+
+        assert %{
+                 status: unquote(status),
+                 refunded_amount_cents: unquote(refunded),
+                 paid_at: %DateTime{}
+               } = Repo.reload!(bp)
+
+        assert {:ok, %{status: :confirmed}} = MeetingQueries.get_meeting(meeting.id)
+        assert_enqueued(worker: EmailWorker)
+
+        # No Stripe stub left: a second poll of the session would be an error.
+        assert {:ok, %{reconciled: 0, skipped: 0, errors: 0}} =
+                 perform_job(ReconcileAwaitingPayments, %{})
+      end
+    end
+
+    test "releases a booking refunded in full, telling nobody" do
+      {meeting, bp} = insert_reversed_early(:refunded, 5000)
+
+      assert {:ok, %{reconciled: 1}} = perform_job(ReconcileAwaitingPayments, %{})
+
+      assert %{status: :refunded, paid_at: %DateTime{}} = Repo.reload!(bp)
+      assert {:ok, %{status: :expired}} = MeetingQueries.get_meeting(meeting.id)
+      assert Repo.all(RefundSchema) == []
+      refute_enqueued(worker: EmailWorker)
+      refute_enqueued(worker: CalendarEventWorker)
+    end
+
+    # No Stripe stub in the tests below: a poll of the session is an error.
+    for status <- [:confirmed, :completed, :cancelled, :expired] do
+      test "leaves the payment of a #{status} booking alone" do
+        {_meeting, bp} =
+          insert_stale_pending(
+            meeting: [status: unquote(status)],
+            payment: [status: :refunded, refunded_amount_cents: 5000]
+          )
+
+        assert_nothing_swept()
+        assert Repo.reload!(bp).paid_at == nil
+      end
+    end
+
+    test "leaves one recorded already alone" do
+      insert_stale_pending(
+        payment: [
+          status: :refunded,
+          refunded_amount_cents: 5000,
+          paid_at: DateTime.utc_now(:second)
+        ]
+      )
+
+      assert_nothing_swept()
+    end
+
+    test "leaves a fresh one to its webhook" do
+      insert_stale_pending(
+        inserted_at: DateTime.add(DateTime.utc_now(:second), -10, :minute),
+        payment: [status: :disputed]
+      )
+
+      assert_nothing_swept()
+    end
+
+    test "leaves a group seat's to the sweep of its hold" do
+      insert_stale_pending(payment: [status: :disputed, seat_payment: true])
+
+      assert_nothing_swept()
+    end
+  end
+
+  defp insert_reversed_early(status, refunded) do
+    {meeting, bp} =
+      insert_stale_pending(
+        session_id: "cs_RECONCILE_EARLY",
+        payment: [status: status, refunded_amount_cents: refunded]
+      )
+
+    StripeStub.expect(
+      :retrieve_checkout_session,
+      paid_session("cs_RECONCILE_EARLY", meeting, bp, "pi_RECONCILE_EARLY")
+    )
+
+    {meeting, bp}
+  end
+
+  defp assert_nothing_swept do
+    assert {:ok, %{reconciled: 0, released: 0, skipped: 0, errors: 0}} =
+             perform_job(ReconcileAwaitingPayments, %{})
   end
 end

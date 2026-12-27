@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
   client. All modules above it work with domain types, not `Req.Response`.
   """
 
+  alias Tymeslot.Infrastructure.AddressFamilyFallback
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.ResponseTooLargeError
@@ -27,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
   alias Tymeslot.Integrations.Calendar.CalDAV.DigestAuth
   alias Tymeslot.Integrations.Calendar.CalDAV.XmlHandler
   alias Tymeslot.Integrations.Calendar.Shared.HttpLogging
+  alias Tymeslot.Security.SsrfBlockedError
 
   require Logger
 
@@ -54,6 +56,23 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
     503 => :service_unavailable,
     504 => :service_unavailable
   }
+
+  # The TLS alerts that only a handshake ends in: the client would not accept
+  # the server's certificate, or the two have no protocol version in common.
+  # Any other alert may also close a connection that has carried a request;
+  # `:handshake_failure` is one, when a server renegotiates after reading it.
+  @handshake_alerts [
+    :bad_certificate,
+    :certificate_expired,
+    :certificate_revoked,
+    :certificate_unknown,
+    :protocol_version,
+    :unknown_ca,
+    :unsupported_certificate
+  ]
+
+  @type write_error ::
+          CalDAVBase.error_reason() | {:unsent, CalDAVBase.error_reason()}
 
   @doc """
   Performs a PROPFIND request with configurable retry logic.
@@ -133,7 +152,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
       sync-collection REPORT must pass `"0"`; see RFC 6578, Section 3.2.
     * `:status_overrides` — a `%{status => reason}` map applied before the
       shared table, for statuses that mean something specific to the report
-      being sent (410 as an expired sync token, say).
+      being sent (410 as an expired sync token, say). Where only the body says
+      whether the status has that meaning, a function of the response in the
+      reason's place answers the reason, or nil for the shared one.
     * `:max_response_bytes` — a tighter body budget than the HTTP client's
       default, for a report whose response has to be parsed whole. A body
       that exceeds it is abandoned mid-transfer and answers
@@ -187,9 +208,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
   Pass `schedule_reply: false` to send `Schedule-Reply: F` (RFC 6638 §8.1),
   asking the server to mail nobody about the write; `CalDAV.Scheduling`
   decides which servers need it.
+
+  Pass `report_unsent: true` to have a request that never reached the server,
+  because no connection could be made or was allowed, answered with
+  `{:error, {:unsent, reason}}`, apart from one whose answer was lost.
   """
   @spec put_event(String.t(), String.t(), String.t(), String.t(), keyword()) ::
-          {:ok, Req.Response.t()} | {:error, CalDAVBase.error_reason()}
+          {:ok, Req.Response.t()} | {:error, write_error()}
   def put_event(url, username, password, ical_data, opts \\ []) do
     extra_headers = put_event_headers(opts)
     # 45s is the sweet spot for CalDAV writes: long enough that transient
@@ -223,7 +248,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
         )
 
       {:error, reason} ->
-        handle_write_transport_error(reason)
+        handle_write_transport_error(reason, opts)
     end
   end
 
@@ -236,10 +261,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
   resource changed since is left in place and answered with
   `{:error, :precondition_failed}`.
 
-  Takes `schedule_reply: false` as `put_event/5` does.
+  Takes `schedule_reply: false` and `report_unsent: true` as `put_event/5`
+  does.
   """
   @spec delete_event(String.t(), String.t(), String.t(), keyword()) ::
-          {:ok, Req.Response.t()} | {:error, CalDAVBase.error_reason()}
+          {:ok, Req.Response.t()} | {:error, write_error()}
   def delete_event(url, username, password, opts \\ []) do
     # Matches put_event — see the note there for rationale.
     timeout = Keyword.get(opts, :timeout, 45_000)
@@ -267,7 +293,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
         )
 
       {:error, reason} ->
-        handle_write_transport_error(reason)
+        handle_write_transport_error(reason, opts)
     end
   end
 
@@ -338,14 +364,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
   @spec classify(Req.Response.t(), atom(), String.t(), keyword()) ::
           {:ok, Req.Response.t()} | {:error, CalDAVBase.error_reason()}
   defp classify(%Req.Response{status: status} = response, method, url, opts) do
-    overrides = Keyword.get(opts, :status_overrides, %{})
-
     cond do
       status in Keyword.fetch!(opts, :success) -> {:ok, response}
-      is_map_key(overrides, status) -> {:error, Map.fetch!(overrides, status)}
+      reason = overriding_reason(response, opts) -> {:error, reason}
       is_map_key(@status_reasons, status) -> {:error, Map.fetch!(@status_reasons, status)}
       status >= 500 -> {:error, :server_error}
       true -> {:error, unexpected_status(response, method, url)}
+    end
+  end
+
+  defp overriding_reason(%Req.Response{status: status} = response, opts) do
+    case opts |> Keyword.get(:status_overrides, %{}) |> Map.get(status) do
+      read when is_function(read, 1) -> read.(response)
+      reason -> reason
     end
   end
 
@@ -502,19 +533,27 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
     {:error, :network_error}
   end
 
-  defp handle_write_transport_error(%Mint.TransportError{reason: :timeout}),
+  defp handle_write_transport_error(%Mint.TransportError{reason: :timeout}, _opts),
     do: write_timeout_error()
 
-  defp handle_write_transport_error(%Req.TransportError{reason: :timeout}),
+  defp handle_write_transport_error(%Req.TransportError{reason: :timeout}, _opts),
     do: write_timeout_error()
 
-  defp handle_write_transport_error(%Mint.HTTPError{reason: :timeout}),
+  defp handle_write_transport_error(%Mint.HTTPError{reason: :timeout}, _opts),
     do: write_timeout_error()
 
-  defp handle_write_transport_error(reason) do
-    Logger.debug("CalDAV PUT/DELETE network error", reason: LogFormat.reason(reason))
-    {:error, :network_error}
+  defp handle_write_transport_error(error, opts) do
+    Logger.debug("CalDAV PUT/DELETE network error", reason: LogFormat.reason(error))
+
+    if Keyword.get(opts, :report_unsent, false) and unsent?(error),
+      do: {:error, {:unsent, :network_error}},
+      else: {:error, :network_error}
   end
+
+  defp unsent?(%SsrfBlockedError{}), do: true
+
+  defp unsent?(%{reason: {:tls_alert, {alert, _details}}}), do: alert in @handshake_alerts
+  defp unsent?(error), do: AddressFamilyFallback.never_connected?({:error, error})
 
   defp write_timeout_error do
     Logger.warning(

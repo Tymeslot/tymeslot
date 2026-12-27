@@ -105,14 +105,6 @@ msgstr "Pozostaw koniec zapisów pusty, aby przyjmować zapisy do początku. God
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
-msgid "Moving the date emails the %{count} person booked on it the new time."
-msgid_plural "Moving the date emails the %{count} people booked on it the new time."
-msgstr[0] "Po przesunięciu terminu %{count} zapisana osoba dostanie e-mail z nową godziną."
-msgstr[1] "Po przesunięciu terminu %{count} zapisane osoby dostaną e-mail z nową godziną."
-msgstr[2] "Po przesunięciu terminu %{count} zapisanych osób dostanie e-mail z nową godziną."
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
-#, elixir-autogen, elixir-format
 msgid "No dates planned yet."
 msgstr "Nie zaplanowano jeszcze terminów."
 
@@ -367,3 +359,16 @@ msgstr "Ktoś właśnie rezerwuje te terminy, więc nie można teraz tego zmieni
 #, elixir-autogen, elixir-format
 msgid "Someone is booking this package right now, so dates can't be added or removed. Try again later. You can still move a date."
 msgstr "Ktoś właśnie rezerwuje ten pakiet, więc nie można teraz dodawać ani usuwać terminów. Spróbuj ponownie później. Nadal możesz przesunąć termin."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Changing the date, time or length emails the %{count} person booked on it."
+msgid_plural "Changing the date, time or length emails the %{count} people booked on it."
+msgstr[0] "Po zmianie daty, godziny lub czasu trwania e-mail dostanie %{count} zapisana osoba."
+msgstr[1] "Po zmianie daty, godziny lub czasu trwania e-mail dostaną %{count} zapisane osoby."
+msgstr[2] "Po zmianie daty, godziny lub czasu trwania e-mail dostanie %{count} zapisanych osób."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This date can't last that long at this time. Please choose a shorter length or another time."
+msgstr "O tej godzinie ten termin nie może trwać tak długo. Wybierz krótszy czas trwania albo inną godzinę."

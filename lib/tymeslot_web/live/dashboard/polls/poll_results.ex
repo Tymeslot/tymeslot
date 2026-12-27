@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
   candidate slot: the time, a proportional response bar, the counts, and a
   confirm action. Each slot carries a conflict badge when it clashes with the
   host's calendar, and the slots leading on yes votes are badged while voting
-  is open.
+  is open. A slot another booking holds says so, and cannot be confirmed.
 
   Who answered which way sits behind a per-slot disclosure rather than in the
   card itself. The host's question is which time wins, not how each individual
@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
 
   alias Tymeslot.Polls
   alias Tymeslot.Polls.PollParticipantSchema
+  alias Tymeslot.Polls.SlotHealth
   alias Tymeslot.Scheduling.LinkAccessPolicy
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
@@ -38,6 +39,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
   alias TymeslotWeb.Dashboard.Polls.PollEditor
   alias TymeslotWeb.Dashboard.Polls.PollInvite
   alias TymeslotWeb.Dashboard.Polls.PollShareLink
+  alias TymeslotWeb.Dashboard.Polls.SlotWarnings
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
   @responses [:yes, :if_need_be, :no]
@@ -177,6 +179,11 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
         {dgettext("dashboard_polls", "Checking your calendar for conflicts…")}
       </p>
 
+      <SlotWarnings.unread_notice
+        :if={@open? && !@slot_health_loading && unread_slot?(@poll, @slot_health)}
+        data-testid="poll-slot-health-unknown"
+      />
+
       <p class="text-token-sm text-tymeslot-600" data-testid="poll-respondent-count">
         {dngettext(
           "dashboard_polls",
@@ -213,7 +220,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
           votes={@votes}
           counts={Map.get(@tallies, slot.id, empty_counts())}
           participant_count={@participant_count}
-          health={Map.get(@slot_health, slot.id, :ok)}
+          health={Map.get(@slot_health, slot.id, :unknown)}
           slot_error={Map.get(@slot_errors, slot.id)}
           timezone={@poll.timezone}
           time_format={@time_format}
@@ -338,6 +345,11 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
       else: dgettext("dashboard_polls", "Voting closed %{on_deadline}", on_deadline: on_deadline)
   end
 
+  # A time without an answer was not checked either: the check's task exiting
+  # leaves none at all.
+  defp unread_slot?(poll, slot_health),
+    do: Enum.any?(poll.time_slots, &(Map.get(slot_health, &1.id, :unknown) == :unknown))
+
   # --- Slot summary card ---
 
   attr :slot, :map, required: true
@@ -356,6 +368,12 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
   attr :myself, :any, required: true
 
   defp slot_summary(assigns) do
+    assigns =
+      assign(assigns,
+        booked?: SlotHealth.booked?(assigns.health),
+        booked_id: "poll-slot-#{assigns.slot.id}-booked"
+      )
+
     ~H"""
     <div
       id={"poll-slot-#{@slot.id}"}
@@ -409,6 +427,8 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
           size={:sm}
           icon="hero-check"
           class="shrink-0"
+          disabled={@booked?}
+          aria-describedby={if @booked?, do: @booked_id}
           phx-click="request_confirm_slot"
           phx-value-slot={@slot.id}
           phx-target={@myself}
@@ -416,6 +436,16 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
           {dgettext("dashboard_polls", "Confirm this time")}
         </Buttons.action_button>
       </div>
+
+      <p
+        :if={@booked?}
+        id={@booked_id}
+        class="flex items-center gap-1 text-token-sm text-amber-700"
+        data-testid="poll-slot-booked"
+      >
+        <Icons.icon name="hero-calendar-mini" class="w-4 h-4 shrink-0" />
+        {SlotWarnings.booked_message(@health)}
+      </p>
 
       <.response_bar counts={@counts} total={@participant_count} />
 

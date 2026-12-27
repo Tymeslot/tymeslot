@@ -61,6 +61,8 @@ defmodule Tymeslot.InviteeData.SeatHoldErasureTest do
           phone: "+44 20 7946 0000",
           message: "See you there",
           custom_field_answers: %{"role" => "Engineer"},
+          visitor_hash: "abc123",
+          tracking_params: %{"ref" => "x"},
           seats: 2,
           guests: [%{"name" => nil, "email" => "guest@example.com"}],
           expires_at: ctx.overdue
@@ -72,6 +74,8 @@ defmodule Tymeslot.InviteeData.SeatHoldErasureTest do
       assert %{status: :held, seats: 2, name: "", phone: nil, message: nil} = scrubbed
       assert scrubbed.email == "erased-#{hold.id}@erased.invalid"
       assert scrubbed.custom_field_answers == %{}
+      assert scrubbed.tracking_params == %{}
+      assert scrubbed.visitor_hash == nil
       assert scrubbed.guests == [%{"name" => nil, "email" => "guest@example.com"}]
     end
 

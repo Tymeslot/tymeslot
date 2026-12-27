@@ -56,8 +56,6 @@ defmodule Tymeslot.Security.Encryption do
 
   alias Tymeslot.Security.Encryption.{ConfigError, Keyring}
 
-  @aad Keyring.aad()
-
   @typedoc """
   What a value is bound to, appended to the associated data; `nil` for the
   unbound arity-1 behaviour.
@@ -328,8 +326,10 @@ defmodule Tymeslot.Security.Encryption do
 
   # The context is appended after a separator, so the unbound associated data
   # is never a context's: no context can reproduce the arity-1 value.
-  defp aad(nil), do: @aad
-  defp aad(context) when is_binary(context) and context != "", do: @aad <> ":" <> context
+  defp aad(nil), do: Keyring.aad()
+
+  defp aad(context) when is_binary(context) and context != "",
+    do: Keyring.aad() <> ":" <> context
 
   defp absent_id?(version, keys) do
     highest = keys |> Map.keys() |> Enum.max(fn -> 1 end)

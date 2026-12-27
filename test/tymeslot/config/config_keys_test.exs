@@ -81,10 +81,14 @@ defmodule Tymeslot.Config.ConfigKeysTest do
     |> Enum.map_join("\n", &File.read!/1)
   end
 
+  # Collects every name spelt `:name` or `name:` in a single pass: a search per
+  # key over the whole of `lib/` takes long enough to time out on a busy machine.
   defp unread(keys, source) do
-    Enum.reject(keys, fn key ->
-      name = Regex.escape(Atom.to_string(key))
-      Regex.match?(~r/(:#{name}(?![\w])|(?<![\w:])#{name}:)/, source)
-    end)
+    names =
+      ~r/(?<=:)\w++|(?<![\w:])\w++(?=:)/
+      |> Regex.scan(source)
+      |> MapSet.new(&hd/1)
+
+    Enum.reject(keys, &(Atom.to_string(&1) in names))
   end
 end

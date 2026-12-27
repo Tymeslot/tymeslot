@@ -19,6 +19,9 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema do
   @typedoc "How the last failed probe was classified."
   @type error_class :: :transient | :hard
 
+  @typedoc "What a rejected sync cycle was refused: the login, or one calendar."
+  @type rejection_cause :: :rejected_credentials | :calendar_refused
+
   @type t :: %__MODULE__{
           id: integer() | nil,
           integration_type: IntegrationTypes.kind() | nil,
@@ -30,6 +33,8 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema do
           consecutive_hard_failures: non_neg_integer(),
           consecutive_sync_failures: non_neg_integer(),
           consecutive_credential_rejections: non_neg_integer(),
+          credential_rejection_counted_at: DateTime.t() | nil,
+          credential_rejection_cause: rejection_cause() | nil,
           successes: non_neg_integer(),
           backoff_ms: pos_integer(),
           last_check_at: DateTime.t() | nil,
@@ -57,6 +62,12 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema do
     field(:consecutive_hard_failures, :integer, default: 0)
     field(:consecutive_sync_failures, :integer, default: 0)
     field(:consecutive_credential_rejections, :integer, default: 0)
+    field(:credential_rejection_counted_at, :utc_datetime_usec)
+
+    field(:credential_rejection_cause, Ecto.Enum,
+      values: [:rejected_credentials, :calendar_refused]
+    )
+
     field(:successes, :integer, default: 0)
     field(:backoff_ms, :integer, default: @check_interval_ms)
     field(:last_check_at, :utc_datetime_usec)

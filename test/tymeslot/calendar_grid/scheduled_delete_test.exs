@@ -401,7 +401,9 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteTest do
           :timeout,
           :network_error,
           :server_error,
+          :token_refresh_refused,
           :service_unavailable,
+          :server_unresponsive,
           {:http_error, 503}
         ] do
       test "a #{inspect(reason)} failure retries, and is reported only on the last attempt", %{

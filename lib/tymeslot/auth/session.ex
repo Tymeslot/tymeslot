@@ -9,10 +9,11 @@ defmodule Tymeslot.Auth.Session do
   """
 
   require Logger
-  alias Tymeslot.Auth.{UserQueries, UserSchema, UserSessionQueries}
+  alias Tymeslot.Auth.{ErrorFormatter, UserQueries, UserSchema, UserSessionQueries}
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Security.{SecurityLogger, Token}
+  alias Tymeslot.Repo
+  alias Tymeslot.Security.{Password, SecurityLogger, Token}
   alias TymeslotWeb.Endpoint
 
   @session_ttl_hours 24
@@ -25,7 +26,7 @@ defmodule Tymeslot.Auth.Session do
 
   ## Options
     - `:replacing` - the token of a session the same browser already
-      carries. It is revoked first (row deleted, live socket disconnected), so
+      carries. It is revoked (row deleted, live socket disconnected), so
       signing in again never leaves the previous token usable until it
       expires.
     - `:ip`, `:user_agent` - the client, for the audit entry
@@ -33,27 +34,93 @@ defmodule Tymeslot.Auth.Session do
   @spec create_session(pos_integer(), keyword()) ::
           {:ok, String.t()} | {:error, :session_creation_failed, String.t()}
   def create_session(user_id, opts \\ []) do
-    revoke_token(opts[:replacing])
-
     token = Token.generate()
 
+    user_id
+    |> insert_session(token)
+    |> finish_sign_in(user_id, token, opts)
+  end
+
+  @doc """
+  `create_session/2` for a sign-in with a password, already verified against
+  `user.password_hash`.
+
+  The password may have been changed since it was verified, and changing it
+  ends every session of the account. So the session is only created while the
+  password is still the account's, decided under the row lock a change takes:
+  either this sees the new password, or the change sees this session and ends
+  it. A password that is no longer the account's is answered, and audited, as
+  a wrong one.
+  """
+  @spec create_password_session(UserSchema.t(), String.t(), keyword()) ::
+          {:ok, String.t()} | {:error, :session_creation_failed | :invalid_password, String.t()}
+  def create_password_session(%UserSchema{id: user_id} = user, password, opts \\ []) do
+    token = Token.generate()
+
+    result =
+      Repo.transaction(fn ->
+        with {:ok, stored} <- UserQueries.get_user_for_update(user_id),
+             :ok <- ensure_still_password(stored, user, password),
+             {:ok, session} <- insert_session(user_id, token) do
+          session
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+
+    case result do
+      {:error, reason} when reason in [:password_changed, :not_found] ->
+        refuse_password(user, opts)
+
+      result ->
+        finish_sign_in(result, user_id, token, opts)
+    end
+  end
+
+  # The hash alone can change without the password: a login replaces an
+  # outdated one (`Tymeslot.Auth.PasswordUpgrade`).
+  defp ensure_still_password(%{password_hash: hash}, %{password_hash: hash}, _password)
+       when is_binary(hash),
+       do: :ok
+
+  defp ensure_still_password(%{password_hash: hash}, _verified, password) when is_binary(hash),
+    do: if(Password.verify_password(password, hash), do: :ok, else: {:error, :password_changed})
+
+  defp ensure_still_password(_no_password, _verified, _password), do: {:error, :password_changed}
+
+  defp refuse_password(user, opts) do
+    SecurityLogger.log_authentication_attempt(
+      user.email,
+      false,
+      "password_changed",
+      Map.put(audit_details(opts), :user_id, user.id)
+    )
+
+    {:error, :invalid_password, ErrorFormatter.format_auth_error(:invalid_password)}
+  end
+
+  defp insert_session(user_id, token) do
     expires_at =
       DateTime.truncate(DateTime.add(DateTime.utc_now(), @session_ttl_hours, :hour), :second)
 
     # Every session is created by a sign-in, so it starts authenticated.
     authenticated_at = DateTime.truncate(Clock.utc_now(), :second)
 
-    case UserSessionQueries.create_session(user_id, token, expires_at, authenticated_at) do
-      {:ok, _session} ->
-        # Record login as the user's most recent activity (inactivity tracking).
-        UserQueries.touch_last_active_at(user_id)
-        SecurityLogger.log_session_event("created", user_id, token, audit_details(opts))
-        {:ok, token}
+    UserSessionQueries.create_session(user_id, token, expires_at, authenticated_at)
+  end
 
-      {:error, changeset} ->
-        Logger.error("Failed to create session", error: LogFormat.reason(changeset))
-        {:error, :session_creation_failed, "Failed to create session"}
-    end
+  defp finish_sign_in({:ok, _session}, user_id, token, opts) do
+    revoke_token(opts[:replacing])
+
+    # Record login as the user's most recent activity (inactivity tracking).
+    UserQueries.touch_last_active_at(user_id)
+    SecurityLogger.log_session_event("created", user_id, token, audit_details(opts))
+    {:ok, token}
+  end
+
+  defp finish_sign_in({:error, changeset}, _user_id, _token, _opts) do
+    Logger.error("Failed to create session", error: LogFormat.reason(changeset))
+    {:error, :session_creation_failed, "Failed to create session"}
   end
 
   @doc """
@@ -104,41 +171,25 @@ defmodule Tymeslot.Auth.Session do
   end
 
   @doc """
-  Revokes every session belonging to a user: deletes the rows and immediately
-  disconnects any live sockets still bound to them.
+  Deletes every session row of a user and returns their token hashes, for the
+  flows that end all sessions at once (a password reset or change, an email
+  change, a deletion request).
 
-  Used by the security flows that invalidate all sessions at once (password
-  reset, password change, email change, a deletion request). Without the
-  disconnect, a revoked session keeps working on an already-connected
-  LiveView socket until it next reconnects.
-
-  `leave_connected: token` deletes that session's row like the others but
-  does not disconnect its socket, so the LiveView that asked for the
-  revocation can still deliver its own redirect; it is unusable from the next
-  request on.
-  """
-  @spec revoke_all_sessions(integer(), keyword()) :: :ok
-  def revoke_all_sessions(user_id, opts \\ []) do
-    user_id
-    |> delete_session_rows()
-    |> disconnect_sessions(opts)
-  end
-
-  @doc """
-  The database half of `revoke_all_sessions/2`: deletes every session row of a
-  user and returns their token hashes. Safe inside a transaction; pass the
-  hashes to `disconnect_sessions/2` once it has committed.
+  Call it inside the transaction that makes the change, so no crash between the
+  two leaves the old sessions valid, and pass the hashes to
+  `disconnect_sessions/2` once it has committed: without that, a revoked
+  session keeps working on an already-connected LiveView socket until it next
+  reconnects.
   """
   @spec delete_session_rows(integer()) :: [String.t()]
-  def delete_session_rows(user_id) do
-    hashes = UserSessionQueries.list_user_session_token_hashes(user_id)
-    UserSessionQueries.delete_user_sessions(user_id)
-    hashes
-  end
+  def delete_session_rows(user_id), do: UserSessionQueries.delete_user_sessions(user_id)
 
   @doc """
-  The socket half of `revoke_all_sessions/2`: disconnects the live sockets
-  bound to the given token hashes, sparing the `:leave_connected` token's.
+  Disconnects the live sockets bound to the given token hashes.
+
+  `leave_connected: token` spares that session's socket, so the LiveView that
+  asked for the revocation can still deliver its own redirect; its row is gone
+  like the others', so it is unusable from the next request on.
   """
   @spec disconnect_sessions([String.t()], keyword()) :: :ok
   def disconnect_sessions(hashes, opts \\ []) do

@@ -8,7 +8,6 @@ defmodule Tymeslot.Meetings.CommittedStep do
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Meetings.MeetingDeliveryQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
-  alias Tymeslot.Notifications.DispatchInTransactionError
 
   @doc """
   Runs `fun` for a meeting whose row is already committed (confirmed by
@@ -20,10 +19,8 @@ defmodule Tymeslot.Meetings.CommittedStep do
   already succeeded, and each step is independently retried or logged by its
   own module on an ordinary `{:error, _}`. This only guards against the
   unexpected raise; `{:error, _}` returns are each module's own job to log.
-  A fan-out dispatched inside a transaction is not one: it is a caller wired
-  up wrong, and is let through to fail loudly.
 
-  So is any crash inside a transaction, as when
+  A crash inside a transaction is let through, as when
   `Tymeslot.BookingSeries.Cancel` cancels several sessions in one: nothing
   has committed there, and a database error has already left the
   transaction unable to commit.
@@ -32,9 +29,6 @@ defmodule Tymeslot.Meetings.CommittedStep do
   def run(meeting, step, fun) do
     fun.()
   rescue
-    exception in DispatchInTransactionError ->
-      reraise exception, __STACKTRACE__
-
     exception ->
       if MeetingDeliveryQueries.in_transaction?(), do: reraise(exception, __STACKTRACE__)
 

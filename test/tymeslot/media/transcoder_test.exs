@@ -208,6 +208,20 @@ defmodule Tymeslot.Media.TranscoderTest do
       assert ["-map_chapters", "-1"] in Enum.chunk_every(args, 2, 1, :discard)
       assert "-nostdin" in args
     end
+
+    @tag :tmp_dir
+    test "encodes the picture alone, leaving a camera's subtitle and data tracks behind", %{
+      tmp_dir: tmp_dir
+    } do
+      variant = [codec: "libvpx-vp9", max_height: 1080, format: "webm"]
+      [_probe, encode] = recorded_runs(tmp_dir, variant)
+
+      # Only options after `-i` apply to the output.
+      [_source | output_options] = encode |> Enum.drop_while(&(&1 != "-i")) |> tl()
+      assert ["-map", "0:v:0"] in Enum.chunk_every(output_options, 2, 1, :discard)
+      assert Enum.count(output_options, &(&1 == "-map")) == 1
+      assert Enum.filter(output_options, &(&1 in ["-an", "-sn", "-dn"])) == ["-an", "-sn", "-dn"]
+    end
   end
 
   describe "transcode/3 with an ffmpeg that never finishes" do

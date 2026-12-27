@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.CalendarTest do
   alias Tymeslot.Integrations.Calendar.Primary
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.ColourWriteBackWorker
+  alias Tymeslot.Workers.IntegrationHealthWorker
   alias Tymeslot.Workers.SyncIcsCalendarWorker
 
   setup :verify_on_exit!
@@ -62,17 +63,51 @@ defmodule Tymeslot.Integrations.CalendarTest do
     end
   end
 
-  describe "toggle_integration/2" do
+  describe "set_integration_active/3" do
     test "toggles active status" do
       user = insert(:user)
       insert(:profile, user: user)
       integration = insert(:calendar_integration, user: user, is_active: true)
 
-      assert {:ok, toggled} = Calendar.toggle_integration(user.id, integration.id)
+      assert {:ok, toggled} = Calendar.set_integration_active(user.id, integration.id, false)
       refute toggled.is_active
 
-      assert {:ok, toggled_back} = Calendar.toggle_integration(user.id, integration.id)
+      assert {:ok, toggled_back} = Calendar.set_integration_active(user.id, integration.id, true)
       assert toggled_back.is_active
+    end
+
+    test "marks a calendar as recovered when switched on, not when it is on already" do
+      user = insert(:user)
+      insert(:profile, user: user)
+      off = insert(:calendar_integration, user: user, is_active: false)
+
+      assert {:ok, %{is_active: true}} = Calendar.set_integration_active(user.id, off.id, true)
+
+      assert [_probe] =
+               all_enqueued(
+                 worker: IntegrationHealthWorker,
+                 args: %{"type" => "calendar", "integration_id" => off.id}
+               )
+
+      on = insert(:calendar_integration, user: user, provider: "google", is_active: true)
+      assert {:ok, %{is_active: true}} = Calendar.set_integration_active(user.id, on.id, true)
+
+      refute_enqueued(
+        worker: IntegrationHealthWorker,
+        args: %{"type" => "calendar", "integration_id" => on.id}
+      )
+    end
+
+    test "is refused while another active calendar uses the account" do
+      user = insert(:user)
+      account = [user: user, provider: "caldav", provider_account_id: "https://dav.example||a"]
+      insert(:calendar_integration, account ++ [is_active: true])
+      dormant = insert(:calendar_integration, account ++ [is_active: false])
+
+      assert {:error, :duplicate_account} =
+               Calendar.set_integration_active(user.id, dormant.id, true)
+
+      refute Repo.reload!(dormant).is_active
     end
   end
 

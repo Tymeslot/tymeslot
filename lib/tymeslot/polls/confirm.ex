@@ -23,7 +23,6 @@ defmodule Tymeslot.Polls.Confirm do
   alias Ecto.UUID
   alias Tymeslot.Availability
   alias Tymeslot.Availability.TimeOff
-  alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.CreateAdHoc
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
@@ -83,12 +82,10 @@ defmodule Tymeslot.Polls.Confirm do
           {:ok, Tymeslot.Meetings.MeetingSchema.t()} | {:error, reason()}
   def confirm(poll_id, slot_id, user_id) do
     case Repo.transaction(fn -> claim_and_mint(poll_id, slot_id, user_id) end) do
-      {:ok, {meeting, pending}} ->
-        # All three belong after the commit: the integration fan-out must not
-        # be able to roll the confirmation back, the cache must not be rebuilt
-        # from a meeting that is still uncommitted, and subscribers must not be
-        # told about a confirmation that could still roll back.
-        :ok = Activation.after_commit(pending)
+      {:ok, meeting} ->
+        # These belong after the commit: the cache must not be rebuilt from a
+        # meeting that is still uncommitted, and subscribers must not be told
+        # about a confirmation that could still roll back.
         Availability.changed(user_id)
         MeetingsTelemetry.created_by_host(:poll)
         Polls.broadcast_update(poll_id)
@@ -112,11 +109,11 @@ defmodule Tymeslot.Polls.Confirm do
          :ok <- TimeOff.ensure_clear(poll.user_id, slot.start_time, slot.end_time),
          invitees = invitees(poll),
          {:ok, primary} <- resolve_primary(invitees, slot),
-         {:ok, meeting, pending} <- create_meeting(poll, slot, primary, invitees),
+         {:ok, meeting} <- create_meeting(poll, slot, primary, invitees),
          {:ok, _poll} <-
            PollQueries.update(PollSchema.confirm_changeset(poll, confirm_attrs(meeting))) do
       EmailScheduler.cancel_poll_deadline_jobs(poll.id)
-      {meeting, pending}
+      meeting
     else
       # Nothing here may query: a failing booking has already rolled back the
       # transaction at its own level, which leaves the connection able to do
@@ -268,7 +265,7 @@ defmodule Tymeslot.Polls.Confirm do
       # their note to them once the meeting is set.
       organizer_note: organizer_note(poll.description)
     })
-    |> CreateAdHoc.execute_deferred(buffers: false)
+    |> CreateAdHoc.execute_in_transaction(buffers: false)
     |> map_booking_result()
   end
 
@@ -280,7 +277,7 @@ defmodule Tymeslot.Polls.Confirm do
 
   defp organizer_note(nil), do: nil
 
-  defp map_booking_result({:ok, meeting, pending}), do: {:ok, meeting, pending}
+  defp map_booking_result({:ok, meeting}), do: {:ok, meeting}
   defp map_booking_result({:error, :time_conflict}), do: {:error, :slot_taken}
   defp map_booking_result({:error, reason}), do: {:error, reason}
 end

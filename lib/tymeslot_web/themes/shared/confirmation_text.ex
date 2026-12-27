@@ -49,12 +49,16 @@ defmodule TymeslotWeb.Themes.Shared.ConfirmationText do
   def follow_ups?(assigns), do: status(assigns) != :check_inbox
 
   @doc """
-  Whether the step adds how to change the booking. A package's dates cannot
-  be moved, so it has nothing to add.
+  Whether the step adds how to change the booking, from the links in its
+  email. A package's dates cannot be moved, and a booking only the host may
+  change (`:booker_may_change`, set with the booking from
+  `Tymeslot.MeetingTypes.BookerChanges`) is emailed without those links, so
+  neither has anything to add.
   """
   @spec change_note?(map()) :: boolean()
   def change_note?(assigns) do
-    follow_ups?(assigns) and not SeriesSettings.package?(assigns[:meeting_type])
+    follow_ups?(assigns) and assigns[:booker_may_change] != false and
+      not SeriesSettings.package?(assigns[:meeting_type])
   end
 
   @doc """

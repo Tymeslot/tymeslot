@@ -26,7 +26,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Wrapper do
   attr :should_show_branding, :boolean, default: false
   attr :show_language_switcher, :boolean, default: nil
   attr :owner_preview, :boolean, default: false
-  attr :refused_calendars, :list, default: []
+  attr :calendar_refusal, :any, default: nil
   attr :demo_mode, :boolean, doc: "handed to the theme extensions only when given"
 
   attr :legal_links, :map,
@@ -88,10 +88,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Wrapper do
             <div class="video-background-container"></div>
         <% end %>
       </:background>
-      <div
-        class="booker-page video-background-theme theme-grid"
-        data-background={background_kind(@background)}
-      >
+      <div class="booker-page video-background-theme theme-grid">
         <div class="content-area">
           <ThemeShell.chrome
             locales={@language_locales}
@@ -100,7 +97,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Wrapper do
             language_dropdown_open={@language_dropdown_open}
             show_language_switcher={@show_language_switcher}
             owner_preview={@owner_preview}
-            refused_calendars={@refused_calendars}
+            calendar_refusal={@calendar_refusal}
           />
           {render_slot(@inner_block)}
         </div>
@@ -117,11 +114,6 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Wrapper do
     </ThemeShell.theme_shell>
     """
   end
-
-  # Names the background kind for the stylesheet, which puts a dark floor
-  # under the box on a background it cannot vouch for (base.css).
-  defp background_kind(%{kind: kind}), do: kind
-  defp background_kind(_theme_default), do: nil
 
   defp theme_id do
     {:ok, id} = Catalog.key_to_id(:rhythm)

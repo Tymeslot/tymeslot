@@ -70,6 +70,16 @@ defmodule Tymeslot.BookingSeries.PackageTest do
     |> Repo.update!()
   end
 
+  defp lengthen!(date) do
+    date
+    |> Changeset.change(end_time: DateTime.add(date.end_time, 30, :minute))
+    |> Repo.update!()
+  end
+
+  # What a page listing `dates` submits for them.
+  defp shown(dates),
+    do: %{starts: Enum.map(dates, & &1.start_time), shown_ends: Enum.map(dates, & &1.end_time)}
+
   defp assert_nothing_booked do
     assert series_count() == 0
     assert seats() == []
@@ -216,6 +226,17 @@ defmodule Tymeslot.BookingSeries.PackageTest do
       assert_nothing_booked()
     end
 
+    test "a date given another length since the page was loaded", ctx do
+      shown = Map.put(shown(ctx.dates), :mode, :package)
+      lengthen!(hd(ctx.dates))
+
+      assert book_series(ctx.type, shown) == {:error, :package_changed}
+      assert_nothing_booked()
+      # What the page shows once it is loaded again is booked.
+      again = Map.put(shown(Enum.map(ctx.dates, &Repo.reload!/1)), :mode, :package)
+      assert {:ok, %{meetings: [_first, _second, _third]}} = book_series(ctx.type, again)
+    end
+
     test "a type made bookable date by date before or during the booking", ctx do
       once_locked(fn -> make_flexible!(ctx.type) end)
       assert book_package(ctx.type, ctx.starts) == {:error, :package_changed}
@@ -256,6 +277,33 @@ defmodule Tymeslot.BookingSeries.PackageTest do
              {:error, :series_not_offered}
 
     assert_nothing_booked()
+  end
+
+  describe "dates picked freely, one given another length" do
+    setup ctx do
+      make_flexible!(ctx.type)
+      %{shown: ctx.dates |> Enum.take(2) |> shown() |> Map.put(:mode, :flexible)}
+    end
+
+    test "are refused when the page showed the old one", ctx do
+      ctx.dates |> Enum.at(1) |> lengthen!()
+
+      assert book_series(ctx.type, ctx.shown) == {:error, :session_length_changed}
+      assert_nothing_booked()
+    end
+
+    test "are refused when it changes while the booking waits for the schedule lock", ctx do
+      once_locked(fn -> ctx.dates |> Enum.at(1) |> lengthen!() end)
+
+      assert book_series(ctx.type, ctx.shown) == {:error, :session_length_changed}
+      assert_nothing_booked()
+    end
+
+    test "are booked when it is a date not picked", ctx do
+      ctx.dates |> Enum.at(2) |> lengthen!()
+
+      assert {:ok, %{meetings: [_first, _second]}} = book_series(ctx.type, ctx.shown)
+    end
   end
 
   test "one date of a package is refused as sold only with the rest", ctx do

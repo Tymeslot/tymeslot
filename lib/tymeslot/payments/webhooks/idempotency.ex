@@ -82,7 +82,7 @@ defmodule Tymeslot.Payments.Webhooks.Idempotency do
           Logger.error("Stripe webhook handler crashed, reservation released",
             event_id: event_id,
             event_type: event_type,
-            error: Exception.format_banner(kind, reason, __STACKTRACE__)
+            error: LogFormat.banner(kind, reason, __STACKTRACE__)
           )
 
           :erlang.raise(kind, reason, __STACKTRACE__)

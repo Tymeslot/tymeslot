@@ -21,7 +21,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSyncReconciliationTest do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncOutlookCalendarWorker
 
   # The circuit breaker runs in a GenServer process that is separate from the
@@ -77,7 +79,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSyncReconciliationTest do
     # that job.
     defp host_notices do
       all_enqueued(
-        worker: Tymeslot.Workers.EmailWorker,
+        worker: EmailWorker,
         args: %{"action" => "send_external_booking_change"}
       )
     end
@@ -266,6 +268,72 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSyncReconciliationTest do
 
       assert {:ok, %{calendar_sync_status: :externally_modified}} =
                MeetingQueries.get_meeting(meeting.id)
+    end
+
+    defp booking_lengthened_in_outlook do
+      {integration, meeting, moved} = booking_moved_in_outlook()
+      new_end = DateTime.add(meeting.start_time, 90, :minute)
+
+      lengthened =
+        Map.merge(moved, %{
+          "start" => %{
+            "dateTime" => DateTime.to_iso8601(meeting.start_time),
+            "timeZone" => "UTC"
+          },
+          "end" => %{"dateTime" => DateTime.to_iso8601(new_end), "timeZone" => "UTC"}
+        })
+
+      {integration, Repo.reload!(meeting), lengthened, new_end}
+    end
+
+    defp refusing_emails(fun),
+      do: JobRefusal.with_refused_inserts(JobRefusal.worker(EmailWorker), :unavailable, fun)
+
+    defp assert_end_followed(meeting, new_end) do
+      assert Repo.reload!(meeting).end_time == new_end
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_end_change_emails", "meeting_id" => meeting.id}
+      )
+    end
+
+    # The delta reports the change once, so its link must not move past it.
+    test "a new end whose notices cannot be queued is followed by the next sweep" do
+      {integration, meeting, lengthened, new_end} = booking_lengthened_in_outlook()
+
+      expect_delta([lengthened])
+      refusing_emails(fn -> assert {:error, :hard} = DeltaSync.fetch_and_apply(integration) end)
+
+      assert Repo.reload!(meeting) == meeting
+      assert Repo.reload!(integration).graph_delta_link == integration.graph_delta_link
+
+      expect_delta([lengthened])
+      assert :ok = DeltaSync.fetch_and_apply(integration)
+      assert_end_followed(meeting, new_end)
+      refute Repo.reload!(integration).graph_delta_link == integration.graph_delta_link
+    end
+
+    test "a new end whose notices cannot be queued fails the webhook fetch, to be tried again" do
+      {integration, meeting, lengthened, new_end} = booking_lengthened_in_outlook()
+
+      expect(Tymeslot.HTTPClientMock, :request, 2, fn :get, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 200, body: Jason.encode!(lengthened)}}
+      end)
+
+      args = %{
+        "calendar_integration_id" => integration.id,
+        "graph_resource_id" => lengthened["id"]
+      }
+
+      refusing_emails(fn ->
+        assert {:error, :end_change_not_followed} = perform_job(SyncOutlookCalendarWorker, args)
+      end)
+
+      assert Repo.reload!(meeting) == meeting
+
+      assert :ok = perform_job(SyncOutlookCalendarWorker, args)
+      assert_end_followed(meeting, new_end)
     end
   end
 end

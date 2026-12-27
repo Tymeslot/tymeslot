@@ -39,6 +39,7 @@ defmodule Tymeslot.EmailSending.Transport do
     case deliver_classified(email, candidate) do
       {:error, reason} when reason in [:session_timeout, :ambiguous_timeout] -> {:error, :timeout}
       {:error, :recipient_rejected} -> {:error, :delivery_failed}
+      {:error, :recipient_refused} -> {:error, :delivery_failed}
       result -> result
     end
   end

@@ -28,11 +28,14 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.FormerUidQueries
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
+  alias Tymeslot.Integrations.Calendar.ListedDateChoiceQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.RowBatches
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.SyncReconciliation
   alias Tymeslot.Meetings.ExternalCalendar
@@ -90,8 +93,13 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   `{range_start, range_end}` in `scope`: of a role, of a role in one
   calendar (`{:calendar, provider_calendar_id, role}`, for a read answering
   for that calendar alone), or of any role when `scope` is nil
-  (`CalendarEventQueries.any_in_range?/4`). The cache is left as it is and
+  (`CalendarEventQueries.any_in_range?/5`). The cache is left as it is and
   the cycle fails, to be retried.
+
+  Rows kept while the owner had the calendar switched off do not count until
+  a sync has completed since it was switched on: the calendar may have been
+  emptied at any time in between, and refusing that would have them block
+  until they are over.
   """
   @spec refuse_empty_over_populated(
           CalendarIntegrationSchema.t(),
@@ -104,10 +112,23 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
         ) :: :ok | {:error, :empty_feed_with_populated_cache}
   def refuse_empty_over_populated(integration, scope, events, {range_start, range_end}) do
     if events == [] and
-         CalendarEventQueries.any_in_range?(integration.id, scope, range_start, range_end),
+         CalendarEventQueries.any_in_range?(
+           integration.id,
+           scope,
+           range_start,
+           range_end,
+           unsynced_since(integration)
+         ),
        do: {:error, :empty_feed_with_populated_cache},
        else: :ok
   end
+
+  # When the calendar was switched on, if no sync has completed since.
+  defp unsynced_since(%{switched_on_at: nil}), do: nil
+  defp unsynced_since(%{switched_on_at: at, last_external_sync_at: nil}), do: at
+
+  defp unsynced_since(%{switched_on_at: at, last_external_sync_at: synced_at}),
+    do: if(DateTime.before?(synced_at, at), do: at)
 
   @doc """
   Persists a batch of normalised calendar events to the local cache and
@@ -136,10 +157,8 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
 
   def persist_normalised_events(%CalendarIntegrationSchema{} = integration, calendar_events)
       when is_list(calendar_events) do
-    with {:ok, _count} <- upsert_cache(integration, calendar_events) do
-      post_commit_reconciliation(integration, calendar_events)
-      :ok
-    end
+    with {:ok, _count} <- upsert_cache(integration, calendar_events),
+         do: post_commit_reconciliation(integration, calendar_events)
   end
 
   # Marks the events that mirror one of this integration's own bookings.
@@ -223,9 +242,10 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   `CalDAV.OfflineQueue`-style recovery keyed on that flag never applies to it.
 
   `read_at: datetime` in `opts` leaves a row written since the read began
-  (`IntegrationCacheQueries.replace_cached_rows/4`), and
+  (`IntegrationCacheQueries.replace_cached_rows/4`),
   `except_calendars: provider_calendar_ids` the rows of calendars the read
-  could not answer for, which keep their last rows.
+  could not answer for, which keep their last rows, and `unlisted: stretches`
+  those of the stretches of a calendar it could not.
   """
   @spec full_refresh_for_role(
           CalendarIntegrationSchema.t(),
@@ -337,6 +357,8 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   def upsert_cache(%CalendarIntegrationSchema{} = integration, calendar_events, role)
       when is_list(calendar_events) do
     IntegrationCacheQueries.under_lock(integration.id, fn ->
+      :ok = FormerUidQueries.take_over(integration.id, FormerUidQueries.claims(calendar_events))
+
       attrs_list =
         integration
         |> flag_tymeslot_owned(SeriesRules.stamp(integration.id, calendar_events))
@@ -346,9 +368,17 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
             |> Map.put(:role, role))
         )
 
-      {:ok, count} =
-        ProviderCalendarEventQueries.upsert_batch(attrs_list, unread_fields(integration))
+      keep = unread_fields(integration)
 
+      count =
+        attrs_list
+        |> RowBatches.split()
+        |> Enum.sum_by(fn batch ->
+          {:ok, count} = ProviderCalendarEventQueries.upsert_batch(batch, keep)
+          count
+        end)
+
+      ListedDateChoiceQueries.hand_on(integration.id, calendar_events)
       drop_replaced_masters(integration.id, calendar_events)
       drop_replaced_series_rows(integration.id, calendar_events)
       count
@@ -401,9 +431,9 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   # caches for a series it has just written, or for an event it has just given
   # a repeat rule: a stand-in for the whole series, drawn on its first date.
   # Once the series' occurrences arrive it would show that date twice, so it
-  # goes. A full fetch would prune it as absent, but a delta sync only reports
-  # what changed, and the debug sync never prunes. Its video goes to the
-  # occurrences first, as a master's does above. Only a row the sync has
+  # goes. The debug sync prunes nothing, and a CalDAV one would drop the row
+  # together with its video, which here goes to the occurrences first, as a
+  # master's does above. Only a row the sync has
   # caught up with goes; one holding a queued edit or delete stays until the
   # queue has sent it.
   #
@@ -418,10 +448,11 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
     batch_uids = MapSet.new(calendar_events, & &1.uid)
 
     replaced =
-      calendar_events
-      |> Enum.flat_map(&series_of_occurrence/1)
-      |> Enum.reject(fn {series_uid, _href} -> MapSet.member?(batch_uids, series_uid) end)
-      |> Map.new()
+      for event <- calendar_events,
+          series_uid = series_uid(event),
+          series_uid not in batch_uids,
+          into: %{},
+          do: {series_uid, event.provider_event_id}
 
     series_uids = Map.keys(replaced)
 
@@ -448,25 +479,25 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   that it keeps for the queue to send.
   """
   @spec series_uids([CalendarEvent.t()]) :: MapSet.t(String.t())
-  def series_uids(calendar_events) do
-    calendar_events
-    |> Enum.flat_map(&series_of_occurrence/1)
-    |> MapSet.new(fn {series_uid, _href} -> series_uid end)
-  end
+  def series_uids(calendar_events),
+    do: for(event <- calendar_events, uid = series_uid(event), into: MapSet.new(), do: uid)
 
-  # `{series_uid, href}` for an expanded occurrence of a CalDAV-family series,
-  # whose uid is the series' UID, an underscore and the slot's key.
-  defp series_of_occurrence(%CalendarEvent{uid: uid, provider_event_id: href} = event)
-       when is_binary(uid) and is_binary(href) do
+  @doc """
+  The UID of the CalDAV-family series `event` is an expanded occurrence of,
+  whose own uid is the series' UID, an underscore and the slot's key; nil for
+  any other event.
+  """
+  @spec series_uid(CalendarEvent.t()) :: String.t() | nil
+  def series_uid(%CalendarEvent{uid: uid, provider_event_id: href} = event)
+      when is_binary(uid) and is_binary(href) do
     series_uid = MapKeys.get_binary(event.provider_metadata, :uid)
 
     if ProviderConfig.resource_series?(event.provider) and is_binary(series_uid) and
          series_uid != "" and String.starts_with?(uid, series_uid <> "_"),
-       do: [{series_uid, href}],
-       else: []
+       do: series_uid
   end
 
-  defp series_of_occurrence(_event), do: []
+  def series_uid(_event), do: nil
 
   @doc """
   Invalidates all cached availability data for a user after any sync mutation.
@@ -489,7 +520,8 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   end
 
   @doc "See `Tymeslot.Integrations.Calendar.SyncReconciliation.post_commit_reconciliation/2`."
-  @spec post_commit_reconciliation(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) :: :ok
+  @spec post_commit_reconciliation(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) ::
+          :ok | {:error, :end_change_not_followed}
   defdelegate post_commit_reconciliation(integration, calendar_events), to: SyncReconciliation
 
   @doc "See `Tymeslot.Integrations.Calendar.SyncReconciliation.accept_calendar_timing/2`."

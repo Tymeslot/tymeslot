@@ -106,7 +106,7 @@ defmodule Tymeslot.Integrations.Calendar.FailureLogLevelTest do
     test "of a server that is down is one warning", %{integration: integration} do
       answer(503)
 
-      assert {:error, :service_unavailable} = CalDAVSync.run(integration, true)
+      assert {{:error, :service_unavailable}, _reads} = CalDAVSync.run(integration, true)
       assert failure_lines() == [{:warning, "CalDAV sync failed"}]
     end
 
@@ -121,7 +121,7 @@ defmodule Tymeslot.Integrations.Calendar.FailureLogLevelTest do
       LogCapture.drain()
 
       for force_full_fetch? <- [true, false] do
-        assert {:error, :circuit_open} = CalDAVSync.run(integration, force_full_fetch?)
+        assert {{:error, :circuit_open}, _reads} = CalDAVSync.run(integration, force_full_fetch?)
       end
 
       assert failure_lines() == []
@@ -143,7 +143,7 @@ defmodule Tymeslot.Integrations.Calendar.FailureLogLevelTest do
 
       answer(207, @empty_multistatus)
 
-      assert {:error, :suspicious_bulk_deletion} = CalDAVSync.run(integration, true)
+      assert {{:error, :suspicious_bulk_deletion}, _reads} = CalDAVSync.run(integration, true)
       assert [{:warning, refusal}] = failure_lines()
       refute refusal =~ "token NOT updated"
     end
@@ -161,7 +161,9 @@ defmodule Tymeslot.Integrations.Calendar.FailureLogLevelTest do
 
       answer(503)
 
-      assert {:error, {:free_busy_unreadable, _reason}} = CalDAVSync.run(integration, false)
+      assert {{:error, {:free_busy_unreadable, _reason}}, _reads} =
+               CalDAVSync.run(integration, false)
+
       assert failure_lines() == [{:warning, "CalDAV sync failed"}]
     end
 
@@ -211,7 +213,6 @@ defmodule Tymeslot.Integrations.Calendar.FailureLogLevelTest do
 
     for {answer, level} <- [
           {{:error, :network_error, "Connection refused"}, :warning},
-          {{:error, :refused, "Bad Request"}, :error},
           {{:error, :timeout}, :warning}
         ] do
       test "whose second calendar answers #{inspect(answer)} is logged at #{level}",
@@ -227,6 +228,23 @@ defmodule Tymeslot.Integrations.Calendar.FailureLogLevelTest do
         assert {:error, _reason} = SyncCycle.run(integration)
         assert failure_lines() == [{unquote(level), "Google Calendar secondary sync failed"}]
       end
+    end
+
+    # The host is told of it, and the other calendars are read all the same.
+    test "whose second calendar is refused is logged as a warning", %{integration: integration} do
+      expect(GoogleCalendarAPIMock, :list_events_incremental, fn _integration ->
+        {:ok, %{events: [], next_sync_token: "next"}}
+      end)
+
+      expect(GoogleCalendarAPIMock, :list_events, fn _integration, "work", _start, _end ->
+        {:error, :refused, "Bad Request"}
+      end)
+
+      assert :ok = SyncCycle.run(integration)
+
+      assert failure_lines() == [
+               {:warning, "Google Calendar secondary sync refused; skipping calendar"}
+             ]
     end
 
     test "leaves logging a failed read to the cycle", %{integration: integration} do
@@ -253,13 +271,19 @@ defmodule Tymeslot.Integrations.Calendar.FailureLogLevelTest do
       now = DateTime.utc_now()
       later = DateTime.add(now, 1, :day)
 
-      for answer <- [{:error, :timeout}, {:error, :network_error, "Connection refused"}] do
+      # A server that does not answer is read once; one that answers with a
+      # fault is asked for the wide range as well.
+      for {answer, fallback?} <- [
+            {{:error, :timeout}, false},
+            {{:error, :network_error, "Connection refused"}, false},
+            {{:error, :server_error, "Server error"}, true}
+          ] do
         assert ProviderAdapter.get_events(client(answer), now, later) == answer
         assert [{:warning, "Failed to get events in range"}] = failure_lines()
 
         EventsRead.fetch_events_with_fallback(client(answer), now, later)
         lines = failure_lines()
-        assert {:warning, "Fallback also failed for calendar"} in lines
+        assert {:warning, "Fallback also failed for calendar"} in lines == fallback?
         assert {:warning, "Failed to fetch from calendar"} in lines
         assert Enum.reject(lines, &match?({:warning, _line}, &1)) == []
       end

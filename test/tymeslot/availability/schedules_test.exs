@@ -89,6 +89,26 @@ defmodule Tymeslot.Availability.SchedulesTest do
       assert unchanged.id == default.id
       assert Enum.count(Schedules.list_for_profile(profile.id), & &1.is_default) == 1
     end
+
+    test "keeps the current default when the schedule has since been deleted", %{
+      profile: profile
+    } do
+      {:ok, default} = Schedules.create_default(profile.id)
+      {:ok, outdated} = Schedules.create(profile.id, %{name: "Evenings"})
+      {:ok, _deleted} = Schedules.delete(outdated)
+
+      assert {:error, :not_found} = Schedules.set_default(outdated)
+      assert Schedules.get_default(profile.id).id == default.id
+    end
+
+    test "marks only a schedule of the profile it is given", %{profile: profile} do
+      {:ok, default} = Schedules.create_default(profile.id)
+      foreign = insert(:availability_schedule, profile: insert(:profile), name: "Evenings")
+
+      assert {:error, :not_found} = Schedules.set_default(%{foreign | profile_id: profile.id})
+      assert Schedules.get_default(profile.id).id == default.id
+      refute AvailabilityScheduleQueries.get(foreign.id).is_default
+    end
   end
 
   describe "delete/1" do
@@ -97,6 +117,24 @@ defmodule Tymeslot.Availability.SchedulesTest do
 
       assert {:error, :cannot_delete_default} = Schedules.delete(default)
       assert AvailabilityScheduleQueries.get(default.id)
+    end
+
+    test "refuses a schedule made the default since it was read", %{profile: profile} do
+      {:ok, _original} = Schedules.create_default(profile.id)
+      {:ok, outdated} = Schedules.create(profile.id, %{name: "Evenings"})
+      {:ok, _promoted} = Schedules.set_default(outdated)
+
+      assert {:error, :cannot_delete_default} = Schedules.delete(outdated)
+      assert Schedules.get_default(profile.id).id == outdated.id
+    end
+
+    test "reports a schedule that is already gone", %{profile: profile} do
+      {:ok, default} = Schedules.create_default(profile.id)
+      {:ok, evenings} = Schedules.create(profile.id, %{name: "Evenings"})
+      {:ok, _deleted} = Schedules.delete(evenings)
+
+      assert {:error, :not_found} = Schedules.delete(evenings)
+      assert Schedules.get_default(profile.id).id == default.id
     end
 
     test "reverts meeting types to the default", %{user: user, profile: profile} do

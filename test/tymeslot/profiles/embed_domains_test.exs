@@ -3,6 +3,7 @@ defmodule Tymeslot.Profiles.EmbedDomainsTest do
   @moduletag :profiles
 
   alias Tymeslot.Profiles
+  alias Tymeslot.Repo
   import Tymeslot.Factory
 
   describe "update_allowed_embed_domains/2" do
@@ -279,9 +280,18 @@ defmodule Tymeslot.Profiles.EmbedDomainsTest do
       {:ok, profile: profile}
     end
 
-    test "parses comma-separated input and merges with existing", %{profile: profile} do
-      assert {:ok, ["existing.com", "new.com", "other.org"]} =
-               Profiles.add_embed_domains(profile, "new.com, other.org")
+    test "stores comma-separated input after the existing sites", %{profile: profile} do
+      assert {:ok, updated} = Profiles.add_embed_domains(profile, "new.com, other.org")
+
+      assert updated.allowed_embed_domains == ["existing.com", "new.com", "other.org"]
+      assert Repo.reload!(profile).allowed_embed_domains == updated.allowed_embed_domains
+    end
+
+    test "returns the profile with its user loaded, as the dashboard keeps it", %{
+      profile: profile
+    } do
+      assert {:ok, updated} = Profiles.add_embed_domains(profile, "new.com")
+      assert updated.user.id == profile.user_id
     end
 
     test "returns :empty_input for blank string", %{profile: profile} do
@@ -291,6 +301,8 @@ defmodule Tymeslot.Profiles.EmbedDomainsTest do
     test "returns :duplicates when input overlaps existing domains", %{profile: profile} do
       assert {:error, {:duplicates, ["existing.com"]}} =
                Profiles.add_embed_domains(profile, "existing.com, new.com")
+
+      assert Repo.reload!(profile).allowed_embed_domains == ["existing.com"]
     end
 
     test "duplicate check is case-insensitive", %{profile: profile} do
@@ -298,21 +310,92 @@ defmodule Tymeslot.Profiles.EmbedDomainsTest do
                Profiles.add_embed_domains(profile, "EXISTING.COM")
     end
 
-    test "treats [\"none\"] as empty existing list", %{profile: profile} do
-      profile = %{profile | allowed_embed_domains: ["none"]}
+    test "returns the changeset for a site that is not one", %{profile: profile} do
+      assert {:error, %Ecto.Changeset{}} =
+               Profiles.add_embed_domains(profile, "example.com/path")
 
-      assert {:ok, ["new.com"]} = Profiles.add_embed_domains(profile, "new.com")
+      assert Repo.reload!(profile).allowed_embed_domains == ["existing.com"]
     end
 
     test "deduplicates within the input itself", %{profile: profile} do
-      assert {:ok, ["existing.com", "new.com"]} =
-               Profiles.add_embed_domains(profile, "new.com, NEW.COM, new.com")
+      assert {:ok, updated} = Profiles.add_embed_domains(profile, "new.com, NEW.COM, new.com")
+      assert updated.allowed_embed_domains == ["existing.com", "new.com"]
     end
 
-    test "handles nil existing domains", %{profile: profile} do
-      profile = %{profile | allowed_embed_domains: nil}
+    test "starts the list when every site was blocked" do
+      for blocked <- [["none"], []] do
+        profile = insert(:profile, allowed_embed_domains: blocked)
 
-      assert {:ok, ["new.com"]} = Profiles.add_embed_domains(profile, "new.com")
+        assert {:ok, updated} = Profiles.add_embed_domains(profile, "new.com")
+        assert updated.allowed_embed_domains == ["new.com"]
+      end
+    end
+  end
+
+  describe "remove_embed_domain/2" do
+    test "removes the one site" do
+      profile = insert(:profile, allowed_embed_domains: ["a.com", "b.com"])
+
+      assert {:ok, updated} = Profiles.remove_embed_domain(profile, "a.com")
+      assert updated.allowed_embed_domains == ["b.com"]
+    end
+
+    test "disables embedding with the last one" do
+      profile = insert(:profile, allowed_embed_domains: ["a.com"])
+
+      assert {:ok, updated} = Profiles.remove_embed_domain(profile, "a.com")
+      assert updated.allowed_embed_domains == ["none"]
+    end
+
+    test "changes nothing for a site already removed" do
+      profile = insert(:profile, allowed_embed_domains: ["b.com"])
+
+      assert {:ok, updated} = Profiles.remove_embed_domain(profile, "a.com")
+      assert updated.allowed_embed_domains == ["b.com"]
+    end
+
+    # `::1` is dropped from any list saved again, so it can be all that is left.
+    test "disables embedding when only a retired entry is left" do
+      profile = insert(:profile, allowed_embed_domains: ["::1", "a.com"])
+
+      assert {:ok, updated} = Profiles.remove_embed_domain(profile, "a.com")
+      assert updated.allowed_embed_domains == ["none"]
+    end
+  end
+
+  # Another tab holds the profile as it was when that tab was opened.
+  describe "a profile read before the list changed" do
+    setup do
+      %{stale: insert(:profile, allowed_embed_domains: ["removed.com", "kept.com"])}
+    end
+
+    test "adding a site does not allow a removed one again", %{stale: stale} do
+      {:ok, _updated} = Profiles.remove_embed_domain(stale, "removed.com")
+
+      assert {:ok, updated} = Profiles.add_embed_domains(stale, "new.com")
+      assert updated.allowed_embed_domains == ["kept.com", "new.com"]
+    end
+
+    test "adding a site after all were cleared allows only that one", %{stale: stale} do
+      {:ok, _updated} = Profiles.update_allowed_embed_domains(stale, ["none"])
+
+      assert {:ok, updated} = Profiles.add_embed_domains(stale, "new.com")
+      assert updated.allowed_embed_domains == ["new.com"]
+    end
+
+    test "removing a site keeps one added since", %{stale: stale} do
+      {:ok, _updated} = Profiles.add_embed_domains(stale, "new.com")
+
+      assert {:ok, updated} = Profiles.remove_embed_domain(stale, "removed.com")
+      assert updated.allowed_embed_domains == ["kept.com", "new.com"]
+    end
+
+    test "clearing the list clears it, whatever the copy says" do
+      stale = insert(:profile, allowed_embed_domains: ["none"])
+      {:ok, _updated} = Profiles.add_embed_domains(stale, "new.com")
+
+      assert {:ok, updated} = Profiles.update_allowed_embed_domains(stale, ["none"])
+      assert updated.allowed_embed_domains == ["none"]
     end
   end
 

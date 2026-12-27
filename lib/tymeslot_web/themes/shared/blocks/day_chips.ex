@@ -39,6 +39,10 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.DayChips do
     default: :not_loaded,
     doc: "the flow's `availability_status`: `:not_loaded`, `:loading`, `:loaded` or `:error`"
 
+  attr :error, :string,
+    default: nil,
+    doc: "why the month could not be loaded, the flow's `month_availability_error`"
+
   attr :user_timezone, :string,
     required: true,
     doc: "the visitor's timezone; \"Today\" is the date it is now there"
@@ -81,10 +85,10 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.DayChips do
               <span class="sr-only">{LocalizationHelpers.format_full_date_label(day)}</span>
             </button>
           </div>
-        <% @availability_status == :error -> %>
+        <% @error -> %>
           <p class="day-chips__error" role="status">
-            {dgettext("booking", "Calendar is loading slowly")}
-            <.retry_availability target={@target} />
+            {@error}
+            <.retry_availability target={@target} message={@error} />
           </p>
         <% is_nil(@availability) or @availability == :loading or @availability_status == :loading -> %>
           <p class="day-chips__loading" role="status">

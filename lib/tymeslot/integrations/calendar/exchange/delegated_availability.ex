@@ -66,11 +66,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.DelegatedAvailability do
   end
 
   # No task timeout, as the login's own read runs under none. `Exchange.Client`
-  # sets only a `receive_timeout`, which bounds the wait for each chunk of a
-  # response rather than a request as a whole, so no figure here could be
-  # derived from it, and a bound on the task would cut short a slow read that
-  # is still progressing. The tasks are linked, so one that crashes takes the
-  # read down with it, exactly as a crash in the login's own read does.
+  # bounds each answer, and a read makes as many requests as its range has
+  # slices (`BusyIntervals`), so every task ends by itself, while a bound on
+  # the task would cut short a slow read that is still progressing. The tasks
+  # are linked, so one that crashes takes the read down with it, exactly as a
+  # crash in the login's own read does.
   defp read(calendars, config, from, to) do
     calendars
     |> Tasks.async_stream(&read_one(config, &1, from, to),

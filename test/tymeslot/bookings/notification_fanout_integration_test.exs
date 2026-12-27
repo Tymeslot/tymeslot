@@ -45,6 +45,7 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
+  import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Oban.Job
   alias Tymeslot.Bookings.{Cancel, Create, Reschedule}
@@ -168,6 +169,7 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
 
       # Nothing has been announced yet: the booking handed the whole event to
       # the job so the payload can carry the join link.
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker)
 
       assert_enqueued(
@@ -192,7 +194,7 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
       assert {:ok, meeting} = Create.execute(params, form_data(), with_video_room: true)
 
       # A room that cannot be created must not cost the subscriber the booking.
-      {:ok, _inactive} = VideoIntegrationQueries.toggle_active(ctx.video_integration)
+      {:ok, _inactive} = VideoIntegrationQueries.set_active(ctx.video_integration, false)
 
       assert {:discard, _reason} =
                perform_job(
@@ -224,6 +226,7 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
       params = booking_params(%{user: ctx.user, meeting_type: ctx.gated_type})
 
       assert {:ok, %{status: :awaiting_approval} = held} = Create.execute(params, form_data())
+      run_channel_fanout()
       refute_enqueued(worker: WebhookWorker, args: %{"event_type" => "meeting.created"})
 
       assert {:ok, confirmed} = Approval.approve(held)
@@ -323,6 +326,7 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
                  form_data()
                )
 
+      run_channel_fanout()
       refute_enqueued(worker: SlackWorker, args: %{"integration_id" => quiet_slack.id})
     end
 
@@ -362,6 +366,7 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
       # Same user, same event, same booking: only the `is_active` flag differs.
       # Asserting both halves in one test is what proves the skip is driven by
       # that flag rather than by the fan-out having stopped altogether.
+      run_channel_fanout()
       refute_enqueued(worker: TelegramWorker, args: %{"integration_id" => dormant_telegram.id})
 
       assert_enqueued(
@@ -376,6 +381,8 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
   end
 
   defp assert_fanned_out(ctx, meeting, event_type) do
+    run_channel_fanout()
+
     assert_enqueued(
       worker: SlackWorker,
       args: %{

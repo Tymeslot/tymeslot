@@ -219,11 +219,7 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
       bookings =
       Enum.map(seats, fn {target, hold, own} -> convert_into(target, hold, own, hooks) end)
 
-    Map.merge(first, %{
-      series: series,
-      bookings: bookings,
-      on_booked_result: Enum.flat_map(bookings, &List.wrap(&1.on_booked_result))
-    })
+    Map.merge(first, %{series: series, bookings: bookings})
   end
 
   defp convert_single(%SeatHoldSchema{id: hold_id} = unlocked, hooks) do
@@ -353,7 +349,12 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
       participant:
         hold
         |> SeatWrites.hold_snapshot()
-        |> Map.put(:unnamed_guests, SeatHoldSchema.unnamed_guests(hold)),
+        # Booked when they went to pay, as a paid one-to-one meeting is, and
+        # not whenever the payment came through.
+        |> Map.merge(%{
+          unnamed_guests: SeatHoldSchema.unnamed_guests(hold),
+          booked_at: hold.inserted_at
+        }),
       guest_emails: Enum.map(hold.guests, & &1["email"]),
       max_participants: max_participants
     }

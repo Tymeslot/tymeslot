@@ -8,16 +8,22 @@ defmodule Tymeslot.MeetingPayments.DataRetention do
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.MeetingPayments.ConnectAccountRetirement
+  alias Tymeslot.MeetingPayments.SettlingPaymentQueries
 
   @doc """
   Scrubs the attendee details from every booking payment of the host's,
   keeping the host's own snapshot, and soft-deletes their connected
-  account, scheduling the revocation of Tymeslot's access to it.
+  account, scheduling the revocation of Tymeslot's access to it. A payment
+  of theirs still settling is marked to be refunded on arrival, which the
+  revocation waits for.
   """
   @spec anonymise_host(integer(), DateTime.t()) :: :ok
   def anonymise_host(user_id, %DateTime{} = now) when is_integer(user_id) do
-    BookingPaymentQueries.anonymise_for_host(user_id, now)
+    # The account before its payments, the order `ConnectAccountRetirement`
+    # locks them in.
     account = ConnectAccountQueries.lock_live_for_user(user_id)
+    SettlingPaymentQueries.mark_refund_on_arrival_for_host(user_id, now)
+    BookingPaymentQueries.anonymise_for_host(user_id, now)
     ConnectAccountQueries.soft_delete_for_user(user_id, now)
     ConnectAccountRetirement.schedule_revocation(account)
   end

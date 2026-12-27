@@ -17,7 +17,8 @@ defmodule Tymeslot.Integrations.HealthCheck.Alerting do
       `track_availability/2` from the reads that serve a guest. An organiser
       with a calendar flagged for reconnection since the window began is left
       out: the organiser has been asked to reconnect, and a burst of such
-      flags is the `"reauth_flags"` signal's to report.
+      flags is the `"reauth_flags"` signal's to report. A calendar that only
+      refuses bookings still reads, so its organiser is counted.
     * `"reauth_flags"`: calendar integrations newly flagged `needs_reauth`
       within the window. A handful a day is churn; a burst in one hour means a
       rotated client secret or a provider outage.

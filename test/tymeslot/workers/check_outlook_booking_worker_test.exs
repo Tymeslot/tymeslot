@@ -25,6 +25,7 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
     only: [calendar_list: 0, event: 5, outlook: 0, page: 2, reload: 1]
 
   alias Ecto.Changeset
+  alias Tymeslot.Bookings.CalendarJobs
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
   alias Tymeslot.Integrations.Calendar.Outlook.DeltaSync
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
@@ -102,6 +103,22 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
         assert_kept(ctx.meeting, "new", "own-projects")
       end
 
+      test "keeps a booking moved to another time while its event was looked for", ctx do
+        earlier = DateTime.add(ctx.meeting.start_time, -1, :hour)
+
+        search = fn ->
+          ctx.meeting |> Changeset.change(start_time: earlier) |> Repo.update!()
+          ok(%{"value" => []})
+        end
+
+        serve(%{}, %{"/me/calendars/own-projects/events" => search})
+        report_gone(ctx)
+        assert :ok = check()
+
+        assert_kept(ctx.meeting, "old", "own-default")
+        assert Repo.reload!(ctx.meeting).start_time == earlier
+      end
+
       test "keeps the booking and tells the host when Graph refuses the search", ctx do
         serve(%{}, %{"/me/calendars/own-projects/events" => answer(400, "ErrorInvalidRequest")})
         report_gone(ctx)
@@ -120,6 +137,16 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
         assert capture_log(fn -> assert :ok = check() end) =~ "its UID unknown"
 
         assert_kept_and_host_told(ctx.meeting, "old", "own-default")
+      end
+
+      test "follows the event by the UID the booking kept when no row has it", ctx do
+        Repo.delete_all(ProviderCalendarEventSchema)
+        ctx.meeting |> Changeset.change(provider_event_ical_uid: @uid) |> Repo.update!()
+        serve(%{"own-projects" => [booked("new")]})
+        report_gone(ctx)
+        assert :ok = check()
+
+        assert_kept(ctx.meeting, "new", "own-projects")
       end
 
       test "tells nobody when its UID is not known but its id still answers", ctx do
@@ -164,13 +191,18 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
       assert_kept_and_host_told(ctx.meeting, "old", "own-default")
     end
 
-    test "does not hold up the check when it cannot be queued", ctx do
+    test "is asked again when it cannot be queued, and tells the host once", ctx do
       notify(ctx.integration, "old")
-      JobRefusal.refuse_inserts(JobRefusal.worker(EmailWorker))
-      assert :ok = check()
+      assert [job] = pending()
 
-      assert_kept(ctx.meeting, "old", "own-default")
-      assert cached(ctx.integration) == nil
+      JobRefusal.with_refused_inserts(JobRefusal.worker(EmailWorker), :refused, fn ->
+        assert {:error, :refused} = perform_job(CheckOutlookBookingWorker, job.args)
+      end)
+
+      # The check, run again as its job is retried.
+      assert :ok = perform_job(CheckOutlookBookingWorker, job.args)
+
+      assert_kept_and_host_told(ctx.meeting, "old", "own-default")
     end
   end
 
@@ -257,6 +289,28 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
       assert {:snooze, _seconds} = check()
       assert_kept(ctx.meeting, "old", "own-default")
     end
+  end
+
+  # Graph was never asked, so nothing is known of the event.
+  test "a token Microsoft would not renew is no answer: the lookup is made again", ctx do
+    with_scoped_config(:tymeslot,
+      outlook_oauth: [client_id: "client", client_secret: "secret", state_secret: "state"]
+    )
+
+    serve(%{})
+    notify(ctx.integration, "old")
+
+    ctx.integration
+    |> Changeset.change(token_expires_at: DateTime.add(DateTime.utc_now(:second), -60))
+    |> Repo.update!()
+
+    stub(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
+      {:ok, %Req.Response{status: 400, body: ~s({"error":"invalid_request"})}}
+    end)
+
+    capture_log(fn -> assert {:snooze, 120} = check() end)
+    assert_kept(ctx.meeting, "old", "own-default")
+    assert cached(ctx.integration) == {"own-default", "old"}
   end
 
   test "a lookup that crashes is made again, and nothing decided", ctx do
@@ -379,6 +433,34 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
       assert Repo.reload!(ctx.meeting).end_time == ~U[2030-06-04 12:30:00Z]
     end
 
+    # A booker's reschedule, written to the event at its new time while the
+    # event was being read, is not in what was read.
+    test "is not reported moved in time over a write finished during the lookup", ctx do
+      earlier =
+        booked("new", %{
+          "start" => %{"dateTime" => "2030-06-04T09:00:00", "timeZone" => "UTC"},
+          "end" => %{"dateTime" => "2030-06-04T10:00:00", "timeZone" => "UTC"}
+        })
+
+      serve(%{})
+      notify(ctx.integration, "old")
+      {:ok, _scheduled} = CalendarJobs.schedule_job(ctx.meeting, "update")
+
+      serve(%{"own-projects" => [earlier]})
+
+      stub(OutlookCalendarAPIMock, :list_calendars, fn integration ->
+        Repo.update_all(
+          from(j in Oban.Job, where: j.worker == ^inspect(CalendarEventWorker)),
+          set: [state: "completed", completed_at: DateTime.utc_now()]
+        )
+
+        OutlookCalendarAPI.list_calendars(integration)
+      end)
+
+      assert :ok = check()
+      assert_kept(ctx.meeting, "new", "own-projects")
+    end
+
     test "is followed into a colleague's calendar", ctx do
       serve(%{"pat-cal" => [booked("new", %{"isOrganizer" => false})]})
       notify(ctx.integration, "old")
@@ -436,6 +518,20 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
     assert cached(ctx.integration) == nil
   end
 
+  # Its age is what ends a check Graph never answers.
+  for uid <- [@uid, nil] do
+    test "a check waiting for days takes in a new report, #{if uid, do: "UID known", else: "no UID"}",
+         ctx do
+      missing = %{event_id: "old", uid: unquote(uid), cause: :default}
+      assert {:ok, job} = CheckOutlookBookingWorker.enqueue(ctx.integration, missing)
+      job |> Changeset.change(inserted_at: hours_ago(50)) |> Repo.update!()
+
+      assert {:ok, _job} = CheckOutlookBookingWorker.enqueue(ctx.integration, missing)
+      assert [%{id: id}] = pending()
+      assert id == job.id
+    end
+  end
+
   # --- The account -----------------------------------------------------------
 
   defp booking(integration, event_id, calendar_id, uid \\ @uid, attrs \\ []) do
@@ -476,9 +572,9 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
   end
 
   # Graph over `calendars`, the events each holds. `failing` answers a path
-  # with a response of its own, and `listed` are the calendars the account
-  # reaches. An own event is read by its id alone, a colleague's only through
-  # their calendar.
+  # with a response of its own, or that of a function, and `listed` are the
+  # calendars the account reaches. An own event is read by its id alone, a
+  # colleague's only through their calendar.
   defp serve(calendars, failing \\ %{}, listed \\ ["own-default", "own-projects", "pat-cal"]) do
     stub(Tymeslot.HTTPClientMock, :request, fn :get, url, _body, _headers, _opts ->
       %URI{path: "/v1.0" <> path, query: query} = URI.parse(url)
@@ -490,7 +586,7 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
           page(Process.get(:delta), "next")
 
         {%{^path => failure}, _segments} ->
-          failure
+          given(failure)
 
         {_failing, ["me", "calendars"]} ->
           ok(%{"value" => Enum.map(listed, &calendar/1)})
@@ -506,6 +602,9 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
       end
     end)
   end
+
+  defp given(answer) when is_function(answer), do: answer.()
+  defp given(answer), do: answer
 
   # What the default calendar's delta reports, whatever `serve/3` answers.
   defp serve_delta(events), do: Process.put(:delta, events)
@@ -562,7 +661,7 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
   # A check a feed of Pat's calendar asked for.
   defp feed_check(integration, event_id, uid) do
     {:ok, job} =
-      CheckOutlookBookingWorker.enqueue(integration.id, %{
+      CheckOutlookBookingWorker.enqueue(integration, %{
         event_id: event_id,
         uid: uid,
         cause: {:calendar, "pat-cal"}

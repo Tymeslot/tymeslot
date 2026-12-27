@@ -5,6 +5,18 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypesConnectRevocationTest do
 
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
 
+  test ":connect_revoked_while_settling names the account and every payment on it" do
+    msg =
+      AlertTypes.format_message(:connect_revoked_while_settling, %{
+        stripe_account_id: "acct_LEFT",
+        booking_payment_ids: ["pay_1", "pay_2"]
+      })
+
+    assert msg =~ "acct_LEFT"
+    assert msg =~ "2 payment(s)"
+    assert msg =~ "pay_1, pay_2"
+  end
+
   describe "the alert for a Stripe revocation that kept failing" do
     test ":connect_revocation_failed names the account and the job to retry" do
       metadata = %{
