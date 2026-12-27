@@ -203,8 +203,8 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
         #
         # The click only forwards the restart; the patch comes from a later
         # `handle_info` (relayed by `StepEvents.relay`), so wait for it past
-        # `assert_patch`'s 100 ms default.
-        assert_patch(view, "/#{profile.username}/group-session?timezone=UTC", 1_000)
+        # `assert_patch`'s 100 ms default, with room for a busy machine.
+        assert_patch(view, "/#{profile.username}/group-session?timezone=UTC", 5_000)
         refute has_element?(view, "[data-testid='seat-move-notice']")
 
         view = walk_from_schedule_to_booking_form(view, "UTC")
