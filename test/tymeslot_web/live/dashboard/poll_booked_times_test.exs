@@ -2,8 +2,8 @@ defmodule TymeslotWeb.Dashboard.PollBookedTimesTest do
   @moduledoc """
   A poll's results while the host's bookings change under them: a candidate time
   is marked as soon as another booking has it, and can be confirmed again as soon
-  as that booking gives it up. The calendar is asked only for a time given up,
-  and the other times keep their answers meanwhile.
+  as that booking gives it up. The calendar is asked again only for a time given
+  up or in conflict with it, and the other times keep their answers meanwhile.
   """
   use TymeslotWeb.LiveCase, async: true
 
@@ -101,6 +101,33 @@ defmodule TymeslotWeb.Dashboard.PollBookedTimesTest do
     await_slot_health(view)
   end
 
+  test "the refusal of a time goes with a booking given up while the check runs", %{
+    conn: conn,
+    user: user,
+    poll: poll,
+    slot1: slot1
+  } do
+    {:ok, view, _html} = live(conn, ~p"/dashboard/polls")
+    select_poll(view, poll)
+    meeting = book(user, slot1, :confirmed)
+    test_pid = self()
+
+    stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _from, _to ->
+      send(test_pid, {:asked, self()})
+      receive do: (:answer -> {:ok, []})
+    end)
+
+    assert confirm_slot(view, slot1) =~ "This time is no longer free"
+    assert_receive {:asked, _first_check}
+
+    release(view, meeting)
+    assert_receive {:asked, second_check}
+    send(second_check, :answer)
+    await_slot_health(view)
+
+    refute render(view) =~ "This time is no longer free"
+  end
+
   test "a booking made while the results are open is shown without asking the calendar", %{
     conn: conn,
     user: user,
@@ -119,6 +146,29 @@ defmodule TymeslotWeb.Dashboard.PollBookedTimesTest do
 
     assert has_element?(view, "#poll-slot-#{slot1.id}-booked")
     refute has_element?(view, "[data-testid='poll-slot-health-checking']")
+  end
+
+  # Its event is deleted by a job, after the booking has given up the time.
+  test "the event of a booking given up clears its conflict once it is deleted", %{
+    conn: conn,
+    user: user,
+    poll: poll,
+    slot1: slot1
+  } do
+    meeting = book(user, slot1, :confirmed)
+    busy_during(slot1)
+
+    {:ok, view, _html} = live(conn, ~p"/dashboard/polls")
+    select_poll(view, poll)
+
+    release(view, meeting)
+    await_slot_health(view)
+    assert has_element?(view, "#poll-slot-#{slot1.id}", "Calendar conflict")
+
+    TestMocks.setup_calendar_mocks(events: [])
+    availability_changed(view, user.id)
+    await_slot_health(view)
+    refute has_element?(view, "#poll-slot-#{slot1.id}", "Calendar conflict")
   end
 
   # The check reads the bookings first, then waits for the calendar.
@@ -146,7 +196,7 @@ defmodule TymeslotWeb.Dashboard.PollBookedTimesTest do
     release(view, meeting)
     send(first_check, :answer)
 
-    # Its answer named the booking, so the time is checked once more.
+    # That check read the booking, so another takes its place.
     assert_receive {:asked, second_check}
     send(second_check, :answer)
     await_slot_health(view)

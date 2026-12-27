@@ -19,6 +19,7 @@ defmodule Tymeslot.Meetings.CalendarEventSyncCacheTest do
   import Tymeslot.WorkerTestHelpers
 
   alias Ecto.UUID
+  alias Tymeslot.Availability
   alias Tymeslot.Availability.Cache
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
@@ -265,6 +266,38 @@ defmodule Tymeslot.Meetings.CalendarEventSyncCacheTest do
       assert :ok = CalendarEventSync.update(meeting.id, 1)
 
       assert {:ok, :after} = Cache.get_or_compute_events(key, fn -> {:ok, :after} end)
+    end
+  end
+
+  # A page that read the calendar before the write found the event still at the
+  # time the booking had given up.
+  describe "an event without a cached row that leaves its time" do
+    for provider <- ["caldav", "google", "outlook"] do
+      test "tells of the host's availability once it is deleted, on #{provider}" do
+        %{user: user, meeting: meeting} = setup_calendar_scenario(provider: unquote(provider))
+        {:ok, _meeting} = MeetingQueries.update_meeting(meeting, %{status: :cancelled})
+        :ok = Availability.subscribe(user.id)
+
+        expect(Tymeslot.CalendarMock, :delete_event, fn _uid, _ctx, _opts ->
+          refute_received {:availability_changed, _user_id}
+          :ok
+        end)
+
+        assert :ok = CalendarEventSync.delete(meeting.id, 1)
+        assert_received {:availability_changed, user_id}
+        assert user_id == user.id
+        refute_received {:availability_changed, _user_id}
+      end
+    end
+
+    test "tells of the host's availability once it is moved" do
+      %{user: user, meeting: meeting} = setup_calendar_scenario(provider: "google")
+      :ok = Availability.subscribe(user.id)
+      expect_calendar_update_success()
+
+      assert :ok = CalendarEventSync.update(meeting.id, 1)
+      assert_received {:availability_changed, user_id}
+      assert user_id == user.id
     end
   end
 end

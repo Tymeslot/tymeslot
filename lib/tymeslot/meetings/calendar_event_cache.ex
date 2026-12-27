@@ -59,6 +59,7 @@ defmodule Tymeslot.Meetings.CalendarEventCache do
         # inbound sync has cached the event. Nothing stale to correct, but an
         # Exchange calendar that is not shown blocks without caching any event.
         free_old_time(meeting)
+        Availability.changed(meeting.organizer_user_id)
 
       {:error, reason} ->
         log_write_through_failure(meeting, reason)
@@ -202,25 +203,37 @@ defmodule Tymeslot.Meetings.CalendarEventCache do
   def forget(_meeting, _event_id), do: :ok
 
   @doc """
-  Drops the cached row of `meeting`'s own event, which Tymeslot has deleted,
-  when its calendar is a CalDAV one: the counterpart of `cache_created/3`. Does
-  nothing for any other provider, nor to a series the host made of the event,
-  whose occurrences go with the next sync.
+  Records that `meeting`'s own event, which Tymeslot has deleted, no longer
+  blocks its host's time. The deletion runs after the booking has given its time
+  up, so whoever read the calendar in between found the event still there.
+
+  Drops the event's cached row as well when its calendar is a CalDAV one: the
+  counterpart of `cache_created/3`. The rows of any other provider are left to
+  the next sync, and so is a series the host made of the event.
   """
-  @spec forget_created(map()) :: :ok
-  def forget_created(%{calendar_integration_id: integration_id, calendar_uid: uid} = meeting)
-      when is_integer(integration_id) and is_binary(uid) do
-    with {:ok, integration} <- CalendarIntegrationQueries.get(integration_id),
-         true <- ProviderConfig.caldav_based?(integration.provider),
-         {:ok, :deleted} <- ProviderCalendarEventQueries.delete_by_uid(integration_id, uid) do
-      Availability.changed(meeting.organizer_user_id)
-      SyncBroadcast.broadcast_cache_update(meeting.organizer_user_id, [uid])
-    end
+  @spec forget_deleted(map()) :: :ok
+  def forget_deleted(meeting) do
+    dropped_uids = drop_created_row(meeting)
+    Availability.changed(meeting.organizer_user_id)
+
+    if dropped_uids != [],
+      do: SyncBroadcast.broadcast_cache_update(meeting.organizer_user_id, dropped_uids)
 
     :ok
   end
 
-  def forget_created(_meeting), do: :ok
+  defp drop_created_row(%{calendar_integration_id: integration_id, calendar_uid: uid})
+       when is_integer(integration_id) and is_binary(uid) do
+    with {:ok, integration} <- CalendarIntegrationQueries.get(integration_id),
+         true <- ProviderConfig.caldav_based?(integration.provider),
+         {:ok, :deleted} <- ProviderCalendarEventQueries.delete_by_uid(integration_id, uid) do
+      [uid]
+    else
+      _nothing_dropped -> []
+    end
+  end
+
+  defp drop_created_row(_meeting), do: []
 
   defp log_write_through_failure(meeting, reason) do
     Logger.warning("Failed to write through outbound calendar update to local cache",

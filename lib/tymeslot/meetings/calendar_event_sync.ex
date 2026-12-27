@@ -420,7 +420,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   # asked for, and its event is then written anew without being looked for.
   defp forget_deleted_event(meeting) do
     :ok = CalendarEventMapping.record_deleted(meeting)
-    CalendarEventCache.forget_created(meeting)
+    CalendarEventCache.forget_deleted(meeting)
     CalendarEventCache.free_old_time(meeting)
   end
 
