@@ -195,7 +195,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
 
     invited =
       Map.new(LastNotifiedState.invited(state), fn {email, said} ->
-        {email, Map.merge(presumed_told, said)}
+        {email, Map.merge(presumed_told, without_unknown_notes(said, event))}
       end)
 
     shared = LastNotifiedState.shared(state)
@@ -211,6 +211,16 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
         ),
         do: {address, told}
   end
+
+  # An invitation recorded by 1.67.0 holds the notes of an Exchange event as
+  # empty where they were unknown, which they were unless the baseline has some.
+  defp without_unknown_notes(%{"description" => ""} = said, event) do
+    if ExchangeNotes.exchange?(event) and not is_map_key(event.last_notified_state, "description"),
+      do: Map.delete(said, "description"),
+      else: said
+  end
+
+  defp without_unknown_notes(said, _event), do: said
 
   # Whether an invitation that `said` this no longer describes the event.
   defp outdated?(said, current) do

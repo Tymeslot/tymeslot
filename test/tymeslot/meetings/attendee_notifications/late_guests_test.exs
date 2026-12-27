@@ -183,6 +183,22 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LateGuestsTest do
     assert tell(edited(event, description: "New agenda")) == [ann, ben]
   end
 
+  # As 1.67.0 recorded it: the notes nobody knew as empty ones.
+  test "is not told of such notes where their invitation is recorded without any", ctx do
+    %{user: user, event: event, ann: ann, ben: ben} = ctx
+
+    event =
+      event
+      |> edited(provider: "exchange", last_notified_state: %{})
+      |> change_guests([ann, ben], user)
+
+    %{"invited" => [%{"said" => said} = invitation]} = Repo.reload!(event).last_notified_state
+    recorded = %{invitation | "said" => Map.put(said, "description", "")}
+    event = edited(event, last_notified_state: %{"invited" => [recorded]})
+
+    assert Enum.flat_map(emails(event, "Agenda"), & &1["attendee_emails"]) == [ann]
+  end
+
   test "is told of notes written for such an event after their invitation", ctx do
     %{user: user, event: event, ann: ann, ben: ben} = ctx
 
