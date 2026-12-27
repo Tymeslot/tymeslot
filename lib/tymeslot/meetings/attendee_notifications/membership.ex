@@ -66,7 +66,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
     before = attendee_list(original_event)
     now = attendee_list(updated_event)
     added = missing_from(now, before)
-    removed = missing_from(before, now)
+    removed = before |> missing_from(now) |> reject_never_invited(updated_event)
 
     cond do
       added == [] and removed == [] ->
@@ -83,23 +83,32 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
     end
   end
 
+  # The invitation held for them went with the change that removed them.
+  defp reject_never_invited(removed, updated_event) do
+    never_invited = Map.get(updated_event, :never_invited, [])
+    Enum.reject(removed, &(Recipients.email(&1) in never_invited))
+  end
+
   # The row the emails are written from need not be the one that was edited, so
   # the edit is applied to it. Whoever the edit itself added or removed is left
-  # to `membership_changed/4`, which its caller goes on to call.
+  # to `membership_changed/4`, which its caller goes on to call with the answer
+  # on the event: what was held is no longer there to tell it whom to leave out.
   @doc false
-  @spec send_all_held(event, pos_integer(), map()) :: :ok | {:error, term}
+  @spec send_all_held(event, pos_integer(), map()) :: {:ok, [String.t()]} | {:error, term}
   def send_all_held(event, owner_user_id, changes \\ %{}) do
     %{calendar_integration_id: integration_id, uid: uid} = event
     before = attendee_list(event)
     now = event |> Map.merge(changes) |> attendee_list()
+    removed = missing_from(before, now)
 
     with {:ok, row} <- held_event(integration_id, SeriesIdentity.series_uid(event) || uid),
          row = SeriesIdentity.edited(row, event, changes),
-         {:error, reason} <-
-           send_held(row, missing_from(now, before), missing_from(before, now), owner_user_id) do
-      {:error, reason}
+         {:ok, {_added, to_cancel}} <-
+           send_held(row, missing_from(now, before), removed, owner_user_id) do
+      {:ok, removed |> missing_from(to_cancel) |> Enum.map(&Recipients.email/1)}
     else
-      _sent_or_not_cached -> :ok
+      {:error, :not_found} -> {:ok, []}
+      {:error, reason} -> {:error, reason}
     end
   end
 

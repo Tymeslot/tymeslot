@@ -149,6 +149,15 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
     end
   end
 
+  @doc """
+  What becomes of a refused booking's payment, for its log line: a refund of
+  what it has left, or nothing where it was refunded in full before this
+  completion.
+  """
+  @spec refund_outcome(BookingPaymentSchema.t()) :: :already_refunded | :scheduled
+  def refund_outcome(%{status: :refunded}), do: :already_refunded
+  def refund_outcome(_paid), do: :scheduled
+
   @spec emit_payment_succeeded(BookingPaymentSchema.t(), MeetingSchema.t()) :: :ok
   def emit_payment_succeeded(paid, meeting),
     do: Telemetry.payment_succeeded(paid.currency, not is_nil(meeting.video_integration_id))

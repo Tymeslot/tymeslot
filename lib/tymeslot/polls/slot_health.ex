@@ -96,9 +96,14 @@ defmodule Tymeslot.Polls.SlotHealth do
     Map.merge(calendar, booked)
   end
 
-  # The slots other live bookings hold, and only those.
+  @doc """
+  The slots of the poll other live bookings hold, and only those, each with its
+  status. Reads no calendar.
+  """
   @spec booked(map()) :: %{binary() => :taken | :held}
-  defp booked(%{time_slots: slots, user_id: user_id}) do
+  def booked(%{time_slots: []}), do: %{}
+
+  def booked(%{time_slots: slots, user_id: user_id}) do
     {from, to} = slot_range(slots)
     meetings = MeetingConflictQueries.list_live_in_window(user_id, from, to, nil)
 

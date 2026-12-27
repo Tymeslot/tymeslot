@@ -38,17 +38,19 @@ defmodule Tymeslot.Workers.VideoRoom.Recovery do
   times.
   """
 
+  alias Oban.Job
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.{MeetingQueries, MeetingSchema, MeetingState}
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
   alias Tymeslot.MeetingTypes.Reminders
+  alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.VideoRoom.Announcement
   alias Tymeslot.Workers.VideoRoom.ErrorPolicy
 
   require Logger
 
   # Attempts spent on ordinary retries before recovery takes over. The fallback
-  # announcement (without a join link) goes out on exactly this attempt, once.
+  # announcement (without a join link) is first made on this attempt.
   @fallback_attempt 5
 
   # Recovery snoozes allowed after the fallback threshold.
@@ -86,15 +88,11 @@ defmodule Tymeslot.Workers.VideoRoom.Recovery do
   def recovering?(execution, announce), do: announce and execution >= @fallback_attempt
 
   @doc """
-  Whether a job at this execution has already raised its fallback
-  announcement, the one without a room: recovery does so on entry, at the
-  fallback attempt, so any later execution follows it.
+  Whether a job at this execution is past the fallback attempt, at which
+  recovery first raises the announcement without a room.
 
-  It says the fallback was raised, not that it reached anyone. Only a
-  reschedule reads it (`Announcement.deliver/3`), and a reschedule's fallback
-  is raised once, its failure logged. A booking reads its announcement claim
-  instead, which a failed fallback leaves free, and retries it on every
-  recovery attempt until it goes out (`enter/4`).
+  It says the fallback was tried, not that it went out, so it only stands in
+  for the record `Announcement.deliver/3` keeps on a job that has none.
   """
   @spec fallback_attempted?(pos_integer()) :: boolean()
   def fallback_attempted?(execution), do: execution > @fallback_attempt
@@ -102,38 +100,31 @@ defmodule Tymeslot.Workers.VideoRoom.Recovery do
   @doc """
   Enters recovery for a meeting and returns the resulting Oban decision.
 
-  On the first recovery attempt this also raises the job's announcement
-  without a join link, so the attendees are not left waiting on an email that
-  may never come. `cause` is logged to distinguish a failing provider from a
-  hanging one. An announcement that cannot be raised returns its error, so the
-  job retries rather than snoozing past a booking nobody was told about.
+  This also raises the job's announcement without a join link, so the
+  attendees are not left waiting on an email that may never come. `cause` is
+  logged to distinguish a failing provider from a hanging one. An announcement
+  that cannot be raised returns its error, so the job retries rather than
+  snoozing past people nobody has told.
+
+  Every recovery attempt raises it, not only the first: one that failed is
+  still owed, and a room that never arrives would otherwise leave it unmade for
+  good. Once it has gone out, `Announcement.deliver/3` makes it a no-op.
   """
-  @spec enter(String.t(), pos_integer(), String.t(), Announcement.t()) ::
-          decision() | {:error, term()}
-  def enter(meeting_id, execution, cause, announcement) do
-    with :ok <- announce_on_entry(meeting_id, execution, cause, announcement) do
-      decide(meeting_id, execution - @fallback_attempt + 1)
+  @spec enter(String.t(), Job.t(), String.t(), Announcement.t()) :: decision() | {:error, term()}
+  def enter(meeting_id, job, cause, announcement) do
+    execution = SnoozePolicy.executions(job)
+
+    if execution == @fallback_attempt do
+      Logger.warning("Video room creation entering recovery, announcing without a room",
+        meeting_id: meeting_id,
+        attempts: @fallback_attempt,
+        cause: cause
+      )
     end
+
+    with :ok <- send_fallback_notifications(meeting_id, announcement, job),
+         do: decide(meeting_id, execution - @fallback_attempt + 1)
   end
-
-  defp announce_on_entry(meeting_id, @fallback_attempt = execution, cause, announcement) do
-    Logger.warning("Video room creation entering recovery, announcing without a room",
-      meeting_id: meeting_id,
-      attempts: @fallback_attempt,
-      cause: cause
-    )
-
-    send_fallback_notifications(meeting_id, announcement, execution)
-  end
-
-  # A booking whose fallback announcement failed is still owed one, and a
-  # room that never arrives would otherwise leave it unannounced for good.
-  # Each later attempt tries again; the booking's claim makes it a no-op once
-  # an announcement has gone out.
-  defp announce_on_entry(meeting_id, execution, _cause, :created = announcement),
-    do: send_fallback_notifications(meeting_id, announcement, execution)
-
-  defp announce_on_entry(_meeting_id, _execution, _cause, _announcement), do: :ok
 
   @doc """
   Raises the job's announcement without a video room link.
@@ -144,18 +135,18 @@ defmodule Tymeslot.Workers.VideoRoom.Recovery do
 
   Recovery keeps retrying the room after this, and a late success is no reason
   to announce the meeting a second time; `Announcement.deliver/3` is what
-  makes sure it does not, given `execution`.
+  makes sure it does not.
   """
-  @spec send_fallback_notifications(String.t(), Announcement.t(), pos_integer()) ::
+  @spec send_fallback_notifications(String.t(), Announcement.t(), Job.t()) ::
           :ok | {:error, term()}
-  def send_fallback_notifications(meeting_id, announcement, execution) do
+  def send_fallback_notifications(meeting_id, announcement, job) do
     Logger.info("Announcing the meeting without a video room after creation failed",
       meeting_id: meeting_id
     )
 
     case MeetingQueries.get_meeting(meeting_id) do
       {:ok, meeting} ->
-        Announcement.deliver(announcement, meeting, fallback_attempted?(execution))
+        Announcement.deliver(announcement, meeting, job)
 
       {:error, _reason} ->
         Logger.error("Could not fetch meeting for fallback announcement",

@@ -149,11 +149,13 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
     # Run the Docker container in detached mode with configuration
     # -d: Run in background (detached mode)
     # --name tymeslot: Name the container for easy reference
+    # --restart: Start it again after a crash or a reboot, unless it was stopped by hand
     # -p: Map port 4000 (or PORT env var) from container to host
     # --env-file: Load all environment variables from .env file
     # -v: Mount Docker volumes for persistent data storage
     docker run -d \
         --name tymeslot \
+        --restart unless-stopped \
         -p ${PORT:-4000}:${PORT:-4000} \
         --env-file .env \
         -v tymeslot_data:/app/data \
@@ -191,6 +193,7 @@ else
     echo ""
     echo "Using docker run:"
     echo "  docker run -d --name tymeslot \\"
+    echo "    --restart unless-stopped \\"
     echo "    -p ${PORT:-4000}:${PORT:-4000} \\"
     echo "    --env-file .env \\"
     echo "    -v tymeslot_data:/app/data \\"

@@ -250,7 +250,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
 
   defp after_refusal(:meeting_missing, paid, nil, event_id, checkout) do
     Logger.warning(
-      "checkout.session.completed: booking no longer exists, refund scheduled",
+      "checkout.session.completed: booking no longer exists",
+      refund: PaymentCompletion.refund_outcome(paid),
       payment_id: paid.id,
       event_id: event_id
     )
@@ -265,7 +266,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   # waiting attendee is told the booking will not go ahead.
   defp after_refusal(reason, paid, meeting, event_id, checkout) do
     Logger.warning(
-      "checkout.session.completed: booking refused and refund scheduled",
+      "checkout.session.completed: booking refused",
+      refund: PaymentCompletion.refund_outcome(paid),
       reason: reason,
       meeting_id: meeting.id,
       payment_id: paid.id,

@@ -51,7 +51,8 @@ defmodule TymeslotWeb.Dashboard.CalendarMessages do
     do: CalendarEventHandlers.handle_calendar_sync_failed(socket, integration_id)
 
   # `Tymeslot.Availability.changed/1` broadcasts on the organiser's topic
-  # (subscribed by `DashboardLive` on the calendar page).
+  # (subscribed by `DashboardLive` for the calendar and the polls, whose own
+  # clause takes it while they are on screen).
   def handle_info({:availability_changed, _user_id}, socket) do
     CalendarRouting.bookable_changed(socket)
     {:noreply, socket}

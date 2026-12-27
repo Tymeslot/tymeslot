@@ -126,7 +126,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
   @spec record_reported(CalendarIntegrationSchema.t(), MeetingSchema.t(), String.t()) :: :ok
   def record_reported(integration, meeting, calendar_id) do
     if reported_by?(integration, calendar_of(meeting), calendar_id),
-      do: CalendarEventMapping.record_found(meeting),
+      do: CalendarEventMapping.record_found(integration, meeting),
       else: :ok
   end
 

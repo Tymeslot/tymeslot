@@ -26,6 +26,7 @@ defmodule Tymeslot.Bookings.OutlookReconnectedAccountTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
   alias Tymeslot.Integrations.Calendar.CallbackPersistence
   alias Tymeslot.Integrations.Calendar.Outlook.FeedHoldings
+  alias Tymeslot.Integrations.Calendar.Outlook.GraphSubscription
   alias Tymeslot.Integrations.Calendar.Webhooks
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
@@ -139,6 +140,18 @@ defmodule Tymeslot.Bookings.OutlookReconnectedAccountTest do
            } = Repo.reload!(ctx.integration)
 
     assert feeds == %{}
+  end
+
+  test "a booking stands when a first read of the old account ends after the reconnect", ctx do
+    {:ok, before} = CalendarIntegrationQueries.get(ctx.integration.id)
+    reconnect(ctx.integration, "another-account")
+    assert {:error, _not_stored} = GraphSubscription.bootstrap_sync(before)
+    assert Repo.reload!(ctx.meeting).seen_calendar_event_id == nil
+
+    FakeOutlookGraph.switch_account(ctx.graph)
+    refresh(ctx.integration)
+    refresh(ctx.integration)
+    assert_stands(ctx.meeting)
   end
 
   test "a booking is cancelled when its event is deleted after the same account is reconnected",

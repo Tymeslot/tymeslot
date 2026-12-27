@@ -213,6 +213,22 @@ defmodule Tymeslot.TestAffected.SelectionTest do
       assert plan.include_migrations?
     end
 
+    test "a changed migration test is run with the excluded migrations tag" do
+      path = "test/tymeslot/analytics/report_test.exs"
+
+      for {source, included?} <- [
+            {"  @moduletag :migrations\n  @moduletag :analytics\n", true},
+            {"  @moduletag :analytics\n", false},
+            {~s|  @source """\n  @moduletag :migrations\n  """\n|, false}
+          ] do
+        plan = Selection.plan([path], index(sources: %{path => source}))
+
+        assert plan.scope == :selection
+        assert plan.files == [path]
+        assert plan.include_migrations? == included?
+      end
+    end
+
     test "a lib file with no mirror anywhere widens instead of selecting nothing" do
       plan = Selection.plan(["lib/tymeslot/brand_new_thing/widget.ex"], index())
 

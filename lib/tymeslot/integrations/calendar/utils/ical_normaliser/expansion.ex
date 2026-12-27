@@ -150,14 +150,37 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   # length, as one that ends at a time before it is (`ICalParser.settle_end/1`).
   # Whether it does shows only once the date is midnight on the event's clock.
   defp settle_date_end(raw) do
-    with %{start_time: %DateTime{} = starts, end_time: %Date{} = date} <- times(raw),
-         %{duration_defaulted: true, end_time: ends} <-
-           ICalParser.settle_end(%{start_time: starts, end_time: timed_end(raw, date)}) do
-      raw
-      |> Map.merge(%{end_time: ends, duration_defaulted: true})
-      |> Map.replace(:dtend, ends)
-    else
-      _ends_later -> raw
+    case settled_date_end(raw) do
+      %{duration_defaulted: true, end_time: ends} ->
+        raw
+        |> Map.merge(%{end_time: ends, duration_defaulted: true})
+        |> Map.replace(:dtend, ends)
+
+      _ends_later ->
+        raw
+    end
+  end
+
+  @doc """
+  `raw` with the time it ends at in place of a date a timed event ends on, the
+  one `expand_all/3` gives it; any other event as it is. For comparing how long
+  events run before they are expanded.
+  """
+  @spec with_timed_end(map()) :: map()
+  def with_timed_end(raw) when is_map(raw) do
+    case settled_date_end(raw) do
+      %{end_time: ends} -> Map.put(raw, :end_time, ends)
+      nil -> raw
+    end
+  end
+
+  defp settled_date_end(raw) do
+    case times(raw) do
+      %{start_time: %DateTime{} = starts, end_time: %Date{} = date} ->
+        ICalParser.settle_end(%{start_time: starts, end_time: timed_end(raw, date)})
+
+      _no_date_end ->
+        nil
     end
   end
 

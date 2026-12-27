@@ -169,7 +169,7 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
   """
   @spec with_meeting(term(), String.t(), (MeetingSchema.t() -> term())) :: term()
   def with_meeting(meeting_id, action, fun) do
-    case MeetingQueries.get_meeting(meeting_id) do
+    case MeetingQueries.get_settled_meeting(meeting_id) do
       {:ok, meeting} ->
         with_sender(meeting, fun)
 

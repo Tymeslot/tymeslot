@@ -67,6 +67,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.ApprovalRelease
   alias Tymeslot.Meetings.MeetingConflictQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
@@ -346,7 +347,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
   end
 
   # One `meeting.series_cancelled` for the host's automations, in place of
-  # a `meeting.cancelled` per session (`after_commit/2`).
+  # a `meeting.cancelled` per session, which `@told_with_series` leaves out.
   defp schedule_automation(series, cancelled, by) do
     series
     |> Automation.cancelled_job(Enum.map(cancelled, & &1.id), Actor.from_caller(by))
@@ -395,10 +396,19 @@ defmodule Tymeslot.BookingSeries.Cancel do
 
   # A one-to-one session cancelled inside this transaction left the slot
   # and the count to it (`Tymeslot.Bookings.Cancel.execute/2`); a seat is
-  # counted by `CancelSeat.finish/2`.
+  # counted by `CancelSeat.finish/2`. A session held for approval on its own,
+  # after a reschedule, was a booking and an open request, and counts as both.
   defp after_commit([%Meeting{organizer_user_id: organizer_id} | _rest] = meetings, by) do
     Availability.changed(organizer_id)
     Telemetry.booking_cancelled(Telemetry.cancelled_by(by), length(meetings))
+
+    withdrawn_by = if by == :organizer, do: :organizer, else: :attendee
+
+    for meeting <- meetings,
+        ApprovalRelease.released_request?(meeting),
+        do: Telemetry.request_withdrawn(withdrawn_by)
+
+    :ok
   end
 
   defp after_commit(released_seats, by),

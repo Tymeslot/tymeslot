@@ -90,6 +90,9 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
     end
   end
 
+  def update(%{availability_changed: true}, socket),
+    do: {:ok, SelectedPoll.refresh_availability(socket)}
+
   def update(%{poll_deadline_reached: _poll_id}, socket) do
     # Some poll on screen reached its deadline, or the timer woke early to
     # re-arm a long wait. Reloading derives "voting open" afresh from the
@@ -425,7 +428,8 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
   @impl Phoenix.LiveComponent
   def handle_async(:slot_health, {:ok, {poll_id, health}}, socket) do
     # Applied only if the poll is still the one on screen (the host may have
-    # moved on while it ran).
+    # moved on while it ran). A booking that changed meanwhile started the check
+    # again, so an answer that arrives here is up to date.
     if socket.assigns[:selected_poll_id] == poll_id do
       {:noreply, assign(socket, slot_health: health, slot_health_loading: false)}
     else

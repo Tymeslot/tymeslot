@@ -70,11 +70,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   def send(event, notes, source) do
     :ok = lock(event)
     stored = ProviderCalendarEventQueries.notification_baseline(event.id) || %{}
-    event = event |> Map.merge(stored) |> ExchangeNotes.put(notes)
+    event = Map.merge(event, stored)
+    presumed_told = presumed_told(event, notes)
+    event = ExchangeNotes.put(event, notes)
     current = current_event_map(event)
     baseline = LastNotifiedState.to_event(event.last_notified_state, current)
     summary = ChangeDetector.diff(baseline, current, current_sequence: event.ical_sequence)
-    owed = owed(event, summary, current)
+    owed = owed(event, summary, current, presumed_told)
 
     if owed != [] or ChangeSummary.any_changes?(summary) do
       # The baseline advances only once the notification is enqueued: a
@@ -97,7 +99,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
 
   An invitation to an Exchange event states notes its cached row lacks
   (`ExchangeNotes`). They are recorded as those the guests were last told: where
-  they have changed since, the next notice reaches the new guest as well.
+  they have changed since, the next notice reaches the new guest as well. On an
+  event nobody was told a change of, they are unknown and left out, and the new
+  guest is taken to have been told those the next notice reads from the server.
+  Notes written from the dashboard since are news to them.
   """
   @spec guests_told(map(), {:sent | :cancelled, [String.t()]}) :: :ok
   def guests_told(%{calendar_integration_id: integration_id, uid: uid} = event, told)
@@ -118,7 +123,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   def guests_told(_not_cached, _told), do: :ok
 
   defp record_told(%{last_notified_state: state} = row, told) do
-    said = row |> ExchangeNotes.put(state["description"]) |> current_event_map()
+    said =
+      if ExchangeNotes.unread?(row) and not is_map_key(state, "description"),
+        do: row |> current_event_map() |> Map.delete(:description),
+        else: row |> ExchangeNotes.put(state["description"]) |> current_event_map()
 
     ProviderCalendarEventQueries.put_last_notified_state(
       row.id,
@@ -172,12 +180,24 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
   defp normalise_attendee(%{"email" => email}) when is_binary(email), do: %{email: email}
   defp normalise_attendee(other) when is_map(other), do: other
 
+  # Notes read from the server are presumed to be those an invitation stated.
+  # Those on the row itself were written from the dashboard since the last sync,
+  # after an invitation that left them unknown (`guests_told/2`).
+  defp presumed_told(event, notes),
+    do: if(ExchangeNotes.unread?(event), do: %{"description" => notes}, else: %{})
+
   # The addresses of the guests owed an email, each with what they were last
   # told: their invitation, where they had one since the baseline was written,
-  # or else the baseline, which `summary` is the diff against.
-  defp owed(event, summary, current) do
+  # or else the baseline, which `summary` is the diff against. `presumed_told`
+  # fills in what was unknown when the invitation was recorded.
+  defp owed(event, summary, current, presumed_told) do
     state = event.last_notified_state
-    invited = LastNotifiedState.invited(state)
+
+    invited =
+      Map.new(LastNotifiedState.invited(state), fn {email, said} ->
+        {email, Map.merge(presumed_told, without_unknown_notes(said, event))}
+      end)
+
     shared = LastNotifiedState.shared(state)
     excluded = Recipients.excluded(event, user_id_for(event))
 
@@ -191,6 +211,16 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
         ),
         do: {address, told}
   end
+
+  # An invitation recorded by 1.67.0 holds the notes of an Exchange event as
+  # empty where they were unknown, which they were unless the baseline has some.
+  defp without_unknown_notes(%{"description" => ""} = said, event) do
+    if ExchangeNotes.exchange?(event) and not is_map_key(event.last_notified_state, "description"),
+      do: Map.delete(said, "description"),
+      else: said
+  end
+
+  defp without_unknown_notes(said, _event), do: said
 
   # Whether an invitation that `said` this no longer describes the event.
   defp outdated?(said, current) do

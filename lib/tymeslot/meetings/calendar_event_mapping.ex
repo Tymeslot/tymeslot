@@ -13,6 +13,7 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
 
   alias Ecto.UUID
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Meetings.CalendarEventStandingQueries
@@ -82,14 +83,21 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   end
 
   @doc """
-  As `record_standing/1`, for an event a read of its calendar found, but for one
-  Tymeslot has deleted: the read may have begun before the deletion.
+  As `record_standing/1`, for an event a read of `integration` found, but for one
+  Tymeslot has deleted: the read may have begun before the deletion. Pass the
+  integration as it was read before the calendar was: a find in an account it has
+  since been reconnected from is not recorded.
   """
-  @spec record_found(MeetingSchema.t()) :: :ok
-  def record_found(meeting) do
+  @spec record_found(CalendarIntegrationSchema.t(), MeetingSchema.t()) :: :ok
+  def record_found(integration, meeting) do
     if known_to_stand?(meeting),
       do: :ok,
-      else: CalendarEventStandingQueries.put_seen_by_read(meeting, event_identifier(meeting))
+      else:
+        CalendarEventStandingQueries.put_seen_by_read(
+          integration,
+          meeting,
+          event_identifier(meeting)
+        )
   end
 
   defp known_to_stand?(%{deleted_calendar_event_id: nil, missing_event_notice: nil} = meeting),

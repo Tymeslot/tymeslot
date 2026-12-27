@@ -46,11 +46,11 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ICalBuilder
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Timezones
-  alias Tymeslot.Utils.DateTimeUtils
 
   require Logger
 
@@ -398,7 +398,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
         description: clean_text(raw[:description]),
         location: clean_text(raw[:location]),
         start_time: raw.start_time,
-        end_time: end_time(raw.start_time, raw.end_time, zone),
+        end_time: end_time(raw, zone),
         all_day: all_day,
         timezone: if(all_day, do: zone, else: zone || @utc),
         # The zone a CalDAV calendar writes a timed series in, so it keeps
@@ -430,8 +430,8 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   # length: a day for an all-day event, an hour for a timed one. The parser
   # reads a timed DTSTART with no end as a moment (RFC 5545 §3.6.1), which a
   # feed can show but a calendar write refuses.
-  defp end_time(%Date{} = start, end_value, zone) do
-    case end_value && to_date(end_value, zone) do
+  defp end_time(%{start_time: %Date{} = start} = raw, zone) do
+    case raw.end_time && to_date(raw.end_time, zone) do
       %Date{} = end_date ->
         if Date.after?(end_date, start), do: end_date, else: Date.add(start, 1)
 
@@ -440,10 +440,14 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
     end
   end
 
-  defp end_time(%DateTime{} = start, end_value, zone) do
-    case end_value && to_datetime(end_value, zone) do
+  # A date is midnight on the event's own clock, which may be one only the file
+  # defines.
+  defp end_time(%{start_time: %DateTime{} = start} = raw, _zone) do
+    case Expansion.timed_end(raw, raw.end_time) do
       %DateTime{} = end_at ->
-        if DateTime.after?(end_at, start), do: end_at, else: DateTime.add(start, 1, :hour)
+        if DateTime.after?(end_at, start),
+          do: DateTime.shift_zone!(end_at, @utc),
+          else: DateTime.add(start, 1, :hour)
 
       nil ->
         DateTime.add(start, 1, :hour)
@@ -454,14 +458,6 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
 
   defp to_date(%DateTime{} = at, zone),
     do: at |> DateTime.shift_zone!(zone || @utc) |> DateTime.to_date()
-
-  defp to_datetime(%DateTime{} = at, _zone), do: at
-
-  defp to_datetime(%Date{} = date, zone) do
-    date
-    |> DateTimeUtils.create_datetime_safe(~T[00:00:00], zone || @utc)
-    |> DateTime.shift_zone!(@utc)
-  end
 
   defp transparency("transparent"), do: :transparent
   defp transparency("opaque"), do: :opaque

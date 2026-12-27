@@ -87,7 +87,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState do
   the event (`to_event/2`), and gains only what the invitation said.
 
   What an invitation said is kept beside the baseline, which is older, for
-  `invited/1`.
+  `invited/1`. A field `event` has no key for is left out of it.
   """
   @spec guests_told(map, map, {:sent | :cancelled, [String.t()]}) :: map
   def guests_told(state, event, {told, addresses}) do
@@ -116,7 +116,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState do
 
     case {told, others} do
       {:sent, others} ->
-        said = event |> serialise([]) |> Map.delete("attendees")
+        known = for field <- @fields, is_map_key(event, field), do: Atom.to_string(field)
+        said = event |> serialise([]) |> Map.take(known)
         Map.put(state, "invited", [%{"to" => addresses, "said" => said} | others])
 
       {:cancelled, []} ->
@@ -130,7 +131,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState do
   @doc """
   What each guest invited since the baseline was written was told, by address:
   the event as their invitation described it, in the form of a state without
-  attendees.
+  attendees. What the invitation said that was not known is missing from it.
   """
   @spec invited(map) :: %{String.t() => map}
   def invited(state) when is_map(state) do

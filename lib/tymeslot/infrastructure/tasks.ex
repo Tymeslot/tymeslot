@@ -67,7 +67,8 @@ defmodule Tymeslot.Infrastructure.Tasks do
   it is done.
 
   `timeout:` also bounds how long `fun` may take, in milliseconds: past it `fun`
-  is killed, and the answer is `{:error, :timeout}`.
+  is killed, and the answer is `{:error, :timeout}`. The limit holds as well when
+  the caller dies while it waits, though `fun` is then stopped a moment later.
 
   The limit is checked at each garbage collection and counts the copy the
   collection makes, so `fun` can hold about half of it for good. Binaries over
@@ -83,9 +84,12 @@ defmodule Tymeslot.Infrastructure.Tasks do
       error_logger: false
     }
 
+    timeout = Keyword.get(opts, :timeout, :infinity)
+
     task =
       async_nolink(supervisor, fn ->
         Process.flag(:max_heap_size, limit)
+        stop_after(timeout)
 
         try do
           {:returned, fun.()}
@@ -94,8 +98,6 @@ defmodule Tymeslot.Infrastructure.Tasks do
         end
       end)
 
-    timeout = Keyword.get(opts, :timeout, :infinity)
-
     case Task.yield(task, timeout) || Task.shutdown(task, :brutal_kill) do
       {:ok, {:returned, result}} -> {:ok, result}
       {:ok, {:raised, kind, reason, stacktrace}} -> :erlang.raise(kind, reason, stacktrace)
@@ -103,6 +105,18 @@ defmodule Tymeslot.Infrastructure.Tasks do
       {:exit, :killed} -> {:error, :out_of_memory}
       {:exit, reason} -> exit(reason)
     end
+  end
+
+  # The caller stops the task at its limit, so this is for one whose caller has
+  # died. It comes later than the caller's, which would otherwise find the task
+  # killed and take it for one that outgrew its heap.
+  @orphan_grace_ms 1_000
+
+  defp stop_after(:infinity), do: :ok
+
+  defp stop_after(timeout) do
+    {:ok, _timer} = :timer.kill_after(timeout + @orphan_grace_ms)
+    :ok
   end
 
   @doc "`Task.Supervisor.start_child/2`, carrying the caller's context."

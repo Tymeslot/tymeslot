@@ -267,7 +267,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   end
 
   defp run(%Oban.Job{args: %{"meeting_id" => meeting_id, "action" => action}} = job) do
-    case MeetingQueries.get_meeting(meeting_id) do
+    case MeetingQueries.get_settled_meeting(meeting_id) do
       {:ok, meeting} ->
         dispatch(action, meeting, job)
 

@@ -3,7 +3,7 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
   A reschedule's announcement, held by `Tymeslot.Workers.VideoRoomWorker`
   until the room it moved the meeting onto exists.
 
-  Every test schedules the job the way a reschedule does and runs the args it
+  Every test schedules the job the way a reschedule does and runs what it
   enqueued, so the encoding is exercised as well as the delivery.
   """
 
@@ -20,7 +20,10 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
 
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.Meetings.{MeetingQueries, MeetingSchema}
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Webhooks
+  alias Tymeslot.Workers.ChannelFanoutWorker
+  alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.VideoRoom.Announcement
   alias Tymeslot.Workers.{VideoRoomWorker, WebhookWorker}
 
@@ -119,21 +122,67 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
       assert Repo.get!(MeetingSchema, meeting.id).video_room_id
     end
 
+    test "is announced by the retry when its emails could not be queued",
+         %{meeting: meeting, original: original} do
+      job = schedule_job(meeting, original)
+      expect_mirotalk_success()
+
+      assert {:error, {:announcement_failed, _reason}} = refusing_emails(fn -> run(job, 1) end)
+      refute_enqueued(worker: EmailWorker)
+      refute_enqueued(worker: ChannelFanoutWorker)
+
+      assert :ok = run(job, 2)
+
+      Oban.drain_queue(queue: :emails)
+      assert_received {:reschedule_emails, details}
+      assert details.attendee_video_url =~ "https://test.mirotalk.com/join/test-room-123"
+      assert_enqueued(worker: ChannelFanoutWorker)
+    end
+
+    # Executions 6 and up follow the fallback attempt, but follow nothing that
+    # went out.
+    test "is announced by the next recovery attempt when the first could not queue it",
+         %{meeting: meeting, original: original} do
+      job = schedule_job(meeting, original)
+      refuse_connections()
+
+      assert {:error, {:announcement_failed, _reason}} = refusing_emails(fn -> run(job, 5) end)
+      refute_enqueued(worker: EmailWorker)
+
+      assert {:snooze, _seconds} = run(job, 6)
+      Oban.drain_queue(queue: :emails)
+      assert_received {:reschedule_emails, %{attendee_video_url: nil}}
+
+      assert {:snooze, _seconds} = run(job, 7)
+      Oban.drain_queue(queue: :emails)
+      refute_received {:reschedule_emails, _details}
+    end
+
+    # Recovery has announced such a job's reschedule, but has nothing on the job
+    # to show for it.
+    test "is not announced again by a job queued before it recorded its announcement",
+         %{meeting: meeting, original: original} do
+      %{args: args} = schedule_job(meeting, original)
+      expect_mirotalk_success()
+
+      assert :ok = perform_job(VideoRoomWorker, args, attempt: 6, meta: %{})
+
+      Oban.drain_queue(queue: :emails)
+      refute_received {:reschedule_emails, _details}
+    end
+
     test "is not announced again by a room arriving after recovery announced it",
          %{meeting: meeting, original: original} do
-      args = schedule_reschedule(meeting, original)
+      job = schedule_job(meeting, original)
+      refuse_connections()
 
-      stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
-      end)
-
-      assert {:snooze, _seconds} = perform_job(VideoRoomWorker, args, attempt: 5)
+      assert {:snooze, _seconds} = run(job, 5)
       Oban.drain_queue(queue: :emails)
       assert_received {:reschedule_emails, %{attendee_video_url: nil}}
 
       expect_mirotalk_success()
 
-      assert :ok = perform_job(VideoRoomWorker, args, attempt: 6)
+      assert :ok = run(job, 6)
 
       # The link reaches the attendee through the meeting page and reminders;
       # a second email and event for the same move would not help.
@@ -235,7 +284,29 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
   defp moved_back(meeting),
     do: %{meeting | start_time: DateTime.add(meeting.start_time, -1, :day)}
 
-  defp schedule_reschedule(meeting, original) do
+  # `job` as Oban would run it at `execution`, with what earlier runs recorded.
+  defp run(job, execution) do
+    perform_job(%{
+      Repo.reload!(job)
+      | attempt: execution,
+        state: "executing",
+        attempted_at: DateTime.utc_now()
+    })
+  end
+
+  defp refusing_emails(fun) do
+    JobRefusal.with_refused_inserts(JobRefusal.worker(EmailWorker), :queue_not_available, fun)
+  end
+
+  defp refuse_connections do
+    stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+      {:error, %Mint.TransportError{reason: :econnrefused}}
+    end)
+  end
+
+  defp schedule_reschedule(meeting, original), do: schedule_job(meeting, original).args
+
+  defp schedule_job(meeting, original) do
     assert :ok =
              VideoRoomWorker.schedule_video_room_creation_with_reschedule_announcement(
                meeting,
@@ -243,6 +314,6 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
              )
 
     [job] = all_enqueued(worker: VideoRoomWorker, args: %{"meeting_id" => meeting.id})
-    job.args
+    job
   end
 end

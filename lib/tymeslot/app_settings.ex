@@ -135,7 +135,9 @@ defmodule Tymeslot.AppSettings do
   and that spec is what shows the loader's place in the tree.
 
   A database that does not answer is asked again for about 15 seconds, and
-  then fails the start, for the container to be restarted. Starting without
+  then fails the start, for the container to be restarted. One that lacks a
+  column of the settings table fails it at once, since only its pending
+  migrations bring the column. Starting without
   the overrides would open an instance whose admin had closed registration,
   with the admin page still showing it closed.
   """
@@ -158,6 +160,15 @@ defmodule Tymeslot.AppSettings do
     case {load(repo), retry_delays} do
       {:ok, _unused} ->
         :ignore
+
+      {{:error, %Postgrex.Error{postgres: %{code: :undefined_column}} = error}, _unused} ->
+        Logger.error(
+          "The app_settings table lacks a column this version reads, so Tymeslot does not " <>
+            "start. Run the pending database migrations (mix ecto.migrate) first.",
+          reason: LogFormat.reason(error)
+        )
+
+        {:error, {:app_settings_unreadable, error}}
 
       {{:error, error}, [delay | later_delays]} ->
         Logger.warning("Could not read the admin settings while starting; trying again",

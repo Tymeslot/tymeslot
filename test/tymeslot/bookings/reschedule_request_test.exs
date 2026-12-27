@@ -8,11 +8,13 @@ defmodule Tymeslot.Bookings.RescheduleRequestTest do
   @moduletag :bookings
 
   alias Tymeslot.Bookings.RescheduleRequest
+  alias Tymeslot.Bookings.Workers.RescheduleRequestExpiryWorker
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Meetings.MeetingConflictQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingTransitionQueries
   alias Tymeslot.Meetings.Scheduling
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
   import Tymeslot.MeetingTestHelpers
@@ -219,6 +221,42 @@ defmodule Tymeslot.Bookings.RescheduleRequestTest do
 
       {:ok, current} = MeetingQueries.get_meeting(meeting.id)
       assert is_nil(current.reschedule_requested_at)
+    end
+
+    for {job, worker} <- [
+          {"attendee's email", EmailWorker},
+          {"expiry", RescheduleRequestExpiryWorker},
+          {"calendar event's deletion", CalendarEventWorker}
+        ] do
+      test "a request whose #{job} cannot be queued is undone whole, and asking again makes it" do
+        %{user: user} = create_user_with_profile()
+        meeting = insert_meeting_for_user(user, %{start_offset: 86_400, duration: 3_600})
+        :ok = EmailScheduler.schedule_reminder_emails(meeting.id, 30, "minutes")
+        assert [%{args: %{"action" => "send_reminder_emails"}} = reminder] = all_enqueued()
+
+        assert {:error, :unavailable} =
+                 JobRefusal.with_refused_inserts(
+                   JobRefusal.worker(unquote(worker)),
+                   :unavailable,
+                   fn -> RescheduleRequest.send_reschedule_request(meeting) end
+                 )
+
+        {:ok, untouched} = MeetingQueries.get_meeting(meeting.id)
+        assert untouched.reschedule_requested_at == nil
+        assert Enum.map(all_enqueued(), & &1.id) == [reminder.id]
+
+        assert :ok = RescheduleRequest.send_reschedule_request(untouched)
+
+        {:ok, requested} = MeetingQueries.get_meeting(meeting.id)
+        assert %DateTime{} = requested.reschedule_requested_at
+
+        assert all_enqueued() |> Enum.map(& &1.worker) |> Enum.sort() ==
+                 Enum.sort([
+                   inspect(EmailWorker),
+                   inspect(RescheduleRequestExpiryWorker),
+                   inspect(CalendarEventWorker)
+                 ])
+      end
     end
 
     test "the email job names the request it announces" do

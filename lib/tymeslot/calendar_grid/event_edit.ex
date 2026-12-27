@@ -471,22 +471,27 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
     case CalendarEvents.update_event(event.uid, payload, {event.calendar_integration_id, user_id}) do
       :ok ->
         written(user_id, updated, payload)
-        {:ok, Map.merge(updated, answered.(:ok))}
+        {:ok, answered_with(updated, answered.(:ok))}
 
       {:ok, %{document: document}} = answer ->
         written(user_id, updated, payload)
         share_document(event, payload, document)
-        {:ok, Map.merge(updated, answered.(answer))}
+        {:ok, answered_with(updated, answered.(answer))}
 
       # A split Google or Outlook series, which shares no document.
       {:ok, %{tail: _tail}} = answer ->
         written(user_id, updated, payload)
-        {:ok, Map.merge(updated, answered.(answer))}
+        {:ok, answered_with(updated, answered.(answer))}
 
       {:error, reason} ->
         {:error, %{reason: reason, retry: queue_retry(retry, user_id, updated, payload, reason)}}
     end
   end
+
+  # `event` may be the one an earlier write answered, whose uninvited guests say
+  # nothing of this write.
+  defp answered_with(updated, besides),
+    do: updated |> Map.replace(:never_invited, []) |> Map.merge(besides)
 
   defp written(user_id, updated, payload) do
     record_local_edit(user_id, updated, Map.get(payload, :series_timezone))

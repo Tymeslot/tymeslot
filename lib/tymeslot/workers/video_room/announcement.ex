@@ -22,8 +22,8 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
       `Events.meeting_rescheduled/3` (`moved_by: :host` for a move the host
       made in their own calendar, `acted_by:` for who moved it). Nothing on the
       meeting records that a reschedule was announced, and `announced_at` is
-      the booking's claim, not this one's, so the job itself has to know when
-      it no longer owes the event (see `deliver/3`).
+      the booking's claim, not this one's, so the job itself records when it no
+      longer owes the event (see `deliver/3`).
 
   `:none` is a job for a meeting that was already announced without a room.
 
@@ -37,17 +37,25 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
   before it existed, announce the reschedule as the attendee's.
   """
 
+  alias Oban.Job
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Notifications.EventTypes
   alias Tymeslot.Notifications.Relevance
+  alias Tymeslot.Repo
+  alias Tymeslot.Workers.SnoozePolicy
+  alias Tymeslot.Workers.VideoRoom.Recovery
 
   require Logger
 
   @created EventTypes.to_event_type(:meeting_created)
   @rescheduled EventTypes.to_event_type(:meeting_rescheduled)
+
+  # The job meta saying whether a reschedule's announcement is settled: made, or
+  # left to a later reschedule.
+  @settled_key "announcement_settled"
 
   @typedoc "Where the meeting was before a reschedule, as its email reads it."
   @type previous_times :: %{start_time: DateTime.t(), end_time: DateTime.t()}
@@ -128,15 +136,25 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
   def owed?(_announcement), do: true
 
   @doc """
-  Raises the announcement for `meeting`, as it now stands.
+  The job meta `announcement` starts with: a reschedule's says that it is not
+  settled yet, which `deliver/3` changes once it is.
+  """
+  @spec to_meta(t()) :: map()
+  def to_meta({:rescheduled, _previous, _rescheduled_to, _opts}), do: %{@settled_key => false}
+  def to_meta(_announcement), do: %{}
 
-  `fallback_attempted?` says the job's recovery has already raised this
-  announcement without a room. That settles it for a reschedule, which has no
-  claim of its own to consult: its fallback is raised once, and a failure
-  there is logged, not retried. A booking's announcement ignores it and
-  consults its claim instead, which is what actually happened: a fallback
-  that failed left the claim free, and a job that stopped before recording
-  anything is covered too.
+  @doc "The part of `to_meta/1` a job that takes over from `job` starts with."
+  @spec carried_meta(Job.t()) :: map()
+  def carried_meta(%Job{meta: meta}), do: Map.take(meta, [@settled_key])
+
+  @doc """
+  Raises the announcement for `meeting`, as it now stands, on behalf of `job`.
+
+  Recovery announces a meeting without a room and goes on trying for one, so
+  the job comes here more than once and must announce only once. A booking
+  consults its claim. A reschedule has none, so that it is settled is recorded
+  on `job`, in the transaction that queues its notices: a notice that could not
+  be queued leaves it owed, and one that was is never raised again.
 
   Nothing is announced of a meeting that has stopped standing while its room
   was on the way, by the rule its confirmation email is dropped by as it is
@@ -149,16 +167,15 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
   this reschedule put it: a later reschedule has moved it since, and has told
   the attendees about the meeting it is now.
 
-  A booking whose emails could not be queued is not announced at all, and
-  `{:error, {:announcement_failed, reason}}` tells the job to retry; a
-  reschedule's failures are logged and not retried.
+  An announcement that could not be queued is not made at all, and
+  `{:error, {:announcement_failed, reason}}` tells the job to retry.
   """
-  @spec deliver(t(), MeetingSchema.t(), boolean()) :: :ok | {:error, term()}
-  def deliver(:none, _meeting, _fallback_attempted?), do: :ok
+  @spec deliver(t(), MeetingSchema.t(), Job.t()) :: :ok | {:error, term()}
+  def deliver(:none, _meeting, _job), do: :ok
 
-  def deliver(announcement, meeting, fallback_attempted?) do
+  def deliver(announcement, meeting, job) do
     if stands?(announcement, meeting) do
-      announce(announcement, meeting, fallback_attempted?)
+      announce(announcement, meeting, job)
     else
       Logger.info("Meeting changed before its room existed, not announcing it",
         meeting_id: meeting.id,
@@ -172,36 +189,36 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
   defp stands?({:rescheduled, _previous, _rescheduled_to, _opts}, meeting),
     do: Relevance.stands?(@rescheduled, meeting)
 
-  defp announce(:created, meeting, _fallback_attempted?) do
+  defp announce(:created, meeting, _job) do
     Logger.info("Announcing the meeting now its room exists", meeting_id: meeting.id)
 
     with {:error, reason} <- Events.announce_video_room_outcome(meeting),
          do: {:error, {:announcement_failed, reason}}
   end
 
-  defp announce({:rescheduled, _previous, _rescheduled_to, _opts}, meeting, true) do
-    Logger.info("Reschedule already announced without a room, not announcing it again",
-      meeting_id: meeting.id
-    )
-  end
-
-  defp announce({:rescheduled, previous, rescheduled_to, opts}, meeting, false) do
-    if DateTime.compare(meeting.start_time, rescheduled_to) == :eq do
-      announce_reschedule(meeting, previous, opts)
-    else
-      Logger.info("Meeting rescheduled again before its room existed, leaving it to that one",
+  defp announce({:rescheduled, _previous, _rescheduled_to, _opts} = reschedule, meeting, job) do
+    if settled?(job) do
+      Logger.info("Reschedule already settled without a room, not announcing it again",
         meeting_id: meeting.id
       )
+    else
+      settle_reschedule(reschedule, meeting, job)
     end
   end
 
-  defp announce_reschedule(meeting, previous, opts) do
-    Logger.info("Announcing the reschedule now the meeting's room exists",
-      meeting_id: meeting.id
-    )
+  defp settle_reschedule(reschedule, meeting, job) do
+    settled =
+      Repo.transaction(fn ->
+        with :ok <- announce_reschedule(reschedule, meeting),
+             :ok <- record_settled(job) do
+          :ok
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
 
-    case Events.meeting_rescheduled(meeting, previous, opts) do
-      {:ok, _result} ->
+    case settled do
+      {:ok, :ok} ->
         :ok
 
       {:error, reason} ->
@@ -209,6 +226,37 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
           meeting_id: meeting.id,
           reason: LogFormat.reason(reason)
         )
+
+        {:error, {:announcement_failed, reason}}
+    end
+  end
+
+  defp announce_reschedule({:rescheduled, previous, rescheduled_to, opts}, meeting) do
+    if DateTime.compare(meeting.start_time, rescheduled_to) == :eq do
+      Logger.info("Announcing the reschedule now the meeting's room exists",
+        meeting_id: meeting.id
+      )
+
+      with {:ok, _result} <- Events.meeting_rescheduled(meeting, previous, opts), do: :ok
+    else
+      Logger.info("Meeting rescheduled again before its room existed, leaving it to that one",
+        meeting_id: meeting.id
+      )
+    end
+  end
+
+  defp settled?(%Job{meta: %{@settled_key => settled}}), do: settled
+
+  # A job queued before the key existed: recovery raised its announcement, once,
+  # at the fallback attempt.
+  defp settled?(job), do: job |> SnoozePolicy.executions() |> Recovery.fallback_attempted?()
+
+  # A job whose row is gone never runs again, so nothing has to remember it.
+  defp record_settled(job) do
+    case Oban.update_job(job, &%{meta: Map.put(&1.meta, @settled_key, true)}) do
+      {:ok, _job} -> :ok
+      {:error, :not_found} -> :ok
+      {:error, _reason} = error -> error
     end
   end
 

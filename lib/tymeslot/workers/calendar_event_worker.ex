@@ -389,8 +389,8 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   # A successful "create" write has just added a busy block to the
   # organiser's calendar; invalidate their availability cache so the next
   # booking-page load reflects it immediately rather than the cached window
-  # from before the event existed. "update"/"delete" don't shift what counts
-  # as busy in a way booking-page callers observe, so this is create-only.
+  # from before the event existed. An "update" or a "delete" does so as it
+  # writes the event through to the cache (`CalendarEventCache`).
   defp maybe_invalidate_availability_cache("create", meeting),
     do: Availability.changed(meeting.organizer_user_id)
 

@@ -34,6 +34,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
   alias Tymeslot.Repo
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.SendBookingPaymentRefunded
   alias Tymeslot.Workers.SeriesAnnouncementWorker
@@ -210,7 +211,11 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
         Phoenix.PubSub.subscribe(Tymeslot.PubSub, HeldMeetings.topic(first.id))
 
         reverse_early(ctx.payment, :refunded, total())
+        LogCapture.attach(scope: :test)
         complete(unquote(by), ctx.series)
+
+        assert %{meta: %{reason: :already_refunded, refund: :already_refunded}} =
+                 LogCapture.await_log("series refused")
 
         assert %{status: :refunded, paid_at: %DateTime{}} = Repo.reload!(ctx.payment)
         assert statuses() == [:expired, :expired, :expired]

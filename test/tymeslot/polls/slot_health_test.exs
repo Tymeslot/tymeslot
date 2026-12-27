@@ -206,6 +206,8 @@ defmodule Tymeslot.Polls.SlotHealthTest do
     end
 
     test "returns an empty map for a poll with no slots" do
+      assert SlotHealth.booked(%{user_id: 1, time_slots: []}) == %{}
+
       assert SlotHealth.check(%{time_slots: []}) == %{}
     end
   end

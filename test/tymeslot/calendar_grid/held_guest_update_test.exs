@@ -15,7 +15,9 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
 
   import Mox
   import Tymeslot.ConfigTestHelpers
-  import Tymeslot.Test.AttendeeEmailDelivery, only: [calendar_attachment: 1, deliver_all: 1]
+
+  import Tymeslot.Test.AttendeeEmailDelivery,
+    only: [calendar_attachment: 1, deliver_all: 1, enqueued_jobs: 1]
 
   alias Tymeslot.CalendarGrid
   alias Tymeslot.CalendarGrid.Changes
@@ -25,6 +27,7 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI, as: GoogleAPI
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
+  alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
   alias Tymeslot.Meetings.AttendeeNotifications.MembershipWorker
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
@@ -316,6 +319,16 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
     deliver_all("send_calendar_invitation")
   end
 
+  defp invited, do: guests_sent("request")
+  defp cancelled, do: guests_sent("cancel")
+
+  defp guests_sent(method) do
+    for job <- enqueued_jobs("send_calendar_invitation"), job.args["method"] == method do
+      job.args["attendee_email"]
+    end
+    |> Enum.sort()
+  end
+
   describe "a write to the whole series" do
     test "an edit of every occurrence sends the update held for one", context do
       %{user: user, calendar: calendar} = context
@@ -373,11 +386,81 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
         guests = Enum.map(~w(ada@example.com cleo@example.com dan@example.com), &%{"email" => &1})
 
         event = Enum.at(series, unquote(index))
-        assert {:ok, _updated} = edit_series(user, event, %{attendees: guests})
+        assert {:ok, updated} = edit_series(user, event, %{attendees: guests})
 
         assert [email] = assert_told_as_it_went(event)
         assert email.to == [{"", "cleo@example.com"}]
+
+        # Ben's invitation never went out, so there is nothing to cancel.
+        assert %{added: {:ok, :sent}, removed: {:ok, :noop}} =
+                 AttendeeNotifications.membership_changed(event, updated, user.id)
+
+        assert invited() == ["cleo@example.com", "dan@example.com"]
+        assert cancelled() == []
       end
+
+      test "an edit from its #{date} date cancels for a guest invited before those held",
+           context do
+        %{user: user} = context
+        series = caldav_series(user, ["ada@example.com", "ben@example.com"])
+        hold_guests(user, hd(series), "series", ["ada@example.com"])
+
+        event = Enum.at(series, unquote(index))
+        assert {:ok, updated} = edit_series(user, event, %{attendees: []})
+
+        assert %{removed: {:ok, :sent}} =
+                 AttendeeNotifications.membership_changed(event, updated, user.id)
+
+        assert invited() == []
+        assert cancelled() == ["ada@example.com"]
+      end
+    end
+
+    # The panel goes on from the event the write to the series answered.
+    test "a guest invited since is told of being removed by a later edit", context do
+      %{user: user} = context
+      [first, _second] = caldav_series(user, ["ada@example.com", "ben@example.com"])
+      answered = %{first | never_invited: ["ben@example.com"]}
+
+      assert {:ok, updated} =
+               Changes.update_event(
+                 user.id,
+                 answered,
+                 %{attendees: [%{"email" => "ada@example.com"}]},
+                 recurrence_scope: :this_only
+               )
+
+      assert %{removed: {:ok, :sent}} =
+               AttendeeNotifications.membership_changed(answered, updated, user.id)
+
+      assert cancelled() == ["ben@example.com"]
+    end
+
+    # The dates before the split keep the guest, who is invited to them.
+    test "a guest removed from a later date on is invited, and told that those are off",
+         context do
+      %{user: user} = context
+      [first, second] = caldav_series(user, ["ada@example.com", "ben@example.com"])
+      hold_guests(user, first, "series", ["ada@example.com"])
+
+      stub(Tymeslot.HTTPClientMock, :put, fn _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 201, body: "", headers: %{}}}
+      end)
+
+      assert {:ok, updated} =
+               Changes.update_event(
+                 user.id,
+                 second,
+                 %{attendees: [%{"email" => "ada@example.com"}]},
+                 recurrence_scope: :following
+               )
+
+      assert invited() == ["ben@example.com"]
+
+      assert %{removed: {:ok, :sent}} =
+               AttendeeNotifications.membership_changed(second, updated, user.id)
+
+      assert cancelled() == ["ben@example.com"]
     end
 
     test "a move of the series sends the update held for one", context do

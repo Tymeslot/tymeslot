@@ -284,6 +284,60 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
       end
     end
 
+    test "run as long as the longest copy, where another ends on a date alone",
+         %{date: date} = ctx do
+      next = Date.add(date, 1)
+
+      for {ends, ends_on} <- [
+            {DateTime.new!(date, ~T[17:00:00]), date},
+            {DateTime.new!(next, ~T[10:00:00]), next}
+          ] do
+        timed =
+          List.replace_at(
+            event(date, "shift"),
+            2,
+            "DTEND:#{stamp(DateTime.to_date(ends), DateTime.to_time(ends))}"
+          )
+
+        dated =
+          List.replace_at(
+            event(date, "shift"),
+            2,
+            "DTEND;VALUE=DATE:#{Date.to_iso8601(ends_on, :basic)}"
+          )
+
+        for copies <- [[timed, dated], [dated, timed]] do
+          assert :ok = sync_feed(ctx, document(copies))
+
+          assert [%{end_at: end_at}] = Repo.all(ProviderCalendarEventSchema)
+          assert DateTime.compare(end_at, ends) == :eq
+          assert {:error, :slot_taken} = book(ctx, date, "16:00")
+        end
+      end
+    end
+
+    test "keep blocking their times once none of them can be read", %{date: date} = ctx do
+      next = Date.add(date, 1)
+      rota = event(Date.add(date, 2), "rota")
+      shifts = [event(date, "broken"), event(next, "broken")]
+      assert :ok = sync_feed(ctx, document([rota | shifts]))
+
+      # Twice, as the rows kept by one read are there for the next.
+      for summary <- ["Night shift", "Late shift"] do
+        unreadable = ["UID:broken", "DTSTART:next tuesday", "SUMMARY:#{summary}"]
+        assert :ok = sync_feed(ctx, document([rota, unreadable, unreadable]))
+
+        for day <- [date, next] do
+          refute "2:00 PM" in offered(ctx, day)
+          assert {:error, :slot_taken} = book(ctx, day, "14:00")
+        end
+      end
+
+      # Deleted from the calendar, they go like any other event.
+      assert :ok = sync_feed(ctx, document([rota]))
+      for day <- [date, next], do: assert("2:00 PM" in offered(ctx, day))
+    end
+
     test "keep what the host chose for one as others come to share its UID and go",
          %{date: date} = ctx do
       %{user: user, integration: integration} = ctx

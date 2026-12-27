@@ -21,6 +21,7 @@ defmodule Tymeslot.Bookings.RescheduleRemindersTest do
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
 
@@ -160,6 +161,7 @@ defmodule Tymeslot.Bookings.RescheduleRemindersTest do
       [old] = all_enqueued(worker: EmailWorker, args: %{"action" => "send_reminder_emails"})
 
       with_scoped_config(:tymeslot, :email_worker_module, RefusingReminders)
+      LogCapture.attach(scope: :test)
 
       try do
         assert {:error, :failed_to_update_meeting} =
@@ -167,6 +169,13 @@ defmodule Tymeslot.Bookings.RescheduleRemindersTest do
       after
         without_scoped_config(:tymeslot, :email_worker_module)
       end
+
+      # The booker is told only that it failed; the log says why.
+      assert %{meta: %{meeting_id: logged_id, reason: reason}} =
+               LogCapture.await_log("Failed to reschedule the meeting")
+
+      assert logged_id == meeting.id
+      assert reason =~ "reminders_not_settled"
 
       assert DateTime.compare(reload(meeting).start_time, meeting.start_time) == :eq
 

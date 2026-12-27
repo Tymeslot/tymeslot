@@ -42,7 +42,7 @@ defmodule Tymeslot.Bookings.RescheduleRequest do
   Sends a reschedule request email for a meeting, following the steps in the
   moduledoc. Eligibility is `Policy.can_request_reschedule?/1`, which also
   refuses a meeting already awaiting a new time. The calendar deletion is
-  fire-and-forget.
+  queued with the request, which is undone when it cannot be.
 
   ## Parameters
     - meeting: The meeting struct to send reschedule request for

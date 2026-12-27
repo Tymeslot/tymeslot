@@ -11,6 +11,7 @@ defmodule Tymeslot.Meetings.CalendarEventStandingQueries do
 
   import Ecto.Query, warn: false
 
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Repo
 
@@ -32,14 +33,17 @@ defmodule Tymeslot.Meetings.CalendarEventStandingQueries do
     do: update_as_read(meeting, standing(identifier))
 
   @doc """
-  As `put_seen/2`, for an event a read of its calendar found. One Tymeslot has
-  deleted stays deleted: the read may have come first.
+  As `put_seen/2`, for an event a read of `integration` found. One Tymeslot has
+  deleted stays deleted: the read may have come first. Nothing is recorded of an
+  account the integration is connected to no more (`in_account_read/2`).
   """
-  @spec put_seen_by_read(Meeting.t(), String.t() | nil) :: :ok
-  def put_seen_by_read(%Meeting{} = meeting, identifier) do
-    Meeting
-    |> where([m], fragment("? IS DISTINCT FROM ?", m.deleted_calendar_event_id, ^identifier))
-    |> update_as_read(meeting, standing(identifier))
+  @spec put_seen_by_read(CalendarIntegrationSchema.t(), Meeting.t(), String.t() | nil) :: :ok
+  def put_seen_by_read(integration, %Meeting{} = meeting, identifier) do
+    in_account_read(integration, fn ->
+      Meeting
+      |> where([m], fragment("? IS DISTINCT FROM ?", m.deleted_calendar_event_id, ^identifier))
+      |> update_as_read(meeting, standing(identifier))
+    end)
   end
 
   defp standing(identifier) do
@@ -93,25 +97,48 @@ defmodule Tymeslot.Meetings.CalendarEventStandingQueries do
   end
 
   @doc """
-  Records, for the meetings of the integration that carry one of the provider
+  Records, for the meetings of `integration` that carry one of the provider
   events `event_ids`, that a read of their calendar found it. One Tymeslot has
-  deleted stays deleted: the read may have come first.
+  deleted stays deleted: the read may have come first. Nothing is recorded of an
+  account the integration is connected to no more (`in_account_read/2`).
   """
-  @spec put_found(integer(), [String.t()]) :: :ok
-  def put_found(_calendar_integration_id, []), do: :ok
+  @spec put_found(CalendarIntegrationSchema.t(), [String.t()]) :: :ok
+  def put_found(_integration, []), do: :ok
 
-  def put_found(calendar_integration_id, event_ids) do
-    Meeting
-    |> where([m], m.calendar_integration_id == ^calendar_integration_id)
-    |> where([m], m.provider_event_id in ^event_ids)
-    |> where([m], fragment("? IS DISTINCT FROM ?", m.seen_calendar_event_id, m.provider_event_id))
-    |> where(
-      [m],
-      fragment("? IS DISTINCT FROM ?", m.deleted_calendar_event_id, m.provider_event_id)
-    )
-    |> update([m], set: [seen_calendar_event_id: m.provider_event_id])
-    |> Repo.update_all([])
+  def put_found(integration, event_ids) do
+    in_account_read(integration, fn ->
+      Meeting
+      |> where([m], m.calendar_integration_id == ^integration.id)
+      |> where([m], m.provider_event_id in ^event_ids)
+      |> where(
+        [m],
+        fragment("? IS DISTINCT FROM ?", m.seen_calendar_event_id, m.provider_event_id)
+      )
+      |> where(
+        [m],
+        fragment("? IS DISTINCT FROM ?", m.deleted_calendar_event_id, m.provider_event_id)
+      )
+      |> update([m], set: [seen_calendar_event_id: m.provider_event_id])
+      |> Repo.update_all([])
+    end)
+  end
 
+  # Runs `fun` while the integration is connected to the account `integration`
+  # was read with. A read can end after its host has connected another account:
+  # what it found stands in the old one, and recorded after `forget_seen/1`, the
+  # new one's lack of it would be taken for a deletion. The share lock makes the
+  # check hold until the record is written, as a reconnect updates the row.
+  defp in_account_read(%CalendarIntegrationSchema{id: id, provider_account_id: account_id}, fun) do
+    same_account =
+      from(ci in CalendarIntegrationSchema,
+        where: ci.id == ^id,
+        where:
+          fragment("? IS NOT DISTINCT FROM ?", ci.provider_account_id, type(^account_id, :string)),
+        select: ci.id,
+        lock: "FOR SHARE"
+      )
+
+    {:ok, _result} = Repo.transaction(fn -> if Repo.one(same_account), do: fun.() end)
     :ok
   end
 

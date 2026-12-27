@@ -100,7 +100,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscription do
   defp record_found(integration, events, calendar_events) do
     found = Enum.map(calendar_events, & &1.provider_event_id)
 
-    ExternalCalendar.record_events_found(integration.id, found)
+    ExternalCalendar.record_events_found(integration, found)
 
     ProviderCalendarSweepQueries.keep(
       integration.id,
