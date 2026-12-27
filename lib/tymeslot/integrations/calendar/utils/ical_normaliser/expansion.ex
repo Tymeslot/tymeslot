@@ -167,7 +167,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   events run before they are expanded.
   """
   @spec with_timed_end(map()) :: map()
-  def with_timed_end(raw) do
+  def with_timed_end(raw) when is_map(raw) do
     case settled_date_end(raw) do
       %{end_time: ends} -> Map.put(raw, :end_time, ends)
       nil -> raw
