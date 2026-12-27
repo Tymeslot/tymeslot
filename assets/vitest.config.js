@@ -17,5 +17,10 @@ export default defineConfig({
     // while still stopping a test that genuinely hangs.
     testTimeout: 30_000,
     hookTimeout: 30_000,
+    // A worker that takes over 60 seconds to start fails the run, and vitest
+    // offers no setting for that limit. By default it starts nearly one worker
+    // per core; under the gate that many compete to boot at once and some miss
+    // it, so keep the number small.
+    maxWorkers: 4,
   },
 })
