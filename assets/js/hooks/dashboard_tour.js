@@ -11,7 +11,8 @@
  *   - places the tooltip per `data-placement`, flipping and clamping it so it
  *     stays inside the viewport whatever the anchor's position
  *   - keeps both elements in sync on resize and scroll
- *   - moves keyboard focus to the card at each step, and back when the tour ends
+ *   - moves keyboard focus to the card at each step, and back when the tour ends;
+ *     when it opens under a dialog (an announcement), once that has closed
  *   - ends the tour on Escape, as the Skip button does
  *
  * The tour is not modal: the page behind it stays usable, so the hook takes
@@ -21,6 +22,7 @@
 import { TYPING } from "../calendar/shortcuts.js";
 
 const ANCHOR_RETRY_MS = 100;
+const OVERLAY_CHECK_MS = 100;
 const ANCHOR_RETRY_TIMEOUT_MS = 1000;
 const SPOTLIGHT_PADDING_PX = 8;
 const TOOLTIP_GAP_PX = 12;
@@ -59,6 +61,7 @@ export const DashboardTour = {
     this.mountKeyboard();
     this.position({ scroll: true });
     this.focusCard();
+    this.focusCardAfterOverlay();
   },
 
   updated() {
@@ -101,6 +104,7 @@ export const DashboardTour = {
   },
 
   destroyed() {
+    clearInterval(this.overlayInterval);
     if (this.anchorInterval) {
       clearInterval(this.anchorInterval);
       this.anchorInterval = null;
@@ -163,6 +167,17 @@ export const DashboardTour = {
   focusCard() {
     if (document.activeElement?.matches(TYPING) || this.overlayOpen()) return;
     this.el.querySelector(".dashboard-tour__tooltip")?.focus({ preventScroll: true });
+  },
+
+  // The first step may open under a dialog, which keeps the focus and fades
+  // out before it is gone, so the card waits for that rather than for an event.
+  focusCardAfterOverlay() {
+    if (!this.overlayOpen()) return;
+    this.overlayInterval = setInterval(() => {
+      if (this.overlayOpen()) return;
+      clearInterval(this.overlayInterval);
+      this.focusCard();
+    }, OVERLAY_CHECK_MS);
   },
 
   // Back to where focus was before the card had it, or to the page's heading

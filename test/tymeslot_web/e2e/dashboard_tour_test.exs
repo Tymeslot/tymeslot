@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.E2E.DashboardTourTest do
   use TymeslotWeb.BrowserCase, async: false
 
+  alias Tymeslot.AnnouncementsMidCtaTestCatalog
   alias Tymeslot.Repo
 
   @moduletag :e2e
@@ -49,6 +50,23 @@ defmodule TymeslotWeb.E2E.DashboardTourTest do
     # The seen flag is intentionally NOT persisted on a too-small viewport, so
     # the user still gets the tour on their next desktop visit.
     assert is_nil(Repo.reload!(user).dashboard_tour_seen_at)
+  end
+
+  @tag app_config: [tymeslot: [announcement_catalogs: [AnnouncementsMidCtaTestCatalog]]]
+  test "opening behind an announcement, the card takes the focus once that is closed",
+       %{conn: conn} do
+    {conn, _user} =
+      log_in_via_browser(conn, %{
+        dashboard_tour_seen_at: nil,
+        inserted_at: ~N[2025-12-01 00:00:00]
+      })
+
+    conn
+    |> assert_has("#dashboard-tour[data-step='welcome']")
+    |> assert_has("#announcement-modal :focus")
+    |> press_key("Escape")
+    |> refute_has("#announcement-modal-next")
+    |> assert_has("#dashboard-tour .dashboard-tour__tooltip:focus")
   end
 
   # Only a browser moves focus. Where it is gets asserted with a `:focus`

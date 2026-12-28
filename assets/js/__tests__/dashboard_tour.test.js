@@ -10,7 +10,7 @@
  * unpositioned (full-page dim, no cut-out).
  */
 
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { DashboardTour } from '../hooks/dashboard_tour';
 
 function buildOverlay(anchor, placement) {
@@ -367,6 +367,26 @@ describe('DashboardTour keyboard', () => {
     document.getElementById('skip').focus();
     goTo(el, 'sidebar_nav');
     expect(document.activeElement).toBe(card);
+  });
+
+  test('opening under a dialog, the card takes focus once it has closed', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => vi.useRealTimers());
+    page('<div role="dialog" id="dialog"><button id="inside"></button></div>');
+    document.getElementById('inside').focus();
+    const { card } = mountTour();
+
+    vi.advanceTimersByTime(5000);
+    expect(document.activeElement.id).toBe('inside');
+
+    document.getElementById('dialog').hidden = true;
+    vi.advanceTimersByTime(200);
+    expect(document.activeElement).toBe(card);
+
+    // It asks once: focus moved on since stays where it is.
+    document.getElementById('skip').focus();
+    vi.advanceTimersByTime(5000);
+    expect(document.activeElement.id).toBe('skip');
   });
 
   test('a patch that leaves the step alone moves no focus', () => {
