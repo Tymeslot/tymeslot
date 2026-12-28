@@ -101,14 +101,17 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNewForm do
         placeholder={dgettext("dashboard_calendar_editing", "New event")}
         data-panel-focus="true"
       />
-      <.input
+      <div
         :if={!@timed}
-        type="checkbox"
-        id="calendar-panel-new-all-day"
-        name="all_day"
-        value={@values["all_day"]}
-        label={dgettext("dashboard_calendar_editing", "All day")}
-      />
+        class="flex min-h-11 items-center sm:min-h-0 [&_label]:min-h-11 [&_label]:items-center sm:[&_label]:min-h-0"
+      >
+        <PanelMeetingFields.checkbox_beside_label
+          id="calendar-panel-new-all-day"
+          name="all_day"
+          value={@values["all_day"]}
+          label={dgettext("dashboard_calendar_editing", "All day")}
+        />
+      </div>
       <%!-- A date and time does not fit half the panel's width: one per row. --%>
       <div
         id="calendar-panel-new-span"
