@@ -137,6 +137,16 @@ defmodule TymeslotWeb.ProviderLogoutJourneyTest do
       assert signed_in |> sign_out() |> redirected_to() == "/auth/login?signed_out=1"
     end
 
+    test "when the provider's settings have been removed since" do
+      signed_in = sso_sign_in(%{"id_token" => @id_token})
+      configure_sso(client_secret: nil)
+
+      conn = sign_out(signed_in)
+
+      assert redirected_to(conn) == "/auth/login?signed_out=1"
+      assert Repo.all(UserSessionSchema) == []
+    end
+
     test "for a GitHub session" do
       insert(:user, provider: "github", github_user_id: "9001")
       stub_github(%{"id" => 9001})

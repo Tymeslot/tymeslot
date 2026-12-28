@@ -46,21 +46,38 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
     end
   end
 
+  @absolute [
+    authorize_url: "https://idp.example.com/auth",
+    token_url: "https://idp.example.com/token",
+    userinfo_url: "https://idp.example.com/userinfo"
+  ]
+
   describe "logout_url/1" do
     test "is nil until the generic provider's is configured" do
-      put_sso_config(site: "https://idp.example.com", logout_url: nil)
+      put_sso_config([site: "https://idp.example.com", logout_url: nil] ++ @absolute)
 
       assert Providers.logout_url(:oauth) == nil
     end
 
+    test "is nil while a sign-in with the generic provider is not fully configured" do
+      logout = [logout_url: "https://idp.example.com/logout"] ++ @absolute
+
+      for key <- [:client_id, :client_secret | Keyword.keys(@absolute)] do
+        put_sso_config(Keyword.put(logout, key, nil))
+        assert {key, Providers.logout_url(:oauth)} == {key, nil}
+      end
+    end
+
     test "resolves a relative path against the provider's base URL" do
-      put_sso_config(site: "https://idp.example.com/realms/main/", logout_url: "protocol/logout")
+      put_sso_config(
+        [site: "https://idp.example.com/realms/main/", logout_url: "protocol/logout"] ++ @absolute
+      )
 
       assert Providers.logout_url(:oauth) == "https://idp.example.com/realms/main/protocol/logout"
     end
 
     test "never applies to the named providers or a password sign-in" do
-      put_sso_config(logout_url: "https://idp.example.com/logout")
+      put_sso_config([logout_url: "https://idp.example.com/logout"] ++ @absolute)
 
       assert Providers.logout_url(:oauth) == "https://idp.example.com/logout"
       assert Enum.map([:google, :github, nil], &Providers.logout_url/1) == [nil, nil, nil]
@@ -68,12 +85,6 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
   end
 
   describe "configured?/1" do
-    @absolute [
-      authorize_url: "https://idp.example.com/auth",
-      token_url: "https://idp.example.com/token",
-      userinfo_url: "https://idp.example.com/userinfo"
-    ]
-
     test "holds for credentials with absolute endpoints, with or without a base URL" do
       put_sso_config(@absolute)
       assert Providers.configured?(:oauth)
