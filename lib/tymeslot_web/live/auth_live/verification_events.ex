@@ -49,7 +49,8 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
   (`TymeslotWeb.UserAuth.put_unverified_user/3`), and the screen then says so.
   Once a resend answers "sent" the screen goes back to its usual text. This
   process cannot write the session, so the address carries `?resent=1` from
-  then on, and `note_resent/2` reads it.
+  then on, and `note_resent/2` reads it. It replaces the address without it in
+  the history, or Back would lead to one that denies the email on a reload.
 
   ## Decoyed and duplicate signups have nothing to resend
 
@@ -119,7 +120,7 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
   end
 
   defp show_sent(%{assigns: %{verification_email_sent: false}} = socket),
-    do: push_patch(socket, to: ~p"/auth/verify-email?resent=1")
+    do: push_patch(socket, to: ~p"/auth/verify-email?resent=1", replace: true)
 
   defp show_sent(socket), do: socket
 
