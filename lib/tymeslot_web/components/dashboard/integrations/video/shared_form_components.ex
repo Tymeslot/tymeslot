@@ -249,18 +249,13 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.SharedFormComponen
         disabled={@disabled}
         placeholder={@placeholder}
         required={@required}
-        aria-describedby={Enum.join([@describedby | error_ids(@id, @errors)], " ")}
+        aria-describedby={@describedby}
         errors={@errors}
       />
       {render_slot(@inner_block)}
     </div>
     """
   end
-
-  # The caller's description and, while there are errors, the error region
-  # `Forms.input/1` renders under the id `<id>-error`.
-  defp error_ids(_id, []), do: []
-  defp error_ids(id, _errors), do: ["#{id}-error"]
 
   @doc """
   Renders a standard error banner for base-level errors.
