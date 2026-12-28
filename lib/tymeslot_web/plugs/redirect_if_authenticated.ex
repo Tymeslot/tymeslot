@@ -9,6 +9,9 @@ defmodule TymeslotWeb.Plugs.RedirectIfAuthenticated do
   `{:redirect_if_authenticated, actions}` hook in
   `TymeslotWeb.Hooks.AuthLiveSessionHook`.
 
+  Also guards the page an identity provider returns to after signing out
+  (`/auth/signed-out`), so that nobody still signed in is told otherwise.
+
   Relies on `TymeslotWeb.Plugs.FetchCurrentUser` having run first.
   """
 
