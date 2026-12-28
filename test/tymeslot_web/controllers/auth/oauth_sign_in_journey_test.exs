@@ -716,6 +716,33 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
     end
   end
 
+  describe "the prompt sent to the provider" do
+    test "is the configured one, on every SSO sign-in" do
+      configure_prompt("login")
+
+      assert %{"prompt" => "login", "scope" => "openid email profile"} = authorise("oauth")
+    end
+
+    test "is left out when none is configured" do
+      refute Map.has_key?(authorise("oauth"), "prompt")
+    end
+
+    test "leaves the named providers' own alone" do
+      configure_prompt("login")
+
+      assert authorise("google")["prompt"] == "select_account"
+      refute Map.has_key?(authorise("github"), "prompt")
+    end
+  end
+
+  defp configure_prompt(prompt) do
+    sso = AppEnv.get_env(:tymeslot, :oauth_provider)
+    with_scoped_config(:tymeslot, :oauth_provider, Keyword.put(sso, :prompt, prompt))
+  end
+
+  defp authorise(provider),
+    do: build_conn() |> get("/auth/#{provider}") |> redirected_to() |> authorise_params()
+
   # Posts the complete-registration form from the conn the callback left.
   defp complete(conn, email \\ nil) do
     auth = if email, do: %{"email" => email}, else: %{}

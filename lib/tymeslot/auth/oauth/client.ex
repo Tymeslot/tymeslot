@@ -29,7 +29,7 @@ defmodule Tymeslot.Auth.OAuth.Client do
     config = Providers.config(provider)
 
     query =
-      Map.merge(Providers.fetch!(provider).authorize_params, %{
+      Map.merge(Providers.authorize_params(provider), %{
         response_type: "code",
         client_id: config.client_id,
         redirect_uri: redirect_uri,

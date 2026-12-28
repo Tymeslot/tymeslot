@@ -785,6 +785,21 @@ oauth_token_url =
 oauth_userinfo_url =
   System.get_env("OAUTH_USERINFO_URL") || System.get_env("CLOUDRON_OIDC_PROFILE_ENDPOINT")
 
+# Optional: the OIDC `prompt` sent with every sign-in. `none` is left out, since
+# it makes the provider refuse anyone it has no session for.
+oauth_prompt =
+  case String.split(System.get_env("OAUTH_PROMPT", "")) do
+    [] ->
+      nil
+
+    prompts ->
+      if prompts -- ~w(login select_account consent) != [] do
+        raise ~s(OAUTH_PROMPT must be "login", "select_account" or "consent", or several of them separated by spaces, got: #{inspect(Enum.join(prompts, " "))})
+      end
+
+      Enum.join(prompts, " ")
+  end
+
 # The label on the sign-in button. Only Cloudron supplies one (the name the
 # Cloudron admin gave its identity provider), and it applies only when the
 # credentials are Cloudron's too; otherwise the button reads "SSO".
@@ -800,6 +815,7 @@ config :tymeslot, :oauth_provider,
   authorize_url: oauth_authorize_url,
   token_url: oauth_token_url,
   userinfo_url: oauth_userinfo_url,
+  prompt: oauth_prompt,
   scope: System.get_env("OAUTH_SCOPE", "openid email profile"),
   allow_id_fallback: System.get_env("OAUTH_ALLOW_ID_FALLBACK", "false") == "true",
   # How far the IdP's `email_verified` claim is trusted; see
