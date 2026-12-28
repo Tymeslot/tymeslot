@@ -120,12 +120,12 @@ defmodule TymeslotWeb.Live.Scheduling.BookingLanguagesTest do
     refute html =~ ~s(data-locale="en")
   end
 
-  test "offering every language lists every interface locale", %{conn: conn, profile: profile} do
+  test "offering every language lists every booking locale", %{conn: conn, profile: profile} do
     profile |> Changeset.change(offer_all_locales: true) |> Repo.update!()
 
     {:ok, view, _html} = live(conn, "/#{profile.username}")
 
-    assert Enum.sort(switcher_locales(view)) == Enum.sort(Locales.supported_codes(:admin))
+    assert Enum.sort(switcher_locales(view)) == Enum.sort(Locales.supported_codes(:booking))
   end
 
   test "a meeting booked before attendee copies shows its original meeting type", %{

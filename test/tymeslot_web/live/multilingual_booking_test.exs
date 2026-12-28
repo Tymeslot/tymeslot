@@ -12,15 +12,7 @@ defmodule TymeslotWeb.Live.MultilingualBookingTest do
   setup do
     # Create a user with calendar integration for booking flow
     user = insert(:user)
-    # Booking-only languages (Dutch) are offered only to hosts who add them, so
-    # this host adds every one, and "every supported locale" below means all of
-    # them.
-    profile =
-      insert(:profile,
-        user: user,
-        username: "multilingual-user",
-        translation_locales: Locales.supported_codes(:booking) -- Locales.supported_codes(:admin)
-      )
+    profile = insert(:profile, user: user, username: "multilingual-user")
 
     # Stub calendar operations to avoid Mox errors
     stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _integration,

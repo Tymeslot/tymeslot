@@ -14,15 +14,15 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SnippetLabelTest do
   end
 
   describe "an Auto snippet, the booking pages falling back to a booking-only language" do
-    test "is in the organiser's original while they have not added it" do
-      profile = %ProfileSchema{content_locale: "en"}
+    test "is in the organiser's original while they do not offer it" do
+      profile = %ProfileSchema{content_locale: "en", offer_all_locales: false}
 
       assert SnippetLabel.label("popup", "", profile) == "Book a Meeting"
       assert SnippetLabel.label("link", "", profile) == "Schedule a meeting"
     end
 
-    test "is in it once the organiser has added it" do
-      profile = %ProfileSchema{content_locale: "en", translation_locales: ["nl"]}
+    test "is in it while the organiser offers every language" do
+      profile = %ProfileSchema{content_locale: "en"}
 
       assert SnippetLabel.label("popup", "", profile) == "Afspraak boeken"
     end

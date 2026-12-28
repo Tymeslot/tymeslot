@@ -7,16 +7,13 @@ defmodule Tymeslot.ContentTranslations.Languages do
       (`content_locale`, `original/1`), always offered;
     * the **translation** languages (`translation_locales`), the only ones
       their texts are translated into;
-    * whether the booking page is offered in **every** interface language
-      (`offer_all_locales`, the default) as well as the original and the
-      translation languages, or only in those two.
-
-  A booking-only language (`Tymeslot.Locales.booking_only?/1`) is never
-  offered by `offer_all_locales` alone: the organiser adds it as a
-  translation language, or writes their texts in it.
+    * whether the booking page is offered in **every** booking language
+      (`offer_all_locales`, the default), booking-only ones
+      (`Tymeslot.Locales.booking_only?/1`) included, or only in the original
+      and the translation languages.
 
   Accepts a profile struct or a plain map. A map carrying none of these fields
-  offers every interface language, its texts in the fallback language.
+  offers every booking language, its texts in the fallback language.
   """
 
   alias Tymeslot.Locales
@@ -69,20 +66,14 @@ defmodule Tymeslot.ContentTranslations.Languages do
 
   @doc """
   The languages the booking page is offered in: when `restricted?/1`, the
-  original followed by the translation languages; otherwise every supported
-  language that is an interface language or one of those two, in the order
-  of `Locales.supported_codes(:booking)`.
+  original followed by the translation languages; otherwise every one of
+  `Locales.supported_codes(:booking)`, in that order.
   """
   @spec offered(map() | nil) :: [String.t()]
   def offered(profile) do
-    own = own(profile)
-
-    if restricted?(profile) do
-      own
-    else
-      interface = Locales.supported_codes(:admin)
-      Enum.filter(Locales.supported_codes(:booking), &(&1 in interface or &1 in own))
-    end
+    if restricted?(profile),
+      do: Enum.uniq([original(profile) | translation_locales(profile)]),
+      else: Locales.supported_codes(:booking)
   end
 
   @doc """
@@ -94,15 +85,14 @@ defmodule Tymeslot.ContentTranslations.Languages do
 
   @doc """
   Whether the booking page may be shown in `locale`: an acceptable booking
-  language the organiser offers (`offered/1`). Offering every interface
-  language, they also offer whatever else is acceptable but not
-  booking-only, such as the pseudo locale where it is enabled.
+  language the organiser offers (`offered/1`). Offering every language, they
+  also offer whatever else is acceptable, such as the pseudo locale where it
+  is enabled.
   """
   @spec offers?(map() | nil, term()) :: boolean()
   def offers?(profile, locale) do
     Locales.acceptable?(locale, :booking) and
-      ((not restricted?(profile) and not Locales.booking_only?(locale)) or
-         locale in offered(profile))
+      (not restricted?(profile) or locale in offered(profile))
   end
 
   @doc """
@@ -136,12 +126,8 @@ defmodule Tymeslot.ContentTranslations.Languages do
   A pick the organiser does not offer is not passed over for the next
   candidate: the visitor gets the original, the page's default language, and
   `stale_pick?/2` tells the caller so, to replace the URL's choice. So does a
-  remembered interface language the organiser does not offer (one remembered
-  from before they restricted their languages, or from another organiser's
-  page). A remembered booking-only language is the exception: an organiser
-  offers one only once they add it, so on another organiser's page it says
-  nothing about what the visitor reads there, and the candidates below it
-  decide.
+  remembered language the organiser does not offer (one remembered from before
+  they restricted their languages, or from another organiser's page).
   """
   @spec visitor_locale(map() | nil, preferences()) :: String.t()
   def visitor_locale(profile, preferences) do
@@ -158,7 +144,7 @@ defmodule Tymeslot.ContentTranslations.Languages do
       offers?(profile, remembered) ->
         remembered
 
-      Locales.acceptable?(remembered, :booking) and not Locales.booking_only?(remembered) ->
+      Locales.acceptable?(remembered, :booking) ->
         original(profile)
 
       true ->
@@ -189,8 +175,6 @@ defmodule Tymeslot.ContentTranslations.Languages do
          locale in translation_locales(profile),
        do: locale
   end
-
-  defp own(profile), do: Enum.uniq([original(profile) | translation_locales(profile)])
 
   defp fallback(profile) do
     translations = chosen(profile)

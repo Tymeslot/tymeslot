@@ -2,11 +2,11 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
   @moduledoc """
   Dutch, the booking-only locale the configuration ships, end to end and with
   that configuration as it stands (no test helper puts it in place): an
-  organiser offers it only once they add it, even while offering every
-  interface language, and adds it on the Languages page; a guest of an
-  organiser who has added it books in Dutch and is written to in Dutch while
-  the organiser's copy stays in the host's language; an organiser who
-  restricts the languages can leave it out; the guest's
+  organiser who offers every language, as by default, offers it too, and one
+  who restricts the languages leaves it out until they tick it on the
+  Languages page; a guest of an organiser who offers every language books in
+  Dutch and is written to in Dutch while the organiser's copy stays in the
+  host's language; the guest's
   verification page follows the booking's language, and a meeting guest's
   reply page a Dutch browser's; and nothing the host
   uses as an interface (the dashboard, the account's interface language, the
@@ -97,52 +97,40 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
       seed_organiser("1", "dutch-offer", [])
     end
 
-    test "an unrestricted host does not offer Dutch until they add it", %{
-      conn: conn,
-      profile: profile
-    } do
-      assert profile.offer_all_locales
+    test "a host who offers every language offers Dutch", %{conn: conn, profile: profile} do
+      assert %{offer_all_locales: true, translation_locales: []} = profile
 
       {:ok, view, _html} = live(conn, "/#{profile.username}")
-      view |> element("button[phx-click='toggle_language_dropdown']") |> render_click()
-      assert has_element?(view, "button[phx-click='change_locale'][phx-value-locale='de']")
-      refute has_element?(view, "button[phx-click='change_locale'][phx-value-locale='nl']")
+      assert has_element?(view, ~s([data-locale="en"]))
 
-      # A ?locale=nl falls back to the original, as any language not offered.
-      assert {:error, {:redirect, %{to: to}}} = live(conn, "/#{profile.username}?locale=nl")
-      assert URI.decode_query(URI.parse(to).query)["locale"] == "en"
-
-      # So does a Dutch browser.
-      {:ok, browser_view, _html} =
-        conn |> put_req_header("accept-language", "nl") |> live("/#{profile.username}")
-
-      assert has_element?(browser_view, ~s([data-locale="en"]))
+      # A Dutch browser gets the page in Dutch.
+      dutch_browser = put_req_header(conn, "accept-language", "nl")
+      {:ok, browser_view, _html} = live(dutch_browser, "/#{profile.username}")
+      assert has_element?(browser_view, ~s([data-locale="nl"]))
     end
 
-    test "a host who adds Dutch offers it", %{conn: conn, user: user, profile: profile} do
+    test "a host who picks the languages offers Dutch once they tick it", %{
+      conn: conn,
+      user: user,
+      profile: profile
+    } do
       user =
         Repo.update!(Changeset.change(user, onboarding_completed_at: DateTime.utc_now(:second)))
 
       host = conn |> init_test_session(%{}) |> log_in_user(user)
 
       {:ok, languages, _html} = live(host, ~p"/dashboard/languages")
+      assert has_element?(languages, "#language-nl[checked][disabled]")
+
+      languages |> element("#offer-all-locales") |> render_click()
       refute has_element?(languages, "#language-nl[checked]")
+      refute "nl" in Languages.offered(Repo.reload!(profile))
 
       languages |> element("#language-nl") |> render_click()
 
-      assert Repo.reload!(profile).translation_locales == ["nl"]
-      assert Repo.reload!(profile).offer_all_locales
+      assert %{offer_all_locales: false, translation_locales: ["nl"]} = Repo.reload!(profile)
       assert has_element?(languages, "#language-nl[checked]")
       assert has_element?(languages, "#languages-tabs-tab-translations")
-
-      {:ok, view, _html} = live(build_conn(), "/#{profile.username}")
-      view |> element("button[phx-click='toggle_language_dropdown']") |> render_click()
-
-      assert has_element?(
-               view,
-               "button[phx-click='change_locale'][phx-value-locale='nl']",
-               "Nederlands"
-             )
 
       {:ok, dutch_view, _html} = live(build_conn(), "/#{profile.username}?locale=nl")
       assert has_element?(dutch_view, ~s([data-locale="nl"]))
@@ -164,18 +152,14 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
       )
     end
 
-    # Dutch is booking-only, so the organiser opts in to it.
-    setup %{profile: profile} do
-      {:ok, profile} = Profiles.update_booking_languages(profile, %{translation_locales: ["nl"]})
-      %{profile: profile}
-    end
-
     @tag :capture_log
     test "a guest books in Dutch and receives Dutch email", %{
       conn: conn,
       user: user,
       profile: profile
     } do
+      # The host has touched no language setting: every language is offered.
+      assert %{offer_all_locales: true, translation_locales: []} = profile
       path = "/#{profile.username}/quick-chat?locale=nl"
 
       assert conn |> get(path) |> html_response(200) =~ ~s(<html lang="nl")
@@ -237,7 +221,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
       drain()
       drain_mailbox()
 
-      {:ok, profile} = Profiles.update_booking_languages(profile, %{translation_locales: []})
+      {:ok, profile} = Profiles.update_booking_languages(profile, %{offer_all_locales: false})
       refute "nl" in Languages.offered(profile)
 
       meeting = Repo.get_by!(MeetingSchema, organizer_user_id: user.id)
@@ -311,7 +295,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingOnlyLocaleJourneyTest do
       user: user,
       profile: profile
     } do
-      {:ok, profile} = Profiles.update_booking_languages(profile, %{translation_locales: []})
+      {:ok, profile} = Profiles.update_booking_languages(profile, %{offer_all_locales: false})
       refute "nl" in Languages.offered(profile)
 
       meeting = insert(:meeting, organizer_user_id: user.id, attendee_locale: "nl")

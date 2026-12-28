@@ -87,26 +87,30 @@ defmodule TymeslotWeb.BookingInvitationControllerTest do
       assert flash_for(conn, invitation, "de") == message_in("de", :revoked)
     end
 
-    test "not a booking-only language the host has not added", %{
+    test "a booking-only language, while the host offers every language", %{
       conn: conn,
       invitation: invitation
     } do
-      assert flash_for(conn, invitation, "nl") == message_in("en", :revoked)
-      assert flash_for(conn, invitation, "nl, de;q=0.8") == message_in("de", :revoked)
+      dutch = message_in("nl", :revoked)
+      assert dutch != message_in("en", :revoked)
+      assert flash_for(conn, invitation, "nl") == dutch
     end
 
-    test "a booking-only language the host has added", %{
+    test "not a language the host does not offer", %{
       conn: conn,
       profile: profile,
       invitation: invitation
     } do
       profile
-      |> Changeset.change(content_locale: "en", translation_locales: ["nl"])
+      |> Changeset.change(
+        content_locale: "en",
+        translation_locales: ["de"],
+        offer_all_locales: false
+      )
       |> Repo.update!()
 
-      dutch = message_in("nl", :revoked)
-      assert dutch != message_in("en", :revoked)
-      assert flash_for(conn, invitation, "nl") == dutch
+      assert flash_for(conn, invitation, "nl") == message_in("en", :revoked)
+      assert flash_for(conn, invitation, "nl, de;q=0.8") == message_in("de", :revoked)
     end
   end
 

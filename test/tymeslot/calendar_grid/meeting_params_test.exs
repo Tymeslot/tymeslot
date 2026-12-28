@@ -226,16 +226,16 @@ defmodule Tymeslot.CalendarGrid.MeetingParamsTest do
              MeetingParams.build(create(), %{fields | "locale" => ""}, profile.user_id)
   end
 
-  test "a booking-only language is refused until the organiser adds it" do
+  test "a booking-only language is taken while the organiser offers every language" do
     profile = insert(:profile)
     fields = %{@fields | "locale" => "nl"}
 
-    assert MeetingParams.build(create(), fields, profile.user_id) == {:error, :locale, :invalid}
-
-    Repo.update!(Changeset.change(profile, translation_locales: ["nl"]))
-
     assert {:ok, %{attendee_locale: "nl"}} =
              MeetingParams.build(create(), fields, profile.user_id)
+
+    Repo.update!(Changeset.change(profile, offer_all_locales: false))
+
+    assert MeetingParams.build(create(), fields, profile.user_id) == {:error, :locale, :invalid}
   end
 
   test "any lead time a meeting type could have is taken, string keys and all" do

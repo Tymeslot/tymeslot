@@ -421,15 +421,15 @@ msgstr "Vaše překlady (%{language}) zůstanou zachovány: zaškrtněte jazyk z
 
 #: lib/tymeslot_web/live/dashboard/languages/translation_status.ex
 #, elixir-autogen, elixir-format
-msgid "Booking page in every interface language; your texts are translated into %{languages}."
-msgstr "Rezervační stránka ve všech jazycích rozhraní; vaše texty se překládají do: %{languages}."
+msgid "Booking page in every language; your texts are translated into %{languages}."
+msgstr "Rezervační stránka ve všech jazycích; vaše texty se překládají do: %{languages}."
 
 #: lib/tymeslot_web/live/dashboard/languages/settings_tab.ex
 #, elixir-autogen, elixir-format
-msgid "Invitees can choose any language Tymeslot's interface is available in, and any other language ticked below. Turn this off to choose the languages yourself."
-msgstr "Hosté si mohou zvolit libovolný jazyk, ve kterém je k dispozici rozhraní aplikace Tymeslot, a také jakýkoli další jazyk zaškrtnutý níže. Vypněte, pokud chcete jazyky vybrat sami."
+msgid "Invitees can choose any of the languages below. Turn this off to choose the languages yourself."
+msgstr "Hosté si mohou zvolit libovolný jazyk uvedený níže. Vypněte, pokud chcete jazyky vybrat sami."
 
 #: lib/tymeslot_web/live/dashboard/languages/settings_tab.ex
 #, elixir-autogen, elixir-format
-msgid "Offer every interface language"
-msgstr "Nabízet všechny jazyky rozhraní"
+msgid "Offer every language"
+msgstr "Nabízet všechny jazyky"

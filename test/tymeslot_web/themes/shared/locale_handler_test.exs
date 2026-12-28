@@ -46,14 +46,13 @@ defmodule TymeslotWeb.Themes.Shared.LocaleHandlerTest do
     test "applies a booking-only locale only when the organiser offers it", %{socket: socket} do
       assert Locales.booking_only?("nl")
 
-      {:cont, unoffered} = LocaleHandler.handle_locale_change(socket, "nl")
-      assert unoffered.assigns.locale == "en"
+      for {offer_all, locale} <- [{false, "en"}, {true, "nl"}] do
+        profile = %ProfileSchema{content_locale: "en", offer_all_locales: offer_all}
+        socket = %{socket | assigns: Map.put(socket.assigns, :organizer_profile, profile)}
 
-      profile = %ProfileSchema{content_locale: "en", translation_locales: ["nl"]}
-      socket = %{socket | assigns: Map.put(socket.assigns, :organizer_profile, profile)}
-
-      {:cont, offered} = LocaleHandler.handle_locale_change(socket, "nl")
-      assert offered.assigns.locale == "nl"
+        {:cont, socket} = LocaleHandler.handle_locale_change(socket, "nl")
+        assert socket.assigns.locale == locale
+      end
     end
 
     test "handles nil locale gracefully", %{socket: socket} do

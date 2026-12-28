@@ -341,11 +341,15 @@ defmodule TymeslotWeb.SeatControllerTest do
     end
 
     # The link is the participant's own, like their emails, so the language
-    # they booked in holds whatever the host's booking page offers today: a
-    # booking-only one the host never added, or has since removed, included.
-    test "a seat page is written in a booking-only language the participant booked in",
+    # they booked in holds whatever the host's booking page offers today.
+    test "a seat page is written in a language the host no longer offers",
          %{conn: conn, leaver: leaver, meeting: meeting} do
-      refute "nl" in Languages.offered(Profiles.get_profile(meeting.organizer_user_id))
+      {:ok, profile} =
+        meeting.organizer_user_id
+        |> Profiles.get_profile()
+        |> Profiles.update_booking_languages(%{offer_all_locales: false})
+
+      refute "nl" in Languages.offered(profile)
       leaver |> Changeset.change(%{locale: "nl"}) |> Repo.update!()
 
       html =

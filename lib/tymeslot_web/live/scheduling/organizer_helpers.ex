@@ -132,8 +132,8 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
   else the visitor's remembered choice (`:locale_choice`), else the language
   the meeting was `booked` in, else the first of the browser's languages
   (`:browser_locales`) offered, else the organiser's original. A pick the
-  organiser does not offer gives the original, as does a remembered
-  interface language they do not offer.
+  organiser does not offer gives the original, as does a remembered choice
+  they do not offer.
 
   Also assigns `:offered_locales`, which the language switcher lists,
   `:content_locale`, the language the organiser's texts are shown in (nil

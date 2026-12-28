@@ -97,7 +97,7 @@ defmodule Tymeslot.Profiles.ProfileSchema do
     # The booking languages (`Tymeslot.ContentTranslations.Languages`): the
     # language the organiser writes in (nil means the booking pages'
     # fallback), the languages they translate into, and whether the booking
-    # page is offered in every interface language or only in those.
+    # page is offered in every booking language or only in those.
     field(:content_locale, :string)
     field(:translation_locales, {:array, :string}, default: [])
     field(:offer_all_locales, :boolean, default: true)

@@ -25,12 +25,26 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsLanguageTest do
     {:ok, conn: conn, profile: profile}
   end
 
-  test "the language picker offers Dutch only once the organiser adds it", %{
+  test "the language picker offers Dutch while the organiser's booking page does", %{
     conn: conn,
     profile: profile
   } do
     {:ok, view, _html} = live(conn, "/dashboard/embed")
+    assert has_element?(view, "select#embed-language option[value='nl']", "Nederlands")
 
+    view
+    |> element("form[phx-change='update_customisation']")
+    |> render_change(%{"customise" => %{"locale" => "nl"}})
+
+    assert render(view) =~ "data-locale=&quot;nl&quot;"
+
+    {:ok, _profile} =
+      Profiles.update_booking_languages(profile, %{
+        translation_locales: ["de"],
+        offer_all_locales: false
+      })
+
+    {:ok, view, _html} = live(conn, "/dashboard/embed")
     assert has_element?(view, "select#embed-language option[value='de']")
     refute has_element?(view, "select#embed-language option[value='nl']")
 
@@ -40,16 +54,6 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsLanguageTest do
     |> render_change(%{"customise" => %{"locale" => "nl"}})
 
     refute render(view) =~ "data-locale=&quot;nl&quot;"
-
-    {:ok, _profile} = Profiles.update_booking_languages(profile, %{translation_locales: ["nl"]})
-    {:ok, view, _html} = live(conn, "/dashboard/embed")
-    assert has_element?(view, "select#embed-language option[value='nl']", "Nederlands")
-
-    view
-    |> element("form[phx-change='update_customisation']")
-    |> render_change(%{"customise" => %{"locale" => "nl"}})
-
-    assert render(view) =~ "data-locale=&quot;nl&quot;"
   end
 
   test "the preview names the chosen embed type in the dashboard's language" do

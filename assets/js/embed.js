@@ -44,9 +44,7 @@
    * visitor's browser languages (as the booking page itself chooses), then the
    * host page's `<html lang>`, then English. A regional form resolves to its
    * language (`pt-BR` to `pt`) unless the pair is a locale of its own
-   * (`pt-PT`, keyed `pt-pt`), as on the server. A booking-only locale (`BOOKING_ONLY`) is used
-   * only when the embed names it: a booking page offers one only once its host
-   * adds it, so a browser preference alone does not get it.
+   * (`pt-PT`, keyed `pt-pt`), as on the server.
    * The iframe's own `title` stays "Booking Widget" in every language: the
    * resize listener finds its iframes by it.
    */
@@ -152,9 +150,6 @@
     }
   };
 
-  // The `booking_only:` codes of `config :tymeslot, :locales`.
-  const BOOKING_ONLY = ['nl'];
-
   function languageCode(locale) {
     const tag = String(locale || '').toLowerCase().replace(/_/g, '-');
     return Object.prototype.hasOwnProperty.call(STRINGS, tag) ? tag : tag.split('-')[0];
@@ -172,10 +167,7 @@
   }
 
   function text(key, locale) {
-    const fallbacks = fallbackLanguages().map(languageCode).filter(function(c) {
-      return BOOKING_ONLY.indexOf(c) === -1;
-    });
-    const code = [languageCode(locale)].concat(fallbacks).find(function(c) {
+    const code = [locale].concat(fallbackLanguages()).map(languageCode).find(function(c) {
       return Object.prototype.hasOwnProperty.call(STRINGS, c);
     }) || 'en';
     return STRINGS[code][key] || STRINGS.en[key];
