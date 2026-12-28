@@ -7,9 +7,9 @@ defmodule Tymeslot.Infrastructure.Tasks do
   ties them to the request or job that started it, and a crash in it is
   recorded with no user, request or job attached. Each function here mirrors
   the `Task` or `Task.Supervisor` function of the same name, capturing the
-  caller's context with `ErrorTracking.capture_context/0`, its Gettext locale
-  and its `$callers` chain, and restoring all three in the task before the
-  task's function runs.
+  caller's context with `ErrorTracking.capture_context/0`, its Gettext locale,
+  its form of address (`Tymeslot.AddressForm`) and its `$callers` chain, and
+  restoring all four in the task before the task's function runs.
 
   `$callers` names the processes that caused this one: the caller, then its
   own callers. `Task` sets it for a task the caller spawns itself; restoring it
@@ -30,6 +30,7 @@ defmodule Tymeslot.Infrastructure.Tasks do
   recompilation to the error tracking code.
   """
 
+  alias Tymeslot.AddressForm
   alias Tymeslot.Infrastructure.ErrorTracking
 
   @doc "`Task.async/1`, carrying the caller's context."
@@ -146,9 +147,10 @@ defmodule Tymeslot.Infrastructure.Tasks do
         options
       )
 
-  # Captured here, in the caller; restored in the task. The Gettext locale
-  # is process state too, so text a task builds (a refusal, a flash) is in
-  # the caller's language rather than the default.
+  # Captured here, in the caller; restored in the task. The Gettext locale and
+  # the form of address are process state too, so text a task builds (a
+  # refusal, a flash) is in the caller's language and form rather than the
+  # defaults.
   defp with_caller_context(fun) when is_function(fun, 0) do
     context = capture()
 
@@ -169,12 +171,13 @@ defmodule Tymeslot.Infrastructure.Tasks do
 
   defp capture do
     {ErrorTracking.capture_context(), Gettext.get_locale(TymeslotWeb.Gettext),
-     [self() | Process.get(:"$callers", [])]}
+     AddressForm.current(), [self() | Process.get(:"$callers", [])]}
   end
 
-  defp restore({error_context, locale, callers}) do
+  defp restore({error_context, locale, address_form, callers}) do
     ErrorTracking.restore_context(error_context)
     Gettext.put_locale(TymeslotWeb.Gettext, locale)
+    AddressForm.put(address_form)
     Process.put(:"$callers", callers)
   end
 end

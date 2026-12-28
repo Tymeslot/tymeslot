@@ -22,7 +22,9 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
   alias Expo.PluralForms
   alias Expo.PO
   alias ExUnit.Assertions
+  alias Tymeslot.AddressForm
   alias Tymeslot.Locales
+  alias TymeslotWeb.Gettext.AddressFormInterpolation
 
   @placeholder ~r/%\{(\w+)\}/
   # An ASCII apostrophe between two letters: an elision written with the wrong
@@ -41,7 +43,8 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
     admin_locales: [],
     booking_only_locales: [],
     guest_domains: [],
-    partial_locales: %{}
+    partial_locales: %{},
+    address_form_locales: []
   ]
 
   @type t :: %__MODULE__{
@@ -50,7 +53,8 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
           admin_locales: [String.t()],
           booking_only_locales: [String.t()],
           guest_domains: [String.t()],
-          partial_locales: %{String.t() => [String.t()]}
+          partial_locales: %{String.t() => [String.t()]},
+          address_form_locales: [String.t()]
         }
 
   @doc """
@@ -70,6 +74,8 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
       and not others. Every other gate applies to it in full. Empty by default.
     * `:admin_locales` and `:booking_only_locales`: the locales to check, read from
       `Tymeslot.Locales` when not given.
+    * `:address_form_locales`: the languages with a second form of address, read
+      from `Tymeslot.AddressForm` when not given.
   """
   @spec load(Path.t(), [String.t()], keyword()) :: t()
   def load(gettext_path, domains, opts \\ []) do
@@ -93,7 +99,11 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
       admin_locales: admin_locales,
       booking_only_locales: booking_only_locales,
       guest_domains: guest_domains || [],
-      partial_locales: Keyword.get(opts, :partial_locales, %{})
+      partial_locales: Keyword.get(opts, :partial_locales, %{}),
+      address_form_locales:
+        Keyword.get_lazy(opts, :address_form_locales, fn ->
+          Map.keys(AddressForm.alternatives())
+        end)
     }
 
     pots = Enum.map(domains, &pot_path(gettext_path, &1))
@@ -185,7 +195,7 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
   def filled_source_msgstrs(catalogues) do
     for domain <- catalogues.domains,
         message <- messages(catalogues, Locales.default_locale(), domain),
-        not untranslated?(message),
+        Enum.all?(raw_msgstrs(message), &(&1 != "")),
         do: "#{domain}: #{msgid(message)}"
   end
 
@@ -202,8 +212,8 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
     for locale <- translated_locales(catalogues),
         domain <- required_domains(catalogues, locale),
         message <- messages(catalogues, locale, domain),
-        untranslated?(message),
-        do: "#{label(catalogues, locale)}/#{domain}: #{msgid(message)}"
+        Enum.any?(msgstrs(message), &(&1 == "")),
+        do: finding(catalogues, locale, domain, message)
   end
 
   @spec fuzzy(t()) :: [String.t()]
@@ -212,7 +222,7 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
         domain <- catalogues.domains,
         message <- messages(catalogues, locale, domain),
         "fuzzy" in List.flatten(message.flags),
-        do: "#{label(catalogues, locale)}/#{domain}: #{msgid(message)}"
+        do: finding(catalogues, locale, domain, message)
   end
 
   @spec placeholder_mismatches(t()) :: [String.t()]
@@ -248,8 +258,25 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
         domain <- catalogues.domains,
         message <- messages(catalogues, locale, domain),
         Enum.any?(msgstrs(message), &(&1 =~ @ascii_elision)),
-        do: "#{label(catalogues, locale)}/#{domain}: #{msgid(message)}"
+        do: finding(catalogues, locale, domain, message)
   end
+
+  @doc "A catalogue's messages, without the header and the obsolete ones."
+  @spec messages(t(), String.t(), String.t()) :: [Message.t()]
+  def messages(catalogues, locale, domain),
+    do: messages_in(catalogues, po_path(catalogues.gettext_path, locale, domain))
+
+  @doc "How a finding names one message of a locale's catalogue."
+  @spec finding(t(), String.t(), String.t(), Message.t()) :: String.t()
+  def finding(catalogues, locale, domain, message),
+    do: "#{label(catalogues, locale)}/#{domain}: #{msgid(message)}"
+
+  @doc "The msgstrs of a message as written, one per plural form."
+  @spec raw_msgstrs(Message.t()) :: [String.t()]
+  def raw_msgstrs(%Message.Singular{msgstr: msgstr}), do: [text(msgstr)]
+
+  def raw_msgstrs(%Message.Plural{msgstr: msgstr}),
+    do: Enum.map(msgstr, fn {_i, str} -> text(str) end)
 
   @spec format_list([String.t()]) :: String.t()
   def format_list(items) do
@@ -320,10 +347,7 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
   defp catalogue(catalogues, locale, domain),
     do: parsed!(catalogues, po_path(catalogues.gettext_path, locale, domain))
 
-  defp messages(catalogues, locale, domain),
-    do: messages(catalogues, po_path(catalogues.gettext_path, locale, domain))
-
-  defp messages(catalogues, path) do
+  defp messages_in(catalogues, path) do
     catalogues
     |> parsed!(path)
     |> Map.fetch!(:messages)
@@ -333,7 +357,7 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
   # A message is identified by its context as well as its msgid: the same msgid
   # under two contexts is two messages.
   defp keys(catalogues, path) do
-    catalogues |> messages(path) |> Enum.map(&{text(&1.msgctxt), msgid(&1)}) |> Enum.sort()
+    catalogues |> messages_in(path) |> Enum.map(&{text(&1.msgctxt), msgid(&1)}) |> Enum.sort()
   end
 
   defp format_keys(keys) do
@@ -345,27 +369,30 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
 
   defp msgid(message), do: text(message.msgid)
 
-  defp untranslated?(%Message.Singular{msgstr: msgstr}), do: text(msgstr) == ""
-
-  defp untranslated?(%Message.Plural{msgstr: msgstr}),
-    do: Enum.any?(msgstr, fn {_index, str} -> text(str) == "" end)
-
-  defp msgstrs(%Message.Singular{msgstr: msgstr}), do: [text(msgstr)]
-
-  defp msgstrs(%Message.Plural{msgstr: msgstr}),
-    do: Enum.map(msgstr, fn {_i, str} -> text(str) end)
+  # Every text a reader can be shown: both forms of each msgstr.
+  defp msgstrs(message) do
+    message
+    |> raw_msgstrs()
+    |> Enum.flat_map(fn msgstr ->
+      {first, second} = AddressFormInterpolation.split!(msgstr)
+      Enum.uniq([first, second])
+    end)
+  end
 
   # Returns `{unknown, dropped}`. An empty msgstr is a gap, which the completeness
   # check reports where it matters, so it has no placeholders to get wrong here (a
   # booking-only locale leaves its host-only domains empty). A plural form
   # legitimately omits placeholders (a singular often spells out the count), so only
   # unknown ones count there.
-  defp placeholder_mismatch(%Message.Singular{msgid: msgid, msgstr: msgstr}) do
+  defp placeholder_mismatch(%Message.Singular{msgid: msgid, msgstr: msgstr} = message) do
     if text(msgstr) == "" do
       {[], []}
     else
-      {expected, actual} = {placeholders(msgid), placeholders(msgstr)}
-      {actual -- expected, expected -- actual}
+      expected = placeholders(msgid)
+      actual = message |> msgstrs() |> Enum.map(&placeholders/1)
+
+      {actual |> Enum.flat_map(&(&1 -- expected)) |> Enum.uniq(),
+       actual |> Enum.flat_map(&(expected -- &1)) |> Enum.uniq()}
     end
   end
 
@@ -373,8 +400,8 @@ defmodule Tymeslot.GettextCompletenessCase.Catalogue do
     allowed = ["count" | placeholders(message.msgid) ++ placeholders(message.msgid_plural)]
 
     unknown =
-      message.msgstr
-      |> Map.values()
+      message
+      |> msgstrs()
       |> Enum.flat_map(&placeholders/1)
       |> Enum.uniq()
       |> Kernel.--(allowed)

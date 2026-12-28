@@ -443,6 +443,12 @@ config :tymeslot, :locales,
   booking_only: [%{code: "nl", name: "Nederlands", country_code: :nld}],
   default: "en"
 
+# The languages with a second form of address, and which form that is: their
+# translations write both as `<<usual|other>>` (see `Tymeslot.AddressForm`).
+# A language is added here once its second form is complete, e.g.
+# `"de" => :informal` or `"es" => :formal`.
+config :tymeslot, :address_forms, %{}
+
 # Pseudo-localisation ("pseudo" locale) is a dev coverage tool that rewrites
 # every translated string into an accented, bracketed look-alike so un-wrapped
 # literals stand out. Disabled by default; enabled in config/dev.exs only.

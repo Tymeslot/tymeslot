@@ -45,6 +45,13 @@ defmodule Tymeslot.GettextCompletenessCase do
       catalogue's `nplurals`.
     * **Typography**: no French msgstr writes an elision with the ASCII apostrophe;
       the French glossary requires ’ (U+2019), and a mix of both shows on one page.
+    * **Form of address**: in the guest domains (`:booking_only_domains`) of a language
+      with a second form (`config :tymeslot, :address_forms`), a translation whose
+      English says *you*, *your* or *please*, or which uses the language's usual form,
+      offers both as `<<usual|other>>` or carries the translator comment `# one form`,
+      never both; and no word of the usual form is left outside the markers of a marked
+      one. A marker in any other catalogue fails. The placeholder, completeness and
+      apostrophe gates read both texts of a marker.
     * **Catalogue size**: no domain holds more than `:max_msgids` messages (default
       200). Catalogues are kept small on purpose, so a change to one area of the app
       means reading one small file; a domain past the limit should be split by area.
@@ -62,9 +69,10 @@ defmodule Tymeslot.GettextCompletenessCase do
         @moduletag :utils
       end
 
-  `:booking_only_domains` (a list, evaluated in the calling module) brings the
-  booking-only locales into scope; without it only the admin locales are checked, as
-  in a repository whose catalogues no guest reads. Core passes
+  `:booking_only_domains` (a list, evaluated in the calling module) names the guest
+  domains. It brings the booking-only locales into scope and is where a second form of
+  address is required; without it only the admin locales are checked and no marker is
+  allowed, as in a repository whose catalogues no guest reads. Core passes
   `TymeslotWeb.Gettext.Audience.guest_domains()`.
 
   `:partial_locales` (a map from admin locale to the domains it must translate,
@@ -153,9 +161,12 @@ defmodule Tymeslot.GettextCompletenessCase do
         end
       end
 
+    address_form_tests = address_form_tests()
+
     quote do
       use ExUnit.Case, async: unquote(async)
 
+      alias Tymeslot.GettextCompletenessCase.AddressForms
       alias Tymeslot.GettextCompletenessCase.Catalogue
 
       @gettext_path unquote(gettext_path)
@@ -263,6 +274,8 @@ defmodule Tymeslot.GettextCompletenessCase do
         end
       end
 
+      unquote(address_form_tests)
+
       describe "translation safety" do
         test "translations carry exactly the placeholders their msgid defines", %{
           catalogues: catalogues
@@ -292,6 +305,63 @@ defmodule Tymeslot.GettextCompletenessCase do
           assert mismatched == [], """
           Plural entries whose msgstr count does not match the catalogue's `nplurals`:
           #{Catalogue.format_list(mismatched)}
+          """
+        end
+      end
+    end
+  end
+
+  # The form-of-address gates, spliced into the case `__using__/1` builds.
+  defp address_form_tests do
+    quote do
+      describe "form of address" do
+        test "guest translations that address the reader offer both forms", %{
+          catalogues: catalogues
+        } do
+          unmarked = AddressForms.unmarked(catalogues)
+
+          assert unmarked == [], """
+          Translations that address the reader in one form only. Write the words that
+          differ as `<<usual|other>>`, or add the translator comment `# one form` above an
+          entry that reads the same in both:
+          #{Catalogue.format_list(unmarked)}
+          """
+        end
+
+        test "no word of the usual form is left outside the markers", %{
+          catalogues: catalogues
+        } do
+          outside = AddressForms.outside_markers(catalogues)
+
+          assert outside == [], """
+          Marked translations with a word of the usual form outside every marker, so it
+          stays as it is in the other form. Move it into a marker; a word that only looks
+          like an address (German Sie for they) goes into one with the same text on both
+          sides, `<<Sie|Sie>>`:
+          #{Catalogue.format_list(outside)}
+          """
+        end
+
+        test "no translation is both marked and said to have one form", %{
+          catalogues: catalogues
+        } do
+          both = AddressForms.marked_and_one_form(catalogues)
+
+          assert both == [], """
+          Entries with a `<<usual|other>>` marker and the comment `# one form`. Remove the
+          comment, or the marker if the entry reads the same in both forms:
+          #{Catalogue.format_list(both)}
+          """
+        end
+
+        test "markers appear only where a second form is read", %{catalogues: catalogues} do
+          misplaced = AddressForms.misplaced(catalogues)
+
+          assert misplaced == [], """
+          Markers where no reader gets a second form: the language is not in
+          `config :tymeslot, :address_forms`, or the domain is not a guest one. Write the
+          usual form alone, or list the language once its second form is complete:
+          #{Catalogue.format_list(misplaced)}
           """
         end
       end

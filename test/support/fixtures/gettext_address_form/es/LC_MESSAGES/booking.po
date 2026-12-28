@@ -1,0 +1,28 @@
+msgid ""
+msgstr ""
+"Language: es\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Choose a time"
+msgstr "<<Elige|Elija>> una hora"
+
+msgid "Please wait"
+msgstr "<<Espera|Espere>>, por favor"
+
+msgid "Thank you, %{name}"
+msgstr "<<Gracias a ti, %{name}|Gracias a usted, %{name}>>"
+
+msgid "Your booking, %{name}"
+msgstr "<<Tu|Su>> reserva, %{name}"
+
+# one form
+msgid "Your time zone"
+msgstr "Zona horaria"
+
+msgid "You have one booking"
+msgid_plural "You have %{count} bookings"
+msgstr[0] "<<Tienes|Tiene>> una reserva"
+msgstr[1] "<<Tienes|Tiene>> %{count} reservas"

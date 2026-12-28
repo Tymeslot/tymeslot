@@ -11,6 +11,7 @@ defmodule Tymeslot.Infrastructure.TasksTest do
   import Tymeslot.ConfigTestHelpers
 
   alias ExUnit.CaptureLog
+  alias Tymeslot.AddressForm
   alias Tymeslot.Infrastructure.CrashReporter
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Tasks
@@ -52,6 +53,28 @@ defmodule Tymeslot.Infrastructure.TasksTest do
   end
 
   defp sorted(%{logger: logger} = context), do: %{context | logger: Enum.sort(logger)}
+
+  describe "the task keeps its caller's form of address" do
+    test "a supervised task keeps the caller's form" do
+      AddressForm.put(:informal)
+
+      task = Tasks.async(Tymeslot.TaskSupervisor, &AddressForm.current/0)
+
+      assert Task.await(task) == :informal
+    end
+
+    test "a function run elsewhere for a caller with no form runs with none" do
+      fun = Tasks.with_context(&AddressForm.current/0)
+
+      server =
+        Task.async(fn ->
+          AddressForm.put(:formal)
+          fun.()
+        end)
+
+      assert Task.await(server) == nil
+    end
+  end
 
   describe "the task runs with its caller's context" do
     test "async/1" do
