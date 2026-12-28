@@ -320,6 +320,17 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
       |> assert_addressed("Dein Platz wurde nach deiner Absage", "Ihr Platz")
     end
 
+    test "so is the page of a meeting that has closed", %{conn: conn, user: user} do
+      guest = guest_for(organizer_user_id: user.id, status: :cancelled)
+
+      for method <- [&get/2, &post/2] do
+        conn
+        |> method.(~p"/guest/#{guest.rsvp_token}/accept")
+        |> html_response(410)
+        |> assert_addressed("Bitte wende dich an den Gastgeber", "wenden Sie sich")
+      end
+    end
+
     test "a link naming no meeting is in the instance's", %{conn: conn} do
       with_scoped_config(:tymeslot, :booking_address_form, "informal")
 
@@ -380,6 +391,33 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
         assert html =~ "fully booked"
         assert html =~ ~s(href="https://organiser.example/impressum")
         assert html =~ ~s(href="https://organiser.example/privacy")
+      end
+    end
+
+    test "the closed page shows the organiser's legal links, not the defaults", %{conn: conn} do
+      with_scoped_config(
+        :tymeslot,
+        :booking_privacy_policy_url,
+        "https://instance.example/privacy"
+      )
+
+      user = Factory.insert(:user)
+      profile = Factory.insert(:profile, user: user)
+
+      {:ok, _profile} =
+        Profiles.update_legal_links(profile, %{
+          legal_notice_url: "https://organiser.example/impressum",
+          privacy_policy_url: "https://organiser.example/privacy"
+        })
+
+      guest = guest_for([organizer_user_id: user.id] ++ past_meeting_attrs())
+
+      for method <- [&get/2, &post/2] do
+        html = conn |> method.(~p"/guest/#{guest.rsvp_token}/accept") |> html_response(410)
+
+        assert html =~ ~s(href="https://organiser.example/impressum")
+        assert html =~ ~s(href="https://organiser.example/privacy")
+        refute html =~ "https://instance.example/privacy"
       end
     end
 
