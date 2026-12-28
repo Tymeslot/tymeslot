@@ -24,6 +24,7 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
   alias Phoenix.Token
   alias Tymeslot.AppEnv
   alias Tymeslot.Auth.UserSchema
+  alias Tymeslot.Auth.UserSessionSchema
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
@@ -544,6 +545,21 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
       user = Repo.get_by!(UserSchema, github_user_id: "7005")
       assert user.email == "two-devices@example.com"
       assert user.verified_at
+    end
+
+    test "keeps that sign-in's ID token, for signing out at the provider" do
+      sso = AppEnv.get_env(:tymeslot, :oauth_provider)
+      logout_url = "https://sso.example.com/logout"
+      with_scoped_config(:tymeslot, :oauth_provider, Keyword.put(sso, :logout_url, logout_url))
+      stub_sso(%{"sub" => "sub-7007"}, %{"id_token" => "second-browser-id-token"})
+
+      build_conn() |> sign_in("oauth") |> complete("two-browsers@example.com")
+      assert Repo.all(UserSessionSchema) == []
+
+      sign_in_from_link(build_conn(), "oauth", confirmation_link("two-browsers@example.com"))
+
+      assert %{sign_in_provider: :oauth, oauth_id_token: "second-browser-id-token"} =
+               Repo.one!(UserSessionSchema)
     end
 
     test "an ordinary sign-in started afterwards does not finish it" do
