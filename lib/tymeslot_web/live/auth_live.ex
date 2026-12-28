@@ -52,7 +52,6 @@ defmodule TymeslotWeb.AuthLive do
   def mount(_params, session, socket) do
     socket =
       assign(socket,
-        loading: false,
         resend_cooldown: 0,
         errors: %{},
         current_year: DateTime.utc_now().year,

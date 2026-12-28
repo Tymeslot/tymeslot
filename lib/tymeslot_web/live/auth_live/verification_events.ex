@@ -83,8 +83,8 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
     socket = start_cooldown(socket)
 
     case attempt(socket) do
-      :sent -> {:noreply, done(socket, :info, sent_message())}
-      {:rate_limited, message} -> {:noreply, done(socket, :error, message)}
+      :sent -> {:noreply, put_flash(socket, :info, sent_message())}
+      {:rate_limited, message} -> {:noreply, put_flash(socket, :error, message)}
     end
   end
 
@@ -141,10 +141,6 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
   end
 
   defp schedule_tick, do: Process.send_after(self(), :resend_cooldown_tick, @tick_ms)
-
-  defp done(socket, level, message) do
-    socket |> assign(:loading, false) |> put_flash(level, message)
-  end
 
   defp sent_message,
     do: dgettext("auth", "Verification email sent! Please check your inbox.")

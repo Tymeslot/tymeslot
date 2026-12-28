@@ -24,10 +24,7 @@ defmodule TymeslotWeb.Session.PasswordResetComponent do
   """
   @spec forgot_password_form(map()) :: Phoenix.LiveView.Rendered.t()
   def forgot_password_form(assigns) do
-    assigns =
-      assigns
-      |> Map.put_new(:errors, %{})
-      |> Map.put_new(:loading, false)
+    assigns = Map.put_new(assigns, :errors, %{})
 
     ~H"""
     <.auth_card_layout
@@ -42,7 +39,6 @@ defmodule TymeslotWeb.Session.PasswordResetComponent do
           novalidate
           class="space-y-6"
           phx-submit="submit_reset_request"
-          loading={@loading}
           csrf_token={@csrf_token}
         >
           <.input
@@ -66,16 +62,8 @@ defmodule TymeslotWeb.Session.PasswordResetComponent do
             </div>
           <% end %>
 
-          <.auth_button
-            type="submit"
-            class={if @loading, do: "opacity-50 cursor-not-allowed", else: ""}
-          >
-            <%= if @loading do %>
-              <.spinner class="-ml-1 mr-3 h-5 w-5 text-white" />
-              {dgettext("auth", "Sending...")}
-            <% else %>
-              {dgettext("auth", "Send Reset Instructions")}
-            <% end %>
+          <.auth_button type="submit">
+            {dgettext("auth", "Send Reset Instructions")}
           </.auth_button>
         </.auth_form>
       </:form>

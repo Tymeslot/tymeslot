@@ -67,7 +67,6 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
           </a>
           <.resend_verification_button
             :if={!@start_again_with}
-            loading={assigns[:loading] || false}
             cooldown={assigns[:resend_cooldown] || 0}
           />
           <div class="relative py-2">
@@ -126,23 +125,19 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
     <button
       type="button"
       phx-click="resend_verification"
-      disabled={@loading or @cooldown > 0}
+      disabled={@cooldown > 0}
       class="btn-primary w-full py-3.5 text-base"
     >
-      <%= cond do %>
-        <% @loading -> %>
-          <.spinner class="-ml-1 mr-3 h-5 w-5 text-white inline-block" />
-          {dgettext("auth", "Sending...")}
-        <% @cooldown > 0 -> %>
-          {dngettext(
-            "auth",
-            "Resend available in %{count}s",
-            "Resend available in %{count}s",
-            @cooldown
-          )}
-        <% true -> %>
-          <.icon name="hero-arrow-path" class="w-5 h-5 mr-2 inline-block" />
-          {dgettext("auth", "Resend Verification Email")}
+      <%= if @cooldown > 0 do %>
+        {dngettext(
+          "auth",
+          "Resend available in %{count}s",
+          "Resend available in %{count}s",
+          @cooldown
+        )}
+      <% else %>
+        <.icon name="hero-arrow-path" class="w-5 h-5 mr-2 inline-block" />
+        {dgettext("auth", "Resend Verification Email")}
       <% end %>
     </button>
     """
