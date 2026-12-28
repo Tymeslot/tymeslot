@@ -252,10 +252,10 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   ]
 
   @doc """
-  Logs a warning naming the variables that make the generic provider's sign-ins
-  travel over plain HTTP. Run at boot. It never refuses them: only the operator
-  knows whether the network in between is safe, as it is between containers on
-  one machine or inside a VPN. Loopback addresses are left out.
+  Logs a warning naming the variables that make the browser or Tymeslot reach
+  the generic provider over plain HTTP. Run at boot. It never refuses them: only
+  the operator knows whether the network in between is safe, as it is between
+  containers on one machine or inside a VPN. Loopback addresses are left out.
   """
   @spec warn_if_plain_http() :: :ok
   def warn_if_plain_http do
@@ -263,10 +263,11 @@ defmodule Tymeslot.Auth.OAuth.Providers do
 
     if vars != [] do
       Logger.warning(
-        "SSO is set up over plain HTTP (#{Enum.join(vars, ", ")}), so sign-ins send the " <>
-          "client secret and access tokens unencrypted. Anyone who can read or change " <>
-          "that traffic can take over accounts. Use HTTPS unless the network between " <>
-          "Tymeslot, your users and the identity provider is private to you.",
+        "SSO is set up over plain HTTP (#{Enum.join(vars, ", ")}), so what is sent to " <>
+          "those addresses, secrets and tokens included, is unencrypted. Anyone who can " <>
+          "read or change that traffic may be able to take over accounts. Use HTTPS " <>
+          "unless the network between Tymeslot, your users and the identity provider is " <>
+          "private to you.",
         env_vars: vars
       )
     end
