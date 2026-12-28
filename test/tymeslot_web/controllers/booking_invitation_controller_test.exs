@@ -4,6 +4,7 @@ defmodule TymeslotWeb.BookingInvitationControllerTest do
   @moduletag :controllers
   @moduletag :bookings
 
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 2]
   import Tymeslot.Factory
 
@@ -111,6 +112,18 @@ defmodule TymeslotWeb.BookingInvitationControllerTest do
 
       assert flash_for(conn, invitation, "nl") == message_in("en", :revoked)
       assert flash_for(conn, invitation, "nl, de;q=0.8") == message_in("de", :revoked)
+    end
+
+    test "in the form the host addresses guests in", %{
+      conn: conn,
+      profile: profile,
+      invitation: invitation
+    } do
+      profile |> Changeset.change(guest_address_form: "informal") |> Repo.update!()
+
+      conn
+      |> flash_for(invitation, "de")
+      |> assert_addressed("Wende dich bitte an den Gastgeber", "Wenden Sie sich")
     end
   end
 

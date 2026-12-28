@@ -3,6 +3,7 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
   @moduletag :meetings
   @moduletag :controllers
 
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Factory
@@ -276,6 +277,56 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
                "fully booked"
 
       assert {:ok, %{status: :declined}} = GuestQueries.get_by_token(guest.rsvp_token)
+    end
+  end
+
+  describe "the host's form of address" do
+    setup %{conn: conn} do
+      user = Factory.insert(:user)
+      Factory.insert(:profile, user: user, guest_address_form: "informal")
+
+      %{user: user, conn: put_req_header(conn, "accept-language", "de")}
+    end
+
+    test "the reply pages are in it", %{conn: conn, user: user} do
+      guest = guest_for(organizer_user_id: user.id)
+
+      conn
+      |> get(~p"/guest/#{guest.rsvp_token}/accept")
+      |> html_response(200)
+      |> assert_addressed("Du bist dabei, zuzusagen", "Sie sind dabei")
+
+      conn
+      |> recycle()
+      |> put_req_header("accept-language", "de")
+      |> post(~p"/guest/#{guest.rsvp_token}/accept")
+      |> html_response(200)
+      |> assert_addressed("Deine Antwort wurde an", "Ihre Antwort")
+    end
+
+    test "so is the page of a meeting that has filled up", %{conn: conn, user: user} do
+      meeting = Factory.insert(:meeting, organizer_user_id: user.id, capacity: 2)
+      participant = Factory.insert(:participant, meeting: meeting)
+
+      {:ok, [guest]} =
+        Guests.create_for_participant(meeting.id, participant.id, ["g@example.com"])
+
+      {:ok, _declined} = Guests.record_rsvp(guest.rsvp_token, :declined)
+      Factory.insert(:participant, meeting: meeting)
+
+      conn
+      |> get(~p"/guest/#{guest.rsvp_token}/accept")
+      |> html_response(409)
+      |> assert_addressed("Dein Platz wurde nach deiner Absage", "Ihr Platz")
+    end
+
+    test "a link naming no meeting is in the instance's", %{conn: conn} do
+      with_scoped_config(:tymeslot, :booking_address_form, "informal")
+
+      conn
+      |> get(~p"/guest/nope-not-a-token/accept")
+      |> html_response(404)
+      |> assert_addressed("Bitte prüfe, ob du den vollständigen Link", "Bitte prüfen Sie")
     end
   end
 

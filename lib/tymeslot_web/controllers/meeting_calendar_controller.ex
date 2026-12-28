@@ -28,15 +28,19 @@ defmodule TymeslotWeb.MeetingCalendarController do
 
   These links are followed in a browser, most often from an email, so a
   refusal is a short page saying why (`TymeslotWeb.MeetingCalendarHTML`),
-  with the 404 or 429 status, in the visitor's browser language.
+  with the 404 or 429 status, in the visitor's browser language. It addresses
+  them in the form of the host the link names, and in the instance's where it
+  names none (a seat's or guest's token that resolves to nothing).
   """
 
   use TymeslotWeb, :controller
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest
 
+  alias Tymeslot.AddressForm
   alias Tymeslot.Meetings
   alias Tymeslot.Profiles
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Plugs.LocalePlug
@@ -87,11 +91,15 @@ defmodule TymeslotWeb.MeetingCalendarController do
   defp serve_token(conn, {:error, :not_found}, _format), do: refuse(conn, :not_found)
 
   defp serve(conn, username, uid, format) do
-    with %{user_id: organizer_user_id} <- Profiles.get_profile_by_username(username),
-         {:ok, entry} <- Meetings.calendar_export(uid, organizer_user_id, format) do
-      send_entry(conn, entry, format, "meeting-#{uid}.ics")
-    else
-      _not_found -> refuse(conn, :not_found)
+    profile = Profiles.get_profile_by_username(username)
+
+    case profile && Meetings.calendar_export(uid, profile.user_id, format) do
+      {:ok, entry} ->
+        send_entry(conn, entry, format, "meeting-#{uid}.ics")
+
+      _not_found ->
+        AddressForm.put(GuestAddress.of_profile(profile))
+        refuse(conn, :not_found)
     end
   end
 

@@ -19,6 +19,9 @@ defmodule TymeslotWeb.AbuseReportLive do
   use TymeslotWeb.Gettext.Audience, :guest
 
   alias Tymeslot.AbuseReports
+  alias Tymeslot.AddressForm
+  alias Tymeslot.Profiles
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Utils.UrlBuilder
   alias TymeslotWeb.Components.CoreComponents.Forms
   alias TymeslotWeb.Components.Shared.TokenPage
@@ -32,7 +35,6 @@ defmodule TymeslotWeb.AbuseReportLive do
   def mount(%{"username" => username}, _session, socket) do
     {:ok,
      assign(socket,
-       page_title: dgettext("booking_manage", "Report this page"),
        username: username,
        poll: nil,
        meeting: nil,
@@ -43,9 +45,21 @@ defmodule TymeslotWeb.AbuseReportLive do
 
   @impl Phoenix.LiveView
   def handle_params(params, _uri, socket) do
-    unless AbuseReports.reportable?(socket.assigns.username), do: raise(NotFoundError)
+    username = socket.assigns.username
+    unless AbuseReports.reportable?(username), do: raise(NotFoundError)
 
-    {:noreply, assign(socket, poll: params["poll"], meeting: params["meeting"])}
+    # The page speaks as the reported page did.
+    username
+    |> Profiles.get_profile_by_username()
+    |> GuestAddress.of_profile()
+    |> AddressForm.put()
+
+    {:noreply,
+     assign(socket,
+       page_title: dgettext("booking_manage", "Report this page"),
+       poll: params["poll"],
+       meeting: params["meeting"]
+     )}
   end
 
   @impl Phoenix.LiveView

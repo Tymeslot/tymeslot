@@ -12,6 +12,7 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
   @moduletag :controllers
   @moduletag :meetings
 
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -393,6 +394,18 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
       body = refusal_page(conn, 404)
       assert body =~ ~s(lang="de")
       refute body =~ @unavailable
+    end
+
+    test "addresses the visitor in the host's form",
+         %{conn: conn, user: user, profile: profile} do
+      profile |> Changeset.change(guest_address_form: "informal") |> Repo.update!()
+      meeting = confirmed_meeting(organizer_user: user, status: :cancelled)
+
+      conn
+      |> put_req_header("accept-language", "de")
+      |> get(~p"/#{profile.username}/meeting/#{meeting.uid}/google-calendar")
+      |> refusal_page(404)
+      |> assert_addressed("Die aktuellen Details findest du", "finden Sie")
     end
 
     test "404s when the meeting belongs to a different organiser (IDOR guard)",

@@ -35,6 +35,13 @@ defmodule Tymeslot.Profiles.GuestAddressTest do
     end
   end
 
+  test "default_for/1 is the instance default for guests and none for the app" do
+    instance_default("informal")
+
+    assert GuestAddress.default_for(:booking) == :informal
+    assert GuestAddress.default_for(:admin) == nil
+  end
+
   describe "of_profile/1 and for_host/1" do
     test "a host's own choice wins over the instance default" do
       instance_default("informal")

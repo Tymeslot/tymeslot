@@ -32,6 +32,15 @@ defmodule Tymeslot.Profiles.GuestAddress do
   def instance_default, do: to_form(instance_choice())
 
   @doc """
+  The form a page on `surface` starts in, before its host is known: the
+  instance default on a booking page, none on the app's own pages, whose
+  reader is the host.
+  """
+  @spec default_for(:admin | :booking) :: AddressForm.form() | nil
+  def default_for(:booking), do: instance_default()
+  def default_for(:admin), do: nil
+
+  @doc """
   The choice in force for `profile`, as the settings pages show it: the host's
   own, else the instance default.
   """

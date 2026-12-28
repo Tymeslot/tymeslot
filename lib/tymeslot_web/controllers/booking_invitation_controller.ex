@@ -23,10 +23,12 @@ defmodule TymeslotWeb.BookingInvitationController do
   use TymeslotWeb, :controller
   use TymeslotWeb.Gettext.Audience, :guest
 
+  alias Tymeslot.AddressForm
   alias Tymeslot.BookingPages
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Invitations
   alias Tymeslot.Profiles
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.ErrorHTML
   alias TymeslotWeb.Helpers.ClientIP
@@ -58,6 +60,7 @@ defmodule TymeslotWeb.BookingInvitationController do
 
       {:error, reason} ->
         profile = token |> Invitations.host_user_id() |> host_profile!()
+        AddressForm.put(GuestAddress.of_profile(profile))
 
         message =
           Gettext.with_locale(TymeslotWeb.Gettext, page_locale(conn, profile), fn ->

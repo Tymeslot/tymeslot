@@ -4,8 +4,10 @@ defmodule TymeslotWeb.Plugs.RejectBannedSourcePlugTest do
   @moduletag :plugs
   @moduletag :security
 
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.AddressForm
   alias Tymeslot.Security.Ban
   alias Tymeslot.Test.TelemetryCapture
 
@@ -58,6 +60,18 @@ defmodule TymeslotWeb.Plugs.RejectBannedSourcePlugTest do
         assert body =~ ~s(<html lang="#{lang}">)
         assert body =~ heading
       end
+    end
+
+    test "is in the instance's form of address, and leaves the process's own alone" do
+      Ban.ban(@ip, :timer.minutes(10), "test")
+      with_scoped_config(:tymeslot, :booking_address_form, "informal")
+
+      @ip
+      |> request("/", [{"accept-language", "de"}])
+      |> html_response(429)
+      |> assert_addressed("Der Zugriff aus deinem Netzwerk ist pausiert", "Ihrem Netzwerk")
+
+      assert AddressForm.current() == nil
     end
 
     test "falls back to the booking pages' default language when the header is unusable" do

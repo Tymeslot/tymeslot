@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
   require Logger
 
   alias Phoenix.Component
+  alias Tymeslot.AddressForm
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.BookingPages
   alias Tymeslot.BookingSeries
@@ -22,6 +23,7 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.Profiles
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Profiles.OrganizerContext
   alias Tymeslot.Profiles.ProfileSchema
   alias TymeslotWeb.Helpers.ClientIP
@@ -139,7 +141,10 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
   `:content_locale`, the language the organiser's texts are shown in (nil
   for the original), and `:stale_locale_param`, whether the URL's own
   `?locale=` was set aside, which `TymeslotWeb.Themes.Shared.LocaleHandler`
-  replaces by reloading. A remembered choice set aside is left as it is: the
+  replaces by reloading. The page then addresses the visitor in the
+  organiser's form (`GuestAddress.of_profile/1`), whatever its language.
+
+  A remembered choice set aside is left as it is: the
   session's choice is shared by every organiser's pages, and another
   organiser may offer it.
   """
@@ -151,6 +156,7 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
 
     # Global: reaches every Gettext backend in this process, not just Core's.
     Gettext.put_locale(locale)
+    AddressForm.put(GuestAddress.of_profile(profile))
 
     socket
     |> assign(:locale, locale)
