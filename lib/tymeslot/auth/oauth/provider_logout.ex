@@ -10,10 +10,11 @@ defmodule Tymeslot.Auth.OAuth.ProviderLogout do
     * with an ID token, carrying `id_token_hint`, `client_id` and
       `post_logout_redirect_uri`, so the provider knows whose session to end,
       need not ask, and can send the visitor back;
-    * without one (a provider that is not OIDC, or a sign-up finished after
-      the callback), as the operator wrote it. A return address is left out:
-      providers may refuse one that no ID token vouches for, which would
-      leave the visitor on an error page, still signed in there.
+    * without one (a provider that is not OIDC, a sign-up finished after the
+      callback, or a session whose row is gone), as the operator wrote it. A
+      return address is left out: providers may refuse one that no ID token
+      vouches for, which would leave the visitor on an error page, still
+      signed in there.
   """
 
   alias Tymeslot.Auth.OAuth.Client
@@ -55,17 +56,20 @@ defmodule Tymeslot.Auth.OAuth.ProviderLogout do
   sends the visitor back to `return_url`.
 
   An expired session counts: the provider's own may well outlast it, and
-  whoever presses Sign out on a page left open expects both to end.
+  whoever presses Sign out on a page left open expects both to end. Its row, or
+  the browser's token for it, may be gone by then, so the browser also
+  remembers the `provider` it signed in with, which decides without a row.
 
   Read it before the session is deleted.
   """
-  @spec url(String.t() | nil, String.t()) :: String.t() | nil
-  def url(token, return_url) when is_binary(token) do
-    case UserSessionQueries.get_session_by_token(token) do
-      nil -> nil
+  @spec url(String.t() | nil, Providers.provider() | nil, String.t()) :: String.t() | nil
+  def url(token, provider, return_url) do
+    case find_session(token) do
+      nil -> Client.logout_url(provider, nil, return_url)
       session -> Client.logout_url(session.sign_in_provider, session.oauth_id_token, return_url)
     end
   end
 
-  def url(_no_token, _return_url), do: nil
+  defp find_session(nil), do: nil
+  defp find_session(token), do: UserSessionQueries.get_session_by_token(token)
 end

@@ -29,6 +29,7 @@ defmodule Tymeslot.Auth do
   }
 
   alias Tymeslot.Auth.OAuth.ProviderLogout
+  alias Tymeslot.Auth.OAuth.Providers
   alias Tymeslot.Infrastructure.Config
 
   @typedoc "A flow that signs in or manages an account with an email and password."
@@ -432,10 +433,13 @@ defmodule Tymeslot.Auth do
   @doc """
   Where to send the browser so that signing out ends its session at the
   identity provider too, or `nil`; see
-  `Tymeslot.Auth.OAuth.ProviderLogout.url/2`.
+  `Tymeslot.Auth.OAuth.ProviderLogout.url/3`.
   """
-  @spec provider_logout_url(String.t() | nil, String.t()) :: String.t() | nil
-  defdelegate provider_logout_url(session_token, return_url), to: ProviderLogout, as: :url
+  @spec provider_logout_url(String.t() | nil, Providers.provider() | nil, String.t()) ::
+          String.t() | nil
+  defdelegate provider_logout_url(session_token, provider, return_url),
+    to: ProviderLogout,
+    as: :url
 
   @doc """
   Charges the per-address limit on a social entry point; see

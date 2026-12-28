@@ -22,6 +22,7 @@ defmodule TymeslotWeb.ProviderLogoutJourneyTest do
   alias Tymeslot.Auth.Verification
   alias Tymeslot.AuthTestHelpers
   alias Tymeslot.Repo
+  alias Tymeslot.Security.Password
   alias TymeslotWeb.Endpoint
   alias TymeslotWeb.Plugs.SignupBrowser
 
@@ -126,6 +127,28 @@ defmodule TymeslotWeb.ProviderLogoutJourneyTest do
       refute get_session(conn, :user_token)
       assert Repo.all(UserSessionSchema) == []
     end
+
+    test "still ends the provider's once the expired session has been cleaned up" do
+      signed_in = sso_sign_in(%{"id_token" => @id_token})
+      Repo.delete_all(UserSessionSchema)
+
+      assert signed_in |> sign_out() |> provider_logout() == {@logout_url, %{}}
+    end
+
+    test "still ends the provider's after another page dropped the expired session" do
+      signed_in = sso_sign_in(%{"id_token" => @id_token})
+      yesterday = DateTime.add(DateTime.utc_now(:second), -1, :day)
+      Repo.update_all(UserSessionSchema, set: [expires_at: yesterday])
+
+      login = signed_in |> recycle() |> get(~p"/auth/login")
+      refute get_session(login, :user_token)
+
+      signed_out = sign_out(login)
+      assert provider_logout(signed_out) == {@logout_url, %{}}
+
+      # Signed out of both by now: there is nothing left to end.
+      assert signed_out |> sign_out() |> redirected_to() == "/auth/login?signed_out=1"
+    end
   end
 
   describe "signing out ends the Tymeslot session only" do
@@ -145,6 +168,26 @@ defmodule TymeslotWeb.ProviderLogoutJourneyTest do
 
       assert redirected_to(conn) == "/auth/login?signed_out=1"
       assert Repo.all(UserSessionSchema) == []
+    end
+
+    test "for a password session started after an SSO one" do
+      user =
+        insert(:user,
+          password_hash: Password.hash_password("Password123!"),
+          verified_at: DateTime.utc_now(:second)
+        )
+
+      sso = sso_sign_in(%{"id_token" => @id_token})
+      Repo.delete_all(UserSessionSchema)
+
+      signed_in =
+        sso
+        |> recycle()
+        |> post(~p"/auth/session", %{"email" => user.email, "password" => "Password123!"})
+
+      assert get_session(signed_in, :user_token)
+      Repo.delete_all(UserSessionSchema)
+      assert signed_in |> sign_out() |> redirected_to() == "/auth/login?signed_out=1"
     end
 
     test "for a GitHub session" do
