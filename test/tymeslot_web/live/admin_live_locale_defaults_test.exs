@@ -12,6 +12,7 @@ defmodule TymeslotWeb.AdminLiveLocaleDefaultsTest do
 
   alias Tymeslot.AppSettings
   alias Tymeslot.Locales
+  alias Tymeslot.Profiles.GuestAddress
 
   # Snapshots and restores every AppSettings key, the two locale defaults
   # included, so a language chosen here cannot leak into another test's
@@ -133,13 +134,48 @@ defmodule TymeslotWeb.AdminLiveLocaleDefaultsTest do
   end
 
   describe "the booking form of address" do
-    test "has no control on the page, and a forced save stores nothing", %{conn: conn} do
+    setup do
+      without_config_baseline(:booking_address_form)
+    end
+
+    test "unset, each language's usual form is chosen and there is nothing to reset", %{
+      conn: conn
+    } do
       {:ok, lv, html} = live(conn, ~p"/admin/general")
 
-      refute html =~ "booking_address_form"
+      assert html =~ "How guests are addressed"
+      assert has_element?(lv, chosen_form("usual"), "Usual for each language")
+      refute has_element?(lv, "#admin-setting-booking_address_form-reset")
+    end
 
-      render_click(lv, "save_setting", %{"key" => "booking_address_form", "value" => "formal"})
+    test "a choice is saved, shown and used for hosts who never chose", %{conn: conn} do
+      {:ok, lv, _html} = live(conn, ~p"/admin/general")
 
+      html = lv |> element("#admin-setting-booking_address_form-informal") |> render_click()
+
+      assert html =~ "Form of address updated."
+      assert has_element?(lv, chosen_form("informal"))
+      assert %{booking_address_form: "informal"} = AppSettings.get!()
+      assert GuestAddress.instance_default() == :informal
+    end
+
+    test "a stored choice can be reset to the usual form", %{conn: conn} do
+      {:ok, _settings} = AppSettings.update(%{booking_address_form: "formal"})
+      {:ok, lv, _html} = live(conn, ~p"/admin/general")
+
+      lv |> element("#admin-setting-booking_address_form-reset") |> render_click()
+
+      assert has_element?(lv, chosen_form("usual"))
+      assert %{booking_address_form: nil} = AppSettings.get!()
+      assert GuestAddress.instance_default() == nil
+    end
+
+    test "a value not offered is refused with an inline error", %{conn: conn} do
+      {:ok, lv, _html} = live(conn, ~p"/admin/general")
+
+      render_click(lv, "set_choice", %{"key" => "booking_address_form", "choice" => "casual"})
+
+      assert has_element?(lv, "#setting-error-booking_address_form", "Choose one of the options")
       assert %{booking_address_form: nil} = AppSettings.get!()
     end
   end
@@ -166,6 +202,9 @@ defmodule TymeslotWeb.AdminLiveLocaleDefaultsTest do
       assert Locales.booking_default_locale() == "nl"
     end
   end
+
+  defp chosen_form(form),
+    do: ~s|#admin-setting-booking_address_form-#{form}[aria-pressed="true"]|
 
   # Whether the row for `key` renders a button for `code`, attributes in any order.
   defp locale_button?(html, key, code) do

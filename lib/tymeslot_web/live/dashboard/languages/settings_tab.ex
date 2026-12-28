@@ -1,6 +1,6 @@
 defmodule TymeslotWeb.Dashboard.Languages.SettingsTab do
   @moduledoc """
-  The Settings tab of the Languages page: one card listing every supported
+  The first card of the Languages page's Settings tab, listing every supported
   language, under a switch that offers them all.
 
   The switch is on by default: every language is ticked and its tick greyed

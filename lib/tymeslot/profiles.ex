@@ -291,6 +291,14 @@ defmodule Tymeslot.Profiles do
   defdelegate update_booking_languages(profile, attrs), to: ProfileQueries
 
   @doc """
+  Updates how the host addresses their guests, `guest_address_form`
+  (`Tymeslot.Profiles.GuestAddress`), and nothing else: the booking languages
+  are saved apart, through `update_booking_languages/2`.
+  """
+  @spec update_guest_address(profile, map()) :: result(profile)
+  defdelegate update_guest_address(profile, attrs), to: ProfileQueries
+
+  @doc """
   The links at the foot of the organiser's public pages: each legal link is
   the organiser's own, else the instance default (`:booking_legal_notice_url`,
   `:booking_privacy_policy_url`), else `nil`, and `report_url` is

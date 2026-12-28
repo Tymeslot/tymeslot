@@ -6,6 +6,7 @@ defmodule Tymeslot.Profiles.GuestAddressTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.Profiles
   alias Tymeslot.Profiles.GuestAddress
 
   defp instance_default(value),
@@ -103,6 +104,33 @@ defmodule Tymeslot.Profiles.GuestAddressTest do
       without_scoped_config(:tymeslot, :booking_address_form)
 
       assert GuestAddress.chosen(%{}) == "usual"
+    end
+  end
+
+  describe "Profiles.update_guest_address/2" do
+    test "saves the form, which can be set back to unset, and nothing else" do
+      profile = host(content_locale: nil)
+
+      assert {:ok, saved} =
+               Profiles.update_guest_address(profile, %{
+                 guest_address_form: "informal",
+                 content_locale: "de"
+               })
+
+      assert %{guest_address_form: "informal", content_locale: nil} = Repo.reload!(profile)
+
+      assert {:ok, _cleared} = Profiles.update_guest_address(saved, %{guest_address_form: nil})
+      assert Repo.reload!(profile).guest_address_form == nil
+    end
+
+    test "rejects an unknown form" do
+      profile = host([])
+
+      assert {:error, changeset} =
+               Profiles.update_guest_address(profile, %{guest_address_form: "casual"})
+
+      assert errors_on(changeset).guest_address_form == ["is invalid"]
+      assert Repo.reload!(profile).guest_address_form == nil
     end
   end
 end

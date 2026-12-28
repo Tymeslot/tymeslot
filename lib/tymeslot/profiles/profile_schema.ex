@@ -3,8 +3,8 @@ defmodule Tymeslot.Profiles.ProfileSchema do
   Schema for user profiles containing calendar and appointment settings.
 
   Besides `changeset/2`, focused changesets cover single concerns:
-  `booking_text_changeset/2`, `intro_changeset/2`, `legal_links_changeset/2`
-  and `booking_languages_changeset/2`.
+  `booking_text_changeset/2`, `intro_changeset/2`, `legal_links_changeset/2`,
+  `booking_languages_changeset/2` and `guest_address_changeset/2`.
   """
   use Gettext, backend: TymeslotWeb.Gettext
   use Ecto.Schema
@@ -380,10 +380,7 @@ defmodule Tymeslot.Profiles.ProfileSchema do
   Focused changeset for the booking languages: `content_locale` (the
   language the organiser's texts are written in; when it is left unset, the
   language the texts are currently read as, `Languages.original/1`, is
-  saved), `translation_locales`, `offer_all_locales` and
-  `guest_address_form` (`Tymeslot.Profiles.GuestAddress`), which unlike
-  `content_locale` stays unset until the host chooses, so that they keep
-  following the instance default.
+  saved), `translation_locales` and `offer_all_locales`.
 
   Every code must be a supported locale, and none may be listed twice. The
   list may hold the original, which is then not translated into
@@ -393,7 +390,7 @@ defmodule Tymeslot.Profiles.ProfileSchema do
   @spec booking_languages_changeset(t(), map()) :: Ecto.Changeset.t()
   def booking_languages_changeset(profile, attrs) do
     supported = Locales.supported_codes(:booking)
-    fields = [:content_locale, :translation_locales, :offer_all_locales, :guest_address_form]
+    fields = [:content_locale, :translation_locales, :offer_all_locales]
 
     profile
     |> cast(attrs, fields)
@@ -403,6 +400,19 @@ defmodule Tymeslot.Profiles.ProfileSchema do
     )
     |> validate_required([:content_locale, :offer_all_locales])
     |> validate_translation_locales(supported)
+  end
+
+  @doc """
+  Focused changeset for how the host addresses their guests
+  (`Tymeslot.Profiles.GuestAddress`). Apart from the booking languages, whose
+  changeset pins the original language: choosing a form leaves a host who
+  never set their languages following the instance's fallback, and saving a
+  language leaves one who never chose a form following the instance's form.
+  """
+  @spec guest_address_changeset(t(), map()) :: Ecto.Changeset.t()
+  def guest_address_changeset(profile, attrs) do
+    profile
+    |> cast(attrs, [:guest_address_form])
     |> validate_inclusion(:guest_address_form, Choices.address_forms(),
       message: dgettext_noop("errors", "is invalid")
     )

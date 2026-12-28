@@ -55,6 +55,30 @@ defmodule Tymeslot.AddressFormTest do
     end
   end
 
+  describe "pronoun/2" do
+    test "is the usual word with no form, and in a form the language does not have" do
+      assert AddressForm.pronoun("de", nil) == "Sie"
+      assert AddressForm.pronoun("de", :formal) == "Sie"
+      assert AddressForm.pronoun("es", nil) == "tú"
+      assert AddressForm.pronoun("es", :informal) == "tú"
+    end
+
+    test "is the second word in the language's second form" do
+      assert AddressForm.pronoun("de", :informal) == "du"
+      assert AddressForm.pronoun("es", :formal) == "usted"
+    end
+
+    test "every language configured with a second form has its words" do
+      configured = Application.fetch_env!(:tymeslot, :address_forms)
+      assert configured != %{}
+
+      with_scoped_config(:tymeslot, address_forms: configured)
+
+      for {locale, form} <- configured,
+          do: assert(AddressForm.pronoun(locale, form) != AddressForm.pronoun(locale, nil))
+    end
+  end
+
   describe "second?/0" do
     test "is false with no form set" do
       Gettext.with_locale(TymeslotWeb.Gettext, "de", fn ->

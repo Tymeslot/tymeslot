@@ -20,6 +20,18 @@ defmodule Tymeslot.AddressForm do
 
   @key __MODULE__
 
+  # What each language calls its reader: `{usual form, second form}`.
+  @pronouns %{
+    "cs" => {"vy", "ty"},
+    "de" => {"Sie", "du"},
+    "es" => {"tú", "usted"},
+    "fr" => {"vous", "tu"},
+    "it" => {"tu", "Lei"},
+    "nl" => {"je", "u"},
+    "pl" => {"ty", "Państwo"},
+    "uk" => {"ви", "ти"}
+  }
+
   @doc "Sets the current process's form; `nil` returns every language to its usual one."
   @spec put(form() | nil) :: :ok
   def put(nil) do
@@ -56,6 +68,17 @@ defmodule Tymeslot.AddressForm do
   @doc "The languages with a second form, each with the form it is."
   @spec alternatives() :: %{String.t() => form()}
   def alternatives, do: AppEnv.get_env(:tymeslot, :address_forms, %{})
+
+  @doc """
+  The word `locale` addresses its reader with in `form`, such as German *du*:
+  the usual one for `nil`, and for a form the language does not have. Raises
+  for a language not listed here, so every one in `alternatives/0` must be.
+  """
+  @spec pronoun(String.t(), form() | nil) :: String.t()
+  def pronoun(locale, form) do
+    {usual, second} = Map.fetch!(@pronouns, locale)
+    if form != nil and form == alternative(locale), do: second, else: usual
+  end
 
   @doc "Whether the current form is the one the current locale's second text is in."
   @spec second?() :: boolean()

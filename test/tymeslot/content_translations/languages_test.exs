@@ -276,25 +276,6 @@ defmodule Tymeslot.ContentTranslations.LanguagesTest do
       assert Repo.get!(ProfileSchema, profile.id).guest_address_form == nil
     end
 
-    test "saves a form of address, which can be set back to unset", %{profile: profile} do
-      assert {:ok, saved} =
-               Profiles.update_booking_languages(profile, %{guest_address_form: "informal"})
-
-      assert Repo.get!(ProfileSchema, profile.id).guest_address_form == "informal"
-
-      assert {:ok, _cleared} =
-               Profiles.update_booking_languages(saved, %{guest_address_form: nil})
-
-      assert Repo.get!(ProfileSchema, profile.id).guest_address_form == nil
-    end
-
-    test "rejects an unknown form of address", %{profile: profile} do
-      assert {:error, changeset} =
-               Profiles.update_booking_languages(profile, %{guest_address_form: "casual"})
-
-      assert errors_on(changeset).guest_address_form == ["is invalid"]
-    end
-
     test "refuses a language listed twice", %{profile: profile} do
       assert {:error, changeset} =
                Profiles.update_booking_languages(profile, %{translation_locales: ["de", "de"]})
