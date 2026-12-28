@@ -65,6 +65,9 @@ defmodule TymeslotWeb.Gettext.CompletenessAddressFormTest do
 
     assert AddressForms.unmarked(catalogues) == []
     assert AddressForms.outside_markers(catalogues) == []
+    assert AddressForms.in_second_text(catalogues) == []
+    assert AddressForms.partly_marked_plurals(catalogues) == []
+    assert AddressForms.uneven_spacing(catalogues) == []
     assert AddressForms.marked_and_one_form(catalogues) == []
     assert AddressForms.misplaced(catalogues) == []
     assert Catalogue.untranslated(catalogues) == []
@@ -126,6 +129,75 @@ defmodule TymeslotWeb.Gettext.CompletenessAddressFormTest do
 
     assert AddressForms.outside_markers(load(path)) == ["de/booking: Your booking, %{name}"]
     assert AddressForms.unmarked(load(path)) == []
+  end
+
+  describe "a usual-form word in a marker's second text" do
+    test "fails where the two texts differ", %{path: path} do
+      edit(path, "de", "booking", "Warte bitte>>", "Prüfe Ihre E-Mails>>")
+
+      assert AddressForms.in_second_text(load(path)) == ["de/booking: Please wait"]
+    end
+
+    test "passes in a marker with the same text on both sides", %{path: path} do
+      edit(path, "de", "booking", "<<Ihre|Deine>> Buchung", "<<Ihre|Deine>> Buchung <<Sie|Sie>>")
+
+      assert AddressForms.in_second_text(load(path)) == []
+      assert AddressForms.outside_markers(load(path)) == []
+    end
+
+    test "is found in a formal second text too", %{path: path} do
+      edit(path, "es", "booking", "|Espere>>", "|Espere tu turno>>")
+
+      assert AddressForms.in_second_text(load(path)) == ["es/booking: Please wait"]
+    end
+  end
+
+  describe "a plural with a marker in some forms only" do
+    test "fails", %{path: path} do
+      edit(path, "de", "booking", "<<Sie haben|Du hast>> %{count}", "Es sind %{count}")
+
+      assert AddressForms.partly_marked_plurals(load(path)) == [
+               "de/booking: You have one booking"
+             ]
+    end
+
+    test "passes when a form that reads the same in both says so", %{path: path} do
+      edit(
+        path,
+        "de",
+        "booking",
+        "<<Sie haben|Du hast>> %{count} Buchungen",
+        "<<%{count} Buchungen|%{count} Buchungen>>"
+      )
+
+      assert AddressForms.partly_marked_plurals(load(path)) == []
+    end
+  end
+
+  describe "spacing that differs between the two texts" do
+    for {defect, msgstr} <- [
+          {"doubled", "<<Bitte warten|Warte>> <<Sie|>> kurz"},
+          {"leading", "<<Sie|>> warten"},
+          {"trailing", "Warten <<Sie|>>"}
+        ] do
+      test "fails on a #{defect} space in one of them", %{path: path} do
+        write(path, "de", """
+        msgid "Wait"
+        msgstr "#{unquote(msgstr)}"
+        """)
+
+        assert AddressForms.uneven_spacing(load(path)) == ["de/booking: Wait"]
+      end
+    end
+
+    test "is not reported where both texts are spaced alike", %{path: path} do
+      write(path, "de", """
+      msgid "Wait"
+      msgstr " <<Warten|Warte>>  <<Sie|du>> "
+      """)
+
+      assert AddressForms.uneven_spacing(load(path)) == []
+    end
   end
 
   test "an entry both marked and said to have one form fails", %{path: path} do
@@ -195,26 +267,48 @@ defmodule TymeslotWeb.Gettext.CompletenessAddressFormTest do
     end
   end
 
-  # One translation each with a word of the usual form, and one with words that
-  # merely start or end like one.
+  # Translations that each hold one word of the usual form, and ones with words
+  # that merely start, end or look like one.
   for {locale, addressed, unaddressed} <- [
-        {"cs", "Toto je vaše rezervace", "Vyhledat vybraný čas"},
-        {"de", "Der Termin mit Ihnen", "Alle sind da, weil sie Zeit haben"},
-        {"es", "Para ti", "Té y tumbona"},
-        {"fr", "VOTRE réservation", "Vouloir n'est pas pouvoir"},
-        {"it", "Il tuo orario", "Titolo e turno"},
-        {"nl", "Kies je tijd", "Jeugd en jouwe"},
-        {"pl", "Wybrano dla ciebie, czeka cię", "Tylko tydzień, ciasto"},
-        {"uk", "Ваша зустріч", "Вибрати час"}
+        {"cs", ["Toto je vaše rezervace"], ["Vyhledat vybraný čas"]},
+        {"de", ["Der Termin mit Ihnen"], ["Alle sind da, weil sie Zeit haben"]},
+        {"es",
+         [
+           "Para ti",
+           "Voy contigo",
+           "El turno es tuyo",
+           "La hora es tuya",
+           "Los turnos son tuyos",
+           "Las horas son tuyas"
+         ], ["Té y tumbona"]},
+        {"fr",
+         [
+           "VOTRE réservation",
+           "Que souhaitez-vous ?",
+           "Votre rendez-vous",
+           "La place est vôtre",
+           "Les places sont vôtres"
+         ], ["Vouloir n'est pas pouvoir", "Annuler le rendez-vous", "Rendez-vous confirmé"]},
+        {"it", ["Il tuo orario", "Contando anche te"], ["Titolo e turno", "Un tè caldo"]},
+        {"nl", ["Kies je tijd", "Doe het jezelf"], ["Jeugd en jouwe"]},
+        {"pl",
+         [
+           "Wybrano dla ciebie",
+           "Spotkanie z tobą",
+           "Wysłaliśmy to tobie",
+           "Czeka cię spotkanie"
+         ], ["Tylko tydzień, ciasto"]},
+        {"uk", ["Ваша зустріч"], ["Вибрати час"]}
       ] do
     test "knows the usual form of #{locale} by whole words", %{path: path} do
-      write(path, unquote(locale), """
-      msgid "Addressed"
-      msgstr "#{unquote(addressed)}"
+      addressed = unquote(addressed)
+      entries = addressed ++ unquote(unaddressed)
 
-      msgid "Unaddressed"
-      msgstr "#{unquote(unaddressed)}"
-      """)
+      write(
+        path,
+        unquote(locale),
+        Enum.map_join(entries, "\n", &~s(msgid "#{&1}"\nmsgstr "#{&1}"\n))
+      )
 
       catalogues =
         load(path,
@@ -222,7 +316,8 @@ defmodule TymeslotWeb.Gettext.CompletenessAddressFormTest do
           address_form_locales: [unquote(locale)]
         )
 
-      assert AddressForms.unmarked(catalogues) == ["#{unquote(locale)}/booking: Addressed"]
+      assert Enum.sort(AddressForms.unmarked(catalogues)) ==
+               Enum.sort(Enum.map(addressed, &"#{unquote(locale)}/booking: #{&1}"))
     end
   end
 
@@ -235,5 +330,18 @@ defmodule TymeslotWeb.Gettext.CompletenessAddressFormTest do
     catalogues = load(path, admin_locales: ["en", "xx"], address_form_locales: ["xx"])
 
     assert_raise ArgumentError, ~r/pattern for "xx"/, fn -> AddressForms.unmarked(catalogues) end
+  end
+
+  test "the shared case needs the backend of a caller that names guest domains" do
+    # Expanded outside a module: the refusal comes before anything is defined.
+    use_without_backend =
+      quote do
+        use Tymeslot.GettextCompletenessCase,
+          gettext_path: "priv/gettext",
+          booking_only_domains: ["booking"],
+          async: true
+      end
+
+    assert_raise ArgumentError, ~r/:backend/, fn -> Code.eval_quoted(use_without_backend) end
   end
 end

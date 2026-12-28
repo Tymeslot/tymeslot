@@ -49,9 +49,11 @@ defmodule Tymeslot.GettextCompletenessCase do
       with a second form (`config :tymeslot, :address_forms`), a translation whose
       English says *you*, *your* or *please*, or which uses the language's usual form,
       offers both as `<<usual|other>>` or carries the translator comment `# one form`,
-      never both; and no word of the usual form is left outside the markers of a marked
-      one. A marker in any other catalogue fails. The placeholder, completeness and
-      apostrophe gates read both texts of a marker.
+      never both. A marked one leaves no word of the usual form outside its markers or
+      in a second text that differs from the first, marks every form of a plural or
+      none, and spaces its two texts alike. A marker in any other catalogue fails. The
+      placeholder, completeness and apostrophe gates read both texts of a marker, and
+      `:backend` must be a backend that reads them.
     * **Catalogue size**: no domain holds more than `:max_msgids` messages (default
       200). Catalogues are kept small on purpose, so a change to one area of the app
       means reading one small file; a domain past the limit should be split by area.
@@ -64,6 +66,8 @@ defmodule Tymeslot.GettextCompletenessCase do
       defmodule MyApp.GettextCompletenessTest do
         use Tymeslot.GettextCompletenessCase,
           gettext_path: Path.expand("../../priv/gettext", __DIR__),
+          backend: MyAppWeb.Gettext,
+          booking_only_domains: ["booking"],
           async: true
 
         @moduletag :utils
@@ -74,6 +78,10 @@ defmodule Tymeslot.GettextCompletenessCase do
   address is required; without it only the admin locales are checked and no marker is
   allowed, as in a repository whose catalogues no guest reads. Core passes
   `TymeslotWeb.Gettext.Audience.guest_domains()`.
+
+  `:backend` is the Gettext backend that compiles these catalogues, required with
+  `:booking_only_domains`: one without
+  `TymeslotWeb.Gettext.AddressFormInterpolation` would show guests the markers.
 
   `:partial_locales` (a map from admin locale to the domains it must translate,
   evaluated in the calling module like `:booking_only_domains`) relaxes completeness
@@ -98,6 +106,13 @@ defmodule Tymeslot.GettextCompletenessCase do
     max_msgids = Keyword.get(opts, :max_msgids, @default_max_msgids)
     booking_only_domains = Keyword.get(opts, :booking_only_domains)
     partial_locales = Keyword.get(opts, :partial_locales, Macro.escape(%{}))
+    backend = Keyword.get(opts, :backend)
+
+    if booking_only_domains && !backend do
+      raise ArgumentError,
+            ":backend is required with :booking_only_domains: pass the Gettext backend " <>
+              "that compiles these catalogues, so that guests are not shown its markers"
+    end
 
     {empty_domains, _bindings} =
       Code.eval_quoted(Keyword.get(opts, :empty_domains, []), [], __CALLER__)
@@ -161,7 +176,7 @@ defmodule Tymeslot.GettextCompletenessCase do
         end
       end
 
-    address_form_tests = address_form_tests()
+    address_form_tests = address_form_tests(backend)
 
     quote do
       use ExUnit.Case, async: unquote(async)
@@ -312,9 +327,13 @@ defmodule Tymeslot.GettextCompletenessCase do
   end
 
   # The form-of-address gates, spliced into the case `__using__/1` builds.
-  defp address_form_tests do
+  defp address_form_tests(backend) do
+    backend_test = backend_test(backend)
+
     quote do
       describe "form of address" do
+        unquote(backend_test)
+
         test "guest translations that address the reader offer both forms", %{
           catalogues: catalogues
         } do
@@ -342,6 +361,39 @@ defmodule Tymeslot.GettextCompletenessCase do
           """
         end
 
+        test "no second text keeps a word of the usual form", %{catalogues: catalogues} do
+          second = AddressForms.in_second_text(catalogues)
+
+          assert second == [], """
+          Markers whose second text has a word of the usual form. Reword it, or, for a
+          word that addresses nobody, give it a marker of its own with the same text on
+          both sides, `<<Sie|Sie>>`:
+          #{Catalogue.format_list(second)}
+          """
+        end
+
+        test "a plural has a marker in every form or in none", %{catalogues: catalogues} do
+          partly = AddressForms.partly_marked_plurals(catalogues)
+
+          assert partly == [], """
+          Plurals with a marker in some forms only. Mark the others too; a form that
+          reads the same in both is written `<<x|x>>`:
+          #{Catalogue.format_list(partly)}
+          """
+        end
+
+        test "the two texts of a marked translation are spaced alike", %{
+          catalogues: catalogues
+        } do
+          uneven = AddressForms.uneven_spacing(catalogues)
+
+          assert uneven == [], """
+          Translations with a doubled, leading or trailing space in one form only. Move
+          the space inside the marker, beside the words it belongs to:
+          #{Catalogue.format_list(uneven)}
+          """
+        end
+
         test "no translation is both marked and said to have one form", %{
           catalogues: catalogues
         } do
@@ -364,6 +416,23 @@ defmodule Tymeslot.GettextCompletenessCase do
           #{Catalogue.format_list(misplaced)}
           """
         end
+      end
+    end
+  end
+
+  defp backend_test(nil), do: nil
+
+  defp backend_test(backend) do
+    quote do
+      test "the backend reads the markers" do
+        interpolation = unquote(backend).__gettext__(:interpolation)
+
+        assert interpolation == TymeslotWeb.Gettext.AddressFormInterpolation, """
+        #{inspect(unquote(backend))} interpolates with #{inspect(interpolation)}, so it
+        would show a guest the `<<usual|other>>` markers as text. Pass
+        `interpolation: TymeslotWeb.Gettext.AddressFormInterpolation` to its
+        `use Gettext.Backend`.
+        """
       end
     end
   end

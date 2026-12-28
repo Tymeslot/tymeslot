@@ -15,6 +15,7 @@ defmodule TymeslotWeb.GettextCompletenessTest do
     async: true,
     gettext_path: Path.expand("../../priv/gettext", __DIR__),
     booking_only_domains: Audience.guest_domains(),
+    backend: TymeslotWeb.Gettext,
     async: true
 
   @moduletag :utils

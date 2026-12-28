@@ -2,8 +2,9 @@ defmodule Tymeslot.GettextCompletenessCase.AddressForms do
   @moduledoc """
   The form-of-address checks of `Tymeslot.GettextCompletenessCase`, over the
   catalogues `Catalogue.load/3` read: the languages with a second form must
-  write it wherever a guest domain addresses the reader, and nothing else may
-  carry a marker (`TymeslotWeb.Gettext.AddressFormInterpolation`).
+  write it wherever a guest domain addresses the reader, the markers must
+  change every word that addresses them, and nothing else may carry one
+  (`TymeslotWeb.Gettext.AddressFormInterpolation`).
 
   Each check returns a list of readable findings, as `Catalogue`'s do.
   """
@@ -20,11 +21,12 @@ defmodule Tymeslot.GettextCompletenessCase.AddressForms do
   @usual_form %{
     "cs" => ~r/\b(?:vy|vás|vám|vámi|váš|vaš\w*)\b/iu,
     "de" => ~r/\b(?:Sie|Ihnen|Ihr(?:e[nmrs]?)?)\b/u,
-    "es" => ~r/\b(?:tú|tu|tus|te|ti)\b/iu,
-    "fr" => ~r/\b(?:vous|votre|vos|veuillez)\b/iu,
-    "it" => ~r/\b(?:tu|tuo|tua|tuoi|tue|ti)\b/iu,
-    "nl" => ~r/\b(?:je|jij|jou|jouw)\b/iu,
-    "pl" => ~r/\b(?:ty|twój|twoj\w*|twoi\w*|cię|ci)\b/iu,
+    "es" => ~r/\b(?:tú|tu|tus|te|ti|contigo|tuyo|tuya|tuyos|tuyas)\b/iu,
+    # The `vous` of a rendez-vous addresses nobody.
+    "fr" => ~r/\b(?:(?<!rendez-)vous|votre|vos|vôtre|vôtres|veuillez)\b/iu,
+    "it" => ~r/\b(?:tu|tuo|tua|tuoi|tue|te|ti)\b/iu,
+    "nl" => ~r/\b(?:je|jij|jou|jouw|jezelf)\b/iu,
+    "pl" => ~r/\b(?:ty|twój|twoj\w*|twoi\w*|cię|ci|ciebie|tobą|tobie)\b/iu,
     "uk" => ~r/\b(?:ви|вас|вам|вами|ваш\w*)\b/iu
   }
 
@@ -45,6 +47,50 @@ defmodule Tymeslot.GettextCompletenessCase.AddressForms do
   def outside_markers(catalogues) do
     check_second_form(catalogues, fn locale, message ->
       marked?(message) and usual_form_outside_markers?(locale, message)
+    end)
+  end
+
+  @doc """
+  Guest translations with a word of the usual form in a marker's second text,
+  where it differs from the first. The same text on both sides says the word
+  addresses nobody.
+  """
+  @spec in_second_text(Catalogue.t()) :: [String.t()]
+  def in_second_text(catalogues) do
+    check_second_form(catalogues, fn locale, message ->
+      pattern = usual_form!(locale)
+
+      message
+      |> segments()
+      |> Enum.any?(fn
+        {first, second} -> first != second and second =~ pattern
+        _common -> false
+      end)
+    end)
+  end
+
+  @doc "Guest plurals with a marker in some of their forms and none in others."
+  @spec partly_marked_plurals(Catalogue.t()) :: [String.t()]
+  def partly_marked_plurals(catalogues) do
+    check_second_form(catalogues, fn _locale, message ->
+      marked?(message) and
+        message |> Catalogue.raw_msgstrs() |> Enum.any?(&(&1 != "" and not marked_text?(&1)))
+    end)
+  end
+
+  @doc """
+  Guest translations where a doubled, leading or trailing space is in one of the
+  two texts and not in the other, as a space left beside an empty side is.
+  """
+  @spec uneven_spacing(Catalogue.t()) :: [String.t()]
+  def uneven_spacing(catalogues) do
+    check_second_form(catalogues, fn _locale, message ->
+      message
+      |> Catalogue.raw_msgstrs()
+      |> Enum.any?(fn msgstr ->
+        {first, second} = AddressFormInterpolation.split!(msgstr)
+        spacing(first) != spacing(second)
+      end)
     end)
   end
 
@@ -83,12 +129,21 @@ defmodule Tymeslot.GettextCompletenessCase.AddressForms do
   defp second_form_read?(catalogues, locale, domain),
     do: locale in catalogues.address_form_locales and domain in catalogues.guest_domains
 
-  defp marked?(message) do
+  defp marked?(message), do: message |> segments() |> Enum.any?(&is_tuple/1)
+
+  defp marked_text?(msgstr),
+    do: msgstr |> AddressFormInterpolation.parse!() |> Enum.any?(&is_tuple/1)
+
+  # The segments of every msgstr of a message, one per plural form.
+  defp segments(message) do
     message
     |> Catalogue.raw_msgstrs()
-    |> Enum.any?(fn msgstr ->
-      msgstr |> AddressFormInterpolation.parse!() |> Enum.any?(&is_tuple/1)
-    end)
+    |> Enum.flat_map(&AddressFormInterpolation.parse!/1)
+  end
+
+  defp spacing(text) do
+    {String.starts_with?(text, " "), String.ends_with?(text, " "),
+     length(Regex.scan(~r/ {2,}/, text))}
   end
 
   defp one_form?(message), do: Enum.any?(message.comments, &(String.trim(&1) == @one_form))

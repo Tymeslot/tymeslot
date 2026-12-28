@@ -159,7 +159,7 @@ msgstr "<<Sie haben|Du hast>> die folgenden Termine abgesagt. %{attendee} wurde 
 #, elixir-autogen, elixir-format
 msgid "Your %{count} session with %{host} is booked"
 msgid_plural "Your %{count} sessions with %{host} are booked"
-msgstr[0] "%{count} Termin mit %{host} ist gebucht"
+msgstr[0] "<<%{count} Termin mit %{host} ist gebucht|%{count} Termin mit %{host} ist gebucht>>"
 msgstr[1] "<<Ihre|Deine>> %{count} Termine mit %{host} sind gebucht"
 
 #: lib/tymeslot/emails/shared/series_sessions.ex
