@@ -624,7 +624,7 @@ msgstr "Impossibile verificare lo stato dell'abbonamento. Riprova."
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "These bookings were confirmed, then expired when a request to move them went unanswered. They are not refunded automatically: refund them here or in Stripe."
-msgstr "Queste prenotazioni erano state confermate, poi sono scadute perché una richiesta di spostamento è rimasta senza risposta. Non vengono rimborsate automaticamente: rimborsale da qui o in Stripe."
+msgstr "Queste prenotazioni erano state confermate, poi sono scadute perché una richiesta di riprogrammazione è rimasta senza risposta. Non vengono rimborsate automaticamente: rimborsale da qui o in Stripe."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/settle_only.ex
 #, elixir-autogen, elixir-format

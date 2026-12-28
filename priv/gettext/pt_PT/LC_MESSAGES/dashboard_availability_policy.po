@@ -114,7 +114,7 @@ msgstr "Uma nova marcação tem de terminar pelo menos este tempo antes do iníc
 #: lib/tymeslot/availability/policy_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Advance booking days"
-msgstr "Antecedência máxima em dias"
+msgstr "Limite de antecedência em dias"
 
 #: lib/tymeslot_web/live/dashboard/availability/policy_card.ex
 #, elixir-autogen, elixir-format
@@ -209,4 +209,4 @@ msgstr "min"
 #: lib/tymeslot_web/live/dashboard/availability/closed_window_warning.ex
 #, elixir-autogen, elixir-format
 msgid "No times can be booked: the minimum notice is as long as the booking window or longer. Shorten the notice or let people book further ahead."
-msgstr "Não há horas disponíveis para marcação: a antecedência mínima é igual ou superior à antecedência máxima. Reduza a antecedência mínima ou permita que as pessoas marquem com mais antecedência."
+msgstr "Não há horas disponíveis para marcação: a antecedência mínima é igual ou superior ao limite de antecedência. Reduza a antecedência mínima ou permita que as pessoas marquem com mais antecedência."
