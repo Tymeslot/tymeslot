@@ -611,6 +611,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingTest do
 
       tick_meeting(lv)
 
+      # Each box sits inside its own label, beside the text, so the row is one
+      # target.
+      for box <- ~w(toggle main-participant) do
+        assert has_element?(lv, "label #calendar-panel-meeting-#{box}[type='checkbox']")
+      end
+
       for preset <- ~w(30-minutes 1-hours 1-days) do
         assert has_element?(
                  lv,

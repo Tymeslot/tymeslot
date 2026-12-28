@@ -96,6 +96,44 @@ defmodule TymeslotWeb.Components.CoreComponentsInputTest do
     end
   end
 
+  describe "a field with a hint of its own" do
+    defp describedby(hint, errors) do
+      html =
+        render_component(
+          fn assigns ->
+            ~H"""
+            <Forms.input id="code" name="code" type="text" errors={@errors} aria-describedby={@hint} />
+            """
+          end,
+          %{hint: hint, errors: errors}
+        )
+
+      # Counted in the markup: a parser keeps the first of two attributes.
+      count = html |> String.split("aria-describedby=") |> length() |> Kernel.-(1)
+
+      {count,
+       html
+       |> LazyHTML.from_fragment()
+       |> LazyHTML.query("#code")
+       |> LazyHTML.attribute("aria-describedby")}
+    end
+
+    test "is described by its error and then the hint" do
+      assert describedby("code-hint", ["is invalid"]) == {1, ["code-error code-hint"]}
+    end
+
+    test "names each description once" do
+      assert describedby("code-hint code-error", ["is invalid"]) ==
+               {1, ["code-error code-hint"]}
+    end
+
+    test "is described by whichever of the two there is" do
+      assert describedby("code-hint", []) == {1, ["code-hint"]}
+      assert describedby(nil, ["is invalid"]) == {1, ["code-error"]}
+      assert describedby(false, ["is invalid"]) == {1, ["code-error"]}
+    end
+  end
+
   test "a valid field carries no aria-invalid or aria-describedby" do
     html = render_input(%{id: "user_email", errors: []})
 

@@ -262,6 +262,44 @@ defmodule TymeslotWeb.Components.CoreComponentsButtonsTest do
     end
   end
 
+  describe "icon_button/1 loading" do
+    test "shows the spinner in place of the icon, at the icon's size, and stays pressable" do
+      doc =
+        render_doc(fn assigns ->
+          ~H"""
+          <Buttons.icon_button
+            icon="hero-arrow-path"
+            label="Refresh"
+            size={:sm}
+            loading
+            phx-click="refresh"
+          />
+          """
+        end)
+
+      assert [spinner_class] = attr_of(doc, "button > svg", "class")
+      assert spinner_class =~ "spinner"
+      assert spinner_class =~ "w-4 h-4"
+      assert attr_of(doc, "button", "aria-busy") == ["true"]
+      assert attr_of(doc, "button", "aria-label") == ["Refresh"]
+      assert attr_of(doc, "button", "disabled") == []
+      assert attr_of(doc, "button", "phx-click") == ["refresh"]
+    end
+
+    test "shows the icon alone otherwise" do
+      doc =
+        render_doc(fn assigns ->
+          ~H"""
+          <Buttons.icon_button icon="hero-arrow-path" label="Refresh" loading={false} />
+          """
+        end)
+
+      assert [icon_class] = attr_of(doc, "button > svg", "class")
+      refute icon_class =~ "spinner"
+      assert attr_of(doc, "button", "aria-busy") == []
+    end
+  end
+
   describe "icon_button/1 tooltip" do
     test "keeps the action as the accessible name and puts the reason in the tooltip" do
       doc =

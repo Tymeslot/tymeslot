@@ -95,7 +95,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGroupEventTest do
        %{conn: conn, integration: integration} do
     lv = open(conn, integration)
 
-    assert has_element?(lv, "#calendar-panel-group-event", "Group event")
+    # The box sits inside its own label, beside the text.
+    assert has_element?(lv, "#calendar-panel-group-event label", "Group event")
+    assert has_element?(lv, "label #calendar-panel-group-event-toggle[type='checkbox']")
     refute has_element?(lv, "#calendar-panel-group-event-fields")
 
     as_group_event(lv)

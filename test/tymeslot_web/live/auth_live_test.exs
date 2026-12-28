@@ -100,19 +100,32 @@ defmodule TymeslotWeb.AuthLiveTest do
 
       outcomes =
         for email <- [fresh, password_owner.email, social_owner.email] do
-          {:ok, view, _html} = live(conn, ~p"/auth/signup")
-          submit_signup(view, email)
-
-          assert_patch(view, ~p"/auth/verify-email")
-
-          # The screen shows the address that was typed; take that out and
-          # everything else the visitor sees must match.
-          {view |> element("#auth-live") |> render() |> String.replace(email, "EMAIL"),
-           view |> element("#app-flash-group") |> render()}
+          signup_outcome(conn, email, email)
         end
 
       assert [same, same, same] = outcomes
       assert Repo.aggregate(UserSchema, :count, :id) == 3
+    end
+
+    for style <- [:capitalised, :spaced, :upcased_and_spaced] do
+      test "an address typed #{style} is shown alike whether new, taken or decoyed",
+           %{conn: conn} do
+        type = &typed(&1, unquote(style))
+        owner = insert(:user)
+        fresh = "fresh-#{System.unique_integer([:positive])}@example.com"
+        decoyed = "decoyed-#{System.unique_integer([:positive])}@example.com"
+
+        outcomes = [
+          signup_outcome(conn, type.(fresh), fresh),
+          signup_outcome(conn, type.(owner.email), owner.email),
+          signup_outcome(conn, type.(decoyed), decoyed, %{"feedback" => "bot"})
+        ]
+
+        assert [same, same, same] = outcomes
+        assert {page, _flash} = same
+        assert page =~ "EMAIL"
+        refute Auth.get_user_by_email(decoyed)
+      end
     end
 
     test "with the address's verification allowance used up, taken and free still match",
@@ -122,14 +135,7 @@ defmodule TymeslotWeb.AuthLiveTest do
       fresh = "fresh-#{System.unique_integer([:positive])}@example.com"
 
       outcomes =
-        for email <- [fresh, owner.email] do
-          {:ok, view, _html} = live(conn, ~p"/auth/signup")
-          submit_signup(view, email)
-          assert_patch(view, ~p"/auth/verify-email")
-
-          {view |> element("#auth-live") |> render() |> String.replace(email, "EMAIL"),
-           view |> element("#app-flash-group") |> render()}
-        end
+        for email <- [fresh, owner.email], do: signup_outcome(conn, email, email)
 
       assert [same, same] = outcomes
     end
@@ -138,7 +144,7 @@ defmodule TymeslotWeb.AuthLiveTest do
       email = "resend-#{System.unique_integer([:positive])}@example.com"
       {:ok, view, _html} = live(conn, ~p"/auth/signup")
       submit_signup(view, email)
-      assert_patch(view, ~p"/auth/verify-email")
+      assert_patch(view, ~p"/auth/verify-email?signed_up=1")
 
       user = Repo.get_by!(UserSchema, email: email)
       Repo.delete_all(Oban.Job)
@@ -157,7 +163,7 @@ defmodule TymeslotWeb.AuthLiveTest do
       owner = insert(:unverified_user)
       {:ok, view, _html} = live(conn, ~p"/auth/signup")
       submit_signup(view, owner.email)
-      assert_patch(view, ~p"/auth/verify-email")
+      assert_patch(view, ~p"/auth/verify-email?signed_up=1")
       Repo.delete_all(Oban.Job)
 
       render_hook(view, "resend_verification", %{})
@@ -272,7 +278,7 @@ defmodule TymeslotWeb.AuthLiveTest do
       assert [same, same, same] = outcomes
     end
 
-    test "empty email shows an error rather than the success confirmation", %{conn: conn} do
+    test "an empty address is refused at its field, not with the confirmation", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/auth/reset-password")
 
       view
@@ -280,7 +286,8 @@ defmodule TymeslotWeb.AuthLiveTest do
       |> render_submit()
 
       refute render(view) =~ "Check Your Email"
-      assert has_element?(view, "#reset-password-form")
+      assert_field_error(view, "#reset-password-form input[name='email']", "Email is required")
+      refute has_element?(view, "#reset-password-form .bg-red-50")
     end
 
     test "the email field is marked required but validation stays with the app", %{conn: conn} do
@@ -444,7 +451,16 @@ defmodule TymeslotWeb.AuthLiveTest do
         })
         |> render_submit()
 
-      assert html =~ "Password must contain at least one special character"
+      # Said once, at the password, though the confirmation breaks the same rule.
+      assert_field_error(
+        view,
+        "#password-input",
+        "Password must contain at least one special character"
+      )
+
+      assert has_element?(view, "#password-input[aria-describedby~='password-requirements']")
+      refute has_element?(view, "#confirm-password-input[aria-invalid]")
+      refute has_element?(view, "#new-password-form .bg-red-50")
       refute html =~ "Password Reset Successfully"
     end
 
@@ -459,7 +475,14 @@ defmodule TymeslotWeb.AuthLiveTest do
         })
         |> render_submit()
 
-      assert html =~ "Password confirmation does not match"
+      assert_field_error(
+        view,
+        "#confirm-password-input",
+        "Password confirmation does not match"
+      )
+
+      refute has_element?(view, "#password-input[aria-invalid]")
+      refute has_element?(view, "#new-password-form .bg-red-50")
       refute html =~ "Password Reset Successfully"
     end
 
@@ -491,7 +514,7 @@ defmodule TymeslotWeb.AuthLiveTest do
       assert result =~ "Security validation failed"
     end
 
-    test "submit_reset_request with invalid CSRF token shows security error", %{conn: conn} do
+    test "submit_reset_request with invalid CSRF token announces a general error", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/auth/reset-password")
 
       result =
@@ -501,6 +524,14 @@ defmodule TymeslotWeb.AuthLiveTest do
         })
 
       assert result =~ "Security validation failed"
+
+      assert has_element?(
+               view,
+               "#reset-password-form [role='alert']",
+               "Security validation failed"
+             )
+
+      refute has_element?(view, "input[name='email'][aria-invalid]")
     end
   end
 
@@ -544,16 +575,43 @@ defmodule TymeslotWeb.AuthLiveTest do
     end
   end
 
-  defp submit_signup(view, email) do
-    view
-    |> form("#signup-form", %{
-      "user" => %{
-        "email" => email,
-        "password" => "ValidPassword123!",
-        "terms_accepted" => "true",
-        "feedback" => ""
-      }
-    })
-    |> render_submit()
+  # The field is marked wrong and names the element that carries the message.
+  defp assert_field_error(view, field, message) do
+    html = view |> element(field) |> render() |> LazyHTML.from_fragment()
+
+    assert LazyHTML.attribute(html, "aria-invalid") == ["true"]
+    assert [ids] = LazyHTML.attribute(html, "aria-describedby")
+    assert Enum.any?(String.split(ids), &has_element?(view, "##{&1}[role='alert']", message))
+  end
+
+  defp typed(email, :capitalised), do: String.capitalize(email)
+  defp typed(email, :spaced), do: "  #{email} "
+  defp typed(email, :upcased_and_spaced), do: " #{String.upcase(email)}  "
+
+  # Everything the visitor sees after signing up with `typed`. The screen
+  # repeats the address, so `shown`, the one form it may take, is masked: any
+  # other form stays in and fails the comparison.
+  defp signup_outcome(conn, typed, shown, overrides \\ %{}) do
+    {:ok, view, _html} = live(conn, ~p"/auth/signup")
+    submit_signup(view, typed, overrides)
+    assert_patch(view, ~p"/auth/verify-email?signed_up=1")
+
+    {view |> element("#auth-live") |> render() |> String.replace(shown, "EMAIL"),
+     view |> element("#app-flash-group") |> render()}
+  end
+
+  defp submit_signup(view, email, overrides \\ %{}) do
+    user =
+      Map.merge(
+        %{
+          "email" => email,
+          "password" => "ValidPassword123!",
+          "terms_accepted" => "true",
+          "feedback" => ""
+        },
+        overrides
+      )
+
+    view |> form("#signup-form", %{"user" => user}) |> render_submit()
   end
 end

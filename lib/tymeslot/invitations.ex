@@ -23,6 +23,7 @@ defmodule Tymeslot.Invitations do
   alias Tymeslot.Meetings.{MeetingQueries, MeetingSchema, MeetingState}
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.MeetingTypes.PaymentAccess
   alias Tymeslot.Security.EncryptedString
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.Token
@@ -178,18 +179,21 @@ defmodule Tymeslot.Invitations do
 
   @doc """
   Finds the invitation behind a link's token, if the link can be used to book.
-  The error says why not, for a page to explain.
+  The error says why not, for a page to explain. `:unsellable` is a link that
+  is still available for a paid type whose host can't take payments right now
+  (`Tymeslot.MeetingTypes.PaymentAccess`): it books again once they can.
 
   Intentionally not scoped to a host: guests call it with only a token.
   """
   @spec resolve(String.t() | nil) ::
-          {:ok, InvitationSchema.t()} | {:error, :not_found | :used | :expired | :revoked}
+          {:ok, InvitationSchema.t()}
+          | {:error, :not_found | :used | :expired | :revoked | :unsellable}
   def resolve(token) when is_binary(token) do
     with %InvitationSchema{} = invitation <-
            token |> Token.hash_token() |> InvitationQueries.get_by_token_hash(),
          true <- bookable_type?(invitation) do
       case status_of(invitation) do
-        :available -> {:ok, invitation}
+        :available -> check_sellable(invitation)
         reason -> {:error, reason}
       end
     else
@@ -199,9 +203,16 @@ defmodule Tymeslot.Invitations do
 
   def resolve(_token), do: {:error, :not_found}
 
+  defp check_sellable(%InvitationSchema{meeting_type: type} = invitation) do
+    case PaymentAccess.host_access([type], invitation.user_id) do
+      :ok -> {:ok, invitation}
+      {:error, _reason} -> {:error, :unsellable}
+    end
+  end
+
   @doc """
   The host whose link `token` is, for a page to send a guest to when
-  `resolve/1` refuses the link as used, expired or revoked. nil wherever
+  `resolve/1` refuses the link for any other reason than `:not_found`. nil wherever
   `resolve/1` gives `:not_found`, so a guess at a token learns no host.
   """
   @spec host_user_id(String.t() | nil) :: pos_integer() | nil

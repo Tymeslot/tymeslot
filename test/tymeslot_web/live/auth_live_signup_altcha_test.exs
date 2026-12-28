@@ -55,7 +55,7 @@ defmodule TymeslotWeb.AuthLiveSignupAltchaTest do
 
     submit_signup(view, "altcha-signup@example.com", AltchaHelpers.solved_payload())
 
-    assert_patch(view, ~p"/auth/verify-email")
+    assert_patch(view, ~p"/auth/verify-email?signed_up=1")
     assert Repo.aggregate(UserSchema, :count, :id) == 1
   end
 

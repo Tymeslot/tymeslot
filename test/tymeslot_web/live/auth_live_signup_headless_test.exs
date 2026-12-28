@@ -51,7 +51,7 @@ defmodule TymeslotWeb.AuthLiveSignupHeadlessTest do
     |> form("#signup-form", %{"user" => %{"email" => email, "password" => "ValidPassword123!"}})
     |> render_submit()
 
-    assert_patch(view, ~p"/auth/verify-email")
+    assert_patch(view, ~p"/auth/verify-email?signed_up=1")
     render(view)
   end
 end

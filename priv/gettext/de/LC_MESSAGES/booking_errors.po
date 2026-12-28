@@ -54,7 +54,7 @@ msgstr "Ein abgelaufener Termin kann nicht abgesagt werden"
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Cannot request a reschedule while the booking awaits approval"
-msgstr "Solange die Buchung noch bestätigt werden muss, kann keine Verschiebung angefragt werden"
+msgstr "Solange die Buchung noch auf Freigabe wartet, kann keine Verschiebung angefragt werden"
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -279,7 +279,7 @@ msgstr "Diese Buchung ist noch nicht bestätigt. Bestätigen Sie sie zuerst übe
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This booking is not confirmed yet. If you do not confirm it, it will be released on its own."
-msgstr "Diese Buchung ist noch nicht bestätigt. Wenn Sie sie nicht bestätigen, wird sie automatisch freigegeben."
+msgstr "Diese Buchung ist noch nicht bestätigt. Wenn Sie sie nicht bestätigen, verfällt sie automatisch."
 
 #: lib/tymeslot_web/live/scheduling/invitation_messages.ex
 #, elixir-autogen, elixir-format
@@ -390,3 +390,8 @@ msgstr "Dieser Termintyp wird nicht mehr als Terminpaket gebucht. Bitte wählen 
 #, elixir-autogen, elixir-format
 msgid "The host has changed how long this meeting lasts. Please check the new times and choose again."
 msgstr "Der Gastgeber hat die Dauer dieses Termins geändert. Bitte prüfen Sie die neuen Zeiten und wählen Sie erneut."
+
+#: lib/tymeslot_web/live/scheduling/invitation_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting can't be booked at the moment. Please contact the host."
+msgstr "Dieser Termin kann derzeit nicht gebucht werden. Bitte wenden Sie sich an den Gastgeber."

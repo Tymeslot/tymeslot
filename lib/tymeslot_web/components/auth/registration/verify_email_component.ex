@@ -4,6 +4,11 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
 
   Provides the UI for email verification prompts and
   resend functionality during the registration process.
+
+  A social sign-up with a typed address has no account to resend for: the
+  link is what creates it. It is offered its provider's sign-in again
+  instead, which leads back to the form and sends a new link, or, once that
+  provider is switched off, only the sign-up form.
   """
 
   use TymeslotWeb, :html
@@ -11,16 +16,20 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
   import TymeslotWeb.Shared.Auth.LayoutComponents
 
   alias Tymeslot.Auth
+  alias Tymeslot.Auth.OAuth.Providers
 
   @doc """
   Renders the verify email page using shared auth components.
 
   "Start again" shows whatever brought the visitor here, a real sign-up, a
   decoyed one or a sign-in: a link only the decoy had would tell a bot it was
-  caught. It is left out only where sign-up is closed.
+  caught. It is left out only where sign-up is closed, and for a social
+  sign-up, which starts again with its provider.
   """
   @spec verify_email_page(map()) :: Phoenix.LiveView.Rendered.t()
   def verify_email_page(assigns) do
+    assigns = assign(assigns, :start_again_with, start_again_with(assigns[:emailed_signup]))
+
     ~H"""
     <.auth_card_layout title={dgettext("auth", "Verify Your Email")}>
       <:heading>
@@ -30,10 +39,14 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
       </:heading>
 
       <:form>
-        <.email_verification_message email={
-          get_in(assigns, [:form_data, :email]) || get_in(assigns, [:unverified_user, :email])
-        } />
-        <div :if={Auth.check_password_flow(:signup) == :ok} class="text-center">
+        <.email_verification_message
+          sent={@verification_email_sent}
+          email={get_in(assigns, [:form_data, :email]) || get_in(assigns, [:unverified_user, :email])}
+        />
+        <div
+          :if={!@start_again_with && Auth.check_password_flow(:signup) == :ok}
+          class="text-center"
+        >
           <button
             type="button"
             phx-click="navigate_to"
@@ -45,8 +58,17 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
           </button>
         </div>
         <div class="mt-6 sm:mt-8 space-y-4">
+          <a
+            :if={@start_again_with}
+            href={~p"/auth/#{@start_again_with.slug}"}
+            class="btn-primary block w-full text-center py-3.5 text-base"
+            data-testid="start-social-signup-again"
+            data-tymeslot-suppress-lv-disconnect="oauth"
+          >
+            {dgettext("auth", "Start again with %{provider}", provider: @start_again_with.name)}
+          </a>
           <.resend_verification_button
-            loading={assigns[:loading] || false}
+            :if={!assigns[:emailed_signup]}
             cooldown={assigns[:resend_cooldown] || 0}
           />
           <div class="relative py-2">
@@ -71,7 +93,27 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
     """
   end
 
+  # `nil` too when the provider has been switched off since.
+  defp start_again_with(nil), do: nil
+
+  defp start_again_with(%{provider: slug}),
+    do: Enum.find(Providers.enabled(), &(&1.slug == slug))
+
   attr :email, :string, default: nil
+  attr :sent, :boolean, required: true, doc: "whether an email went out, whoever asked for it"
+
+  defp email_verification_message(%{sent: false} = assigns) do
+    ~H"""
+    <div class="text-center mb-8" data-testid="verification-email-not-sent">
+      <p class="text-base text-tymeslot-600 font-medium max-w-md mx-auto leading-relaxed">
+        {dgettext(
+          "auth",
+          "We couldn't send you a verification email just now. Please try again later."
+        )}
+      </p>
+    </div>
+    """
+  end
 
   defp email_verification_message(assigns) do
     ~H"""
@@ -99,23 +141,19 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
     <button
       type="button"
       phx-click="resend_verification"
-      disabled={@loading or @cooldown > 0}
+      disabled={@cooldown > 0}
       class="btn-primary w-full py-3.5 text-base"
     >
-      <%= cond do %>
-        <% @loading -> %>
-          <.spinner class="-ml-1 mr-3 h-5 w-5 text-white inline-block" />
-          {dgettext("auth", "Sending...")}
-        <% @cooldown > 0 -> %>
-          {dngettext(
-            "auth",
-            "Resend available in %{count}s",
-            "Resend available in %{count}s",
-            @cooldown
-          )}
-        <% true -> %>
-          <.icon name="hero-arrow-path" class="w-5 h-5 mr-2 inline-block" />
-          {dgettext("auth", "Resend Verification Email")}
+      <%= if @cooldown > 0 do %>
+        {dngettext(
+          "auth",
+          "Resend available in %{count}s",
+          "Resend available in %{count}s",
+          @cooldown
+        )}
+      <% else %>
+        <.icon name="hero-arrow-path" class="w-5 h-5 mr-2 inline-block" />
+        {dgettext("auth", "Resend Verification Email")}
       <% end %>
     </button>
     """

@@ -138,7 +138,7 @@ msgstr "Bonjour %{name}, j’ai bloqué le créneau dans mon calendrier et je me
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - our appointment has been moved. Here's the new time, and my calendar is already updated."
-msgstr "Bonjour %{name}, notre rendez-vous a été déplacé. Voici le nouvel horaire, mon agenda est déjà à jour."
+msgstr "Bonjour %{name}, notre rendez-vous a été déplacé. Voici le nouvel horaire, mon calendrier est déjà à jour."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
@@ -162,7 +162,7 @@ msgstr "Au plaisir de discuter avec vous !"
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "I'm looking forward to our meeting. I've blocked the time on my calendar and will be ready for you."
-msgstr "J’attends notre réunion avec impatience. Le créneau est bloqué dans mon agenda et je serai à votre disposition."
+msgstr "J’attends notre réunion avec impatience. Le créneau est bloqué dans mon calendrier et je serai à votre disposition."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
@@ -268,7 +268,7 @@ msgstr "Seul %{booker} peut déplacer ou annuler la réunion elle-même."
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Our appointment has been moved. Here's the new time, and my calendar is already updated."
-msgstr "Notre rendez-vous a été déplacé. Voici le nouvel horaire, mon agenda est déjà à jour."
+msgstr "Notre rendez-vous a été déplacé. Voici le nouvel horaire, mon calendrier est déjà à jour."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
@@ -599,7 +599,7 @@ msgstr "Bonjour %{guest}, la réunion avec %{organizer} se termine désormais à
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - our meeting now ends at %{to} instead of %{from}. It still starts at the same time, and my calendar is already updated."
-msgstr "Bonjour %{name}, notre réunion se termine désormais à %{to} au lieu de %{from}. Elle commence toujours à la même heure, et mon agenda est déjà à jour."
+msgstr "Bonjour %{name}, notre réunion se termine désormais à %{to} au lieu de %{from}. Elle commence toujours à la même heure, et mon calendrier est déjà à jour."
 
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
@@ -741,7 +741,7 @@ msgstr "Bonjour %{name}, le lien vidéo de notre réunion n’était pas encore 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "The time hasn't changed. Open the attached calendar file to add the link to your calendar entry."
-msgstr "L’horaire n’a pas changé. Ouvrez le fichier de calendrier joint pour ajouter le lien à l’entrée correspondante de votre agenda."
+msgstr "L’horaire n’a pas changé. Ouvrez le fichier de calendrier joint pour ajouter le lien à l’entrée correspondante de votre calendrier."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
@@ -781,7 +781,7 @@ msgstr "Nouveau lien vidéo - %{date} avec %{name}"
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Only the link is new. Open the attached calendar file to replace the old one in your calendar entry."
-msgstr "Seul le lien a changé. Ouvrez le fichier de calendrier joint pour remplacer l’ancien dans l’entrée correspondante de votre agenda."
+msgstr "Seul le lien a changé. Ouvrez le fichier de calendrier joint pour remplacer l’ancien dans l’entrée correspondante de votre calendrier."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format

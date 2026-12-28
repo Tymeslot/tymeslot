@@ -15,6 +15,7 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
 
   use Oban.Testing, repo: Tymeslot.Repo
 
+  import Phoenix.LiveViewTest
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.Test.OAuthProviderStub
@@ -25,6 +26,7 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Repo
+  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.ClockHelpers
   alias Tymeslot.Workers.DataRetentionWorker
   alias Tymeslot.Workers.EmailWorker
@@ -33,6 +35,8 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
   # Mirrors `Tymeslot.Auth.OAuth.SignupConfirmation`'s salt, to sign a stale
   # token; the expiry test checks that a fresh token with it is accepted.
   @confirmation_salt "oauth typed-email sign-up confirmation"
+
+  @start_again "[data-testid='start-social-signup-again']"
 
   setup :setup_providers
 
@@ -188,23 +192,23 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
           stub_github(%{"id" => id, "email" => nil}, [])
           conn = build_conn() |> sign_in("github") |> complete(email)
 
-          session =
-            conn
-            |> get_session()
-            |> Map.take([
-              "user_token",
-              "unverified_user_id",
-              "unverified_user_email",
-              "pending_oauth_registration"
-            ])
-
           next_sign_in = build_conn() |> sign_in("github") |> redirected_to()
 
-          {redirected_to(conn), conn.assigns.flash, session, next_sign_in}
+          {redirected_to(conn), conn.assigns.flash, visible_session(conn, email), next_sign_in}
         end
 
       assert [same, same] = outcomes
-      assert {"/auth/verify-email", _flash, %{}, "/auth/complete-registration"} = same
+      assert {"/auth/verify-email", _flash, session, "/auth/complete-registration"} = same
+
+      assert session == %{
+               "emailed_signup" => %{
+                 provider: "github",
+                 email: "EMAIL",
+                 email_sent: true,
+                 timestamp: 0
+               }
+             }
+
       refute Repo.get_by(UserSchema, github_user_id: "6003")
       refute Repo.get_by(UserSchema, github_user_id: "6004")
 
@@ -218,6 +222,147 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
                  worker: EmailWorker,
                  args: %{"action" => "send_signup_attempt_notice"}
                )
+    end
+
+    # The provider's own name for the generic one, as an operator sets it.
+    for {provider, name} <- [{"github", "GitHub"}, {"google", "Google"}, {"oauth", "Beaver <ID>"}] do
+      test "a mistyped #{provider} address is shown, and starting again sends a new link" do
+        oauth_provider = AppEnv.get_env(:tymeslot, :oauth_provider, [])
+
+        with_scoped_config(
+          :tymeslot,
+          :oauth_provider,
+          Keyword.put(oauth_provider, :name, "Beaver <ID>")
+        )
+
+        stub_without_email(unquote(provider), "again-1")
+
+        conn = build_conn() |> sign_in(unquote(provider)) |> complete("Mistpyed@example.com")
+        assert redirected_to(conn) == "/auth/verify-email"
+
+        # Reloading, or reconnecting after a while in the mail app, keeps it.
+        for _visit <- 1..2 do
+          {:ok, view, _html} = live(recycle(conn), ~p"/auth/verify-email")
+
+          assert has_element?(view, "#auth-live p", "mistpyed@example.com")
+          assert has_element?(view, @start_again, "Start again with #{unquote(name)}")
+          refute has_element?(view, "button[phx-click='resend_verification']")
+          refute has_element?(view, "[data-testid='start-signup-again']")
+        end
+
+        {:ok, view, _html} = live(recycle(conn), ~p"/auth/verify-email")
+
+        assert {:error, {:redirect, %{to: again}}} =
+                 view |> element(@start_again) |> render_click()
+
+        assert again == "/auth/#{unquote(provider)}"
+
+        conn = sign_in(recycle(conn), unquote(provider))
+        assert redirected_to(conn) == "/auth/complete-registration"
+        conn = complete(conn, "mistyped@example.com")
+
+        {:ok, view, _html} = live(recycle(conn), redirected_to(conn))
+        assert has_element?(view, "#auth-live p", "mistyped@example.com")
+        assert confirmation_link("mistyped@example.com")
+      end
+    end
+
+    for {style, type} <- [
+          {"in lower case", &Function.identity/1},
+          {"in capitals", &String.upcase/1},
+          {"with a capital", &String.capitalize/1}
+        ] do
+      test "the verify screen is the same for a taken address typed #{style}" do
+        insert(:user, email: "taken-screen@example.com")
+
+        outcomes =
+          for {id, email} <- [
+                {6101, "free-screen@example.com"},
+                {6102, "taken-screen@example.com"}
+              ] do
+            stub_github(%{"id" => id, "email" => nil}, [])
+            conn = build_conn() |> sign_in("github") |> complete(unquote(type).(email))
+            {:ok, view, _html} = live(recycle(conn), redirected_to(conn))
+
+            {redirected_to(conn), view |> element("#auth-live") |> render() |> mask(email),
+             view |> element("#app-flash-group") |> render(), visible_session(conn, email)}
+          end
+
+        assert [same, same] = outcomes
+        assert {"/auth/verify-email", page, _flash, _session} = same
+        assert page =~ "EMAIL"
+      end
+    end
+
+    # The form refuses a space rather than trimming it, so it gets neither
+    # address as far as the verify screen.
+    test "a typed address with spaces around it is refused, taken or free" do
+      insert(:user, email: "taken-spaces@example.com")
+
+      outcomes =
+        for {id, email} <- [{6111, "free-spaces@example.com"}, {6112, "taken-spaces@example.com"}] do
+          stub_github(%{"id" => id, "email" => nil}, [])
+          build_conn() |> sign_in("github") |> complete(" #{email} ") |> redirected_to()
+        end
+
+      assert ["/auth/complete-registration?error=invalid_email" = same, same] = outcomes
+    end
+
+    test "a password sign-up made after it shows its own address, taken or free" do
+      insert(:user, email: "taken-after@example.com")
+      stub_github(%{"id" => 6121, "email" => nil}, [])
+      conn = build_conn() |> sign_in("github") |> complete("social-before@example.com")
+
+      outcomes =
+        for email <- ["free-after@example.com", "taken-after@example.com"] do
+          {:ok, view, _html} = live(recycle(conn), ~p"/auth/signup")
+
+          view
+          |> form("#signup-form", %{
+            "user" => %{"email" => email, "password" => "ValidPassword123!"}
+          })
+          |> render_submit()
+
+          signed_up = assert_patch(view)
+          assert has_element?(view, "button[phx-click='resend_verification']")
+          shown = view |> element("#auth-live") |> render() |> mask(email)
+
+          # A reload names no address, the social sign-up's least of all.
+          {:ok, reloaded, _html} = live(recycle(conn), signed_up)
+          assert has_element?(reloaded, "button[phx-click='resend_verification']")
+          refute has_element?(reloaded, @start_again)
+
+          {shown, signed_up, reloaded |> element("#auth-live") |> render()}
+        end
+
+      assert [same, same] = outcomes
+      assert {shown, _signed_up, reloaded} = same
+      assert shown =~ "EMAIL"
+      refute shown =~ "social-before@example.com"
+      refute reloaded =~ "social-before@example.com"
+    end
+
+    test "with the provider switched off since, it can only start again from the form" do
+      stub_github(%{"id" => 6131, "email" => nil}, [])
+      conn = build_conn() |> sign_in("github") |> complete("switched-off@example.com")
+      with_scoped_config(:tymeslot, :social_auth, github_enabled: false)
+
+      {:ok, view, _html} = live(recycle(conn), ~p"/auth/verify-email")
+
+      refute has_element?(view, @start_again)
+      refute has_element?(view, "button[phx-click='resend_verification']")
+      assert has_element?(view, "[data-testid='start-signup-again']")
+    end
+
+    test "opening the verify screen directly names nobody and offers no provider" do
+      {:ok, view, html} = live(build_conn(), ~p"/auth/verify-email")
+
+      refute html =~ "Sent to"
+      refute has_element?(view, @start_again)
+
+      view |> element("button[phx-click='resend_verification']") |> render_click()
+      assert_patch(view, ~p"/auth/login")
+      assert render(view) =~ "Sign in to receive a new verification link."
     end
 
     test "a tampered or expired link creates nothing" do
@@ -284,6 +429,38 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
         worker: EmailWorker,
         args: %{"action" => "send_email_verification", "user_id" => user.id}
       )
+    end
+
+    test "a sign-up whose link did not go out says so, taken or free" do
+      insert(:user, email: "taken-limited@example.com")
+
+      outcomes =
+        for {id, octet, email} <- [
+              {6211, 11, "free-limited@example.com"},
+              {6212, 12, "taken-limited@example.com"}
+            ] do
+          ip = {203, 0, 113, octet}
+          for _i <- 1..5, do: RateLimiter.check(:verification_ip, "203.0.113.#{octet}")
+          stub_github(%{"id" => id, "email" => nil}, [])
+
+          form = build_conn() |> sign_in("github") |> recycle()
+
+          conn =
+            post(%{form | remote_ip: ip}, ~p"/auth/complete", %{
+              "auth" => %{"email" => email},
+              "profile" => %{"full_name" => "Test User"}
+            })
+
+          {:ok, view, _html} = live(recycle(conn), redirected_to(conn))
+          assert has_element?(view, "[data-testid='verification-email-not-sent']")
+          assert has_element?(view, @start_again)
+
+          {view |> element("#auth-live") |> render() |> mask(email),
+           view |> element("#app-flash-group") |> render(), visible_session(conn, email)}
+        end
+
+      assert [same, same] = outcomes
+      assert [] = all_enqueued(worker: EmailWorker)
     end
   end
 
@@ -547,6 +724,26 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
     |> recycle()
     |> post(~p"/auth/complete", %{"auth" => auth, "profile" => %{"full_name" => "Test User"}})
   end
+
+  # What the session says about who signed up. Its cookie is signed, not
+  # encrypted, so the visitor can read it. The address typed is masked in the
+  # one form it may take, and the time is not the visitor's to compare.
+  defp visible_session(conn, email) do
+    session =
+      conn
+      |> get_session()
+      |> Map.take([
+        "user_token",
+        "unverified_user_id",
+        "unverified_user_email",
+        "pending_oauth_registration",
+        "emailed_signup"
+      ])
+
+    update_in(session["emailed_signup"], &%{&1 | email: mask(&1.email, email), timestamp: 0})
+  end
+
+  defp mask(text, email), do: String.replace(text, email, "EMAIL")
 
   # Presses the button of the emailed link in the browser `conn` left.
   defp follow(conn, token), do: conn |> recycle() |> post(~p"/auth/oauth/confirm/#{token}")

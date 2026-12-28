@@ -35,6 +35,7 @@ defmodule Tymeslot.MeetingPayments do
   require Logger
 
   alias Tymeslot.Features
+  alias Tymeslot.Features.AccessErrors
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.AccountCurrency
   alias Tymeslot.MeetingPayments.ApplicationFee
@@ -243,9 +244,19 @@ defmodule Tymeslot.MeetingPayments do
   would also have been refused at checkout.
   """
   @spec accepting_payments?(integer()) :: boolean()
-  def accepting_payments?(user_id) do
-    charges_enabled_for_user?(user_id) and
-      Features.check_access(user_id, :meeting_payments) == :ok
+  def accepting_payments?(user_id), do: check_accepting_payments(user_id) == :ok
+
+  @doc """
+  `accepting_payments?/1` with what stands in the way, for telling the user:
+  the refusal of `Tymeslot.Features.check_access/2`, or `:stripe_required`
+  when they have access but their account cannot take charges. A refusal of
+  access comes first, since reconnecting the account would not lift it.
+  """
+  @spec check_accepting_payments(integer()) :: :ok | {:error, AccessErrors.t()}
+  def check_accepting_payments(user_id) do
+    with :ok <- Features.check_access(user_id, :meeting_payments) do
+      if charges_enabled_for_user?(user_id), do: :ok, else: {:error, :stripe_required}
+    end
   end
 
   @doc """

@@ -119,7 +119,7 @@ msgstr "Ciao %{guest}, la riunione a cui %{organizer} ti ha invitato è stata an
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to has been cancelled."
-msgstr "Ciao %{guest}, l'appuntamento con %{organizer} a cui %{booker} ti ha invitato è stato annullato."
+msgstr "Ciao %{guest}, la riunione con %{organizer} a cui %{booker} ti ha invitato è stata annullata."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -324,7 +324,7 @@ msgstr "Per gli altri la riunione si svolge come previsto."
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to has been cancelled."
-msgstr "L'appuntamento con %{organizer} a cui %{booker} ti ha invitato è stato annullato."
+msgstr "La riunione con %{organizer} a cui %{booker} ti ha invitato è stata annullata."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -384,7 +384,7 @@ msgstr "Vuoi fissare un nuovo appuntamento?"
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "You don't need to do anything. If you added the meeting to your calendar, the attached file marks it as cancelled there."
-msgstr "Non devi fare nulla. Se hai aggiunto l'appuntamento al tuo calendario, il file allegato lo segna come annullato."
+msgstr "Non devi fare nulla. Se hai aggiunto la riunione al tuo calendario, il file allegato la segna come annullata."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format

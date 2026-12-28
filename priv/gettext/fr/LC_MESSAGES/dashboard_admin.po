@@ -391,7 +391,7 @@ msgstr "Valeur par défaut de l’installation (%{language})"
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Language public booking pages fall back to, along with booking emails and calendar invites for an attendee whose language is unknown. Detection still comes first: a visitor whose browser asks for a language this install supports gets that language regardless of this setting. Left unset it resolves to %{language}, this install's configured default."
-msgstr "Langue vers laquelle se replient les pages de réservation publiques, ainsi que les e-mails de réservation et les invitations d’agenda destinés à un participant dont la langue est inconnue. La détection reste prioritaire : un visiteur dont le navigateur demande une langue prise en charge par cette installation obtient cette langue, quel que soit ce paramètre. Sans réglage, la langue utilisée est %{language}, la valeur par défaut configurée pour cette installation."
+msgstr "Langue vers laquelle se replient les pages de réservation publiques, ainsi que les e-mails de réservation et les invitations de calendrier destinés à un participant dont la langue est inconnue. La détection reste prioritaire : un visiteur dont le navigateur demande une langue prise en charge par cette installation obtient cette langue, quel que soit ce paramètre. Sans réglage, la langue utilisée est %{language}, la valeur par défaut configurée pour cette installation."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -721,7 +721,7 @@ msgstr "Permettre aux utilisateurs d’envoyer les e-mails de réservation depui
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Users can connect their own SMTP server for booking, poll and calendar emails. Off hides the option entirely."
-msgstr "Les utilisateurs peuvent connecter leur propre serveur SMTP pour les e-mails de réservation, de sondage et d’agenda. Désactivé, l’option est entièrement masquée."
+msgstr "Les utilisateurs peuvent connecter leur propre serveur SMTP pour les e-mails de réservation, de sondage et de calendrier. Désactivé, l’option est entièrement masquée."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format

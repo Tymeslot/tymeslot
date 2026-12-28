@@ -46,18 +46,18 @@ msgstr[1] "Alle %{count} Termine sind wieder frei und %{name} wurde informiert."
 #, elixir-autogen, elixir-format
 msgid "Approve all %{count} session"
 msgid_plural "Approve all %{count} sessions"
-msgstr[0] "%{count} Termin bestätigen"
-msgstr[1] "Alle %{count} Termine bestätigen"
+msgstr[0] "%{count} Termin annehmen"
+msgstr[1] "Alle %{count} Termine annehmen"
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Approve booking"
-msgstr "Buchung bestätigen"
+msgstr "Buchung annehmen"
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Approving..."
-msgstr "Wird bestätigt…"
+msgstr "Wird angenommen…"
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
@@ -120,12 +120,12 @@ msgstr "Von"
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "If you don't answer by %{deadline}, this request lapses and every session is released."
-msgstr "Wenn Sie bis %{deadline} nicht antworten, verfällt diese Anfrage und alle Termine werden wieder freigegeben."
+msgstr "Wenn Sie bis %{deadline} nicht antworten, verfällt diese Anfrage und alle Termine werden wieder frei."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "If you don't answer by %{deadline}, this request lapses and the slot is released."
-msgstr "Wenn Sie bis %{deadline} nicht antworten, verfällt diese Anfrage und der Termin wird wieder freigegeben."
+msgstr "Wenn Sie bis %{deadline} nicht antworten, verfällt diese Anfrage und der Termin wird wieder frei."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
@@ -145,7 +145,7 @@ msgstr "Nachricht"
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Nobody answered in time, so the slot was released and %{name} was told."
-msgstr "Es kam keine rechtzeitige Antwort, daher wurde der Termin freigegeben und %{name} informiert."
+msgstr "Es kam keine rechtzeitige Antwort, daher ist der Termin wieder frei und %{name} wurde informiert."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
@@ -175,12 +175,12 @@ msgstr "Wird %{name} mitgeteilt."
 #: lib/tymeslot_web/live/meeting_request_live.ex
 #, elixir-autogen, elixir-format
 msgid "That time has since been booked by somebody else, so this request can no longer be approved."
-msgstr "Dieser Termin wurde inzwischen von jemand anderem gebucht, daher kann diese Anfrage nicht mehr bestätigt werden."
+msgstr "Dieser Termin wurde inzwischen von jemand anderem gebucht, daher kann diese Anfrage nicht mehr angenommen werden."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "The deadline to answer this request has passed, so it can no longer be confirmed. The slot will be released shortly; %{name} has not been told yet."
-msgstr "Die Frist zur Beantwortung dieser Anfrage ist abgelaufen, sie kann daher nicht mehr bestätigt werden. Das Zeitfenster wird in Kürze freigegeben; %{name} wurde noch nicht informiert."
+msgstr "Die Frist zur Beantwortung dieser Anfrage ist abgelaufen, sie kann daher nicht mehr angenommen werden. Das Zeitfenster wird in Kürze wieder frei; %{name} wurde noch nicht informiert."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
@@ -200,7 +200,7 @@ msgstr "Der Beginn dieses Termins liegt bereits in der Vergangenheit."
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "This meeting's start time has passed, so it can no longer be confirmed."
-msgstr "Der Beginn dieses Termins liegt in der Vergangenheit, er kann nicht mehr bestätigt werden."
+msgstr "Der Beginn dieses Termins liegt in der Vergangenheit, die Anfrage kann daher nicht mehr angenommen werden."
 
 #: lib/tymeslot_web/live/meeting_request_live.ex
 #, elixir-autogen, elixir-format

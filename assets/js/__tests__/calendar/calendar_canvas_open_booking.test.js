@@ -77,7 +77,7 @@ test("Save sends the opening, not an event, and waits for the reply", () => {
   q('[data-qc-repeat="weekly"]').click();
   q("[data-qc-save]").click();
 
-  expect(pushes(hook, "calendar:open_booking")).toEqual([{ draft: hook.draft.id, meeting_type: 11, start: "2026-10-15T09:00", end: "2026-10-15T09:30", repeat: "weekly" }]);
+  expect(pushes(hook, "calendar:open_booking")).toEqual([{ draft: hook.draft.id, meeting_type: 11, start: "2026-10-15T09:00", end: "2026-10-15T09:30", repeat: "weekly", timezone: "Europe/London" }]);
   expect(pushes(hook, "calendar:create")).toEqual([]);
   expect(q("[data-qc-save]").textContent).toBe("Saving…");
   // The locked Save does not send it twice.
@@ -252,4 +252,14 @@ test("with no calendar, More options still opens the panel, where a meeting need
   q("[data-qc-more]").click();
 
   expect(pushes(hook, "calendar:more_options")).toEqual([expect.objectContaining({ draft: hook.draft.id, calendar: null })]);
+});
+
+test("an opening is sent in the zone it was started in", () => {
+  const { hook, handlers } = open();
+  toOpen();
+  handlers["calendar:events"](payload({ settings: { ...settings, meeting_types: meetingTypes, timezone: "America/New_York", timezone_label: "New York, United States" } }));
+
+  expect(q("#calendar-qc-timezone").textContent).toContain("London, United Kingdom");
+  q("[data-qc-save]").click();
+  expect(pushes(hook, "calendar:open_booking")).toEqual([expect.objectContaining({ start: "2026-10-15T09:00", timezone: "Europe/London" })]);
 });

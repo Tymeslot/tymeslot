@@ -50,9 +50,11 @@ defmodule TymeslotWeb.AuthLive do
 
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
+    unverified_user = UserAuth.unverified_user_from_session(session)
+    emailed_signup = UserAuth.emailed_signup_from_session(session)
+
     socket =
       assign(socket,
-        loading: false,
         resend_cooldown: 0,
         errors: %{},
         current_year: DateTime.utc_now().year,
@@ -62,7 +64,9 @@ defmodule TymeslotWeb.AuthLive do
         csrf_token: Controller.get_csrf_token(),
         client_ip: ClientIP.get_from_mount(socket),
         user_agent: ClientIP.get_user_agent_from_mount(socket),
-        unverified_user: UserAuth.unverified_user_from_session(session),
+        unverified_user: unverified_user,
+        emailed_signup: emailed_signup,
+        verification_email_sent: email_sent?(unverified_user || emailed_signup),
         pending_oauth_registration: session["pending_oauth_registration"],
         signup_browser: SignupBrowser.id(session)
       )
@@ -79,7 +83,9 @@ defmodule TymeslotWeb.AuthLive do
       |> StateHelper.determine_auth_state(params, uri)
       |> start_signup_clock(previous_state)
       |> StateHelper.handle_auth_params(params)
+      |> VerificationEvents.note_signed_up(params)
       |> prefill_verification_email()
+      |> VerificationEvents.note_resent(params)
       |> StateHelper.clear_errors()
       |> PageMetaHelper.assign_page_meta()
 
@@ -104,16 +110,10 @@ defmodule TymeslotWeb.AuthLive do
   # Login's form posts directly to SessionController, so only validation runs
   # through this process.
   def handle_event("validate_login_email", %{"value" => email}, socket) do
-    errors = login_errors(email, "")
-
     {:noreply,
      socket
-     |> assign(:errors, Map.take(errors, [:email]))
+     |> assign(:errors, login_email_errors(email))
      |> assign(:form_data, Map.put(socket.assigns[:form_data] || %{}, :email, email))}
-  end
-
-  def handle_event("validate_login", %{"email" => email, "password" => password}, socket) do
-    {:noreply, assign(socket, :errors, login_errors(email, password))}
   end
 
   def handle_event("validate_signup", params, socket),
@@ -150,6 +150,9 @@ defmodule TymeslotWeb.AuthLive do
   # Catch-all event handler
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
+  defp email_sent?(%{email_sent: sent?}), do: sent?
+  defp email_sent?(nil), do: true
+
   # A deployment can turn password auth or new registrations off, and the
   # sidebar links stay visible either way, so the navigation itself has to
   # refuse rather than land on a dead form.
@@ -157,9 +160,15 @@ defmodule TymeslotWeb.AuthLive do
   defp check_navigation("reset_password"), do: Auth.check_password_flow(:reset)
   defp check_navigation(_state), do: :ok
 
-  # The verify-email screen shows the address its resend would go to.
+  # The verify-email screen shows the address its resend would go to, or the one
+  # a social sign-up's link was sent to.
   defp prefill_verification_email(
          %{assigns: %{current_state: :verify_email, unverified_user: %{email: email}}} = socket
+       ),
+       do: assign(socket, :form_data, %{email: email})
+
+  defp prefill_verification_email(
+         %{assigns: %{current_state: :verify_email, emailed_signup: %{email: email}}} = socket
        ),
        do: assign(socket, :form_data, %{email: email})
 
@@ -185,11 +194,12 @@ defmodule TymeslotWeb.AuthLive do
   end
 
   # The domain's own sign-in rules, so the instant feedback cannot drift from
-  # what the submit enforces.
-  defp login_errors(email, password) do
-    case Auth.validate_login(email, password) do
+  # what the submit enforces. The password never reaches this process, so only
+  # the address's own error is kept.
+  defp login_email_errors(email) do
+    case Auth.validate_login(email, "") do
       :ok -> %{}
-      {:error, errors} -> errors
+      {:error, errors} -> Map.take(errors, [:email])
     end
   end
 

@@ -182,7 +182,7 @@ msgstr "Configurer l’intégration vidéo"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format
 msgid "Shown to the booker and written into the calendar invitation."
-msgstr "Affiché à la personne et inscrit dans l’invitation d’agenda."
+msgstr "Affiché à la personne et inscrit dans l’invitation de calendrier."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format

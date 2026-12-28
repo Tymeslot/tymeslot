@@ -249,18 +249,13 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.SharedFormComponen
         disabled={@disabled}
         placeholder={@placeholder}
         required={@required}
-        aria-describedby={Enum.join([@describedby | error_ids(@id, @errors)], " ")}
+        aria-describedby={@describedby}
         errors={@errors}
       />
       {render_slot(@inner_block)}
     </div>
     """
   end
-
-  # The caller's description and, while there are errors, the error region
-  # `Forms.input/1` renders under the id `<id>-error`.
-  defp error_ids(_id, []), do: []
-  defp error_ids(id, _errors), do: ["#{id}-error"]
 
   @doc """
   Renders a standard error banner for base-level errors.
@@ -286,4 +281,15 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.SharedFormComponen
   """
   @spec form_level_error(map()) :: String.t() | nil
   def form_level_error(form_errors), do: Map.get(form_errors, :base)
+
+  @doc """
+  The message to show for the whole form in a dialog that shows field errors
+  under `field_keys` only: the `:base` one, or else one under a key with no
+  field, so that a refusal is never silent. `nil` when there is none.
+  """
+  @spec form_level_error(map(), [atom()]) :: String.t() | nil
+  def form_level_error(form_errors, field_keys) do
+    form_level_error(form_errors) ||
+      Enum.find_value(form_errors, fn {key, message} -> key not in field_keys && message end)
+  end
 end

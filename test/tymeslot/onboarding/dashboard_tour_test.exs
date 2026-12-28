@@ -85,4 +85,43 @@ defmodule Tymeslot.Onboarding.DashboardTourTest do
       assert :done in ids
     end
   end
+
+  describe "position/2" do
+    @everything %{checklist_visible?: true}
+
+    test "places a step among those shown and names its neighbours" do
+      assert %{step: %{id: :quick_actions}, index: 2, total: 5} =
+               position = DashboardTour.position(:quick_actions, @everything)
+
+      assert position.previous == :sidebar_nav
+      assert position.next == :user_menu
+    end
+
+    test "the first step has nothing before it and the last nothing after" do
+      assert %{index: 0, previous: nil, next: :sidebar_nav} =
+               DashboardTour.position(:welcome, @everything)
+
+      assert %{index: 4, previous: :user_menu, next: nil} =
+               DashboardTour.position(:done, @everything)
+    end
+
+    test "a step no longer shown gives way to the one after it" do
+      assert %{step: %{id: :user_menu}, index: 2, total: 4, previous: :sidebar_nav, next: :done} =
+               DashboardTour.position(:quick_actions, %{checklist_visible?: false})
+    end
+
+    test "a missing anchor drops its step on either side" do
+      context = Map.put(@everything, :missing_anchors, ["sidebar-nav", "user-menu"])
+
+      assert %{index: 1, total: 3, previous: :welcome, next: :done} =
+               DashboardTour.position(:quick_actions, context)
+    end
+
+    test "with every anchor missing, the last step is still there to show" do
+      anchors = all_steps() |> Enum.map(& &1.anchor) |> Enum.reject(&is_nil/1)
+
+      assert %{step: %{id: :done}, index: 1, total: 2} =
+               DashboardTour.position(:sidebar_nav, %{missing_anchors: anchors})
+    end
+  end
 end

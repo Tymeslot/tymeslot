@@ -21,7 +21,6 @@ defmodule Tymeslot.Availability.SessionSlots do
   alias Tymeslot.Clock
   alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.Meetings.PlannedSessions
-  alias Tymeslot.Meetings.Seats
   alias Tymeslot.MeetingTypes.SeriesSettings
 
   @doc "The open sessions starting on `date` in `user_timezone`."
@@ -102,19 +101,8 @@ defmodule Tymeslot.Availability.SessionSlots do
       others
       |> PlannedSessions.upcoming_by_type(now)
       |> Enum.flat_map(fn {_type_id, sessions} -> sessions end)
-      |> with_seats_left(now)
+      |> PlannedSessions.bookable(now)
 
     one_by_one ++ (packages |> PackageDates.offered_by_type(now) |> Map.values())
-  end
-
-  # The sessions open for registration with a seat left, each with its seats
-  # left, counted for all of them in one query.
-  defp with_seats_left(sessions, now) do
-    open = Enum.filter(sessions, &PlannedSessions.open?(&1, now))
-    seats_left = Seats.seats_left_by_meeting(open)
-
-    open
-    |> Enum.map(&{&1, Map.fetch!(seats_left, &1.id)})
-    |> Enum.filter(fn {_session, left} -> left > 0 end)
   end
 end

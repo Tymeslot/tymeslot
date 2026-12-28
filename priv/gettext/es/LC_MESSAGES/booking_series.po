@@ -14,12 +14,12 @@ msgstr ""
 #: lib/tymeslot/booking_series/rule.ex
 #, elixir-autogen, elixir-format
 msgid "%{frequency} %{day} at %{time}"
-msgstr "%{frequency} %{day} a las %{time}"
+msgstr "%{frequency} %{day}, %{time}"
 
 #: lib/tymeslot/booking_series/rule.ex
 #, elixir-autogen, elixir-format
 msgid "%{frequency} at %{time}"
-msgstr "%{frequency} a las %{time}"
+msgstr "%{frequency}, %{time}"
 
 #: lib/tymeslot/booking_series/rule.ex
 #, elixir-autogen, elixir-format
@@ -303,14 +303,14 @@ msgstr[1] "%{count} sesiones, la primera el %{date}"
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "Add a session"
-msgstr "Añadir una sesión"
+msgstr "Agregar una sesión"
 
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "Add at least %{count} more session to continue."
 msgid_plural "Add at least %{count} more sessions to continue."
-msgstr[0] "Añade al menos %{count} sesión más para continuar."
-msgstr[1] "Añade al menos %{count} sesiones más para continuar."
+msgstr[0] "Agrega al menos %{count} sesión más para continuar."
+msgstr[1] "Agrega al menos %{count} sesiones más para continuar."
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format

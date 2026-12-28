@@ -14,12 +14,12 @@ msgstr ""
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
 #, elixir-autogen, elixir-format
 msgid "Changes by invitees"
-msgstr "Změny ze strany pozvaných"
+msgstr "Změny ze strany hostů"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
 #, elixir-autogen, elixir-format
 msgid "Let invitees cancel and reschedule on their own"
-msgstr "Povolit pozvaným, aby rezervaci sami zrušili nebo přesunuli"
+msgstr "Povolit hostům, aby rezervaci sami zrušili nebo přesunuli"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
 #, elixir-autogen, elixir-format
@@ -29,4 +29,4 @@ msgstr "Když je tato volba vypnutá, jejich e-maily neobsahují odkazy pro zru�
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
 #, elixir-autogen, elixir-format
 msgid "This applies to single bookings only. Invitees who book a series can still cancel and reschedule its sessions on their own."
-msgstr "Toto nastavení platí jen pro jednotlivé rezervace. Pozvaní, kteří si rezervují sérii, mohou její termíny i nadále sami rušit a přesouvat."
+msgstr "Toto nastavení platí jen pro jednotlivé rezervace. Hosté, kteří si rezervují sérii, mohou její termíny i nadále sami rušit a přesouvat."

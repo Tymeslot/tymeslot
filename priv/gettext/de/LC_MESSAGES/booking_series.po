@@ -569,7 +569,7 @@ msgstr[1] "%{type}: %{count} Termine mit %{host}"
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "Awaiting approval"
-msgstr "Wartet auf Bestätigung"
+msgstr "Wartet auf Freigabe"
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format

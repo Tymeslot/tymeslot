@@ -54,7 +54,7 @@ Genitive singular and genitive plural are given wherever a translator will need 
 | organiser | **organizátor**: a distinct role from *hostitel*; keep them distinct | m.a. | organizátora | organizátoři | organizátorů |
 | attendee | **účastník** | m.a. | účastníka | účastníci | účastníků |
 | guest | **host** (note the trap: English *host* is Czech **hostitel**, English *guest* is Czech **host**) | m.a. | hosta | hosté | hostů |
-| invitee | **pozvaný** where it means an invited person, **host** where it means guest | m.a. (adj. decl.) | pozvaného | pozvaní | pozvaných |
+| invitee | **pozvaný** where it means an invited person, **host** where it means guest. The person who books a meeting type is a guest, so *invitee* in the meeting-type form is **host** (*Žádat hosty o potvrzení e-mailu*), except in the section on extra guests, where **pozvaní** keeps them apart from the **hosté** they bring | m.a. (adj. decl.) | pozvaného | pozvaní | pozvaných |
 | invitation (to an account or an organisation) / pending invitations | **pozvánka** / **Čekající pozvánky**, never the verbal noun *pozvání*; revoke → **zrušit pozvánku**, accept → **přijmout pozvánku**. Mind agreement: *Pozvánka byla odeslána*, *Platnost pozvánky vypršela*. The invite-only meeting-type feature keeps its own fixed phrases: **odkaz na pozvání**, **jen na pozvání** | f. | pozvánky | pozvánky | pozvánek |
 | buffer | **časová rezerva** **[DECIDED]**: always both words, so it can never be misread as *rezervace* | f. | časové rezervy | časové rezervy | časových rezerv |
 | minimum notice | **minimální předstih** | m.i. | předstihu | n/a | n/a |

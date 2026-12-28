@@ -60,7 +60,7 @@ msgstr "Todas as datas estão lotadas."
 #: lib/tymeslot_web/themes/shared/components/session_list.ex
 #, elixir-autogen, elixir-format
 msgid "None of the dates can be booked any more."
-msgstr "Nenhuma das datas pode ser reservada."
+msgstr "Nenhuma das datas pode mais ser agendada."
 
 #: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format

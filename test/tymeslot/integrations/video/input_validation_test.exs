@@ -507,7 +507,43 @@ defmodule Tymeslot.Integrations.Video.InputValidationTest do
     end
   end
 
+  describe "validate_video_integration_form/2 - providers connected by signing in" do
+    test "keeps only the name when editing one" do
+      for provider <- ~w(zoom google_meet teams) do
+        params = %{"provider" => provider, "name" => "Team calls", "base_url" => "https://x.test"}
+
+        assert {:ok, %{"name" => "Team calls"} = sanitized} =
+                 InputValidation.validate_video_integration_form(params, editing: true)
+
+        assert Map.keys(sanitized) == ["name"]
+      end
+    end
+
+    test "rejects a blank name when editing one" do
+      params = %{"provider" => "zoom", "name" => ""}
+
+      assert {:error, %{name: _message}} =
+               InputValidation.validate_video_integration_form(params, editing: true)
+    end
+
+    test "refuses to connect one through a form" do
+      for provider <- ~w(zoom google_meet teams) do
+        params = %{"provider" => provider, "name" => "Team calls"}
+
+        assert {:error, %{provider: _message}} =
+                 InputValidation.validate_video_integration_form(params)
+      end
+    end
+  end
+
   describe "validate_video_integration_form/2 - unknown provider" do
+    test "refuses an unknown provider when editing" do
+      params = %{"provider" => "retired", "name" => "Meeting"}
+
+      assert {:error, %{provider: _message}} =
+               InputValidation.validate_video_integration_form(params, editing: true)
+    end
+
     test "returns error for unknown provider" do
       params = %{"provider" => "zoom", "name" => "Zoom Meeting"}
       assert {:error, errors} = InputValidation.validate_video_integration_form(params)

@@ -11,13 +11,28 @@
  *   - places the tooltip per `data-placement`, flipping and clamping it so it
  *     stays inside the viewport whatever the anchor's position
  *   - keeps both elements in sync on resize and scroll
+ *   - moves keyboard focus to the card at each step, and back when the tour ends;
+ *     when it opens under a dialog (an announcement), once that has closed
+ *   - ends the tour on Escape, as the Skip button does
+ *
+ * The tour is not modal: the page behind it stays usable, so the hook takes
+ * neither the focus nor Escape from a field being typed in or from a dialog or
+ * menu that is open.
  */
+import { TYPING } from "../calendar/shortcuts.js";
+
 const ANCHOR_RETRY_MS = 100;
+const OVERLAY_CHECK_MS = 100;
 const ANCHOR_RETRY_TIMEOUT_MS = 1000;
 const SPOTLIGHT_PADDING_PX = 8;
 const TOOLTIP_GAP_PX = 12;
 const MIN_VIEWPORT_PX = 1024;
 const VIEWPORT_MARGIN_PX = 8;
+
+// The class the overlay fades out with (`phx-remove` in TourOverlay).
+const LEAVING_CLASS = "dashboard-tour--leaving";
+// What may be open over the page. Most stay in it while closed, unrendered.
+const OVERLAYS = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], dialog';
 
 export const DashboardTour = {
   mounted() {
@@ -30,7 +45,7 @@ export const DashboardTour = {
 
     // Seed the step cache so the first real step change (not the initial paint,
     // which the overlay's CSS fade-in already covers) triggers a per-step fade.
-    this.lastStepIndex = this.el.dataset.stepIndex;
+    this.lastStep = this.el.dataset.step;
 
     this.onResize = () => {
       if (this.viewportTooSmall()) {
@@ -43,23 +58,29 @@ export const DashboardTour = {
     window.addEventListener("resize", this.onResize, { passive: true });
     window.addEventListener("scroll", this.onScroll, { passive: true, capture: true });
 
+    this.mountKeyboard();
     this.position({ scroll: true });
+    this.focusCard();
+    this.focusCardAfterOverlay();
   },
 
   updated() {
     const anchor = this.el.dataset.anchor;
     const placement = this.el.dataset.placement || "bottom";
-    const stepIndex = this.el.dataset.stepIndex;
+    // The step's id, not its index: when a step is dropped while it shows, the
+    // next one takes its place at the same index.
+    const step = this.el.dataset.step;
 
-    const stepChanged = stepIndex !== this.lastStepIndex;
+    const stepChanged = step !== this.lastStep;
     const layoutUnchanged = anchor === this.lastAnchor && placement === this.lastPlacement;
 
     // Ignore unrelated LiveView patches: neither the step nor its anchor moved.
     if (!stepChanged && layoutUnchanged) return;
 
     if (stepChanged) {
-      this.lastStepIndex = stepIndex;
+      this.lastStep = step;
       this.beginStepEnter();
+      this.focusCard();
     }
 
     this.position({ scroll: true });
@@ -83,6 +104,7 @@ export const DashboardTour = {
   },
 
   destroyed() {
+    clearInterval(this.overlayInterval);
     if (this.anchorInterval) {
       clearInterval(this.anchorInterval);
       this.anchorInterval = null;
@@ -95,6 +117,86 @@ export const DashboardTour = {
       window.removeEventListener("resize", this.onResize);
       window.removeEventListener("scroll", this.onScroll, { capture: true });
     }
+    this.destroyKeyboard();
+  },
+
+  mountKeyboard() {
+    // Whatever Escape closes may be gone by the time the key has bubbled up
+    // here, so whether it was free is read before anything has handled it.
+    this.onEscapeDown = (e) => {
+      if (e.key !== "Escape") return;
+      this.escapeIsFree = !e.repeat && !e.isComposing && !e.target?.closest?.(TYPING) && !this.overlayOpen();
+    };
+    this.onEscape = (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !this.escapeIsFree) return;
+      this.pushEvent("tour:skip", {});
+    };
+    window.addEventListener("keydown", this.onEscapeDown, true);
+    window.addEventListener("keydown", this.onEscape);
+
+    // Where on the page focus last came into the card from, to hand it back to.
+    // A dialog or menu handing it back as it closes is no such place.
+    this.returnTo = null;
+    this.onFocusIn = ({ relatedTarget: from }) => {
+      if (from && !this.el.contains(from) && !from.closest(OVERLAYS)) this.returnTo = from;
+    };
+    this.el.addEventListener("focusin", this.onFocusIn);
+
+    // The card stays in the page while it fades out, so focus is handed back
+    // as the fade starts rather than when the hook is destroyed after it.
+    this.leavingObserver = new MutationObserver(() => {
+      if (!this.el.classList.contains(LEAVING_CLASS)) return;
+      this.leavingObserver.disconnect();
+      this.returnFocus();
+    });
+    this.leavingObserver.observe(this.el, { attributes: true, attributeFilter: ["class"] });
+  },
+
+  destroyKeyboard() {
+    if (!this.leavingObserver) return;
+    this.leavingObserver.disconnect();
+    window.removeEventListener("keydown", this.onEscapeDown, true);
+    window.removeEventListener("keydown", this.onEscape);
+    this.el.removeEventListener("focusin", this.onFocusIn);
+  },
+
+  overlayOpen() {
+    return [...document.querySelectorAll(OVERLAYS)].some((el) => !this.el.contains(el) && isRendered(el));
+  },
+
+  focusCard() {
+    if (document.activeElement?.matches(TYPING) || this.overlayOpen()) return;
+    this.el.querySelector(".dashboard-tour__tooltip")?.focus({ preventScroll: true });
+  },
+
+  // The first step may open under a dialog, which keeps the focus and fades
+  // out before it is gone, so the card waits for that rather than for an event.
+  focusCardAfterOverlay() {
+    if (!this.overlayOpen()) return;
+    this.overlayInterval = setInterval(() => {
+      if (this.overlayOpen()) return;
+      clearInterval(this.overlayInterval);
+      this.focusCard();
+    }, OVERLAY_CHECK_MS);
+  },
+
+  // Back to where focus was before the card had it, or to the page's heading
+  // when that has gone or there was nothing. Focus the host has already moved
+  // elsewhere stays there.
+  returnFocus() {
+    const active = document.activeElement;
+    if (active && active !== document.body && !this.el.contains(active)) return;
+
+    if (this.returnTo?.isConnected && isRendered(this.returnTo)) {
+      this.returnTo.focus({ preventScroll: true });
+      if (document.activeElement === this.returnTo) return;
+    }
+
+    const heading = document.querySelector("h1");
+    if (!heading) return;
+    // Set through LiveView, which keeps it when it patches the heading.
+    if (!heading.hasAttribute("tabindex")) this.js().setAttribute(heading, "tabindex", "-1");
+    heading.focus({ preventScroll: true });
   },
 
   viewportTooSmall() {
@@ -121,7 +223,7 @@ export const DashboardTour = {
 
     return this.findAnchor(anchor)
       .then((target) => this.applySpotlightLayout(target, placement, scroll))
-      .catch(() => this.pushEvent("tour:skip-step", {}));
+      .catch(() => this.pushEvent("tour:skip-step", { anchor }));
   },
 
   findAnchor(anchorName) {
@@ -268,6 +370,10 @@ export const DashboardTour = {
     }
   },
 };
+
+function isRendered(el) {
+  return el.getClientRects().length > 0;
+}
 
 // `max` falls below `min` when the tooltip is larger than the viewport allows;
 // pinning to `min` then keeps the readable top-left corner on screen.

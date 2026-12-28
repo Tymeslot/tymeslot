@@ -380,7 +380,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelNewTest do
   } do
     open_panel_draft(lv, integration)
 
-    assert has_element?(lv, "#calendar-panel-new-all-day")
+    # The box sits inside its own label, beside the text.
+    assert has_element?(lv, "label #calendar-panel-new-all-day[type='checkbox']")
     refute has_element?(lv, "#calendar-panel-new-all-day[checked]")
     # A date and time is too wide for half the panel: Starts and Ends stack.
     assert has_element?(lv, "#calendar-panel-new-span.grid-cols-1")

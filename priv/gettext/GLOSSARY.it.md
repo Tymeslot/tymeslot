@@ -55,8 +55,10 @@ Three English concepts, three Italian words. They are not interchangeable.
 | scheduling (noun) | **pianificazione** |
 | **Schedule a Meeting** (nav CTA) | **Fissa una riunione** |
 | reschedule (verb) | **riprogrammare** |
+| **reschedule request** (a guest's or host's request to change a booking's time) | **richiesta di riprogrammazione**: `Richiesta di riprogrammazione scaduta`, `Riprogrammazione rifiutata`. Never `richiesta di spostamento`. In a subject line or heading confirming that the request arrived, `Richiesta di riprogrammazione ricevuta`, not `Riprogrammazione richiesta`, which also reads as "rescheduling required". `spostare` / `spostamento` stay for moving an event on the calendar, or a booking that is moved directly (`Sposta la prenotazione`) |
 | cancel a meeting | **annullare** |
 | cancel / dismiss a dialog | **Annulla** |
+| **Dismiss** (a notice, banner or toast the user has read) | **Chiudi**: `Chiudi l'avviso sui calendari…`. The button only puts the notice away, so never `Ignora`, which tells the user to disregard what it says |
 | confirm / confirmation | **confermare** / **conferma** |
 | timezone | **fuso orario** |
 | duration | **durata** |
@@ -86,6 +88,7 @@ Three English concepts, three Italian words. They are not interchangeable.
 | payment | **pagamento** |
 | **Meeting payments** | **Pagamenti delle riunioni** |
 | video call | **videochiamata** |
+| **provider** (a calendar, video, email or sign-in service connected to Tymeslot) | **provider** (loanword, invariable): `provider video`, `Seleziona un provider`. Never `fornitore` for these integrations in the app |
 | location | **luogo** |
 | reminder | **promemoria** |
 | **Privacy Policy** | **Informativa sulla privacy** (never `Norme sulla privacy`) |

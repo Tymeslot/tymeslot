@@ -167,11 +167,6 @@ msgstr "Skupinový typ schůzky teď může přijímat platby. Nastavte cenu a 
 msgid "Charge for your group sessions"
 msgstr "Vybírejte platby za skupinová setkání"
 
-#: lib/tymeslot/onboarding/dashboard_tour.ex
-#, elixir-autogen, elixir-format
-msgid "Go create your first meeting type - and let people book you."
-msgstr "Vytvořte svůj první typ schůzky a nechte si od lidí rezervovat čas."
-
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
 msgid "A live metrics dashboard for your instance"
@@ -191,3 +186,8 @@ msgstr "Prohlédněte si chyby, které vaše instance zaznamenala"
 #, elixir-autogen, elixir-format
 msgid "When something goes wrong, Tymeslot records it, and as an admin you can now look through those errors yourself. Errors of the same kind are grouped, with a stack trace and when each last happened. Resolve one you have dealt with, or mute a known one to stop its alerts. You'll find the Errors button in Admin Settings."
 msgstr "Když se něco pokazí, Tymeslot to zaznamená a vy teď jako správce můžete tyto chyby procházet. Chyby stejného druhu jsou seskupené a u každé skupiny vidíte výpis zásobníku volání a čas posledního výskytu. Vyřízenou chybu označte jako vyřešenou, známou můžete ztlumit, aby na ni přestala chodit upozornění. Tlačítko Chyby najdete v Nastavení správce."
+
+#: lib/tymeslot/onboarding/dashboard_tour.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types are what people book with you. Add, change or remove them any time from the menu."
+msgstr "Typy schůzek jsou to, co si u vás lidé rezervují. Přidat, změnit nebo odebrat je můžete kdykoli v menu."

@@ -123,6 +123,13 @@ defmodule Tymeslot.Auth do
   defdelegate validate_lookup_email(email, metadata \\ %{}), to: Validation
 
   @doc """
+  A typed address in the form an account stores it, for a screen that repeats
+  it; see `Tymeslot.Auth.Validation.normalise_email/1`.
+  """
+  @spec normalise_email(term()) :: String.t() | nil
+  defdelegate normalise_email(email), to: Validation
+
+  @doc """
   Requests an email change for a user.
   Validates password, creates token, stores pending email, and sends verification emails.
   A failure is `{:error, %{field => message}}`, keyed by the form field each
@@ -257,10 +264,14 @@ defmodule Tymeslot.Auth do
   (see `check_password_flow/1`). Every session the account had is revoked.
 
   `opts` carries the client (`:ip`, `:user_agent`), for the per-address
-  limit on attempts and the audit entry.
+  limit on attempts and the audit entry. A new password that is too weak or not
+  confirmed is `{:error, :invalid_input, errors}`, with a message for each
+  field it concerns (`:password`, `:password_confirmation`).
   """
   @spec reset_password(String.t(), String.t(), String.t(), keyword()) ::
-          {:ok, UserSchema.t(), String.t()} | {:error, atom(), String.t()}
+          {:ok, UserSchema.t(), String.t()}
+          | {:error, :invalid_input, %{atom() => String.t()}}
+          | {:error, atom(), String.t()}
   def reset_password(token, password, password_confirmation, opts) do
     with :ok <- check_password_flow(:reset) do
       case PasswordReset.reset_password(
@@ -270,9 +281,9 @@ defmodule Tymeslot.Auth do
              request_opts!(opts)
            ) do
         {:ok, _user, _message} = ok -> ok
-        # A rejected password keeps its own message: the user needs to know
+        # A rejected password keeps its own messages: the user needs to know
         # which rule it broke. Every other reason describes the token.
-        {:error, :invalid_input, _message} = invalid -> invalid
+        {:error, :invalid_input, _errors} = invalid -> invalid
         {:error, reason, _message} -> reset_failed(reason)
       end
     end
@@ -291,11 +302,12 @@ defmodule Tymeslot.Auth do
 
   @doc """
   Resends the verification link to the session-bound unverified account
-  `email`, answering the same way whatever the address turns out to be; see
+  `email`, answering the same way whatever the address turns out to be unless
+  `:tell_outcome` is set; see
   `Tymeslot.Auth.Verification.resend_verification_email_by_email/2`.
   """
   @spec resend_verification_email(String.t() | nil, keyword()) ::
-          :ok | {:error, :rate_limited, String.t()}
+          :ok | {:error, :rate_limited, String.t()} | {:error, :not_sent | :already_verified}
   def resend_verification_email(email, opts),
     do: Verification.resend_verification_email_by_email(email, request_opts!(opts))
 

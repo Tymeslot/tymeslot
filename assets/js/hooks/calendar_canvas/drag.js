@@ -34,7 +34,8 @@ export const DragMixin = {
     this.scrollFrame = null;
     this.escaped = false;
     this.escapeListener = (e) => {
-      if (e.key === "Escape") this.escapeDrag();
+      // The key is spent: the dashboard tour must not end on it too.
+      if (e.key === "Escape" && this.escapeDrag()) e.preventDefault();
     };
     this.scrollListener = () => this.followPointer();
     this.dragListeners = [

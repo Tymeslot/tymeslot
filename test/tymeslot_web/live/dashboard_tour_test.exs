@@ -15,6 +15,15 @@ defmodule TymeslotWeb.DashboardTourTest do
   # The fixture host has setup outstanding, so the checklist step is present.
   defp step_count, do: length(DashboardTour.steps(%{checklist_visible?: true}))
 
+  # The step on the card, as {id, its number from 1, how many there are}.
+  defp shown_step(view) do
+    tour = view |> element("#dashboard-tour") |> render() |> LazyHTML.from_fragment()
+    attribute = fn name -> tour |> LazyHTML.attribute(name) |> List.first() end
+
+    {attribute.("data-step"), String.to_integer(attribute.("data-step-index")) + 1,
+     String.to_integer(attribute.("data-total-steps"))}
+  end
+
   defp insert_fresh_dashboard_user(opts) do
     seen_at = Keyword.get(opts, :dashboard_tour_seen_at, nil)
 
@@ -111,22 +120,72 @@ defmodule TymeslotWeb.DashboardTourTest do
       assert %DateTime{} = Repo.reload!(user).dashboard_tour_seen_at
     end
 
-    test "tour:skip-step advances the step on a non-final step", %{view: view} do
-      assert view |> element("#dashboard-tour") |> render() =~ "data-step-index=\"0\""
+    test "a step whose anchor the browser can't find is dropped from the tour", %{view: view} do
+      render_click(view, "tour:next")
+      assert shown_step(view) == {"sidebar_nav", 2, step_count()}
 
-      render_click(view, "tour:skip-step")
+      render_hook(view, "tour:skip-step", %{"anchor" => "sidebar-nav"})
+      assert shown_step(view) == {"quick_actions", 2, step_count() - 1}
 
-      assert view |> element("#dashboard-tour") |> render() =~ "data-step-index=\"1\""
+      # Back passes over it rather than returning to it.
+      render_click(view, "tour:back")
+      assert shown_step(view) == {"welcome", 1, step_count() - 1}
+      render_click(view, "tour:next")
+      assert shown_step(view) == {"quick_actions", 2, step_count() - 1}
     end
 
-    test "tour:skip-step on the final step dismisses the overlay", %{view: view} do
-      for _step <- 1..(step_count() - 1), do: render_click(view, "tour:next")
+    test "a late report of an anchor the tour has moved on from drops nothing", %{view: view} do
+      for _step <- 1..2, do: render_click(view, "tour:next")
 
-      assert has_element?(view, "#dashboard-tour")
+      render_hook(view, "tour:skip-step", %{"anchor" => "sidebar-nav"})
 
-      render_click(view, "tour:skip-step")
+      assert shown_step(view) == {"quick_actions", 3, step_count()}
+    end
+  end
 
-      refute has_element?(view, "#dashboard-tour")
+  describe "the setup checklist going while the tour points at it" do
+    setup %{conn: conn} do
+      user = insert_fresh_dashboard_user(dashboard_tour_seen_at: nil)
+      %{conn: log_in_user(conn, user), user: user}
+    end
+
+    test "closing it moves the tour on to the next step, and Back passes over it",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard")
+      for _step <- 1..2, do: render_click(view, "tour:next")
+      assert shown_step(view) == {"quick_actions", 3, step_count()}
+
+      view |> element("button[phx-click='onboarding:dismiss']") |> render_click()
+
+      assert shown_step(view) == {"user_menu", 3, step_count() - 1}
+      assert has_element?(view, "#dashboard-tour", "Step 3 of #{step_count() - 1}")
+
+      render_click(view, "tour:back")
+      assert shown_step(view) == {"sidebar_nav", 2, step_count() - 1}
+    end
+
+    test "so does doing its last item", %{conn: conn, user: user} do
+      insert(:calendar_integration, user: user)
+      insert(:video_integration, user: user)
+      {:ok, view, _html} = live(conn, ~p"/dashboard")
+      for _step <- 1..2, do: render_click(view, "tour:next")
+
+      view |> element("button[phx-value-id='avatar']") |> render_click()
+      assert shown_step(view) == {"quick_actions", 3, step_count()}
+
+      view |> element("button[phx-value-id='embed']") |> render_click()
+      assert shown_step(view) == {"user_menu", 3, step_count() - 1}
+    end
+
+    test "closing it during another step only corrects the count", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard")
+      render_click(view, "tour:next")
+
+      view |> element("button[phx-click='onboarding:dismiss']") |> render_click()
+      assert shown_step(view) == {"sidebar_nav", 2, step_count() - 1}
+
+      render_click(view, "tour:next")
+      assert shown_step(view) == {"user_menu", 3, step_count() - 1}
     end
   end
 

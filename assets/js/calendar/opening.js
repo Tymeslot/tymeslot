@@ -50,7 +50,7 @@ export function moveTo(draft, startMin) {
 
 // The params of `calendar:open_booking`.
 export function toOpenPayload(draft) {
-  return { draft: draft.id, meeting_type: draft.meetingType, start: formatWall(draft.start), end: formatWall(draft.end), repeat: draft.repeat };
+  return { draft: draft.id, meeting_type: draft.meetingType, start: formatWall(draft.start), end: formatWall(draft.end), repeat: draft.repeat, timezone: draft.timezone };
 }
 
 // What changes when an opening is drawn on the grid: its meeting type's

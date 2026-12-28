@@ -215,7 +215,7 @@ msgstr "Mettre à niveau"
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Upgrade Google Calendar permissions"
-msgstr "Mettre à niveau les autorisations Google Calendar"
+msgstr "Mettre à niveau les autorisations Google Agenda"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
 #, elixir-autogen, elixir-format

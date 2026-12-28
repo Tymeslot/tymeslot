@@ -1,10 +1,10 @@
 /**
  * HTML for the quick-create popover, as pure functions of its state:
- * `{draft, strings, timeFormat, calendars, meetingTypes, hasAccounts}` (calendar/draft.js
- * has the draft's shape, calendar/opening.js the opening's). The hook
- * (hooks/calendar_canvas/create.js) renders the shell once when it opens and
- * the head and body on every change, so the field keeps its caret while the
- * chips follow what was typed.
+ * `{draft, strings, timeFormat, timezone, calendars, meetingTypes, hasAccounts}`
+ * (calendar/draft.js has the draft's shape, calendar/opening.js the
+ * opening's). The hook (hooks/calendar_canvas/create.js) renders the shell
+ * once when it opens and the head and body on every change, so the field
+ * keeps its caret while the chips follow what was typed.
  *
  * The head is the kind switch, "Event | Open for booking", offered when the
  * organiser has a meeting type to open. An event's chips are real controls:
@@ -16,7 +16,8 @@
  * and end, and "Just this once
  * | Every week". Every value the organiser typed is escaped.
  */
-import { colour, dateLabel, escapeHtml } from "./render.js";
+import { awayFrom } from "./draft.js";
+import { colour, dateLabel, escapeHtml, interpolate } from "./render.js";
 import { MINUTES_PER_DAY, formatMinutes, isoFromDay } from "./time.js";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -134,6 +135,12 @@ function errorLine(draft) {
   return draft.error ? `<p id="calendar-qc-error" class="cal-qc-error" role="alert">${escapeHtml(draft.error.message)}</p>` : "";
 }
 
+// Which zone the chips are in, once the calendar shows another one.
+function zoneNote({ draft, strings, timezone }) {
+  if (!awayFrom(draft, timezone)) return "";
+  return `<p id="calendar-qc-timezone" class="cal-qc-note" role="status">${escapeHtml(interpolate(strings.draft_timezone, { timezone: draft.timezoneLabel }))}</p>`;
+}
+
 const NO_CALENDAR_ID = "calendar-qc-no-calendar";
 
 // Without a calendar Save is off, but More options stays: the panel can
@@ -156,13 +163,13 @@ function eventBody(state) {
   const blocked = !state.calendars.length;
   const text = state.hasAccounts ? state.strings.read_only_calendars_note : state.strings.no_calendar_note;
   const note = blocked ? `<p id="${NO_CALENDAR_ID}" class="cal-qc-note" role="note">${escapeHtml(text)}</p>` : "";
-  return chips(state) + showAs(state) + note + errorLine(state.draft) + foot(state, saveLabel(state), { more: true, blocked }) + hint(state.strings.quick_create_hint);
+  return chips(state) + zoneNote(state) + showAs(state) + note + errorLine(state.draft) + foot(state, saveLabel(state), { more: true, blocked }) + hint(state.strings.quick_create_hint);
 }
 
 function openBody(state) {
   const { draft, strings } = state;
   const label = draft.status === "saving" ? strings.saving_draft : strings.open_save;
-  return openChips(state) + repeatRow(state) + errorLine(draft) + foot(state, label, { more: false }) + hint(strings.open_hint);
+  return openChips(state) + zoneNote(state) + repeatRow(state) + errorLine(draft) + foot(state, label, { more: false }) + hint(strings.open_hint);
 }
 
 const opening = (state) => state.draft.kind === "open" && (state.meetingTypes || []).length > 0;

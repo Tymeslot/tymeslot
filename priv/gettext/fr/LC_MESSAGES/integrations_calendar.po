@@ -251,7 +251,7 @@ msgstr "Intégration OAuth complète avec prise en charge de Google Meet"
 #: lib/tymeslot/integrations/calendar/google/provider.ex
 #, elixir-autogen, elixir-format
 msgid "Google Calendar connection successful"
-msgstr "Connexion à Google Calendar réussie"
+msgstr "Connexion à Google Agenda réussie"
 
 #: lib/tymeslot/workers/sync_google_calendar_worker.ex
 #, elixir-autogen, elixir-format

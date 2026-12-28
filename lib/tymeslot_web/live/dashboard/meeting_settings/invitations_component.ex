@@ -10,6 +10,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsComponent do
   used one whose appointment no longer holds a slot, or a revoked one that
   has not expired since.
 
+  While guests can't book the type (`unbookable_reason`, from
+  `NotTakingBookings.reason/3`), its links can be neither copied nor created,
+  and the buttons say why; revoking one still works.
+
   Every action is scoped to the host (`current_user_id`), and the list is
   reloaded from the context after each, so a status is never patched here.
   """
@@ -63,6 +67,15 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsComponent do
     params = Map.update(socket.assigns.form.params, "release_on_cancel", "false", &flip/1)
     {:noreply, assign_form(socket, params)}
   end
+
+  # The button is off meanwhile; this answers a submit that gets past it.
+  def handle_event(
+        "create",
+        %{"invitation" => params},
+        %{assigns: %{unbookable_reason: reason}} = socket
+      )
+      when is_map(params) and is_binary(reason),
+      do: {:noreply, socket |> assign(:form_error, reason) |> assign_form(params)}
 
   def handle_event("create", %{"invitation" => params}, socket) when is_map(params) do
     %{current_user_id: user_id, meeting_type: type} = socket.assigns
@@ -277,7 +290,13 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsComponent do
         <p :if={@form_error} class="form-error" role="alert" data-testid="invitation-form-error">
           {@form_error}
         </p>
-        <.action_button type="submit" icon="hero-plus">
+        <.action_button
+          type="submit"
+          icon="hero-plus"
+          id={"#{@id}-create"}
+          disabled={@unbookable_reason != nil}
+          tooltip={@unbookable_reason}
+        >
           {dgettext("dashboard_meeting_types", "Create invitation link")}
         </.action_button>
       </.form>
@@ -348,7 +367,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsComponent do
               icon="hero-link"
               id={"copy-invitation-#{entry.invitation.id}"}
               phx-hook="CopyOnClick"
-              data-copy-text={invite_url(entry.invitation)}
+              disabled={@unbookable_reason != nil}
+              tooltip={@unbookable_reason}
+              data-copy-text={if(is_nil(@unbookable_reason), do: invite_url(entry.invitation))}
               aria-label={link_label(:copy, entry.invitation)}
               data-copy-feedback={dgettext("dashboard_meeting_types", "Invitation link copied!")}
             >

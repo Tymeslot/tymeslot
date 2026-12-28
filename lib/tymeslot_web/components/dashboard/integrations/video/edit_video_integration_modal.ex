@@ -315,7 +315,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
               <% end %>
             </div>
 
-            <%= if error = SharedForm.form_level_error(@form_errors) do %>
+            <%= if error = SharedForm.form_level_error(@form_errors, error_fields(@integration.provider)) do %>
               <SharedForm.error_banner error={error} />
             <% end %>
 
@@ -380,6 +380,17 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
   end
 
   # Private helpers
+
+  # The keys under which this dialog shows an error beside a field, per
+  # provider. An error under any other key is shown for the whole form.
+  defp error_fields("custom"), do: [:name, :custom_meeting_url]
+  defp error_fields("mirotalk"), do: [:name, :base_url, :api_key]
+  defp error_fields("whereby"), do: [:name, :api_key]
+
+  defp error_fields(provider) when provider in ["jitsi", "nextcloud_talk"],
+    do: [:name, :base_url, :client_id, :client_secret]
+
+  defp error_fields(_name_only), do: [:name]
 
   # A refusal that concerns one of this dialog's fields, or the form as a
   # whole, is shown there rather than flashed, so the organiser sees what to

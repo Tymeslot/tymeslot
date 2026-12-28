@@ -298,7 +298,7 @@ defmodule Tymeslot.Integrations.Video.Providers.LinkRoom do
   def connection_test(url) do
     with {:ok, status} <- probe(url) do
       # Shares the msgid the non-2xx branches use: the caller wraps a
-      # success in "✓ Custom provider configured - …", so the status
+      # success in "Custom provider configured: …", so the status
       # line does not have to carry the verdict itself.
       {:ok, dgettext("integrations_video", "URL responded with HTTP %{status}", status: status)}
     end

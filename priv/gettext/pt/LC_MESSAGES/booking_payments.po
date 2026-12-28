@@ -124,7 +124,7 @@ msgstr "Seu agendamento não está confirmado. Seu convite fica reservado para e
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed. To try again, open the invitation link you were sent."
-msgstr "A sua reserva não está confirmada. Para tentar novamente, abra o link de convite que recebeu."
+msgstr "Seu agendamento não está confirmado. Para tentar de novo, abra o link de convite que você recebeu."
 
 #: lib/tymeslot/meeting_payments/checkout_sessions.ex
 #, elixir-autogen, elixir-format

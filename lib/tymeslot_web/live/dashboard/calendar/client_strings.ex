@@ -23,6 +23,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.ClientStrings do
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
       locale
       |> strings()
+      |> Map.merge(quick_create_strings())
       |> Map.merge(request_strings())
       |> Map.merge(opening_strings())
       |> Map.merge(BookableStrings.strings())
@@ -90,7 +91,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.ClientStrings do
         dgettext("dashboard_calendar", "Saving %{title} at %{when}.",
           title: "%{title}",
           when: "%{when}"
-        ),
+        )
+    }
+  end
+
+  # Quick create's popover (assets/js/calendar/quick_create.js).
+  defp quick_create_strings do
+    %{
       new_event: dgettext("dashboard_calendar_editing", "New event"),
       quick_create_label: dgettext("dashboard_calendar_editing", "New event"),
       quick_create_placeholder:
@@ -119,6 +126,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.ClientStrings do
         dgettext("dashboard_calendar_editing", "Couldn't add the event. Please try again."),
       create_unconfirmed:
         dgettext("dashboard_calendar_editing", "Couldn't confirm the save. Check your calendar."),
+      draft_timezone:
+        dgettext(
+          "dashboard_calendar_editing",
+          "Times in this form are in %{timezone}, your time zone when you opened it.",
+          timezone: "%{timezone}"
+        ),
       dismiss: dgettext("dashboard_calendar", "Dismiss")
     }
   end

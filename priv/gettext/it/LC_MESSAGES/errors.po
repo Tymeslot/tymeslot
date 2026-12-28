@@ -367,7 +367,7 @@ msgstr "il luogo in presenza di un tipo di riunione di gruppo deve indicare esat
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format
 msgid "a group meeting type's video call must use exactly one provider"
-msgstr "la videochiamata di un tipo di riunione di gruppo deve usare esattamente un fornitore"
+msgstr "la videochiamata di un tipo di riunione di gruppo deve usare esattamente un provider"
 
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format

@@ -29,7 +29,6 @@ defmodule TymeslotWeb.Session.LoginComponent do
       assigns
       |> Map.put_new(:flash, %{})
       |> Map.put_new(:errors, %{})
-      |> Map.put_new(:loading, false)
       |> Map.put_new(:form_data, %{})
       |> Map.put_new(:password_auth_enabled, Config.password_auth_enabled?())
       |> Map.put_new(:registration_enabled, Config.registration_enabled?())
@@ -49,7 +48,6 @@ defmodule TymeslotWeb.Session.LoginComponent do
             novalidate
             action="/auth/session"
             method="POST"
-            loading={@loading}
             csrf_token={@csrf_token}
           >
             <div class="space-y-4 sm:space-y-5">
@@ -64,9 +62,12 @@ defmodule TymeslotWeb.Session.LoginComponent do
                 required
                 autofocus
               />
+              <%!-- Never patched: a patch writes the server's value into every field
+                    without focus, and the server never has the password. --%>
               <div
                 id="login-password-toggle-container"
                 phx-hook="PasswordToggle"
+                phx-update="ignore"
                 data-password-container
               >
                 <.input
@@ -76,8 +77,6 @@ defmodule TymeslotWeb.Session.LoginComponent do
                   label={dgettext("auth", "Password")}
                   placeholder={dgettext("auth", "Enter your password")}
                   required
-                  value={Map.get(@form_data, :password, "")}
-                  errors={FormValidationHelpers.field_errors(@errors, :password)}
                   icon="hero-lock-closed"
                 >
                   <:trailing_icon>
@@ -105,16 +104,8 @@ defmodule TymeslotWeb.Session.LoginComponent do
               </div>
             <% end %>
 
-            <.auth_button
-              type="submit"
-              class={if @loading, do: "opacity-50 cursor-not-allowed", else: ""}
-            >
-              <%= if @loading do %>
-                <.spinner class="-ml-1 mr-3 h-5 w-5 text-white" />
-                {dgettext("auth", "Logging in...")}
-              <% else %>
-                {dgettext("auth", "Log in")}
-              <% end %>
+            <.auth_button type="submit">
+              {dgettext("auth", "Log in")}
             </.auth_button>
           </.auth_form>
         </:form>

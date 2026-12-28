@@ -76,7 +76,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementRefusalTest do
     html = push_to_component(view, "confirm_reschedule_request", %{})
 
     assert html =~
-             "Solange die Buchung noch bestätigt werden muss, kann keine Verschiebung angefragt werden"
+             "Solange die Buchung noch auf Freigabe wartet, kann keine Verschiebung angefragt werden"
 
     assert is_nil(
              MeetingQueries.get_meeting(meeting.id)

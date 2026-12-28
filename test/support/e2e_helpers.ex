@@ -48,11 +48,23 @@ defmodule TymeslotWeb.E2EHelpers do
   given attributes, then navigates to `/auth/login`, fills the form, and waits
   for the dashboard to load.
 
+  `timezone:` gives the user that time zone before they log in. Set it here
+  rather than afterwards: an open dashboard follows a changed zone by reading
+  its data again, and a test that then visits another page kills it in
+  mid-query. The page and the test share one sandbox connection, so the next
+  page waits for it until the test times out.
+
   Returns `{conn, user}`.
   """
-  @spec log_in_via_browser(Playwright.t(), map()) :: {Playwright.t(), UserSchema.t()}
-  def log_in_via_browser(conn, user_attrs \\ %{}) do
+  @spec log_in_via_browser(Playwright.t(), map(), keyword()) ::
+          {Playwright.t(), UserSchema.t()}
+  def log_in_via_browser(conn, user_attrs \\ %{}, opts \\ []) do
     user = create_onboarded_user(user_attrs)
+
+    if timezone = opts[:timezone] do
+      {:ok, _profile} = user.id |> Profiles.get_profile() |> Profiles.update_timezone(timezone)
+    end
+
     conn = conn |> submit_login(user) |> wait_for_dashboard()
     {conn, user}
   end

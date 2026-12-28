@@ -177,7 +177,7 @@ msgstr[1] "%{attendee} fragt %{count} Termine an"
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Approve all sessions"
-msgstr "Alle Termine bestätigen"
+msgstr "Alle Termine annehmen"
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
@@ -207,12 +207,12 @@ msgstr "Hallo %{name}, %{host} kann die folgenden Termine nicht wahrnehmen, dahe
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{host} has your request for the sessions below. They are held for you but not booked until %{host} approves them, and you'll hear either way by %{by_deadline}."
-msgstr "Hallo %{name}, %{host} hat Ihre Anfrage für die folgenden Termine erhalten. Die Termine sind für Sie reserviert, aber erst gebucht, wenn %{host} sie bestätigt. Bis %{by_deadline} erhalten Sie in jedem Fall Bescheid."
+msgstr "Hallo %{name}, %{host} hat Ihre Anfrage für die folgenden Termine erhalten. Die Termine sind für Sie reserviert, aber erst gebucht, wenn %{host} sie annimmt. Bis %{by_deadline} erhalten Sie in jedem Fall Bescheid."
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{host} has your request for the sessions below. They are held for you but not booked until %{host} approves them."
-msgstr "Hallo %{name}, %{host} hat Ihre Anfrage für die folgenden Termine erhalten. Die Termine sind für Sie reserviert, aber erst gebucht, wenn %{host} sie bestätigt."
+msgstr "Hallo %{name}, %{host} hat Ihre Anfrage für die folgenden Termine erhalten. Die Termine sind für Sie reserviert, aber erst gebucht, wenn %{host} sie annimmt."
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format

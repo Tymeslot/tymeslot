@@ -112,7 +112,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGroupEvent do
 
   defp build_params(socket, form) do
     user_id = socket.assigns.current_user.id
-    timezone = socket.assigns.timezone
+    timezone = PanelNew.zone(form, socket.assigns.timezone)
 
     with {:ok, name} <- title(form["title"]),
          {:ok, create} <- cast(socket, form),

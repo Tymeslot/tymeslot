@@ -68,6 +68,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSyncTest do
     {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
 
     assert syncing?(lv, integration)
+    assert has_element?(lv, "#calendar-account-#{integration.id} [data-syncing] .spinner")
+    assert has_element?(lv, "#calendar-account-#{integration.id} [data-syncing]", "Syncing")
     assert_enqueued(worker: SyncGoogleCalendarWorker)
   end
 

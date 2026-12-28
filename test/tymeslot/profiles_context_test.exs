@@ -459,6 +459,24 @@ defmodule Tymeslot.ProfilesContextTest do
     test "update_timezone rejects invalid timezone", %{profile: profile} do
       assert {:error, _reason} = Profiles.update_timezone(profile, "Not/AReal_Zone")
     end
+
+    test "update_timezone tells the user's other subscribed processes, not the one it runs in",
+         %{profile: %{user_id: user_id} = profile} do
+      :ok = Profiles.subscribe_to_timezone(user_id)
+
+      {:ok, _updated} = Profiles.update_timezone(profile, "America/New_York")
+      refute_receive {:timezone_changed, _user_id, _timezone}, 50
+
+      {:ok, _updated} =
+        Task.await(Task.async(fn -> Profiles.update_timezone(profile, "Asia/Tokyo") end))
+
+      assert_receive {:timezone_changed, ^user_id, "Asia/Tokyo"}
+
+      {:error, _reason} =
+        Task.await(Task.async(fn -> Profiles.update_timezone(profile, "Not/AReal_Zone") end))
+
+      refute_receive {:timezone_changed, _user_id, _timezone}, 50
+    end
   end
 
   # =====================================

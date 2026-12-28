@@ -24,7 +24,7 @@ msgstr "%{booker} ti ha invitato come ospite a questa riunione con %{organizer}.
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has moved your meeting."
-msgstr "%{name} ha spostato il tuo appuntamento."
+msgstr "%{name} ha spostato la tua riunione."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
@@ -116,7 +116,7 @@ msgstr "Ciao %{guest} - %{booker} ti ha invitato come ospite a questa riunione c
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to has been moved to a new time."
-msgstr "Ciao %{guest}, l'appuntamento con %{organizer} a cui %{booker} ti ha invitato è stato spostato a un nuovo orario."
+msgstr "Ciao %{guest}, la riunione con %{organizer} a cui %{booker} ti ha invitato è stata spostata a un nuovo orario."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
@@ -203,17 +203,17 @@ msgstr "DETTAGLI DELLA RIUNIONE:"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting Rescheduled"
-msgstr "Appuntamento spostato"
+msgstr "Riunione riprogrammata"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting Rescheduled - %{date} with %{name}"
-msgstr "Appuntamento spostato - %{date} con %{name}"
+msgstr "Riunione riprogrammata - %{date} con %{name}"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting rescheduled"
-msgstr "Appuntamento spostato"
+msgstr "Riunione riprogrammata"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
@@ -227,7 +227,7 @@ msgstr "Riunione con %{name}"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "NEW MEETING DETAILS:"
-msgstr "NUOVI DETTAGLI DELL'APPUNTAMENTO:"
+msgstr "NUOVI DETTAGLI DELLA RIUNIONE:"
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
@@ -357,12 +357,12 @@ msgstr "Riprogramma"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Rescheduled"
-msgstr "Spostato"
+msgstr "Riprogrammato"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Rescheduled: %{name} - %{date}"
-msgstr "Spostato: %{name} - %{date}"
+msgstr "Riprogrammato: %{name} - %{date}"
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
@@ -404,7 +404,7 @@ msgstr "Il partecipante è stato informato del nuovo orario."
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting has moved."
-msgstr "L'appuntamento è stato spostato."
+msgstr "La riunione è stata spostata."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
@@ -414,7 +414,7 @@ msgstr "La riunione si avvicina"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to has been moved to a new time."
-msgstr "L'appuntamento con %{organizer} a cui %{booker} ti ha invitato è stato spostato a un nuovo orario."
+msgstr "La riunione con %{organizer} a cui %{booker} ti ha invitato è stata spostata a un nuovo orario."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
@@ -517,7 +517,7 @@ msgstr "La tua risposta precedente valeva per l'orario precedente, facci sapere 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Your meeting has moved."
-msgstr "Il tuo appuntamento è stato spostato."
+msgstr "La tua riunione è stata spostata."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
@@ -599,7 +599,7 @@ msgstr "Ciao %{guest}, la riunione con %{organizer} ora termina alle %{to} invec
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - our meeting now ends at %{to} instead of %{from}. It still starts at the same time, and my calendar is already updated."
-msgstr "Ciao %{name} - il nostro appuntamento ora termina alle %{to} invece che alle %{from}. Inizia sempre alla stessa ora, e il mio calendario è già aggiornato."
+msgstr "Ciao %{name} - il nostro incontro ora termina alle %{to} invece che alle %{from}. Inizia sempre alla stessa ora, e il mio calendario è già aggiornato."
 
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
@@ -634,7 +634,7 @@ msgstr "Hai ricevuto: %{amount} (al lordo delle commissioni di elaborazione Stri
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "You moved this meeting in your calendar."
-msgstr "Hai spostato questo appuntamento nel tuo calendario."
+msgstr "Hai spostato questa riunione nel tuo calendario."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
@@ -649,7 +649,7 @@ msgstr "Sondaggio confermato: %{title} - %{date}"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "You moved this meeting."
-msgstr "Hai spostato questo appuntamento."
+msgstr "Hai spostato questa riunione."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format

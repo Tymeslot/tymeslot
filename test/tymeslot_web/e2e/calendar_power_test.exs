@@ -23,7 +23,6 @@ defmodule TymeslotWeb.E2E.CalendarPowerTest do
   alias Tymeslot.CalendarMock
   alias Tymeslot.Integrations.Calendar.CalendarPreferencesQueries
   alias Tymeslot.Integrations.Calendar.CreatedEvent
-  alias Tymeslot.Profiles
   alias Tymeslot.TestMocks
 
   setup do
@@ -43,10 +42,9 @@ defmodule TymeslotWeb.E2E.CalendarPowerTest do
   # mode), with a Google account holding "Work" and "Family".
   defp organiser(conn) do
     {conn, user} =
-      log_in_via_browser(conn, %{dashboard_tour_seen_at: DateTime.utc_now(:second)})
-
-    {:ok, profile} = Profiles.get_or_create_profile(user.id)
-    {:ok, _profile} = Profiles.update_timezone(profile, "Etc/UTC")
+      log_in_via_browser(conn, %{dashboard_tour_seen_at: DateTime.utc_now(:second)},
+        timezone: "Etc/UTC"
+      )
 
     {:ok, _prefs} =
       CalendarPreferencesQueries.upsert(user.id, %{

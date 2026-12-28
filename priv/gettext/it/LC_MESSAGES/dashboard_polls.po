@@ -1007,7 +1007,7 @@ msgstr "Mostrato nella pagina di voto e negli inviti. Una videochiamata riceve l
 #: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
 #, elixir-autogen, elixir-format
 msgid "This location or video provider is no longer available. Please choose another."
-msgstr "Questo luogo o fornitore video non è più disponibile. Scegline un altro."
+msgstr "Questo luogo o provider video non è più disponibile. Scegline un altro."
 
 #: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
 #, elixir-autogen, elixir-format

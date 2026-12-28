@@ -555,7 +555,7 @@ msgstr "Échec : %{reason}"
 #: lib/tymeslot_web/live/dashboard/automation/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Still checking — please try again in a moment."
-msgstr "Vérification en cours — veuillez réessayer dans un instant."
+msgstr "Vérification en cours. Veuillez réessayer dans un instant."
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_card.ex
 #, elixir-autogen, elixir-format

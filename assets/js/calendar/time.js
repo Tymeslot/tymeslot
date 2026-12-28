@@ -49,6 +49,29 @@ export function formatWall(minute) {
   return `${isoFromDay(day)}T${pad(Math.floor(rest / 60))}:${pad(rest % 60)}`;
 }
 
+// What `zone`'s wall clock is ahead of UTC at the instant `ms`, in minutes.
+function offsetAt(ms, zone) {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(ms);
+  const part = (type) => Number(parts.find((p) => p.type === type).value);
+  return Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute")) / 60_000 - Math.floor(ms / 60_000);
+}
+
+/**
+ * The wall minute `to` shows when `from` shows `minute`, for drawing: around
+ * a clock change it may be off by the change, and what is saved is worked
+ * out by the server. A zone this browser does not know leaves it as it is.
+ */
+export function rezone(minute, from, to) {
+  if (!from || !to || from === to) return minute;
+  try {
+    const guess = minute - offsetAt(minute * 60_000, from);
+    const instant = minute - offsetAt(guess * 60_000, from);
+    return instant + offsetAt(instant * 60_000, to);
+  } catch {
+    return minute;
+  }
+}
+
 // 1 is Monday, 7 is Sunday, as Elixir's Date.day_of_week/1.
 export function isoWeekday(day) {
   return ((new Date(day * MS_PER_DAY).getUTCDay() + 6) % 7) + 1;

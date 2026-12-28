@@ -164,6 +164,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Writes do
 
     :ok =
       WriteTask.start(
+        user_id,
         QueuedWrite.result_tag(write),
         fn -> QueuedWrite.perform(user_id, write, event) end,
         QueuedWrite.crash_result(write, event),

@@ -22,6 +22,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmbeddedRefusalRedirectTest do
   @moduletag :embed
   @moduletag :live
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 2]
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -270,6 +271,34 @@ defmodule TymeslotWeb.Live.Scheduling.EmbeddedRefusalRedirectTest do
         assert refused_code(to) == "invitation-#{unquote(reason)}"
         assert body =~ html_escape(InvitationMessages.message(unquote(reason)))
       end
+    end
+
+    @tag :capture_log
+    test "an invitation link for a paid type whose host can't take payments says why", %{
+      conn: conn,
+      user: user
+    } do
+      with_scoped_config(:tymeslot,
+        feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+        meeting_payments_enabled: true
+      )
+
+      type =
+        user
+        |> insert_invitation_only()
+        |> Changeset.change(payment_required: true, price_cents: 5000)
+        |> Repo.update!()
+
+      {:ok, invitation} = Invitations.create(user.id, type, %{})
+
+      {to, body} =
+        follow_embedded_refusal(
+          conn,
+          "/#{@username}/coaching?invite=#{invitation.token}&#{@embed_query}"
+        )
+
+      assert refused_code(to) == "invitation-unsellable"
+      assert body =~ html_escape(InvitationMessages.message(:unsellable))
     end
 
     @tag :capture_log

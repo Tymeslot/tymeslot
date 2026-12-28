@@ -390,3 +390,8 @@ msgstr "Цей тип зустрічі більше не бронюється о
 #, elixir-autogen, elixir-format
 msgid "The host has changed how long this meeting lasts. Please check the new times and choose again."
 msgstr "Організатор змінив тривалість цієї зустрічі. Перегляньте нові слоти й виберіть ще раз."
+
+#: lib/tymeslot_web/live/scheduling/invitation_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting can't be booked at the moment. Please contact the host."
+msgstr "Цю зустріч зараз не можна забронювати. Зверніться до організатора."

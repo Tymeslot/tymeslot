@@ -598,7 +598,7 @@ msgstr "Hora pedida"
 #: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
 msgid "Reschedule Request Expired"
-msgstr "Pedido de remarcação expirado"
+msgstr "Pedido de remarcação caducado"
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
@@ -608,7 +608,7 @@ msgstr "Pedido de remarcação"
 #: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
 msgid "Reschedule request expired, booking cancelled: %{name} - %{date}"
-msgstr "Pedido de remarcação expirado, marcação cancelada: %{name} - %{date}"
+msgstr "Pedido de remarcação caducado, marcação cancelada: %{name} - %{date}"
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format

@@ -112,7 +112,7 @@ msgstr "Potvrďte e-mail a váš účet je připraven."
 #: lib/tymeslot/emails/templates/social_signup_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Confirm your email to finish signing up for Tymeslot."
-msgstr "Potvrďte e-mail a dokončete registraci do Tymeslotu."
+msgstr "Potvrďte e-mail a dokončete registraci do služby Tymeslot."
 
 #: lib/tymeslot/emails/templates/email_change_verification.ex
 #, elixir-autogen, elixir-format
@@ -355,13 +355,13 @@ msgstr "Nastavit nové heslo:"
 #: lib/tymeslot/emails/templates/signup_attempt_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Sign In to Tymeslot"
-msgstr "Přihlásit se do Tymeslotu"
+msgstr "Přihlásit se do služby Tymeslot"
 
 #: lib/tymeslot/emails/templates/no_password_to_reset.ex
 #: lib/tymeslot/emails/templates/signup_attempt_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Sign In to Tymeslot:"
-msgstr "Přihlásit se do Tymeslotu:"
+msgstr "Přihlásit se do služby Tymeslot:"
 
 #: lib/tymeslot/emails/templates/signup_attempt_notice.ex
 #, elixir-autogen, elixir-format
@@ -423,7 +423,7 @@ msgstr "Toto je bezpečnostní upozornění, které chrání váš účet. Pokud
 #: lib/tymeslot/emails/templates/social_signup_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "This link expires in 24 hours. If you didn't sign up for Tymeslot, you can ignore this email and no account will be created."
-msgstr "Platnost odkazu vyprší za 24 hodin. Pokud jste se do Tymeslotu neregistrovali, můžete tento e-mail ignorovat a žádný účet nebude vytvořen."
+msgstr "Platnost odkazu vyprší za 24 hodin. Pokud registrace ve službě Tymeslot nepochází od vás, můžete tento e-mail ignorovat a žádný účet nebude vytvořen."
 
 #: lib/tymeslot/emails/templates/email_change_verification.ex
 #, elixir-autogen, elixir-format
@@ -544,7 +544,7 @@ msgstr "Přihlašujete se přes %{provider}."
 #: lib/tymeslot/emails/templates/social_signup_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You're signing up for Tymeslot with %{provider}. Confirm this email address to create your account and sign in."
-msgstr "Registrujete se do Tymeslotu přes %{provider}. Potvrďte tuto e-mailovou adresu, abyste si vytvořili účet a přihlásili se."
+msgstr "Registrujete se do služby Tymeslot přes %{provider}. Potvrďte tuto e-mailovou adresu, abyste si vytvořili účet a přihlásili se."
 
 #: lib/tymeslot/emails/templates/email_change_confirmed.ex
 #, elixir-autogen, elixir-format
@@ -804,7 +804,7 @@ msgstr "Odesílání e-mailů"
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "If it wasn't, delete the custom sender under Profile > Email sending, change your Tymeslot password, and revoke the email password or app access you used."
-msgstr "Pokud ne, smažte vlastního odesílatele v sekci Profil > Odesílání e-mailů, změňte si heslo k Tymeslotu a zrušte použité heslo k e-mailu nebo přístup aplikace."
+msgstr "Pokud ne, smažte vlastního odesílatele v sekci Profil > Odesílání e-mailů, změňte si heslo k účtu Tymeslot a zrušte použité heslo k e-mailu nebo přístup aplikace."
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
@@ -814,7 +814,7 @@ msgstr "Pokud jste to byli vy, nemusíte nic dělat."
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
 msgid "Open Profile > Email sending to fix it, or switch custom sending off to use Tymeslot's sender."
-msgstr "Otevřete Profil > Odesílání e-mailů a problém opravte, nebo vlastní odesílání vypněte a používejte odesílatele Tymeslotu."
+msgstr "Otevřete Profil > Odesílání e-mailů a problém opravte, nebo vlastní odesílání vypněte a používejte odesílatele služby Tymeslot."
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
@@ -915,7 +915,7 @@ msgstr "adresa serveru nepatří veřejnému poštovnímu serveru"
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "As a security precaution, the operator of this Tymeslot instance removed the stored credentials for your custom sender."
-msgstr "Z bezpečnostních důvodů provozovatel této instance Tymeslotu odstranil uložené přihlašovací údaje vašeho vlastního odesílatele."
+msgstr "Z bezpečnostních důvodů provozovatel této instance Tymeslot odstranil uložené přihlašovací údaje vašeho vlastního odesílatele."
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
@@ -935,7 +935,7 @@ msgstr "Co dělat"
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking emails are being sent by Tymeslot's sender for now."
-msgstr "Vaše e-maily k rezervacím se zatím odesílají přes odesílatele Tymeslotu."
+msgstr "Vaše e-maily k rezervacím se zatím odesílají přes odesílatele služby Tymeslot."
 
 #: lib/tymeslot/emails/shared/sign_in_provider.ex
 #, elixir-autogen, elixir-format
@@ -975,12 +975,12 @@ msgstr "Dokud se ve vašem limitu znovu neuvolní místo, rezervace s hosty se o
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
 msgid "Open Profile > Email sending and connect your account again, or switch custom sending off to use Tymeslot's sender."
-msgstr "Otevřete Profil > Odesílání e-mailů a připojte svůj účet znovu, nebo vlastní odesílání vypněte a používejte odesílatele Tymeslotu."
+msgstr "Otevřete Profil > Odesílání e-mailů a připojte svůj účet znovu, nebo vlastní odesílání vypněte a používejte odesílatele služby Tymeslot."
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "To be safe, remove Tymeslot from the apps that can access your Microsoft account, then connect it again. If you use the same account for calendars or Teams meetings in Tymeslot, reconnect those too."
-msgstr "Pro jistotu odeberte Tymeslot z aplikací, které mají přístup k vašemu účtu Microsoft, a poté účet připojte znovu. Pokud v Tymeslotu používáte stejný účet pro kalendáře nebo schůzky v Teams, připojte znovu i je."
+msgstr "Pro jistotu odeberte Tymeslot z aplikací, které mají přístup k vašemu účtu Microsoft, a poté účet připojte znovu. Pokud v aplikaci Tymeslot používáte stejný účet pro kalendáře nebo schůzky v Teams, připojte znovu i je."
 
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
@@ -990,7 +990,7 @@ msgstr "váš poskytovatel momentálně nepřijímá zprávy"
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
 msgid "your provider no longer accepts Tymeslot's access"
-msgstr "váš poskytovatel už Tymeslotu neumožňuje přístup"
+msgstr "váš poskytovatel už službě Tymeslot neumožňuje přístup"
 
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
@@ -1005,7 +1005,7 @@ msgstr "uložené přihlašovací údaje se nepodařilo přečíst"
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "As a security precaution, the operator of this Tymeslot instance removed its stored access to the %{provider} account that sends your booking emails."
-msgstr "Z bezpečnostních důvodů provozovatel této instance Tymeslotu odstranil uložený přístup k účtu %{provider}, který odesílá vaše e-maily k rezervacím."
+msgstr "Z bezpečnostních důvodů provozovatel této instance Tymeslot odstranil uložený přístup k účtu %{provider}, který odesílá vaše e-maily k rezervacím."
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format

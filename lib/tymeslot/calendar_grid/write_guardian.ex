@@ -22,11 +22,16 @@ defmodule Tymeslot.CalendarGrid.WriteGuardian do
   settles the results it already holds and every later one with the same
   `WriteQueue` functions, starts the writes they release, sends the emails
   an accepted change of who attends owes the attendees, and ignores what
-  is only for the screen. A waiting write is applied to the event as the
-  write before it left it, so it is started only once that write has
-  answered, exactly as the grid would have done; an edit the provider could
-  not take is saved for offline retry by
-  `Tymeslot.CalendarGrid.Changes.update_event/4` as usual.
+  is only for the screen. What did not reach the calendar is told to the
+  organiser if they have a page open, or open one soon enough
+  (`Tymeslot.CalendarGrid.WriteReports`): each write reports its own failure
+  as it answers, and the guardian the edits it dropped. Waiting edits it can
+  neither write nor save when it is itself stopped are only logged.
+
+  A waiting write is applied to the event as the write before it left it, so
+  it is started only once that write has answered, exactly as the grid would
+  have done; an edit the provider could not take is saved for offline retry
+  by `Tymeslot.CalendarGrid.Changes.update_event/4` as usual.
 
   A grid mounted again in the same LiveView takes the queue back
   (`adopt/2`), so that its new edits wait behind the ones still being
@@ -51,8 +56,8 @@ defmodule Tymeslot.CalendarGrid.WriteGuardian do
   guardian, which may belong to a tab still open: it, or its LiveView while
   that lives, goes on driving its own queue to the end. It only lends the
   event: once its queue has no write left for it, it releases the event to
-  each grid that waits for it (`{:event_writes_released, release}`, sent as
-  `report/2` sends a write's result), with the event as its writes left it,
+  each grid that waits for it (`{:event_writes_released, release}`, sent to
+  the grid's LiveView and its guardian), with the event as its writes left it,
   and the waiting grid's own writes start from that. Who drives the older
   writes therefore never changes hands, and nothing depends on which of two
   `:DOWN` messages arrives first. A guardian saves what it can when it
@@ -89,6 +94,7 @@ defmodule Tymeslot.CalendarGrid.WriteGuardian do
   alias Tymeslot.CalendarGrid.QueuedWrite
   alias Tymeslot.CalendarGrid.WriteHandOver
   alias Tymeslot.CalendarGrid.WriteQueue
+  alias Tymeslot.CalendarGrid.WriteReports
   alias Tymeslot.CalendarGrid.WriteResults
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
@@ -218,16 +224,21 @@ defmodule Tymeslot.CalendarGrid.WriteGuardian do
   end
 
   @doc """
-  Sends a write's result `message` to the guardian of the LiveView `owner`,
-  looked up now, and then to `owner`. Looked up at send time rather than
-  when the write started, so a guardian started since, after one crashed,
-  still hears it.
+  Sends the result `message` of a write to a calendar of `user_id` to the
+  guardian of the LiveView `owner`, and then to `owner`, or, for a failure
+  once `owner` is gone, to another page of the organiser
+  (`WriteReports.deliver/3`, which may wait for one to open).
   """
-  @spec report(pid(), {atom(), tuple()}) :: :ok
-  def report(owner, message) do
+  @spec report(pid(), pos_integer(), {atom(), tuple()}) :: :ok
+  def report(owner, user_id, message) do
+    tell_guardian(owner, message)
+    WriteReports.deliver(owner, user_id, message)
+  end
+
+  # Looked up at send time rather than when the write started, so a guardian
+  # started since, after one crashed, still hears it.
+  defp tell_guardian(owner, message) do
     if guardian = whereis(owner), do: send(guardian, message)
-    send(owner, message)
-    :ok
   end
 
   @doc "The guardian of the LiveView `owner`, if it has one."
@@ -409,7 +420,9 @@ defmodule Tymeslot.CalendarGrid.WriteGuardian do
 
     for {key, borrowers} <- drained, borrower <- borrowers do
       left = WriteResults.left_by(old_queue, key, messages)
-      report(borrower, {:event_writes_released, {self(), key, left}})
+      release = {:event_writes_released, {self(), key, left}}
+      tell_guardian(borrower, release)
+      send(borrower, release)
     end
 
     %{state | lent: lent}
@@ -463,7 +476,7 @@ defmodule Tymeslot.CalendarGrid.WriteGuardian do
 
     {:ok, _pid} =
       Tasks.start_child(Tymeslot.TaskSupervisor, fn ->
-        report(owner, {tag, QueuedWrite.perform(user_id, write, event)})
+        report(owner, user_id, {tag, QueuedWrite.perform(user_id, write, event)})
       end)
 
     :ok
@@ -475,6 +488,21 @@ defmodule Tymeslot.CalendarGrid.WriteGuardian do
     {:ok, _pid} =
       Tasks.start_child(Tymeslot.TaskSupervisor, fn ->
         AttendeeNotifications.membership_changed(original, updated, user_id)
+      end)
+
+    :ok
+  end
+
+  # Edits kept for a series that has changed since are not written, and no
+  # write answers for them. In a task of its own, since it may wait for a page.
+  defp carry_out({:dropped, reason, count}, %{owner: owner, user_id: user_id}) do
+    {:ok, _pid} =
+      Tasks.start_child(Tymeslot.TaskSupervisor, fn ->
+        WriteReports.deliver(
+          owner,
+          user_id,
+          {:event_writes_dropped, {:error, {reason, count}}}
+        )
       end)
 
     :ok

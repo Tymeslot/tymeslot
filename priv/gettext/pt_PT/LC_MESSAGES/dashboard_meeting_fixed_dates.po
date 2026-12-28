@@ -327,7 +327,7 @@ msgstr "As inscrições para uma das datas encerraram, por isso o pacote não po
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/scheduling_rules_section.ex
 #, elixir-autogen, elixir-format
 msgid "The notice and the booking window don't apply to a package: it can be booked until its first date starts, or registration for one of its dates closes."
-msgstr "A antecedência mínima e a janela de marcação não se aplicam a um pacote: pode ser marcado até ao início da primeira data ou até encerrarem as inscrições para uma das datas."
+msgstr "A antecedência mínima e o limite de antecedência não se aplicam a um pacote: pode ser marcado até ao início da primeira data ou até encerrarem as inscrições para uma das datas."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/limits_section.ex
 #, elixir-autogen, elixir-format

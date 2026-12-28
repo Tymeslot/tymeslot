@@ -6,7 +6,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.EventsListComponent do
 
   Each event shows when it takes place, the seats taken, where it stands
   (open, registration closed, over, or cancelled) and its booking link to
-  copy, with the same edit and delete actions as a meeting type card.
+  copy, with the same edit and delete actions as a meeting type card. The link
+  of one guests cannot book for now is not offered, and its button says why
+  (`TymeslotWeb.Dashboard.MeetingSettings.NotTakingBookings`).
   Upcoming events come first, soonest first; past ones follow, latest first.
 
   `rows/1` is what the settings component assigns, once per load rather
@@ -23,6 +25,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.EventsListComponent do
   alias TymeslotWeb.Components.CoreComponents.Buttons
   alias TymeslotWeb.Dashboard.DashboardFormat
   alias TymeslotWeb.Dashboard.MeetingSettings.Card
+  alias TymeslotWeb.Dashboard.MeetingSettings.NotTakingBookings
   alias TymeslotWeb.Endpoint
 
   @type row :: %{
@@ -95,6 +98,15 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.EventsListComponent do
   attr :timezone, :string, required: true
   attr :time_format, :string, required: true
   attr :venues, :list, default: [], doc: "the host's saved venues, to name an event's location"
+
+  attr :group_bookings_allowed, :boolean,
+    default: true,
+    doc: "whether the host may take group bookings; an event without it is paused"
+
+  attr :payments_access, :any,
+    default: :ok,
+    doc: "whether the host can take payments, or why not (`PaymentAccess.host_access/2`)"
+
   attr :parent_myself, :any, required: true
 
   @spec events_section(map()) :: Phoenix.LiveView.Rendered.t()
@@ -162,18 +174,14 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.EventsListComponent do
 
           <%!-- Actions, named after the event as on a meeting type card. --%>
           <div class="flex items-center gap-2 shrink-0">
-            <Buttons.icon_button
+            <.copy_link_button
               :if={@booking_base_url && event.status in [:open, :closed]}
-              icon="hero-link"
-              size={:sm}
-              id={"copy-event-link-#{event.type.id}"}
-              label={dgettext("dashboard_meeting_types", "Copy link")}
-              tooltip={dgettext("dashboard_meeting_types", "Copy link")}
-              phx-hook="CopyOnClick"
-              phx-click="booking_link_copied"
-              phx-target={@parent_myself}
-              data-copy-text={copy_url(@booking_base_url, @link_paths, event.type)}
-              data-copy-feedback={dgettext("dashboard_meeting_types", "Booking link copied!")}
+              type={event.type}
+              url={copy_url(@booking_base_url, @link_paths, event.type)}
+              unbookable_reason={
+                NotTakingBookings.reason(event.type, @group_bookings_allowed, @payments_access)
+              }
+              parent_myself={@parent_myself}
             />
             <Buttons.icon_button
               id={"meeting-type-row-edit-#{event.type.id}"}
@@ -200,6 +208,35 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.EventsListComponent do
         </div>
       </.card>
     </section>
+    """
+  end
+
+  attr :type, :map, required: true
+  attr :url, :string, required: true
+
+  attr :unbookable_reason, :string,
+    required: true,
+    doc: "why guests cannot book the event (`NotTakingBookings.reason/3`), or nil"
+
+  attr :parent_myself, :any, required: true
+
+  # A link guests cannot book with is not offered to send. The button then
+  # carries no text to copy, since the hook copies whatever it finds.
+  defp copy_link_button(assigns) do
+    ~H"""
+    <Buttons.icon_button
+      icon="hero-link"
+      size={:sm}
+      id={"copy-event-link-#{@type.id}"}
+      label={dgettext("dashboard_meeting_types", "Copy link")}
+      tooltip={@unbookable_reason || dgettext("dashboard_meeting_types", "Copy link")}
+      disabled={@unbookable_reason != nil}
+      phx-hook="CopyOnClick"
+      phx-click="booking_link_copied"
+      phx-target={@parent_myself}
+      data-copy-text={if(is_nil(@unbookable_reason), do: @url)}
+      data-copy-feedback={dgettext("dashboard_meeting_types", "Booking link copied!")}
+    />
     """
   end
 

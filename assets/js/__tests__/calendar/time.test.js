@@ -13,6 +13,7 @@ import {
   dayNumber,
   formatHour,
   formatMinutes,
+  formatWall,
   isoFromDay,
   isTimeGrid,
   isoWeekday,
@@ -22,6 +23,7 @@ import {
   normaliseEvent,
   parseWall,
   periodDays,
+  rezone,
   segmentsForDay,
   shiftPeriod,
   viewSwitchAnchor,
@@ -258,5 +260,25 @@ describe("makeScale with a taller folded night", () => {
   test("has no strip while the night is open", () => {
     expect(makeScale(52, false, 44).strip).toBe(0);
     expect(makeScale(52, false, 44).yOf(NIGHT_END)).toBe(7 * 52);
+  });
+});
+
+describe("rezone", () => {
+  const from = (text, a, b) => formatWall(rezone(parseWall(text), a, b));
+
+  test("reads one zone's wall clock as another's", () => {
+    expect(from("2026-10-15T13:00", "Europe/London", "America/New_York")).toBe("2026-10-15T08:00");
+    expect(from("2026-10-15T20:00", "America/New_York", "Asia/Tokyo")).toBe("2026-10-16T09:00");
+  });
+
+  test("goes by the offsets of that day, not today's", () => {
+    // London has left summer time by 27 October; New York leaves it a week later.
+    expect(from("2026-10-27T13:00", "Europe/London", "America/New_York")).toBe("2026-10-27T09:00");
+  });
+
+  test("leaves the time alone in the same zone, or one the browser does not know", () => {
+    expect(from("2026-10-15T13:00", "Europe/London", "Europe/London")).toBe("2026-10-15T13:00");
+    expect(from("2026-10-15T13:00", "Europe/London", "Mars/Base")).toBe("2026-10-15T13:00");
+    expect(from("2026-10-15T13:00", undefined, "Europe/London")).toBe("2026-10-15T13:00");
   });
 });

@@ -31,6 +31,11 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
     def on_user_registered(_user_id, _metadata), do: :ok
   end
 
+  defmodule RacedUserQueries do
+    @spec get_user_by_email(String.t()) :: {:error, :not_found}
+    def get_user_by_email(_email), do: {:error, :not_found}
+  end
+
   # The `:oauth_completion` rate limit allows this many per IP per window.
   @completion_limit 6
 
@@ -46,8 +51,7 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
 
       conn = complete(conn, pending(), %{})
 
-      assert redirected_to(conn) =~ "/auth/complete-registration"
-      assert Flash.get(conn.assigns.flash, :error) =~ "must accept the terms"
+      assert redirected_to(conn) == "/auth/complete-registration?error=terms_not_accepted"
       refute Repo.get_by(UserSchema, github_user_id: "12345")
     end
 
@@ -180,8 +184,68 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
     test "fails if no email was typed", %{conn: conn} do
       conn = complete(conn, pending(email: "", email_from_provider: false), %{})
 
-      assert redirected_to(conn) =~ "/auth/complete-registration"
-      assert Flash.get(conn.assigns.flash, :error) =~ "Email address is required"
+      assert redirected_to(conn) == "/auth/complete-registration?error=email_required"
+      assert all_enqueued(worker: EmailWorker) == []
+    end
+
+    test "an error a field shows is not repeated in a toast", %{conn: conn} do
+      with_scoped_config(:tymeslot, :enforce_legal_agreements, true)
+      accepted = %{"terms_accepted" => "on"}
+
+      refused = [
+        {"#email-error", %{"auth" => accepted}},
+        {"#email-error", %{"auth" => Map.put(accepted, "email", "not-an-email")}},
+        {"#email-error", %{"auth" => Map.put(accepted, "email", "someone@mailinator.com")}},
+        {"#complete-registration-terms-error", %{"auth" => %{"email" => "typed@example.com"}}},
+        {"#full-name-error",
+         %{
+           "auth" => Map.put(accepted, "email", "typed@example.com"),
+           "profile" => %{"full_name" => String.duplicate("a", 256)}
+         }}
+      ]
+
+      for {field_error, params} <- refused do
+        conn = complete(conn, pending(email: "", email_from_provider: false), params)
+        {:ok, view, _html} = live(recycle(conn), redirected_to(conn))
+
+        assert has_element?(view, field_error)
+        refute has_element?(view, "#app-flash-group-error")
+      end
+    end
+
+    # The provider's address is not on the form, so no field can carry what is
+    # wrong with it.
+    test "an error about the provider's own address is shown in a toast", %{conn: conn} do
+      insert(:user, email: "taken-vouched@example.com")
+
+      for {email, message} <- [
+            {"taken-vouched@example.com", "This email is already registered."},
+            {"not-an-address", "Please provide a valid email address."}
+          ] do
+        conn = complete(conn, pending(email: email), %{})
+        {:ok, view, _html} = live(recycle(conn), redirected_to(conn))
+
+        refute has_element?(view, "#email-error")
+        assert has_element?(view, "#app-flash-group-error", message)
+      end
+    end
+
+    # Another sign-up for the address commits after the lookup and before the
+    # insert, so the account is refused by its changeset, which no field shows.
+    test "a failure to create the account is shown in a toast", %{conn: conn} do
+      insert(:user, email: "raced@example.com")
+      with_scoped_config(:tymeslot, :user_queries_module, RacedUserQueries)
+
+      conn =
+        complete(conn, pending(email: "raced@example.com"), %{
+          "profile" => %{"full_name" => "Ada Lovelace"}
+        })
+
+      assert redirected_to(conn) == "/auth/complete-registration?error=validation_failed"
+      {:ok, view, _html} = live(recycle(conn), redirected_to(conn))
+
+      assert has_element?(view, "#app-flash-group-error", "email address already exists")
+      assert has_element?(view, "#full-name[value='Ada Lovelace']")
     end
 
     test "a typed address that is taken is answered like a free one" do

@@ -147,7 +147,7 @@ Settled while translating; reuse rather than re-coining.
 | booking questions / custom questions (the product feature) | **benutzerdefinierte Buchungsfragen**, short **Buchungsfragen** |
 | intake questions / intake | **Aufnahmefragen** / **Aufnahme**, only where the English says *intake* |
 | glassmorphism | **Glasmorphismus** (*im Glasmorphismus-Stil*); *frosted glass* stays **Milchglas** |
-| booking approval / approval (per meeting type) | **Buchungsfreigabe** / **Freigabe** (*Freigabe vor der Bestätigung*, *Freigabe nötig*, *mit Freigabe*); approve / decline → **annehmen** / **ablehnen**. Never *Genehmigung*. |
+| booking approval / approval (per meeting type) | **Buchungsfreigabe** / **Freigabe** (*Freigabe vor der Bestätigung*, *Freigabe nötig*, *mit Freigabe*); approve / decline → **annehmen** / **ablehnen**. Never *Genehmigung*, *Zusage* or *Bestätigung* for the host's approval; *Bestätigung* is the booking confirmation, the confirmation email, or confirming an email address or password. Next to an approval, a slot that is released **wird wieder frei**, never *wird freigegeben*, which reads as approved. |
 | an unanswered request expires | **die Anfrage verfällt** / **Anfragen verfallen**. Never *wird freigegeben*, which reads as the opposite. |
 | bookable times / bookable (the calendar layer guests can book) | **buchbare Zeiten** / **Buchbar** (label); never *verfügbar* (availability) or *frei* (the opposite of busy) |
 | Layers (calendar rail heading) | **Ebenen** |

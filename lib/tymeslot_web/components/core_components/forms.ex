@@ -188,6 +188,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Forms do
         |> required_attr(assigns.required)
         |> readonly_attr(assigns.readonly)
         |> Map.merge(assigns.rest)
+        |> join_descriptions()
       )
 
     ~H"""
@@ -276,6 +277,19 @@ defmodule TymeslotWeb.Components.CoreComponents.Forms do
 
   defp error_aria(_errors, error_id),
     do: %{"aria-invalid" => "true", "aria-describedby" => error_id}
+
+  # A caller's own `aria-describedby` (a hint) arrives in `rest` under an atom,
+  # beside the error's under a string. Rendered as two attributes, the browser
+  # would drop the second, so the field names both in one: the error first.
+  defp join_descriptions(%{"aria-describedby" => error_id, :"aria-describedby" => hint} = rest) do
+    ids = Enum.uniq([error_id | String.split(hint || "")])
+
+    rest
+    |> Map.delete("aria-describedby")
+    |> Map.put(:"aria-describedby", Enum.join(ids, " "))
+  end
+
+  defp join_descriptions(rest), do: rest
 
   defp input_element(%{type: "textarea"} = assigns) do
     assigns = assign_new(assigns, :rest, fn -> %{} end)

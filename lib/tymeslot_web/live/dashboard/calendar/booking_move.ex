@@ -135,6 +135,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookingMove do
     else
       :ok =
         WriteTask.start(
+          user_id,
           {:booking_move_result, meeting_id},
           fn -> move(meeting_id, user_id, offer) end,
           {:error, :failed_to_update_meeting}

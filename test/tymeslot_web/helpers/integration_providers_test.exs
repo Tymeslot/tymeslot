@@ -78,4 +78,25 @@ defmodule TymeslotWeb.Helpers.IntegrationProvidersTest do
                "Connection test failed: :oops"
     end
   end
+
+  describe "format_test_success_message/2" do
+    # The sentence is the verdict: no typed tick, which a screen reader would
+    # read out.
+    test "words each verified connection in plain text" do
+      expected = %{
+        "mirotalk" => "MiroTalk connection verified: Reachable",
+        "google_meet" => "Google Meet connection verified: Reachable",
+        "teams" => "Microsoft Teams connection verified: Reachable",
+        "custom" => "Custom provider configured: Reachable"
+      }
+
+      for {provider, text} <- expected do
+        assert IntegrationProviders.format_test_success_message(provider, "Reachable") == text
+      end
+    end
+
+    test "passes another provider's message through" do
+      assert IntegrationProviders.format_test_success_message(:kmeet, "Reachable") == "Reachable"
+    end
+  end
 end

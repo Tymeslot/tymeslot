@@ -400,7 +400,7 @@ msgstr[1] "No se pudo enviar por correo la última actualización a estos invita
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
 #, elixir-autogen, elixir-format
 msgid "Add a title. A meeting without a main participant is known by its title."
-msgstr "Añade un título. Una reunión sin participante principal se reconoce por su título."
+msgstr "Agrega un título. Una reunión sin participante principal se reconoce por su título."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting_fields.ex
 #, elixir-autogen, elixir-format

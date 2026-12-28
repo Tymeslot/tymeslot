@@ -422,8 +422,11 @@ test("Escape pressed on the page cancels a live drag and the click after the rel
 
   pointer("pointerdown", block(el, "event-1"), 250, 582);
   pointer("pointermove", el, 350, 634);
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  document.dispatchEvent(escape);
   expect(block(el, "event-1").classList.contains("is-dragging")).toBe(false);
+  // The key is spent, so nothing else on the page ends on it (the tour).
+  expect(escape.defaultPrevented).toBe(true);
 
   // A slow release: the click that ends it is still the drag's.
   vi.advanceTimersByTime(500);

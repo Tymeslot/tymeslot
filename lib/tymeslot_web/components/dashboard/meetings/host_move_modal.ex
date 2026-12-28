@@ -5,7 +5,8 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.HostMoveModal do
 
   Such a meeting has no booker to ask for a new time, so the dashboard's
   Reschedule opens this instead of the reschedule request. The time is read
-  in the host's timezone and the meeting keeps its length. On a move, or when
+  in the host's timezone, as it was when this opened and as the field's label
+  names it, and the meeting keeps its length. On a move, or when
   the host closes it, it tells the component that owns it (`parent_module`
   and `parent_id`: the Meetings page's `BookingsManagementComponent` or the
   calendar's `CalendarSurface`) with `host_move: :moved | :closed`.
@@ -30,7 +31,14 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.HostMoveModal do
 
   @impl Phoenix.LiveComponent
   def update(assigns, socket) do
-    {:ok, socket |> assign(assigns) |> assign_new(:error, fn -> nil end)}
+    {timezone, assigns} = Map.pop(assigns, :timezone)
+
+    # A zone changed in another tab must not change what a typed time means.
+    {:ok,
+     socket
+     |> assign(assigns)
+     |> assign_new(:timezone, fn -> timezone end)
+     |> assign_new(:error, fn -> nil end)}
   end
 
   @impl Phoenix.LiveComponent

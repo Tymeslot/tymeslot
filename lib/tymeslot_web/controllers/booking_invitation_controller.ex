@@ -5,7 +5,8 @@ defmodule TymeslotWeb.BookingInvitationController do
 
   A link that can still book goes on to the type's own address carrying the
   token as `?invite=`, which the booking page's entry gate checks again. A
-  used, expired or revoked one goes to the host's page saying why
+  used, expired or revoked one, or one for a paid type whose host can't take
+  payments, goes to the host's page saying why
   (`TymeslotWeb.Live.Scheduling.InvitationMessages`); a token that names no
   link, or a type no longer taking invitations, is a 404.
 

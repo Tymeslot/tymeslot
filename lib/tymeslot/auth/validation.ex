@@ -50,7 +50,33 @@ defmodule Tymeslot.Auth.Validation do
   end
 
   @doc """
-  The message to show for errors from `validate_new_password_input/1`.
+  Errors from `validate_new_password_input/1` as one message for each field
+  that should show one.
+
+  The confirmation is held to the same rules as the password, so a weak
+  password usually fails both alike; that is said once, on the password.
+  """
+  @spec new_password_field_errors(%{atom() => String.t() | [String.t()]}) ::
+          %{optional(:password | :password_confirmation) => String.t()}
+  def new_password_field_errors(errors) do
+    password_error = first_message(errors[:password])
+    confirmation_error = first_message(errors[:password_confirmation])
+
+    for {field, message} <- [
+          password: password_error,
+          password_confirmation: if(confirmation_error != password_error, do: confirmation_error)
+        ],
+        message != nil,
+        into: %{},
+        do: {field, message}
+  end
+
+  defp first_message([message | _rest]), do: message
+  defp first_message(message), do: message
+
+  @doc """
+  Errors from `validate_new_password_input/1` as the one message to show for
+  the form as a whole; see `new_password_field_errors/1` for one per field.
 
   The password validator's messages are already whole sentences naming their
   own field ("Password must contain at least one special character"), and the
@@ -107,6 +133,22 @@ defmodule Tymeslot.Auth.Validation do
         existing: true,
         universal_opts: [metadata: metadata]
       )
+
+  @doc """
+  An address as typed, in the form an account stores it: sanitised as every
+  auth form does, then lower-cased. `nil` for one no account could have.
+
+  A screen that repeats a typed address shows this form. A new account's
+  address is read back from its row and a taken one is not, so showing the
+  typed text would tell the two apart by a capital letter or a space.
+  """
+  @spec normalise_email(term()) :: String.t() | nil
+  def normalise_email(email) do
+    case validate_lookup_email(email) do
+      {:ok, sanitised} -> String.downcase(sanitised)
+      {:error, _message} -> nil
+    end
+  end
 
   @doc """
   Validates a sign-in form before any account is looked up: an email that is

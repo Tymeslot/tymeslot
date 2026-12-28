@@ -72,7 +72,7 @@ defmodule TymeslotWeb.Helpers.FormErrorsTest do
 
       errors = in_locale("de", fn -> FormErrors.to_map(changeset) end)
 
-      assert "Gruppenbuchungen können keine Bestätigung erfordern" in errors.max_participants
+      assert "Gruppenbuchungen können keine Freigabe erfordern" in errors.max_participants
     end
 
     # The domain's own messages (here a break outside the day's hours) are
