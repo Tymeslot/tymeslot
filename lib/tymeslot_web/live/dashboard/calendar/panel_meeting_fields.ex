@@ -64,8 +64,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeetingFields do
         id="calendar-panel-meeting-row"
         class="flex min-h-11 items-center sm:min-h-0 [&_label]:flex [&_label]:min-h-11 [&_label]:items-center sm:[&_label]:min-h-0"
       >
-        <.input
-          type="checkbox"
+        <.checkbox_beside_label
           id="calendar-panel-meeting-toggle"
           name="meeting"
           value={@values["meeting"]}
@@ -81,8 +80,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeetingFields do
       <div :if={@on} id="calendar-panel-meeting-fields" class="space-y-3">
         <div>
           <div class="flex min-h-11 items-center sm:min-h-0 [&_label]:flex [&_label]:min-h-11 [&_label]:items-center sm:[&_label]:min-h-0">
-            <.input
-              type="checkbox"
+            <.checkbox_beside_label
               id="calendar-panel-meeting-main-participant"
               name="main_participant"
               value={@values["main_participant"]}
@@ -183,6 +181,29 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeetingFields do
         </div>
       </div>
     </section>
+    """
+  end
+
+  @doc """
+  A form checkbox with its box beside its label, which fills the row and so
+  takes the row's touch height. `<.input>` puts a checkbox's label on a line
+  of its own.
+  """
+  attr :id, :string, required: true
+  attr :name, :string, required: true
+  attr :value, :any, required: true
+  attr :label, :string, required: true
+
+  @spec checkbox_beside_label(map()) :: Phoenix.LiveView.Rendered.t()
+  def checkbox_beside_label(assigns) do
+    ~H"""
+    <label
+      for={@id}
+      class="flex grow cursor-pointer gap-2 text-token-sm font-medium text-tymeslot-800"
+    >
+      <.input type="checkbox" id={@id} name={@name} value={@value} />
+      {@label}
+    </label>
     """
   end
 
