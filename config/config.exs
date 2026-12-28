@@ -450,6 +450,7 @@ config :tymeslot, :address_forms, %{
   "cs" => :informal,
   "de" => :informal,
   "fr" => :informal,
+  "nl" => :formal,
   "uk" => :informal
 }
 
