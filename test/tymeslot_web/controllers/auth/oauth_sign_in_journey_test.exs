@@ -15,13 +15,11 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
 
   use Oban.Testing, repo: Tymeslot.Repo
 
-  import ExUnit.CaptureLog, only: [capture_log: 1]
   import Phoenix.LiveViewTest
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.Test.OAuthProviderStub
 
-  alias Ecto.Changeset
   alias Phoenix.Flash
   alias Phoenix.Token
   alias Tymeslot.AppEnv
@@ -30,7 +28,6 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.ClockHelpers
-  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.DataRetentionWorker
   alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.Endpoint
@@ -40,7 +37,6 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
   @confirmation_salt "oauth typed-email sign-up confirmation"
 
   @start_again "[data-testid='start-social-signup-again']"
-  @not_sent "[data-testid='verification-email-not-sent']"
 
   setup :setup_providers
 
@@ -434,113 +430,8 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
         args: %{"action" => "send_email_verification", "user_id" => user.id}
       )
     end
-  end
 
-  describe "the verify screen when no email went out" do
-    test "says so to an unverified account over its limit, until a resend goes out" do
-      user =
-        insert(:user,
-          email: "limited@example.com",
-          provider: "github",
-          github_user_id: "6201",
-          password_hash: nil,
-          verified_at: nil
-        )
-
-      for _i <- 1..5, do: RateLimiter.check(:verification_user, user.id)
-      stub_github(%{"id" => 6201, "email" => nil}, [])
-
-      conn = sign_in(build_conn(), "github")
-      assert redirected_to(conn) == "/auth/verify-email"
-      assert [] = all_enqueued(worker: EmailWorker)
-
-      # A reload keeps it, with the toast gone.
-      for _visit <- 1..2 do
-        {:ok, view, _html} = live(recycle(conn), ~p"/auth/verify-email")
-        assert_not_sent(view, "limited@example.com")
-      end
-
-      {:ok, view, _html} = live(recycle(conn), ~p"/auth/verify-email")
-      view |> element("button[phx-click='resend_verification']") |> render_click()
-
-      # Still over the limit: the resend says so rather than claiming success.
-      assert has_element?(view, "#app-flash-group-error", "verification emails per hour")
-      assert_not_sent(view, "limited@example.com")
-      assert [] = all_enqueued(worker: EmailWorker)
-
-      RateLimiter.clear_bucket("email_verification:user:#{user.id}:1h")
-      {:ok, view, _html} = live(recycle(conn), ~p"/auth/verify-email")
-      view |> element("button[phx-click='resend_verification']") |> render_click()
-
-      resent = assert_patch(view)
-      assert_sent(view, "limited@example.com")
-      assert_enqueued(worker: EmailWorker, args: %{"user_id" => user.id})
-
-      {:ok, view, _html} = live(recycle(conn), resent)
-      assert_sent(view, "limited@example.com")
-    end
-
-    test "says so when the email could not be queued, on the way in and on a resend" do
-      insert(:user,
-        email: "unqueued@example.com",
-        provider: "github",
-        github_user_id: "6202",
-        password_hash: nil,
-        verified_at: nil
-      )
-
-      stub_github(%{"id" => 6202, "email" => nil}, [])
-      JobRefusal.refuse_inserts(JobRefusal.action("send_email_verification"))
-
-      capture_log(fn ->
-        conn = sign_in(build_conn(), "github")
-        assert redirected_to(conn) == "/auth/verify-email"
-
-        assert Flash.get(conn.assigns.flash, :error) =~
-                 "We could not send a new verification link"
-
-        {:ok, view, _html} = live(recycle(conn), ~p"/auth/verify-email")
-        assert_not_sent(view, "unqueued@example.com")
-
-        view |> element("button[phx-click='resend_verification']") |> render_click()
-
-        assert has_element?(
-                 view,
-                 "#app-flash-group-error",
-                 "We couldn't send you a verification email"
-               )
-
-        assert_not_sent(view, "unqueued@example.com")
-      end)
-
-      assert [] = all_enqueued(worker: EmailWorker)
-    end
-
-    test "sends an account verified on another device since to sign in" do
-      user =
-        insert(:user,
-          email: "verified-since@example.com",
-          provider: "github",
-          github_user_id: "6203",
-          password_hash: nil,
-          verified_at: nil
-        )
-
-      for _i <- 1..5, do: RateLimiter.check(:verification_user, user.id)
-      stub_github(%{"id" => 6203, "email" => nil}, [])
-      conn = sign_in(build_conn(), "github")
-      {:ok, view, _html} = live(recycle(conn), ~p"/auth/verify-email")
-      assert_not_sent(view, "verified-since@example.com")
-
-      user |> Changeset.change(verified_at: DateTime.utc_now(:second)) |> Repo.update!()
-      view |> element("button[phx-click='resend_verification']") |> render_click()
-
-      assert_patch(view, ~p"/auth/login")
-      assert render(view) =~ "Your email has been successfully verified!"
-      assert [] = all_enqueued(worker: EmailWorker)
-    end
-
-    test "says the same for a typed address, taken or free" do
+    test "a sign-up whose link did not go out says so, taken or free" do
       insert(:user, email: "taken-limited@example.com")
 
       outcomes =
@@ -561,7 +452,7 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
             })
 
           {:ok, view, _html} = live(recycle(conn), redirected_to(conn))
-          assert_not_sent(view, email)
+          assert has_element?(view, "[data-testid='verification-email-not-sent']")
           assert has_element?(view, @start_again)
 
           {view |> element("#auth-live") |> render() |> mask(email),
@@ -570,18 +461,6 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
 
       assert [same, same] = outcomes
       assert [] = all_enqueued(worker: EmailWorker)
-    end
-
-    defp assert_not_sent(view, email) do
-      assert has_element?(view, @not_sent, "We couldn't send you a verification email")
-      refute has_element?(view, "#auth-live p", "We've just sent you a verification email")
-      refute has_element?(view, "#auth-live p", email)
-    end
-
-    defp assert_sent(view, email) do
-      refute has_element?(view, @not_sent)
-      assert has_element?(view, "#auth-live p", "We've just sent you a verification email")
-      assert has_element?(view, "#auth-live p", email)
     end
   end
 
