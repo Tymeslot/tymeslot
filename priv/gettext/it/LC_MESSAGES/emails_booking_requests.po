@@ -24,12 +24,12 @@ msgstr "%{organizer} conferma personalmente ogni modifica, quindi il nuovo orari
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} didn't get to your request in time, so the time has been released. You are welcome to pick another slot."
-msgstr "%{organizer} non ha risposto alla <<tua|sua>> richiesta in tempo, quindi l'orario è stato liberato. <<Puoi|Può>> scegliere un altro orario."
+msgstr "%{organizer} non ha risposto <<alla tua|alla>> richiesta in tempo, quindi l'orario è stato liberato. <<Puoi|Può>> scegliere un altro orario."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} didn't get to your reschedule request in time. Your previous time had already been given up for it, so your booking has been cancelled. The attached calendar file removes it from your calendar."
-msgstr "%{organizer} non ha risposto in tempo alla <<tua|sua>> richiesta di riprogrammazione. <<Il tuo orario precedente era già stato liberato per questo, quindi la tua|L'orario precedente era già stato liberato per questo, quindi la sua>> prenotazione è stata annullata. Il file di calendario allegato la rimuove dal <<tuo|suo>> calendario."
+msgstr "%{organizer} non ha risposto in tempo <<alla tua|alla>> richiesta di riprogrammazione. <<Il tuo orario precedente era già stato liberato per questo, quindi la tua|L'orario precedente era già stato liberato per questo, quindi la sua>> prenotazione è stata annullata. Il file di calendario allegato la rimuove dal <<tuo|suo>> calendario."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -49,7 +49,7 @@ msgstr "%{organizer} risponderà entro %{by_deadline} al più tardi."
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} will review your request and get back to you shortly."
-msgstr "%{organizer} esaminerà la <<tua richiesta e ti|sua richiesta e le>> risponderà a breve."
+msgstr "%{organizer} esaminerà la <<tua richiesta e ti|richiesta e le>> risponderà a breve."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format

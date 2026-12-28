@@ -497,7 +497,7 @@ msgstr "Conferma la prenotazione"
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Confirm your booking"
-msgstr "<<Conferma la tua|Confermi la sua>> prenotazione"
+msgstr "<<Conferma la tua prenotazione|Prenotazione da confermare>>"
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format

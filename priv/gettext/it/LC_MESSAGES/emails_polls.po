@@ -147,7 +147,7 @@ msgstr "Vota ora"
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Vote here:"
-msgstr "<<Vota qui|Per votare>>:"
+msgstr "Vota qui:"
 
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format

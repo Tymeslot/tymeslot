@@ -356,7 +356,7 @@ msgstr "Aggiornato: %{title} - %{date}"
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Visit:"
-msgstr "<<Visita|Visiti>>:"
+msgstr "Visita:"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format

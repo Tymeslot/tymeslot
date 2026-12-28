@@ -557,7 +557,7 @@ msgstr[1] "Richiedi %{count} sessioni"
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} hasn't answered your request yet."
-msgstr "%{host} non ha ancora risposto alla <<tua|sua>> richiesta."
+msgstr "%{host} non ha ancora risposto <<alla tua|alla>> richiesta."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -700,7 +700,7 @@ msgstr "sessione %{position}, %{when}"
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each session now stands."
-msgstr "Nel frattempo l'organizzatore ha risposto alla <<tua|sua>> richiesta, quindi non è stato ritirato nulla. L'elenco mostra lo stato attuale di ogni sessione."
+msgstr "Nel frattempo l'organizzatore ha risposto <<alla tua|alla>> richiesta, quindi non è stato ritirato nulla. L'elenco mostra lo stato attuale di ogni sessione."
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
@@ -768,7 +768,7 @@ msgstr "Non è stato possibile annullare le date. <<Riprova|Riprovi>>."
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each date now stands."
-msgstr "Nel frattempo l'organizzatore ha risposto alla <<tua|sua>> richiesta, quindi non è stato ritirato nulla. L'elenco mostra lo stato attuale di ogni data."
+msgstr "Nel frattempo l'organizzatore ha risposto <<alla tua|alla>> richiesta, quindi non è stato ritirato nulla. L'elenco mostra lo stato attuale di ogni data."
 
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format

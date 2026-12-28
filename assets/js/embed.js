@@ -99,7 +99,7 @@
       unavailable: 'Sistema di prenotazione non disponibile.',
       loading: 'Caricamento della pagina di prenotazione...',
       slow: 'Il widget di prenotazione impiega troppo a caricarsi.',
-      retry: 'Controllare la connessione o ricaricare la pagina.',
+      retry: 'Conviene controllare la connessione o ricaricare la pagina.',
       close: 'Chiudi il widget di prenotazione',
       dialog: 'Widget di prenotazione'
     },

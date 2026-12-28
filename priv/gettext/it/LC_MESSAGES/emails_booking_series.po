@@ -213,12 +213,12 @@ msgstr "<<Ciao|Buongiorno>> %{name}, %{host} non è disponibile per le sessioni 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{host} has your request for the sessions below. They are held for you but not booked until %{host} approves them, and you'll hear either way by %{by_deadline}."
-msgstr "<<Ciao|Buongiorno>> %{name}, %{host} ha ricevuto la <<tua|sua>> richiesta per le sessioni qui sotto. Restano riservate a <<te|Lei>>, ma non sono prenotate finché %{host} non le conferma. In ogni caso <<riceverai|Lei riceverà>> una risposta entro %{by_deadline}."
+msgstr "<<Ciao|Buongiorno>> %{name}, %{host} ha ricevuto <<la tua|la>> richiesta per le sessioni qui sotto. Restano riservate a <<te|Lei>>, ma non sono prenotate finché %{host} non le conferma. In ogni caso <<riceverai|Lei riceverà>> una risposta entro %{by_deadline}."
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{host} has your request for the sessions below. They are held for you but not booked until %{host} approves them."
-msgstr "<<Ciao|Buongiorno>> %{name}, %{host} ha ricevuto la <<tua|sua>> richiesta per le sessioni qui sotto. Restano riservate a <<te|Lei>>, ma non sono prenotate finché %{host} non le conferma."
+msgstr "<<Ciao|Buongiorno>> %{name}, %{host} ha ricevuto <<la tua|la>> richiesta per le sessioni qui sotto. Restano riservate a <<te|Lei>>, ma non sono prenotate finché %{host} non le conferma."
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
