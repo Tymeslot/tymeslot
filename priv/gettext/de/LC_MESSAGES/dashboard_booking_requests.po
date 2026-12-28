@@ -200,7 +200,7 @@ msgstr "Der Beginn dieses Termins liegt bereits in der Vergangenheit."
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "This meeting's start time has passed, so it can no longer be confirmed."
-msgstr "Der Beginn dieses Termins liegt in der Vergangenheit, er kann nicht mehr bestätigt werden."
+msgstr "Der Beginn dieses Termins liegt in der Vergangenheit, die Anfrage kann daher nicht mehr angenommen werden."
 
 #: lib/tymeslot_web/live/meeting_request_live.ex
 #, elixir-autogen, elixir-format

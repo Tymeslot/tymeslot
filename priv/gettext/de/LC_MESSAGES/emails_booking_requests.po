@@ -14,12 +14,12 @@ msgstr ""
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} confirms each booking personally, so this isn't final yet."
-msgstr "%{organizer} bestätigt jede Buchung persönlich, daher ist dies noch nicht endgültig."
+msgstr "%{organizer} entscheidet persönlich über jede Buchung, daher ist dies noch nicht endgültig."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} confirms each change personally, so the new time isn't final yet."
-msgstr "%{organizer} bestätigt jede Änderung persönlich, daher ist die neue Zeit noch nicht endgültig."
+msgstr "%{organizer} entscheidet persönlich über jede Änderung, daher ist die neue Zeit noch nicht endgültig."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -123,12 +123,12 @@ msgstr "Hallo %{name}, %{organizer} kann diesen Termin nicht wahrnehmen."
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{organizer} confirms each booking personally, so this isn't final yet."
-msgstr "Hallo %{name}, %{organizer} bestätigt jede Buchung persönlich, daher ist dies noch nicht endgültig."
+msgstr "Hallo %{name}, %{organizer} entscheidet persönlich über jede Buchung, daher ist dies noch nicht endgültig."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{organizer} confirms each change personally, so the new time isn't final yet."
-msgstr "Hallo %{name}, %{organizer} bestätigt jede Änderung persönlich, daher ist die neue Zeit noch nicht endgültig."
+msgstr "Hallo %{name}, %{organizer} entscheidet persönlich über jede Änderung, daher ist die neue Zeit noch nicht endgültig."
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
