@@ -17,13 +17,18 @@ defmodule TymeslotWeb.Themes.Shared.Components.CalendarRefusedNotice do
   Rendered by `Shared.Components.ThemeShell.chrome/1`, on every step, and
   drawn with the owner-preview notice's styles
   (`assets/css/scheduling/shared/components/preview-notice.css`): both are
-  warnings to the organiser that sit on the page background.
+  warnings to the organiser that sit on the page background. The page around
+  it is in the form of address the organiser chose for guests
+  (`Tymeslot.AddressForm`); this speaks to the organiser, so it keeps the
+  usual one, as the dashboard does.
   """
 
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
 
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]
+
+  alias Tymeslot.AddressForm
 
   @calendars_path "/dashboard/integrations?tab=calendars"
 
@@ -46,7 +51,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.CalendarRefusedNotice do
     >
       <.icon name="hero-exclamation-triangle" class="preview-notice-icon" />
       <span class="preview-notice-text">
-        {text(@refusal)}
+        {AddressForm.with_form(nil, fn -> text(@refusal) end)}
         <a
           href={@calendars_path}
           target="_blank"
@@ -54,7 +59,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.CalendarRefusedNotice do
           class="preview-notice-link"
           data-testid="calendar-refused-reconnect"
         >
-          {action(@refusal)}
+          {AddressForm.with_form(nil, fn -> action(@refusal) end)}
         </a>
       </span>
     </div>
