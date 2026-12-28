@@ -100,19 +100,32 @@ defmodule TymeslotWeb.AuthLiveTest do
 
       outcomes =
         for email <- [fresh, password_owner.email, social_owner.email] do
-          {:ok, view, _html} = live(conn, ~p"/auth/signup")
-          submit_signup(view, email)
-
-          assert_patch(view, ~p"/auth/verify-email")
-
-          # The screen shows the address that was typed; take that out and
-          # everything else the visitor sees must match.
-          {view |> element("#auth-live") |> render() |> String.replace(email, "EMAIL"),
-           view |> element("#app-flash-group") |> render()}
+          signup_outcome(conn, email, email)
         end
 
       assert [same, same, same] = outcomes
       assert Repo.aggregate(UserSchema, :count, :id) == 3
+    end
+
+    for style <- [:capitalised, :spaced, :upcased_and_spaced] do
+      test "an address typed #{style} is shown alike whether new, taken or decoyed",
+           %{conn: conn} do
+        type = &typed(&1, unquote(style))
+        owner = insert(:user)
+        fresh = "fresh-#{System.unique_integer([:positive])}@example.com"
+        decoyed = "decoyed-#{System.unique_integer([:positive])}@example.com"
+
+        outcomes = [
+          signup_outcome(conn, type.(fresh), fresh),
+          signup_outcome(conn, type.(owner.email), owner.email),
+          signup_outcome(conn, type.(decoyed), decoyed, %{"feedback" => "bot"})
+        ]
+
+        assert [same, same, same] = outcomes
+        assert {page, _flash} = same
+        assert page =~ "EMAIL"
+        refute Auth.get_user_by_email(decoyed)
+      end
     end
 
     test "with the address's verification allowance used up, taken and free still match",
@@ -122,14 +135,7 @@ defmodule TymeslotWeb.AuthLiveTest do
       fresh = "fresh-#{System.unique_integer([:positive])}@example.com"
 
       outcomes =
-        for email <- [fresh, owner.email] do
-          {:ok, view, _html} = live(conn, ~p"/auth/signup")
-          submit_signup(view, email)
-          assert_patch(view, ~p"/auth/verify-email")
-
-          {view |> element("#auth-live") |> render() |> String.replace(email, "EMAIL"),
-           view |> element("#app-flash-group") |> render()}
-        end
+        for email <- [fresh, owner.email], do: signup_outcome(conn, email, email)
 
       assert [same, same] = outcomes
     end
@@ -544,16 +550,34 @@ defmodule TymeslotWeb.AuthLiveTest do
     end
   end
 
-  defp submit_signup(view, email) do
-    view
-    |> form("#signup-form", %{
-      "user" => %{
-        "email" => email,
-        "password" => "ValidPassword123!",
-        "terms_accepted" => "true",
-        "feedback" => ""
-      }
-    })
-    |> render_submit()
+  defp typed(email, :capitalised), do: String.capitalize(email)
+  defp typed(email, :spaced), do: "  #{email} "
+  defp typed(email, :upcased_and_spaced), do: " #{String.upcase(email)}  "
+
+  # Everything the visitor sees after signing up with `typed`. The screen
+  # repeats the address, so `shown`, the one form it may take, is masked: any
+  # other form stays in and fails the comparison.
+  defp signup_outcome(conn, typed, shown, overrides \\ %{}) do
+    {:ok, view, _html} = live(conn, ~p"/auth/signup")
+    submit_signup(view, typed, overrides)
+    assert_patch(view, ~p"/auth/verify-email")
+
+    {view |> element("#auth-live") |> render() |> String.replace(shown, "EMAIL"),
+     view |> element("#app-flash-group") |> render()}
+  end
+
+  defp submit_signup(view, email, overrides \\ %{}) do
+    user =
+      Map.merge(
+        %{
+          "email" => email,
+          "password" => "ValidPassword123!",
+          "terms_accepted" => "true",
+          "feedback" => ""
+        },
+        overrides
+      )
+
+    view |> form("#signup-form", %{"user" => user}) |> render_submit()
   end
 end

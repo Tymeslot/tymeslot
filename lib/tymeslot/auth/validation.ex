@@ -109,6 +109,22 @@ defmodule Tymeslot.Auth.Validation do
       )
 
   @doc """
+  An address as typed, in the form an account stores it: sanitised as every
+  auth form does, then lower-cased. `nil` for one no account could have.
+
+  A screen that repeats a typed address shows this form. A new account's
+  address is read back from its row and a taken one is not, so showing the
+  typed text would tell the two apart by a capital letter or a space.
+  """
+  @spec normalise_email(term()) :: String.t() | nil
+  def normalise_email(email) do
+    case validate_lookup_email(email) do
+      {:ok, sanitised} -> String.downcase(sanitised)
+      {:error, _message} -> nil
+    end
+  end
+
+  @doc """
   Validates a sign-in form before any account is looked up: an email that is
   present and within length (see `validate_lookup_email/2`), and a password
   that is present and within the length login hashes.

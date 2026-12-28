@@ -123,6 +123,13 @@ defmodule Tymeslot.Auth do
   defdelegate validate_lookup_email(email, metadata \\ %{}), to: Validation
 
   @doc """
+  A typed address in the form an account stores it, for a screen that repeats
+  it; see `Tymeslot.Auth.Validation.normalise_email/1`.
+  """
+  @spec normalise_email(term()) :: String.t() | nil
+  defdelegate normalise_email(email), to: Validation
+
+  @doc """
   Requests an email change for a user.
   Validates password, creates token, stores pending email, and sends verification emails.
   A failure is `{:error, %{field => message}}`, keyed by the form field each
