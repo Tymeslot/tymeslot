@@ -157,7 +157,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponentTest do
       # for a fixed second keeps this green on a loaded machine, and the
       # `render/1` after it is queued behind that flash message.
       render_async(view, 10_000)
-      assert render(view) =~ "MiroTalk connection verified"
+      assert render(view) =~ "MiroTalk connection verified: "
     end
 
     test "navigates to setup form for mirotalk", %{conn: conn} do

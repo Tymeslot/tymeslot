@@ -36,22 +36,22 @@ defmodule TymeslotWeb.Helpers.IntegrationProviders do
   def format_test_success_message(provider, message) do
     case to_string(provider) do
       "mirotalk" ->
-        dgettext("dashboard_integrations", "✓ MiroTalk connection verified - %{message}",
+        dgettext("dashboard_integrations", "MiroTalk connection verified: %{message}",
           message: message
         )
 
       "google_meet" ->
-        dgettext("dashboard_integrations", "✓ Google Meet connection verified - %{message}",
+        dgettext("dashboard_integrations", "Google Meet connection verified: %{message}",
           message: message
         )
 
       "teams" ->
-        dgettext("dashboard_integrations", "✓ Microsoft Teams connection verified - %{message}",
+        dgettext("dashboard_integrations", "Microsoft Teams connection verified: %{message}",
           message: message
         )
 
       "custom" ->
-        dgettext("dashboard_integrations", "✓ Custom provider configured - %{message}",
+        dgettext("dashboard_integrations", "Custom provider configured: %{message}",
           message: message
         )
 
