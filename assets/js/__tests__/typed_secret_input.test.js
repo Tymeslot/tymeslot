@@ -1,9 +1,10 @@
 /**
- * SMTP credentials stay browser-owned while the rest of a form is patched.
- * Submission/reload generates new input ids, which must not inherit values.
+ * Typed secrets stay browser-owned while the rest of a form is patched. The
+ * SMTP form's submission/reload generates new input ids, which must not
+ * inherit values.
  */
 import { describe, expect, test } from 'vitest';
-import { preserveSmtpCredentialValue } from '../smtp_credential_input';
+import { preserveTypedSecret } from '../typed_secret_input';
 
 /** Build the server's empty credential input without caching its DOM value. */
 function input(name, generation = 1) {
@@ -11,12 +12,12 @@ function input(name, generation = 1) {
   el.id = `smtp-${name}-${generation}`;
   el.name = `smtp[${name}]`;
   el.type = name === 'password' ? 'password' : 'text';
-  el.setAttribute('data-smtp-credential', '');
+  el.setAttribute('data-typed-secret', '');
   el.setAttribute('value', '');
   return el;
 }
 
-describe('preserveSmtpCredentialValue', () => {
+describe('preserveTypedSecret', () => {
   test.each(['username', 'password'])('preserves %s when a public field is validated', name => {
     const current = input(name);
     const incoming = input(name);
@@ -24,7 +25,7 @@ describe('preserveSmtpCredentialValue', () => {
     // Typing changes the property, leaving identical empty HTML attributes.
     expect(current.isEqualNode(incoming)).toBe(true);
 
-    preserveSmtpCredentialValue(current, incoming);
+    preserveTypedSecret(current, incoming);
 
     expect(incoming.value).toBe(`unsaved-${name}`);
     expect(incoming.getAttribute('value')).toBe('');
@@ -36,7 +37,7 @@ describe('preserveSmtpCredentialValue', () => {
     current.value = '';
     const incoming = input('password');
 
-    preserveSmtpCredentialValue(current, incoming);
+    preserveTypedSecret(current, incoming);
 
     expect(incoming.value).toBe('');
   });
@@ -50,7 +51,7 @@ describe('preserveSmtpCredentialValue', () => {
     incoming.setAttribute('aria-invalid', 'true');
     incoming.setAttribute('aria-describedby', 'password-error');
 
-    preserveSmtpCredentialValue(current, incoming);
+    preserveTypedSecret(current, incoming);
 
     expect(incoming.value).toBe('unsaved-password');
     expect(incoming.required).toBe(true);
@@ -64,7 +65,7 @@ describe('preserveSmtpCredentialValue', () => {
     current.value = `unsaved-${name}`;
     const incoming = input(name, 2);
 
-    preserveSmtpCredentialValue(current, incoming);
+    preserveTypedSecret(current, incoming);
 
     expect(incoming.value).toBe('');
   });
@@ -73,11 +74,27 @@ describe('preserveSmtpCredentialValue', () => {
     const current = input('username');
     current.value = 'unsaved-username';
     const incoming = input('username');
-    (side === 'current' ? current : incoming).removeAttribute('data-smtp-credential');
+    (side === 'current' ? current : incoming).removeAttribute('data-typed-secret');
 
-    preserveSmtpCredentialValue(current, incoming);
+    preserveTypedSecret(current, incoming);
 
     expect(incoming.value).toBe('');
+  });
+
+  // The eye button's hook shows a password by turning its input into a text one,
+  // and the sign-up form renders its password with no value attribute at all.
+  test('preserves a password that is being shown', () => {
+    const current = input('password');
+    current.removeAttribute('value');
+    current.type = 'text';
+    current.value = 'unsaved-password';
+    const incoming = input('password');
+    incoming.removeAttribute('value');
+
+    preserveTypedSecret(current, incoming);
+
+    expect(incoming.value).toBe('unsaved-password');
+    expect(incoming.hasAttribute('value')).toBe(false);
   });
 
   test('does not preserve values on unkeyed inputs', () => {
@@ -87,7 +104,7 @@ describe('preserveSmtpCredentialValue', () => {
     const incoming = input('password');
     incoming.removeAttribute('id');
 
-    preserveSmtpCredentialValue(current, incoming);
+    preserveTypedSecret(current, incoming);
 
     expect(incoming.value).toBe('');
   });

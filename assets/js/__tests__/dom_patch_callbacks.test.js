@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { runEachBeforeElUpdated } from '../dom_patch_callbacks';
-import { preserveSmtpCredentialValue } from '../smtp_credential_input';
+import { preserveTypedSecret } from '../typed_secret_input';
 
 /** Build the server's empty credential input, as the SMTP form renders it. */
 function credentialInput() {
@@ -12,7 +12,7 @@ function credentialInput() {
   el.id = 'smtp-password-1';
   el.name = 'smtp[password]';
   el.type = 'password';
-  el.setAttribute('data-smtp-credential', '');
+  el.setAttribute('data-typed-secret', '');
   el.setAttribute('value', '');
   return el;
 }
@@ -24,7 +24,7 @@ describe('runEachBeforeElUpdated', () => {
     const incoming = credentialInput();
     const seen = [];
     const onBeforeElUpdated = runEachBeforeElUpdated([
-      preserveSmtpCredentialValue,
+      preserveTypedSecret,
       (fromEl, toEl) => seen.push([fromEl, toEl])
     ]);
 

@@ -229,6 +229,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingDefaultsTest do
   @spec credential_ids(String.t()) :: [String.t()]
   defp credential_ids(html) do
     {:ok, document} = Floki.parse_document(html)
-    document |> Floki.find("input[data-smtp-credential]") |> Floki.attribute("id")
+    document |> Floki.find("input[data-typed-secret]") |> Floki.attribute("id")
   end
 end

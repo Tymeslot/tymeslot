@@ -49,7 +49,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingStatusTest do
     {:ok, document} = Floki.parse_document(render(view))
 
     credential_ids =
-      document |> Floki.find("input[data-smtp-credential]") |> Floki.attribute("id")
+      document |> Floki.find("input[data-typed-secret]") |> Floki.attribute("id")
 
     assert length(credential_ids) == 2
 

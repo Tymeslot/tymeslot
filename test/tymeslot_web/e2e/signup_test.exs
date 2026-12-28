@@ -49,6 +49,31 @@ defmodule TymeslotWeb.E2E.SignupTest do
     |> assert_has("#dashboard-root")
   end
 
+  # Leaving the address field has the server check it and patch the form with
+  # its own, always empty, password. The typed one has to survive that.
+  test "correcting the address keeps the password already typed", %{conn: conn} do
+    email = "e2e-signup-#{System.unique_integer([:positive])}@example.com"
+
+    conn =
+      conn
+      |> visit("/auth/signup")
+      |> wait_for_live()
+      |> fill_field("input[name='user[email]']", "not-an-email")
+      |> assert_has("#signup-form", text: "Email format is invalid")
+      |> fill_field("#password-input", default_password())
+      |> fill_field("input[name='user[email]']", email)
+      |> refute_has("#signup-form", text: "Email format is invalid")
+
+    assert evaluate_script(conn, "return document.querySelector('#password-input').value") ==
+             default_password()
+
+    conn
+    |> click("button[type='submit']")
+    |> assert_has("button", text: "Back to Login")
+
+    assert Repo.get_by(UserSchema, email: email)
+  end
+
   test "signup page fits the narrowest supported viewport", %{conn: conn} do
     conn
     |> resize_to_mobile()

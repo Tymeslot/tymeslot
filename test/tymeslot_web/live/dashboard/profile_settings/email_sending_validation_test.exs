@@ -189,7 +189,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingValidationTest do
   defp credential_ids(html) do
     html
     |> Floki.parse_document!()
-    |> Floki.find("input[data-smtp-credential]")
+    |> Floki.find("input[data-typed-secret]")
     |> Floki.attribute("id")
   end
 end

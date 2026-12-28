@@ -64,6 +64,7 @@ defmodule TymeslotWeb.Registration.SignupComponent do
                 id="password-input"
                 name="user[password]"
                 type="password"
+                data-typed-secret
                 label={dgettext("auth", "Password")}
                 placeholder={dgettext("auth", "Create a password")}
                 required

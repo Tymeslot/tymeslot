@@ -196,7 +196,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                     id={"smtp-username-#{@form_generation}"}
                     name="smtp[username]"
                     value=""
-                    data-smtp-credential
+                    data-typed-secret
                     label={dgettext("dashboard_email_sending", "SMTP username")}
                     errors={Map.get(@form_errors, :username, [])}
                     autocomplete="off"
@@ -207,7 +207,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                     name="smtp[password]"
                     type="password"
                     value=""
-                    data-smtp-credential
+                    data-typed-secret
                     label={dgettext("dashboard_email_sending", "SMTP password or app password")}
                     errors={Map.get(@form_errors, :password, [])}
                     autocomplete="new-password"
