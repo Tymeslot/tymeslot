@@ -266,10 +266,14 @@ defmodule Tymeslot.Auth.PasswordReset do
 
   ## Returns
     - {:ok, user, message} on success
-    - {:error, reason, message} on failure
+    - {:error, :invalid_input, errors} when the new password is too weak or not
+      confirmed, with a message for each field it concerns (`:password`,
+      `:password_confirmation`)
+    - {:error, reason, message} on any other failure
   """
   @spec reset_password(String.t(), String.t(), String.t(), keyword()) ::
           {:ok, UserSchema.t(), String.t()}
+          | {:error, :invalid_input, %{atom() => String.t()}}
           | {:error, atom(), String.t()}
   def reset_password(token, new_password, password_confirmation, opts) do
     RateLimit.with_limit(
@@ -372,7 +376,7 @@ defmodule Tymeslot.Auth.PasswordReset do
           user_id: user.id
         })
 
-        {:error, :invalid_input, Validation.password_error_message(errors)}
+        {:error, :invalid_input, Validation.new_password_field_errors(errors)}
     end
   end
 

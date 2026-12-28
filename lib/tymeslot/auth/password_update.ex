@@ -151,6 +151,11 @@ defmodule Tymeslot.Auth.PasswordUpdate do
     end
   end
 
+  @new_password_fields %{
+    password: :new_password,
+    password_confirmation: :new_password_confirmation
+  }
+
   defp new_password_errors(password, password_confirmation) do
     case Validation.validate_new_password_input(%{
            "password" => password,
@@ -160,22 +165,11 @@ defmodule Tymeslot.Auth.PasswordUpdate do
         %{}
 
       {:error, errors} ->
-        password_error = errors |> Map.get(:password) |> first_message()
-        confirmation_error = errors |> Map.get(:password_confirmation) |> first_message()
-
-        # The confirmation is held to the same policy, so a weak password
-        # fails it with the same message; say it once, on the password.
-        confirmation_error =
-          if confirmation_error == password_error, do: nil, else: confirmation_error
-
-        %{new_password: password_error, new_password_confirmation: confirmation_error}
-        |> Enum.reject(fn {_field, message} -> is_nil(message) end)
-        |> Map.new()
+        for {field, message} <- Validation.new_password_field_errors(errors), into: %{} do
+          {@new_password_fields[field], message}
+        end
     end
   end
-
-  defp first_message([message | _rest]), do: message
-  defp first_message(message), do: message
 
   # The row lock serialises this against a concurrent token issue (an email
   # change requested in another session), so the revocation the password

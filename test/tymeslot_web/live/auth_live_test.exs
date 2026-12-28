@@ -278,7 +278,7 @@ defmodule TymeslotWeb.AuthLiveTest do
       assert [same, same, same] = outcomes
     end
 
-    test "empty email shows an error rather than the success confirmation", %{conn: conn} do
+    test "an empty address is refused at its field, not with the confirmation", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/auth/reset-password")
 
       view
@@ -286,7 +286,8 @@ defmodule TymeslotWeb.AuthLiveTest do
       |> render_submit()
 
       refute render(view) =~ "Check Your Email"
-      assert has_element?(view, "#reset-password-form")
+      assert_field_error(view, "#reset-password-form input[name='email']", "Email is required")
+      refute has_element?(view, "#reset-password-form .bg-red-50")
     end
 
     test "the email field is marked required but validation stays with the app", %{conn: conn} do
@@ -450,7 +451,16 @@ defmodule TymeslotWeb.AuthLiveTest do
         })
         |> render_submit()
 
-      assert html =~ "Password must contain at least one special character"
+      # Said once, at the password, though the confirmation breaks the same rule.
+      assert_field_error(
+        view,
+        "#password-input",
+        "Password must contain at least one special character"
+      )
+
+      assert has_element?(view, "#password-input[aria-describedby~='password-requirements']")
+      refute has_element?(view, "#confirm-password-input[aria-invalid]")
+      refute has_element?(view, "#new-password-form .bg-red-50")
       refute html =~ "Password Reset Successfully"
     end
 
@@ -465,7 +475,14 @@ defmodule TymeslotWeb.AuthLiveTest do
         })
         |> render_submit()
 
-      assert html =~ "Password confirmation does not match"
+      assert_field_error(
+        view,
+        "#confirm-password-input",
+        "Password confirmation does not match"
+      )
+
+      refute has_element?(view, "#password-input[aria-invalid]")
+      refute has_element?(view, "#new-password-form .bg-red-50")
       refute html =~ "Password Reset Successfully"
     end
 
@@ -497,7 +514,7 @@ defmodule TymeslotWeb.AuthLiveTest do
       assert result =~ "Security validation failed"
     end
 
-    test "submit_reset_request with invalid CSRF token shows security error", %{conn: conn} do
+    test "submit_reset_request with invalid CSRF token announces a general error", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/auth/reset-password")
 
       result =
@@ -507,6 +524,14 @@ defmodule TymeslotWeb.AuthLiveTest do
         })
 
       assert result =~ "Security validation failed"
+
+      assert has_element?(
+               view,
+               "#reset-password-form [role='alert']",
+               "Security validation failed"
+             )
+
+      refute has_element?(view, "input[name='email'][aria-invalid]")
     end
   end
 
@@ -548,6 +573,15 @@ defmodule TymeslotWeb.AuthLiveTest do
       # session, not left on the process default ("en").
       assert render(view) =~ "Willkommen zurück!"
     end
+  end
+
+  # The field is marked wrong and names the element that carries the message.
+  defp assert_field_error(view, field, message) do
+    html = view |> element(field) |> render() |> LazyHTML.from_fragment()
+
+    assert LazyHTML.attribute(html, "aria-invalid") == ["true"]
+    assert [ids] = LazyHTML.attribute(html, "aria-describedby")
+    assert Enum.any?(String.split(ids), &has_element?(view, "##{&1}[role='alert']", message))
   end
 
   defp typed(email, :capitalised), do: String.capitalize(email)

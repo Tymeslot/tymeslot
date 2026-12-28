@@ -59,7 +59,7 @@ defmodule TymeslotWeb.Session.PasswordResetComponent do
           />
 
           <%= if FormValidationHelpers.field_errors(@errors, :general) != [] do %>
-            <div class="mt-4 p-3 bg-red-50 border border-red-200 rounded-md">
+            <div class="mt-4 p-3 bg-red-50 border border-red-200 rounded-md" role="alert">
               <%= for message <- FormValidationHelpers.field_errors(@errors, :general) do %>
                 <p class="text-sm text-red-600">{message}</p>
               <% end %>
@@ -175,6 +175,7 @@ defmodule TymeslotWeb.Session.PasswordResetComponent do
               autofocus
               class="text-sm sm:text-base"
               aria-describedby="password-requirements"
+              errors={FormValidationHelpers.field_errors(@errors, :password)}
               icon="hero-lock-closed"
             >
               <:trailing_icon>
@@ -195,6 +196,7 @@ defmodule TymeslotWeb.Session.PasswordResetComponent do
               type="password"
               label={dgettext("auth", "Confirm New Password")}
               placeholder={dgettext("auth", "Confirm your new password")}
+              errors={FormValidationHelpers.field_errors(@errors, :password_confirmation)}
               required
               class="text-sm sm:text-base"
               icon="hero-lock-closed"
