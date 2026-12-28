@@ -14,6 +14,7 @@ defmodule TymeslotWeb.SessionController do
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Plugs.ReturnTo
   alias TymeslotWeb.Plugs.SignupBrowser
+  alias TymeslotWeb.SignOutHTML
   alias TymeslotWeb.UserAuth
 
   require Logger
@@ -67,13 +68,45 @@ defmodule TymeslotWeb.SessionController do
   end
 
   @doc """
-  Logs out the current user by clearing their session.
+  Logs out the current user by clearing their session, then sends them on to
+  sign out at their identity provider when the operator has set that up
+  (`Tymeslot.Auth.OAuth.ProviderLogout`).
   """
   @spec delete(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def delete(conn, _params) do
+  def delete(conn, params) do
+    provider_logout_url = UserAuth.provider_logout_url(conn, url(conn, ~p"/auth/signed-out"))
+
+    conn =
+      conn
+      |> UserAuth.delete_session()
+      |> UserAuth.clear_unverified_user()
+
+    if provider_logout_url,
+      do: leave_for_provider(conn, provider_logout_url),
+      else: signed_out(conn, params)
+  end
+
+  # Signing out is a form post, and Chrome checks every redirect after one
+  # against the CSP `form-action`; a refresh is a new navigation it does not
+  # govern (see `TymeslotWeb.InvitationController.social/2`). It is in the page
+  # rather than a header because the URL carries an ID token, and a reverse
+  # proxy may refuse response headers that long.
+  defp leave_for_provider(conn, url) do
     conn
-    |> UserAuth.delete_session()
-    |> UserAuth.clear_unverified_user()
+    |> put_resp_header("cache-control", "no-store")
+    |> put_layout(html: false)
+    |> put_view(html: SignOutHTML)
+    |> render(:leaving, page_title: dgettext("auth", "Sign out"), url: url, refresh_to: url)
+  end
+
+  @doc """
+  Where signing out ends. Also the address an identity provider sends the
+  visitor back to, which operators register there: it carries no query string,
+  since some providers accept none.
+  """
+  @spec signed_out(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def signed_out(conn, _params) do
+    conn
     |> put_flash(:info, dgettext("auth", "Logged out successfully."))
     |> redirect(to: ~p"/auth/login?signed_out=1")
   end

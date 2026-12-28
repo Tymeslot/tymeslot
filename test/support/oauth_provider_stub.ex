@@ -89,12 +89,13 @@ defmodule Tymeslot.Test.OAuthProviderStub do
   defp credentials, do: Map.new(@credential_vars, &{&1, "test-" <> String.downcase(&1)})
 
   @doc """
-  Answers the SSO provider's token and userinfo endpoints.
+  Answers the SSO provider's token and userinfo endpoints. `tokens` is merged
+  into the token response (an `"id_token"`, for instance).
   """
-  @spec stub_sso(map()) :: :ok
-  def stub_sso(userinfo) do
+  @spec stub_sso(map(), map()) :: :ok
+  def stub_sso(userinfo, tokens \\ %{}) do
     stub_provider(%{
-      "/token" => %{"access_token" => "sso-token", "token_type" => "Bearer"},
+      "/token" => Map.merge(%{"access_token" => "sso-token", "token_type" => "Bearer"}, tokens),
       "/userinfo" => userinfo
     })
   end

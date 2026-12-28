@@ -45,6 +45,27 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
     end
   end
 
+  describe "logout_url/1" do
+    test "is nil until the generic provider's is configured" do
+      put_sso_config(site: "https://idp.example.com", logout_url: nil)
+
+      assert Providers.logout_url(:oauth) == nil
+    end
+
+    test "resolves a relative path against the provider's base URL" do
+      put_sso_config(site: "https://idp.example.com/realms/main/", logout_url: "protocol/logout")
+
+      assert Providers.logout_url(:oauth) == "https://idp.example.com/realms/main/protocol/logout"
+    end
+
+    test "never applies to the named providers or a password sign-in" do
+      put_sso_config(logout_url: "https://idp.example.com/logout")
+
+      assert Providers.logout_url(:oauth) == "https://idp.example.com/logout"
+      assert Enum.map([:google, :github, nil], &Providers.logout_url/1) == [nil, nil, nil]
+    end
+  end
+
   describe "configured?/1" do
     @absolute [
       authorize_url: "https://idp.example.com/auth",

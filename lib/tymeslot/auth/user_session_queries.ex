@@ -10,19 +10,37 @@ defmodule Tymeslot.Auth.UserSessionQueries do
   @doc """
   Creates a session for a user. The plaintext `token` is hashed before storage;
   only its hash is persisted. `authenticated_at` is when the user proved who
-  they are for it; `nil` records no such moment.
+  they are for it; `nil` records no such moment. `sign_in` is what to keep of a
+  provider sign-in (`Tymeslot.Auth.OAuth.ProviderLogout.sign_in/2`).
   """
-  @spec create_session(integer(), String.t(), DateTime.t(), DateTime.t() | nil) ::
+  @spec create_session(integer(), String.t(), DateTime.t(), DateTime.t() | nil, map()) ::
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t()}
-  def create_session(user_id, token, expires_at, authenticated_at \\ nil) do
+  def create_session(user_id, token, expires_at, authenticated_at \\ nil, sign_in \\ %{}) do
+    attrs =
+      Map.merge(sign_in, %{
+        user_id: user_id,
+        token_hash: hash_token(token),
+        expires_at: expires_at,
+        authenticated_at: authenticated_at
+      })
+
     %UserSessionSchema{}
-    |> UserSessionSchema.changeset(%{
-      user_id: user_id,
-      token_hash: hash_token(token),
-      expires_at: expires_at,
-      authenticated_at: authenticated_at
-    })
+    |> UserSessionSchema.changeset(attrs)
     |> Repo.insert()
+  end
+
+  @doc """
+  The unexpired session `token` names, whoever it belongs to.
+  """
+  @spec get_live_session(String.t()) :: UserSessionSchema.t() | nil
+  def get_live_session(token) when is_binary(token) do
+    token_hash = Token.hash_token(token)
+
+    Repo.one(
+      from(s in UserSessionSchema,
+        where: s.token_hash == ^token_hash and s.expires_at > ^DateTime.utc_now()
+      )
+    )
   end
 
   @doc """

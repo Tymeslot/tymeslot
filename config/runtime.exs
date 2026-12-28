@@ -785,6 +785,14 @@ oauth_token_url =
 oauth_userinfo_url =
   System.get_env("OAUTH_USERINFO_URL") || System.get_env("CLOUDRON_OIDC_PROFILE_ENDPOINT")
 
+# Optional: where signing out continues, to end the session at the identity
+# provider too (its `end_session_endpoint`). Blank counts as unset.
+oauth_logout_url =
+  case String.trim(System.get_env("OAUTH_LOGOUT_URL", "")) do
+    "" -> nil
+    url -> url
+  end
+
 # Optional: the OIDC `prompt` sent with every sign-in. `none` is left out, since
 # it makes the provider refuse anyone it has no session for.
 oauth_prompt =
@@ -815,6 +823,7 @@ config :tymeslot, :oauth_provider,
   authorize_url: oauth_authorize_url,
   token_url: oauth_token_url,
   userinfo_url: oauth_userinfo_url,
+  logout_url: oauth_logout_url,
   prompt: oauth_prompt,
   scope: System.get_env("OAUTH_SCOPE", "openid email profile"),
   allow_id_fallback: System.get_env("OAUTH_ALLOW_ID_FALLBACK", "false") == "true",
@@ -839,9 +848,12 @@ if oauth_enabled do
   # The provider's base URL is only needed to resolve an endpoint given as a
   # relative path; with absolute endpoints it may be left unset.
   relative_oauth_endpoint? =
-    Enum.any?([oauth_authorize_url, oauth_token_url, oauth_userinfo_url], fn url ->
-      is_binary(url) and String.trim(url) != "" and URI.parse(url).scheme == nil
-    end)
+    Enum.any?(
+      [oauth_authorize_url, oauth_token_url, oauth_userinfo_url, oauth_logout_url],
+      fn url ->
+        is_binary(url) and String.trim(url) != "" and URI.parse(url).scheme == nil
+      end
+    )
 
   required_oauth_vars =
     Map.merge(
@@ -880,7 +892,8 @@ if oauth_enabled do
   https_required_vars = %{
     "OAUTH_AUTHORIZE_URL / CLOUDRON_OIDC_AUTH_ENDPOINT" => oauth_authorize_url,
     "OAUTH_TOKEN_URL / CLOUDRON_OIDC_TOKEN_ENDPOINT" => oauth_token_url,
-    "OAUTH_USERINFO_URL / CLOUDRON_OIDC_PROFILE_ENDPOINT" => oauth_userinfo_url
+    "OAUTH_USERINFO_URL / CLOUDRON_OIDC_PROFILE_ENDPOINT" => oauth_userinfo_url,
+    "OAUTH_LOGOUT_URL" => oauth_logout_url
   }
 
   non_https =
@@ -899,8 +912,8 @@ if oauth_enabled do
 
       #{Enum.join(non_https, "\n  ")}
 
-    OAuth token and userinfo endpoints carry secret material (client credentials,
-    access tokens) and must not be served over plaintext HTTP.
+    They carry secret material (client credentials, access tokens, ID tokens) and
+    must not be served over plaintext HTTP.
     """
   end
 

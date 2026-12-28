@@ -227,6 +227,22 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   def authorize_params(provider), do: fetch!(provider).authorize_params
 
   @doc """
+  Where signing out at `provider` starts, or `nil` when signing out ends the
+  Tymeslot session only. Only the generic provider can have one
+  (`OAUTH_LOGOUT_URL`): signing out of Google or GitHub would sign the visitor
+  out of far more than Tymeslot.
+  """
+  @spec logout_url(provider() | nil) :: String.t() | nil
+  def logout_url(:oauth) do
+    config = AppEnv.get_env(:tymeslot, :oauth_provider, [])
+
+    if resolvable?(config[:logout_url], config[:site]),
+      do: absolute_url(config[:logout_url], config[:site])
+  end
+
+  def logout_url(_provider), do: nil
+
+  @doc """
   Endpoints, scope and client credentials for `provider`. The generic
   provider's come from `config :tymeslot, :oauth_provider`, and raise when a
   required one is missing; an endpoint given as a relative path is resolved

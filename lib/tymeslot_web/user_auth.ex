@@ -11,6 +11,7 @@ defmodule TymeslotWeb.UserAuth do
 
   import Plug.Conn
 
+  alias Tymeslot.Auth
   alias Tymeslot.Auth.{Session, SocialAuthentication, UserSchema}
   alias TymeslotWeb.Helpers.ClientIP
 
@@ -40,12 +41,15 @@ defmodule TymeslotWeb.UserAuth do
   connection already carried) and stores its token and `live_socket_id` in a
   renewed Plug session.
 
+  A sign-in with a provider names it in `sign_in` (`:provider`, `:id_token`),
+  so that signing out can end the provider's session too.
+
   Returns `{:ok, conn, token}` on success, or `{:error, reason, details}`.
   """
-  @spec create_session(Plug.Conn.t(), user_minimal()) ::
+  @spec create_session(Plug.Conn.t(), user_minimal(), keyword()) ::
           {:ok, Plug.Conn.t(), String.t()} | {:error, atom(), String.t()}
-  def create_session(%Plug.Conn{} = conn, %{id: user_id}) do
-    with {:ok, token} <- Session.create_session(user_id, session_opts(conn)),
+  def create_session(%Plug.Conn{} = conn, %{id: user_id}, sign_in \\ []) do
+    with {:ok, token} <- Session.create_session(user_id, sign_in ++ session_opts(conn)),
          do: {:ok, carry_token(conn, token), token}
   end
 
@@ -71,6 +75,15 @@ defmodule TymeslotWeb.UserAuth do
     |> delete_session(:emailed_signup)
     |> configure_session(renew: true)
   end
+
+  @doc """
+  Where to send this browser so that signing out ends its session at the
+  identity provider too, or `nil` when it has none to end. Ask before
+  `delete_session/1`, which forgets it.
+  """
+  @spec provider_logout_url(Plug.Conn.t(), String.t()) :: String.t() | nil
+  def provider_logout_url(conn, return_url),
+    do: conn |> get_session(@user_token_key) |> Auth.provider_logout_url(return_url)
 
   @doc """
   Signs the connection out: ends the session its token names, clears every

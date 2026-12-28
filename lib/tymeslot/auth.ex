@@ -28,6 +28,7 @@ defmodule Tymeslot.Auth do
     Verification
   }
 
+  alias Tymeslot.Auth.OAuth.ProviderLogout
   alias Tymeslot.Infrastructure.Config
 
   @typedoc "A flow that signs in or manages an account with an email and password."
@@ -415,7 +416,7 @@ defmodule Tymeslot.Auth do
           String.t(),
           keyword()
         ) ::
-          {:ok, atom(), map()}
+          {:ok, atom(), map(), String.t() | nil}
           | {:error, :invalid_link | :not_holder | :oauth_error | :general_error}
   def confirm_social_signup_with_provider(token, provider, code, verifier, callback_url, opts) do
     SocialAuthentication.confirm_signup_with_provider(
@@ -427,6 +428,14 @@ defmodule Tymeslot.Auth do
       request_opts!(opts)
     )
   end
+
+  @doc """
+  Where to send the browser so that signing out ends its session at the
+  identity provider too, or `nil`; see
+  `Tymeslot.Auth.OAuth.ProviderLogout.url/2`.
+  """
+  @spec provider_logout_url(String.t() | nil, String.t()) :: String.t() | nil
+  defdelegate provider_logout_url(session_token, return_url), to: ProviderLogout, as: :url
 
   @doc """
   Charges the per-address limit on a social entry point; see

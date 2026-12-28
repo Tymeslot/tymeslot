@@ -74,6 +74,23 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
     assert get_session(signed_in, :user_token)
   end
 
+  test "signing out after accepting with SSO signs out at the provider too", %{path: path} do
+    sso = AppEnv.get_env(:tymeslot, :oauth_provider)
+    logout_url = "https://sso.example.com/logout"
+    with_scoped_config(:tymeslot, :oauth_provider, Keyword.put(sso, :logout_url, logout_url))
+    stub_sso(%{"sub" => "invited-sub"}, %{"id_token" => "invited-id-token"})
+
+    page =
+      build_conn()
+      |> accept_with(path, "oauth")
+      |> recycle()
+      |> delete(~p"/auth/logout")
+      |> html_response(200)
+
+    assert page =~ "https://sso.example.com/logout?"
+    assert page =~ "id_token_hint=invited-id-token"
+  end
+
   test "accepting with GitHub records the invitee's browser language", %{
     invitee: invitee,
     path: path

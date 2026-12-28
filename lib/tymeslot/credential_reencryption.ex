@@ -21,6 +21,7 @@ defmodule Tymeslot.CredentialReencryption do
   left as-is — they continue to flow through the normal `needs_reauth` path.
   """
 
+  alias Tymeslot.Auth.Session
   alias Tymeslot.CredentialReencryption.CredentialQueries, as: Queries
   alias Tymeslot.CredentialReencryption.KeyReport
   alias Tymeslot.EmailSending
@@ -58,7 +59,8 @@ defmodule Tymeslot.CredentialReencryption do
     Polls,
     Invitations,
     Profiles,
-    PendingFlow
+    PendingFlow,
+    Session
   ]
 
   @type stats :: %{

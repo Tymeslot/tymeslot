@@ -37,8 +37,13 @@ defmodule Tymeslot.Auth.SocialAuthentication do
 
   @type admission :: {:sign_in, map()} | {:verify, map(), delivery()}
 
+  @typedoc """
+  What a callback means. An account signed in comes with the provider's ID
+  token, if it issued one, to be kept on the session.
+  """
   @type callback_outcome ::
-          admission()
+          {:sign_in, map(), String.t() | nil}
+          | {:verify, map(), delivery()}
           | {:register, map()}
           | {:error,
              :oauth_error
@@ -77,7 +82,8 @@ defmodule Tymeslot.Auth.SocialAuthentication do
   Exchanges the code, fetches the identity and finds the account it belongs
   to (by the provider's own user ID, never by email). Returns:
 
-    * `{:sign_in, user}` - a verified account; start a session
+    * `{:sign_in, user, id_token}` - a verified account; start a session,
+      keeping the provider's ID token (`nil` if it issued none) on it
     * `{:verify, user, delivery}` - an account whose email is unverified; no
       session, and it has been resent its verification link (see `admit/3`)
     * `{:register, pending}` - a new identity; `pending` is what the
@@ -103,6 +109,7 @@ defmodule Tymeslot.Auth.SocialAuthentication do
           existing
           |> UserRegistration.verify_vouched_email(identity)
           |> admit(provider, opts)
+          |> with_id_token(identity)
 
         {:error, :not_found} ->
           new_identity(provider, identity, opts)
@@ -112,6 +119,9 @@ defmodule Tymeslot.Auth.SocialAuthentication do
       end
     end
   end
+
+  defp with_id_token({:sign_in, user}, identity), do: {:sign_in, user, identity.id_token}
+  defp with_id_token({:verify, _user, _delivery} = outcome, _identity), do: outcome
 
   @doc """
   Decides whether the account a social sign-in resolved to may have a
@@ -211,8 +221,8 @@ defmodule Tymeslot.Auth.SocialAuthentication do
   @doc """
   As `confirm_signup/2`, in any browser, for a reader who has just signed in
   with the provider again: exchanges the callback's code and finishes the
-  sign-up only if it was started with that very identity. Refusals are
-  audited.
+  sign-up only if it was started with that very identity. Returns the
+  provider's ID token as well (`nil` if it issued none). Refusals are audited.
   """
   @spec confirm_signup_with_provider(
           String.t(),
@@ -222,15 +232,19 @@ defmodule Tymeslot.Auth.SocialAuthentication do
           String.t(),
           keyword()
         ) ::
-          {:ok, provider(), map()}
+          {:ok, provider(), map(), String.t() | nil}
           | {:error, :invalid_link | :not_holder | :oauth_error | :general_error}
   def confirm_signup_with_provider(token, provider, code, code_verifier, callback_url, opts) do
     with {:ok, identity} <- identify(provider, code, code_verifier, callback_url, opts) do
       holder = {:identity, provider, identity.provider_uid}
 
-      with {:error, reason} <- SignupConfirmation.confirm(token, holder, signup_metadata(opts)) do
-        audit(provider, false, %{error_reason: "signup_#{reason}"}, opts)
-        {:error, reason}
+      case SignupConfirmation.confirm(token, holder, signup_metadata(opts)) do
+        {:ok, provider, user} ->
+          {:ok, provider, user, identity.id_token}
+
+        {:error, reason} ->
+          audit(provider, false, %{error_reason: "signup_#{reason}"}, opts)
+          {:error, reason}
       end
     end
   end
@@ -243,15 +257,16 @@ defmodule Tymeslot.Auth.SocialAuthentication do
 
   @doc """
   Exchanges a callback's code and fetches the identity it belongs to, without
-  deciding anything about accounts. A failure is audited and answered as
+  deciding anything about accounts. The identity carries the provider's
+  `:id_token`, `nil` if it issued none. A failure is audited and answered as
   `resolve_callback/5` answers it.
   """
   @spec identify(provider(), String.t(), String.t(), String.t(), keyword()) ::
           {:ok, map()} | {:error, :oauth_error | :general_error}
   def identify(provider, code, code_verifier, callback_url, opts) do
-    with {:ok, token} <- Client.exchange_code(provider, code, code_verifier, callback_url),
-         {:ok, identity} <- UserProcessor.fetch_identity(provider, token) do
-      {:ok, identity}
+    with {:ok, tokens} <- Client.exchange_code(provider, code, code_verifier, callback_url),
+         {:ok, identity} <- UserProcessor.fetch_identity(provider, tokens.access_token) do
+      {:ok, Map.put(identity, :id_token, tokens.id_token)}
     else
       {:error, reason} ->
         error =

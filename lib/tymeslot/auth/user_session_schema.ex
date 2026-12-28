@@ -5,6 +5,8 @@ defmodule Tymeslot.Auth.UserSessionSchema do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias Tymeslot.Security.EncryptedString
+
   @type t :: %__MODULE__{
           id: integer() | nil,
           user_id: integer() | nil,
@@ -12,6 +14,8 @@ defmodule Tymeslot.Auth.UserSessionSchema do
           token_hash: String.t() | nil,
           expires_at: DateTime.t() | nil,
           authenticated_at: DateTime.t() | nil,
+          sign_in_provider: :github | :google | :oauth | nil,
+          oauth_id_token: String.t() | nil,
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }
@@ -29,6 +33,11 @@ defmodule Tymeslot.Auth.UserSessionSchema do
     # session, or a later confirmation (`Tymeslot.Auth.RecentAuth`). Nothing
     # that merely keeps the session alive moves it. NULL reads as never.
     field(:authenticated_at, :utc_datetime)
+    # The provider the session was started with (NULL for a password, or a
+    # session older than the column) and the ID token it issued, for signing
+    # out there too; see `Tymeslot.Auth.OAuth.ProviderLogout`.
+    field(:sign_in_provider, Ecto.Enum, values: [:github, :google, :oauth])
+    field(:oauth_id_token, EncryptedString, source: :oauth_id_token_encrypted, redact: true)
 
     timestamps(type: :utc_datetime)
   end
@@ -37,7 +46,14 @@ defmodule Tymeslot.Auth.UserSessionSchema do
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(session, attrs) do
     session
-    |> cast(attrs, [:user_id, :token_hash, :expires_at, :authenticated_at])
+    |> cast(attrs, [
+      :user_id,
+      :token_hash,
+      :expires_at,
+      :authenticated_at,
+      :sign_in_provider,
+      :oauth_id_token
+    ])
     |> validate_required([:user_id, :token_hash, :expires_at])
     |> unique_constraint(:token_hash)
     |> foreign_key_constraint(:user_id)

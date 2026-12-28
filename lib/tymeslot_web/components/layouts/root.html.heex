@@ -13,6 +13,7 @@
           else: "width=device-width, initial-scale=1"
       }
     />
+    <meta :if={assigns[:refresh_to]} http-equiv="refresh" content={"0;url=" <> @refresh_to} />
     <meta name="csrf-token" content={get_csrf_token()} />
     <meta name="csp-nonce" content={assigns[:csp_nonce]} />
     <%!-- Every surface rendered through this layout is private (auth, dashboard,

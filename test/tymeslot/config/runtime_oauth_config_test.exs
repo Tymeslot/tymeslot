@@ -28,6 +28,7 @@ defmodule Tymeslot.Config.RuntimeOAuthConfigTest do
     "OAUTH_AUTHORIZE_URL" => "https://idp.example.com/authorize",
     "OAUTH_TOKEN_URL" => "https://idp.example.com/token",
     "OAUTH_USERINFO_URL" => "https://idp.example.com/userinfo",
+    "OAUTH_LOGOUT_URL" => "",
     "OAUTH_PROMPT" => ""
   }
 
@@ -40,7 +41,36 @@ defmodule Tymeslot.Config.RuntimeOAuthConfigTest do
     config = sso_config(%{})
 
     assert config[:client_id] == "client"
+    assert Keyword.fetch!(config, :logout_url) == nil
     assert Keyword.fetch!(config, :prompt) == nil
+  end
+
+  describe "OAUTH_LOGOUT_URL" do
+    test "is read" do
+      config = sso_config(%{"OAUTH_LOGOUT_URL" => "https://idp.example.com/logout"})
+
+      assert config[:logout_url] == "https://idp.example.com/logout"
+    end
+
+    test "stops the boot over plain HTTP, since it carries an ID token" do
+      assert_raise RuntimeError, ~r/must use HTTPS.*OAUTH_LOGOUT_URL/s, fn ->
+        sso_config(%{"OAUTH_LOGOUT_URL" => "http://idp.example.com/logout"})
+      end
+    end
+
+    test "as a relative path needs the provider's base URL" do
+      assert_raise RuntimeError, ~r/OAUTH_PROVIDER_URL/, fn ->
+        sso_config(%{"OAUTH_LOGOUT_URL" => "/logout"})
+      end
+
+      config =
+        sso_config(%{
+          "OAUTH_LOGOUT_URL" => "/logout",
+          "OAUTH_PROVIDER_URL" => "https://idp.example.com"
+        })
+
+      assert config[:logout_url] == "/logout"
+    end
   end
 
   describe "OAUTH_PROMPT" do
