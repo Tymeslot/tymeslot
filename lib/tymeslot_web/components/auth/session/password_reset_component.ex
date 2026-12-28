@@ -157,6 +157,7 @@ defmodule TymeslotWeb.Session.PasswordResetComponent do
               id="password-input"
               name="password"
               type="password"
+              data-typed-secret
               label={dgettext("auth", "New Password")}
               placeholder={dgettext("auth", "Enter your new password")}
               required
@@ -182,6 +183,7 @@ defmodule TymeslotWeb.Session.PasswordResetComponent do
               id="confirm-password-input"
               name="password_confirmation"
               type="password"
+              data-typed-secret
               label={dgettext("auth", "Confirm New Password")}
               placeholder={dgettext("auth", "Confirm your new password")}
               errors={FormValidationHelpers.field_errors(@errors, :password_confirmation)}
