@@ -69,19 +69,16 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.Components do
         />
       </:icon>
       <:actions>
-        <%!-- While the check runs, the icon becomes a spinning arrow. The spin
-             targets the icon span: the tile's own rules set no animation. --%>
         <.icon_button
           :if={@integration.is_active}
-          icon={(@testing_connection == @integration.id && "hero-arrow-path") || "hero-signal"}
+          icon="hero-signal"
           label={
             (@testing_connection == @integration.id &&
                dgettext("dashboard_video", "Testing connection…")) ||
               dgettext("dashboard_video", "Test connection")
           }
           disabled={@testing_connection == @integration.id}
-          class={@testing_connection == @integration.id && "[&>svg]:animate-spin"}
-          aria-busy={(@testing_connection == @integration.id && "true") || "false"}
+          loading={@testing_connection == @integration.id}
           phx-click="test_connection"
           phx-value-id={@integration.id}
           phx-target={@myself}
