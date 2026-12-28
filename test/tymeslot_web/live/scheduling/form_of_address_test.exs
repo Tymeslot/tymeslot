@@ -163,6 +163,41 @@ defmodule TymeslotWeb.Live.Scheduling.FormOfAddressTest do
     end
   end
 
+  # Every language with a second form, as `{language, that form, the step of the
+  # page to read, what it says there, what the usual form says}`. The step is
+  # the guest's details, for the name field's label, except in Polish, whose
+  # label addresses nobody.
+  @languages [
+    {"de", "informal", :attendee, "Dein Name", "Ihr Name"},
+    {"fr", "informal", :attendee, "Ton nom", "Votre nom"}
+  ]
+
+  for {locale, form, step, second, usual} <- @languages do
+    test "#{locale}: the page is in the #{form} form only when the host chose it", %{
+      conn: conn,
+      profile: profile
+    } do
+      path = "/#{profile.username}?locale=#{unquote(locale)}&timezone=#{profile.timezone}"
+
+      for choice <- ["usual", "informal", "formal"] do
+        choose(profile, choice)
+        {:ok, view, _html} = live(conn, path)
+        if unquote(step) == :attendee, do: BookingDriver.book(view, until: :attendee)
+
+        if choice == unquote(form),
+          do: assert_addressed(render(view), unquote(second), unquote(usual)),
+          else: assert_addressed(render(view), unquote(usual), unquote(second))
+      end
+    end
+  end
+
+  test "every language with a second form is covered here" do
+    configured = for {locale, form} <- AddressForm.alternatives(), do: {locale, to_string(form)}
+    covered = for {locale, form, _step, _second, _usual} <- @languages, do: {locale, form}
+
+    assert Enum.sort(configured) == Enum.sort(covered)
+  end
+
   test "a meeting's own page follows the host", %{conn: conn, user: user, profile: profile} do
     choose(profile, "informal")
     meeting = insert(:meeting, organizer_user_id: user.id, attendee_locale: "de")
