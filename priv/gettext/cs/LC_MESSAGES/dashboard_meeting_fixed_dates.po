@@ -372,3 +372,8 @@ msgstr[2] "Po změně data, času nebo délky dostane %{count} přihlášených 
 #, elixir-autogen, elixir-format
 msgid "This date can't last that long at this time. Please choose a shorter length or another time."
 msgstr "Tento termín nemůže v tomto čase trvat tak dlouho. Zvolte prosím kratší délku nebo jiný čas."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_zone.ex
+#, elixir-autogen, elixir-format
+msgid "Your time zone has changed. The times you are entering here are still in %{timezone}."
+msgstr "Vaše časové pásmo se změnilo. Časy, které zde zadáváte, jsou stále v časovém pásmu %{timezone}."

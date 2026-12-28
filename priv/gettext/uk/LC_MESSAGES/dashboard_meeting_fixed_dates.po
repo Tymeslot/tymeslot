@@ -372,3 +372,8 @@ msgstr[2] "Після зміни дати, часу або тривалості 
 #, elixir-autogen, elixir-format
 msgid "This date can't last that long at this time. Please choose a shorter length or another time."
 msgstr "Для цієї дати в цей час така тривалість неможлива. Виберіть меншу тривалість або інший час."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_zone.ex
+#, elixir-autogen, elixir-format
+msgid "Your time zone has changed. The times you are entering here are still in %{timezone}."
+msgstr "Ваш часовий пояс змінився. Час, який ви тут вводите, досі вказано в часовому поясі %{timezone}."

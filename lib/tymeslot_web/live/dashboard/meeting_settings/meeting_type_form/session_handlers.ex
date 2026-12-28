@@ -9,7 +9,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   The dates are the type's planned sessions (`Tymeslot.Meetings.PlannedSessions`),
   read fresh after every change rather than kept in the form's own state:
   each one is a meeting, with people booked on it, not a form field.
-  Times are entered and shown in the host's own time zone.
+  Times are entered and shown in the host's own time zone; a row being
+  filled in keeps the one it was started in (`InputZone`).
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -27,6 +28,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
 
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.{
     Autosave,
+    InputZone,
     OfferedTimeHandlers,
     PackageChoice,
     PackageHandlers,
@@ -162,9 +164,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   def update_input(%{"session" => params}, socket) when is_map(params) do
     Component.assign(socket,
       new_session:
-        Map.merge(
+        InputZone.type(
           socket.assigns[:new_session] || %{},
-          Map.take(params, ~w(date time length closes_at))
+          Map.take(params, ~w(date time length closes_at)),
+          socket.assigns.host_timezone
         ),
       session_error: nil,
       session_notice: nil
@@ -180,8 +183,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   """
   @spec add(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def add(socket) do
-    %{current_user: %{id: user_id}, type: type, host_timezone: timezone} = socket.assigns
+    %{current_user: %{id: user_id}, type: type} = socket.assigns
     input = socket.assigns[:new_session] || %{}
+    timezone = InputZone.zone(input, socket.assigns.host_timezone)
 
     with %{} = type <- type && MeetingTypes.get_meeting_type(type.id, user_id),
          true <- FixedDates.sessions?(type) || {:error, :not_fixed_dates},
@@ -293,12 +297,16 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
         [date, time] = start_time |> local_input(timezone) |> String.split("T")
         closes = if closes_at, do: local_input(closes_at, timezone), else: ""
 
-        input = %{
-          "date" => date,
-          "time" => time,
-          "length" => Integer.to_string(length),
-          "closes_at" => closes
-        }
+        input =
+          InputZone.put(
+            %{
+              "date" => date,
+              "time" => time,
+              "length" => Integer.to_string(length),
+              "closes_at" => closes
+            },
+            timezone
+          )
 
         Component.assign(socket, :editing_session, %{id: id, input: input, error: nil})
 
@@ -310,7 +318,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   # A new date, time or length moves the session, with everyone on it;
   # otherwise only its registration close changes.
   defp save_edit(%{assigns: %{editing_session: %{id: id, input: input} = editing}} = socket) do
-    %{current_user: %{id: user_id}, host_timezone: timezone} = socket.assigns
+    %{current_user: %{id: user_id}, host_timezone: host_timezone} = socket.assigns
+    timezone = InputZone.zone(input, host_timezone)
 
     with {:ok, starts_at} <- parse_start(input, timezone),
          {:ok, length} <- parse_length(input["length"]),

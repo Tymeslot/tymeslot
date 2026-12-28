@@ -33,6 +33,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias TymeslotWeb.Components.CoreComponents.Buttons
+  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.InputZone
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageChoice
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEditor
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
@@ -79,7 +80,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
 
   attr :editing_session, :map,
     default: nil,
-    doc: "the date being edited: `%{id, input, error}`, `input` as the form posts it"
+    doc:
+      "the date being edited: `%{id, input, error}`, `input` as the form posts it, with its zone (`InputZone`)"
 
   attr :form_id, :string, required: true
   attr :myself, :any, required: true
@@ -263,6 +265,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
         >
           {dgettext("dashboard_meeting_fixed_dates", "Add time")}
         </.action_button>
+        <InputZone.zone_note
+          input={@new_offered_time}
+          host_timezone={@timezone}
+          testid="new-offered-time-timezone"
+        />
       </div>
       <p :if={@error} class="form-error" data-testid="offered-time-error">{@error}</p>
     </div>

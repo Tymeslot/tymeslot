@@ -28,6 +28,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
   alias Tymeslot.Validation.Constraints
   alias TymeslotWeb.Components.CoreComponents.Buttons
   alias TymeslotWeb.Components.PaymentHelpers
+  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.InputZone
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageChoice
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageHandlers
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
@@ -142,7 +143,12 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
           <%= cond do %>
             <% session.past? -> %>
             <% @editing_session && @editing_session.id == session.id -> %>
-              <.session_editor session={session} editing={@editing_session} myself={@myself} />
+              <.session_editor
+                session={session}
+                editing={@editing_session}
+                timezone={@timezone}
+                myself={@myself}
+              />
             <% @confirming_session_id == session.id -> %>
               <span class="w-full text-token-sm text-red-700" role="alert">
                 {dngettext(
@@ -262,6 +268,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
         >
           {dgettext("dashboard_meeting_fixed_dates", "Add date")}
         </.action_button>
+        <InputZone.zone_note
+          input={@new_session}
+          host_timezone={@timezone}
+          testid="new-session-timezone"
+        />
       </div>
       <p :if={@session_error} class="form-error" data-testid="session-error">
         {@session_error}
@@ -279,6 +290,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
 
   attr :session, :map, required: true
   attr :editing, :map, required: true
+  attr :timezone, :string, required: true
   attr :myself, :any, required: true
 
   # One planned date opened for editing: its date, time, length and
@@ -340,6 +352,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
       >
         {dgettext("dashboard_meeting_fixed_dates", "Cancel")}
       </.action_button>
+      <InputZone.zone_note
+        input={@editing.input}
+        host_timezone={@timezone}
+        testid="edit-session-timezone"
+      />
       <p class="w-full text-token-xs text-tymeslot-500">
         {dgettext(
           "dashboard_meeting_fixed_dates",
