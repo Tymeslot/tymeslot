@@ -74,6 +74,23 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
     assert get_session(signed_in, :user_token)
   end
 
+  test "signing out after accepting with SSO signs out at the provider too", %{path: path} do
+    sso = AppEnv.get_env(:tymeslot, :oauth_provider)
+    logout_url = "https://sso.example.com/logout"
+    with_scoped_config(:tymeslot, :oauth_provider, Keyword.put(sso, :logout_url, logout_url))
+    stub_sso(%{"sub" => "invited-sub"}, %{"id_token" => "invited-id-token"})
+
+    page =
+      build_conn()
+      |> accept_with(path, "oauth")
+      |> recycle()
+      |> delete(~p"/auth/logout")
+      |> html_response(200)
+
+    assert page =~ "https://sso.example.com/logout?"
+    assert page =~ "id_token_hint=invited-id-token"
+  end
+
   test "accepting with GitHub records the invitee's browser language", %{
     invitee: invitee,
     path: path
@@ -280,14 +297,15 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
   # provider's authorise URL, and a link to it for a browser that ignores the
   # refresh. Returns the URL.
   defp provider_url(start) do
-    page = html_response(start, 200)
-    assert ["0;url=" <> url] = get_resp_header(start, "refresh")
+    page = start |> html_response(200) |> LazyHTML.from_document()
+
+    assert ["0;url=" <> url] =
+             page
+             |> LazyHTML.query(~s|meta[http-equiv="refresh"]|)
+             |> LazyHTML.attribute("content")
 
     link =
-      page
-      |> LazyHTML.from_document()
-      |> LazyHTML.query(~s|[data-testid="invitation-continue-to-provider"]|)
-      |> LazyHTML.attribute("href")
+      page |> LazyHTML.query(~s|[data-testid="continue-link"]|) |> LazyHTML.attribute("href")
 
     assert link == [url]
     url

@@ -26,7 +26,8 @@ defmodule Tymeslot.Auth.OAuth.Providers do
       (only `true` vouches) or `ignore` (every email the IdP returns vouches,
       for IdPs that send `false` for addresses they manage themselves).
     * `:auth_scheme` - the `Authorization` scheme for userinfo requests
-    * `:authorize_params` - extra authorise-URL parameters
+    * `:authorize_params` - extra authorise-URL parameters; the generic
+      provider's `prompt` is added from its configuration (`authorize_params/1`)
     * `:lookup` - the `UserQueries` function (and leading arguments) that
       finds the account by its provider ID; named rather than captured, so
       the table stays free of compile-time dependencies
@@ -209,6 +210,37 @@ defmodule Tymeslot.Auth.OAuth.Providers do
     {function, leading} = fetch!(provider).lookup
     apply(UserQueries, function, leading ++ [uid, repo])
   end
+
+  @doc """
+  The extra parameters `provider`'s authorise URL carries. The generic
+  provider's `prompt` is the operator's (`OAUTH_PROMPT`): `login`, for one,
+  has the provider ask for credentials even when it still has a session.
+  """
+  @spec authorize_params(provider()) :: %{optional(:prompt) => String.t()}
+  def authorize_params(:oauth) do
+    case AppEnv.get_env(:tymeslot, :oauth_provider, [])[:prompt] do
+      nil -> fetch!(:oauth).authorize_params
+      prompt -> Map.put(fetch!(:oauth).authorize_params, :prompt, prompt)
+    end
+  end
+
+  def authorize_params(provider), do: fetch!(provider).authorize_params
+
+  @doc """
+  Where signing out at `provider` starts, or `nil` when signing out ends the
+  Tymeslot session only. Only the generic provider can have one
+  (`OAUTH_LOGOUT_URL`): signing out of Google or GitHub would sign the visitor
+  out of far more than Tymeslot.
+  """
+  @spec logout_url(provider() | nil) :: String.t() | nil
+  def logout_url(:oauth) do
+    config = AppEnv.get_env(:tymeslot, :oauth_provider, [])
+
+    if resolvable?(config[:logout_url], config[:site]),
+      do: absolute_url(config[:logout_url], config[:site])
+  end
+
+  def logout_url(_provider), do: nil
 
   @doc """
   Endpoints, scope and client credentials for `provider`. The generic

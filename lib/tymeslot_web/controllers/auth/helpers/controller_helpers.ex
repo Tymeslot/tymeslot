@@ -7,14 +7,17 @@ defmodule TymeslotWeb.AuthControllerHelpers do
   - Rate limiting logic
   - Common error handling patterns
   - OAuth error formatting
+  - Leaving for an identity provider after a form post
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
 
   import Phoenix.Controller
+  import Plug.Conn, only: [put_resp_header: 3]
 
   alias Tymeslot.Auth
   alias Tymeslot.Profiles.ProfileSchema
+  alias TymeslotWeb.EmailLinkConfirmHTML
 
   @doc """
   Handles rate limited response with flash message and redirect.
@@ -29,6 +32,39 @@ defmodule TymeslotWeb.AuthControllerHelpers do
     conn
     |> put_flash(:error, message)
     |> redirect(to: redirect_path)
+  end
+
+  @doc """
+  Answers a form post by sending the browser on to an identity provider's
+  `url`, through a page that refreshes to it rather than a redirect. `page`
+  gives the page's `:icon`, `:title` and the label of its `:button`, a link to
+  `url` for a browser that does not follow the refresh.
+
+  Chrome checks every redirect after a form post against the CSP `form-action`
+  directive, so a redirect would be blocked for any provider host not listed
+  there: the generic provider's host is operator config, and an identity
+  provider may hop to further origins on its own. A refresh is a new navigation
+  that `form-action` does not govern. It also replaces this page's history
+  entry in Chrome, so Back from the provider skips it.
+
+  The refresh is in the page rather than a header because a logout URL carries
+  an ID token, and a reverse proxy may refuse response headers that long.
+  """
+  @spec leave_for(Plug.Conn.t(), String.t(), keyword()) :: Plug.Conn.t()
+  def leave_for(conn, url, page) do
+    conn
+    |> put_resp_header("cache-control", "no-store")
+    |> put_layout(html: false)
+    |> put_view(html: EmailLinkConfirmHTML)
+    |> render(:continue,
+      page_title: page[:title],
+      refresh_to: url,
+      href: url,
+      icon: page[:icon],
+      title: page[:title],
+      body: nil,
+      button: page[:button]
+    )
   end
 
   # -------------------------------------------------------------------

@@ -10,13 +10,21 @@ defmodule Tymeslot.Auth.Session do
 
   require Logger
   alias Tymeslot.Auth.{ErrorFormatter, UserQueries, UserSchema, UserSessionQueries}
+  alias Tymeslot.Auth.OAuth.ProviderLogout
+  alias Tymeslot.Auth.UserSessionSchema
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Repo
-  alias Tymeslot.Security.{Password, SecurityLogger, Token}
+  alias Tymeslot.Security.{EncryptedString, Password, SecurityLogger, Token}
   alias TymeslotWeb.Endpoint
 
+  @behaviour Tymeslot.Security.EncryptedStorage
+
   @session_ttl_hours 24
+
+  @impl Tymeslot.Security.EncryptedStorage
+  def encrypted_storage,
+    do: {UserSessionSchema.__schema__(:source), EncryptedString.columns(UserSessionSchema)}
 
   @doc """
   Creates a session for `user_id`: stores a fresh token's row, authenticated
@@ -29,6 +37,9 @@ defmodule Tymeslot.Auth.Session do
       carries. It is revoked (row deleted, live socket disconnected), so
       signing in again never leaves the previous token usable until it
       expires.
+    - `:provider`, `:id_token` - the provider the user signed in with and the
+      ID token it issued, if any, for signing out there too
+      (`Tymeslot.Auth.OAuth.ProviderLogout`)
     - `:ip`, `:user_agent` - the client, for the audit entry
   """
   @spec create_session(pos_integer(), keyword()) ::
@@ -37,7 +48,7 @@ defmodule Tymeslot.Auth.Session do
     token = Token.generate()
 
     user_id
-    |> insert_session(token)
+    |> insert_session(token, ProviderLogout.sign_in(opts[:provider], opts[:id_token]))
     |> finish_sign_in(user_id, token, opts)
   end
 
@@ -99,14 +110,14 @@ defmodule Tymeslot.Auth.Session do
     {:error, :invalid_password, ErrorFormatter.format_auth_error(:invalid_password)}
   end
 
-  defp insert_session(user_id, token) do
+  defp insert_session(user_id, token, sign_in \\ %{}) do
     expires_at =
       DateTime.truncate(DateTime.add(DateTime.utc_now(), @session_ttl_hours, :hour), :second)
 
     # Every session is created by a sign-in, so it starts authenticated.
     authenticated_at = DateTime.truncate(Clock.utc_now(), :second)
 
-    UserSessionQueries.create_session(user_id, token, expires_at, authenticated_at)
+    UserSessionQueries.create_session(user_id, token, expires_at, authenticated_at, sign_in)
   end
 
   defp finish_sign_in({:ok, _session}, user_id, token, opts) do

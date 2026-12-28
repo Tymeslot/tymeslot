@@ -738,6 +738,7 @@ msgid "Restore my account"
 msgstr "Przywróć konto"
 
 #: lib/tymeslot_web/controllers/auth/account_restore_html.ex
+#: lib/tymeslot_web/controllers/auth/session_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Sign out"
 msgstr "Wyloguj się"

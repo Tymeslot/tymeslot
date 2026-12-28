@@ -7,9 +7,11 @@ defmodule TymeslotWeb.SessionController do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Auth
+  alias Tymeslot.Auth.OAuth.Providers
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Security.RedirectPath
+  alias TymeslotWeb.AuthControllerHelpers
   alias TymeslotWeb.EmailLinkConfirmHTML
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Plugs.ReturnTo
@@ -67,13 +69,40 @@ defmodule TymeslotWeb.SessionController do
   end
 
   @doc """
-  Logs out the current user by clearing their session.
+  Logs out the current user by clearing their session, then sends them on to
+  sign out at their identity provider when the operator has set that up
+  (`Tymeslot.Auth.OAuth.ProviderLogout`).
   """
   @spec delete(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def delete(conn, _params) do
+  def delete(conn, params) do
+    provider_logout_url = UserAuth.provider_logout_url(conn, url(conn, ~p"/auth/signed-out"))
+
+    conn =
+      conn
+      |> UserAuth.delete_session()
+      |> UserAuth.clear_unverified_user()
+
+    if provider_logout_url,
+      do: leave_for_provider(conn, provider_logout_url),
+      else: signed_out(conn, params)
+  end
+
+  defp leave_for_provider(conn, url) do
+    AuthControllerHelpers.leave_for(conn, url,
+      icon: "hero-arrow-right-on-rectangle",
+      title: dgettext("auth", "Sign out"),
+      button: dgettext("auth", "Sign out")
+    )
+  end
+
+  @doc """
+  Where signing out ends. Also the address an identity provider sends the
+  visitor back to, which operators register there: it carries no query string,
+  since some providers accept none.
+  """
+  @spec signed_out(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def signed_out(conn, _params) do
     conn
-    |> UserAuth.delete_session()
-    |> UserAuth.clear_unverified_user()
     |> put_flash(:info, dgettext("auth", "Logged out successfully."))
     |> redirect(to: ~p"/auth/login?signed_out=1")
   end
@@ -145,7 +174,7 @@ defmodule TymeslotWeb.SessionController do
   defp auto_login(conn, user) do
     Logger.info("Auto-login approved - same browser", user_id: user.id)
 
-    case UserAuth.create_session(conn, user) do
+    case UserAuth.create_session(conn, user, provider: account_provider(user)) do
       {:ok, updated_conn, _token} ->
         # Signed in on a later request than the one that brought the page the
         # visitor asked for, so it comes from the session.
@@ -162,6 +191,16 @@ defmodule TymeslotWeb.SessionController do
       {:error, _reason, details} ->
         Logger.error("Failed to create session after verification", details: details)
         redirect_to_login_verified(conn)
+    end
+  end
+
+  # The provider an account signs in with, `nil` for a password account. An
+  # account made with a provider has no password, so whoever asked for its link
+  # had just been to the provider.
+  defp account_provider(user) do
+    case Providers.parse(user.provider) do
+      {:ok, provider} -> provider
+      {:error, :unsupported_provider} -> nil
     end
   end
 

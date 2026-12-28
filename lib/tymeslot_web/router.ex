@@ -286,6 +286,14 @@ defmodule TymeslotWeb.Router do
     get "/auth/restore", AccountRestoreController, :show
     post "/auth/restore", AccountRestoreController, :restore
 
+    # Where an identity provider sends the visitor back after signing them out.
+    # Also before "/auth/:provider".
+    scope "/" do
+      pipe_through TymeslotWeb.Plugs.RedirectIfAuthenticated
+
+      get "/auth/signed-out", SessionController, :signed_out
+    end
+
     # OAuth routes (must remain as controllers for external redirects). Starting
     # a sign-in keeps a page named by `?redirect_to=`, so a signed-in user who
     # confirms who they are by signing in again comes back to it.
@@ -336,9 +344,10 @@ defmodule TymeslotWeb.Router do
     plug :accepts, ["html"]
     plug :fetch_session
     plug :fetch_live_flash
+    plug :put_root_layout, html: {TymeslotWeb.Layouts, :root}
     plug :put_secure_browser_headers
     plug TymeslotWeb.Plugs.SecurityHeadersPlug
-    plug TymeslotWeb.Plugs.FetchCurrentUser
+    plug TymeslotWeb.Plugs.FetchCurrentUser, keep_dead_token: true
     plug TymeslotWeb.Plugs.SetLoggerMetadata
     plug TymeslotWeb.Plugs.LocalePlug, prefer_user_locale: true, surface: :admin
   end

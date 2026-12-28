@@ -24,6 +24,7 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
   alias Phoenix.Token
   alias Tymeslot.AppEnv
   alias Tymeslot.Auth.UserSchema
+  alias Tymeslot.Auth.UserSessionSchema
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
@@ -546,6 +547,21 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
       assert user.verified_at
     end
 
+    test "keeps that sign-in's ID token, for signing out at the provider" do
+      sso = AppEnv.get_env(:tymeslot, :oauth_provider)
+      logout_url = "https://sso.example.com/logout"
+      with_scoped_config(:tymeslot, :oauth_provider, Keyword.put(sso, :logout_url, logout_url))
+      stub_sso(%{"sub" => "sub-7007"}, %{"id_token" => "second-browser-id-token"})
+
+      build_conn() |> sign_in("oauth") |> complete("two-browsers@example.com")
+      assert Repo.all(UserSessionSchema) == []
+
+      sign_in_from_link(build_conn(), "oauth", confirmation_link("two-browsers@example.com"))
+
+      assert %{sign_in_provider: :oauth, oauth_id_token: "second-browser-id-token"} =
+               Repo.one!(UserSessionSchema)
+    end
+
     test "an ordinary sign-in started afterwards does not finish it" do
       stub_without_email("github", 7006)
       build_conn() |> sign_in("github") |> complete("abandoned@example.com")
@@ -715,6 +731,33 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
       assert Repo.aggregate(UserSchema, :count) == 0
     end
   end
+
+  describe "the prompt sent to the provider" do
+    test "is the configured one, on every SSO sign-in" do
+      configure_prompt("login")
+
+      assert %{"prompt" => "login", "scope" => "openid email profile"} = authorise("oauth")
+    end
+
+    test "is left out when none is configured" do
+      refute Map.has_key?(authorise("oauth"), "prompt")
+    end
+
+    test "leaves the named providers' own alone" do
+      configure_prompt("login")
+
+      assert authorise("google")["prompt"] == "select_account"
+      refute Map.has_key?(authorise("github"), "prompt")
+    end
+  end
+
+  defp configure_prompt(prompt) do
+    sso = AppEnv.get_env(:tymeslot, :oauth_provider)
+    with_scoped_config(:tymeslot, :oauth_provider, Keyword.put(sso, :prompt, prompt))
+  end
+
+  defp authorise(provider),
+    do: build_conn() |> get("/auth/#{provider}") |> redirected_to() |> authorise_params()
 
   # Posts the complete-registration form from the conn the callback left.
   defp complete(conn, email \\ nil) do
