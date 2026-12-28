@@ -17,8 +17,10 @@ defmodule TymeslotWeb.Gettext do
 
   ## Forms of address
 
-  A msgstr may hold two forms of address, written `<<first|second>>`
-  (`TymeslotWeb.Gettext.AddressFormInterpolation`).
+  A guest's msgstr may hold two forms of address, written `<<usual|other>>`:
+  the host chooses which one their guests read (`Tymeslot.AddressForm`), and
+  `TymeslotWeb.Gettext.AddressFormInterpolation` picks it. `TRANSLATING.md`
+  in `priv/gettext` has the rules for writing them.
 
   ## Pseudo-localisation
 

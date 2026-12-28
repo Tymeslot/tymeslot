@@ -100,6 +100,25 @@ msgstr[1] "godziny"  # n mod 10 in 2..4 and n mod 100 not in 12..14
 msgstr[2] "godzin"   # everything else
 ```
 
+## Two forms of address
+
+A host can choose how their guests are addressed: in the language's usual form, or in its other one. Languages that have both keep them in one msgstr, in a marker around the words that differ, the usual form first:
+
+```po
+msgid "Pick an option to get started."
+msgstr "<<Wählen Sie|Wähle>> eine Option, um zu beginnen."
+```
+
+A guest of a host who chose the other form reads the second text; everyone else, the host's own dashboard and email included, reads the first. The languages with a second form, and which form it is, are listed in `config :tymeslot, :address_forms` (`config/config.exs`); how to word it is in each one's glossary, under "Second form for guests".
+
+- **Only guests' strings carry markers**, in the domains `TymeslotWeb.Gettext.Audience.guest_domains/0` lists. A marker anywhere else is a mistake.
+- **Mark whole words, and as few as differ.** Each marker holds exactly one `|`, and both texts the same placeholders, markup and spacing. A plural is marked in all of its forms or in none; one that reads the same is `<<x|x>>`.
+- **Change both texts together.** A corrected sentence is corrected in both.
+- **A string that addresses the reader but reads the same in both forms** gets the translator comment `# one form` on its own line above the msgid.
+- **The test does not see everything.** It asks for a marker where the English says *you*, *your* or *please*, or the translation holds one of the usual form's pronouns. Where only the verb shows the form (Spanish *elige*, Czech *vyberte*), it is the translator who has to notice.
+
+To give another language a second form: mark every guest string, write the glossary section, add the usual form's words to `test/support/gettext_completeness_case/address_forms.ex` and both pronouns to `Tymeslot.AddressForm`, then list the language in `:address_forms`.
+
 ## Domains
 
 Every string declares which area of the app it lives in. Bare `gettext/1,2` is banned and
