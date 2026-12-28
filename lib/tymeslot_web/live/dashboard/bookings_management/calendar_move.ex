@@ -195,14 +195,16 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.CalendarMove do
 
   defp cast_id(_params), do: {:error, :not_found}
 
-  defp refusal_message(:calendar_write_pending) do
+  @doc "Why a booking was not moved, for a `reason` the move was refused with."
+  @spec refusal_message(term()) :: String.t()
+  def refusal_message(:calendar_write_pending) do
     dgettext(
       "dashboard_bookings",
       "Tymeslot is still updating your calendar for this booking. Please try again in a moment."
     )
   end
 
-  defp refusal_message(:offer_changed) do
+  def refusal_message(:offer_changed) do
     dgettext(
       "dashboard_bookings",
       "The meeting has moved again in your calendar. Check the new time and confirm the move."
@@ -211,18 +213,18 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.CalendarMove do
 
   # The clash may be with a booking the host cannot see (one awaiting its
   # attendee's email verification or payment), so it never claims one is there.
-  defp refusal_message(:slot_taken) do
+  def refusal_message(:slot_taken) do
     dgettext(
       "dashboard_bookings",
       "This time is no longer available. Please choose another time."
     )
   end
 
-  defp refusal_message(:failed_to_update_meeting) do
+  def refusal_message(:failed_to_update_meeting) do
     dgettext("dashboard_bookings", "Tymeslot could not move this booking. Please try again.")
   end
 
-  defp refusal_message(_reason) do
+  def refusal_message(_reason) do
     dgettext(
       "dashboard_bookings",
       "This booking can no longer be moved to its calendar time."

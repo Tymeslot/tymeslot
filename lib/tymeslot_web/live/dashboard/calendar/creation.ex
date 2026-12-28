@@ -13,8 +13,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
   (`settled/4`). The provider gives the event its identity, so nothing
   stands in for it before then. The title travels with the result so it can
   still be named where the draft is no longer held: by a surface that forgot
-  it (revived, or mounted since), or by the LiveView's flash when no surface
-  is on screen (`outcome_message/2`).
+  it (revived, or mounted since), or by a flash when no surface is on screen
+  or the LiveView is gone (`outcome_message/2`).
 
   A created event nobody was invited to can be undone like any other change:
   it is removed at once (`undo/2`), since nobody has been told about it. One
@@ -141,6 +141,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
          :ok <- SendingBudget.charge(user_id, params.guests) do
       :ok =
         WriteTask.start(
+          user_id,
           {:calendar_create_result, {draft, params.title}},
           fn -> Changes.create_event(user_id, params) end,
           @crashed

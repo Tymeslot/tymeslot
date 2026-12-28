@@ -18,7 +18,9 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlersAdHocTest do
   alias TymeslotWeb.Dashboard.CalendarEventHandlers
 
   defp off_calendar,
-    do: %Socket{assigns: %{flash: %{}, __changed__: %{}, live_action: :overview}}
+    do: %Socket{
+      assigns: %{flash: %{}, __changed__: %{}, live_action: :overview, current_user: %{id: 0}}
+    }
 
   test "a created meeting is confirmed, and off the calendar page no calendar is updated" do
     assert {:noreply, updated} =
