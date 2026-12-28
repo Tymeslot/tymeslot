@@ -69,7 +69,7 @@ defmodule Tymeslot.Notifications.Email.PlannedSessionEmails do
       |> Map.put(:capacity, meeting.capacity)
 
     roster =
-      Gettext.with_locale(TymeslotWeb.Gettext, RecipientLocale.organizer_locale(details), fn ->
+      RecipientLocale.with_host(RecipientLocale.organizer_locale(details), fn ->
         Enum.map(participants, &entry(&1, meeting.custom_fields_snapshot))
       end)
 

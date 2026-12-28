@@ -65,6 +65,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Meetings.BookingTitle
   alias Tymeslot.Notifications.Telemetry
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Repo
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
@@ -180,18 +181,20 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
     meeting = payment |> BookingPayments.meetings_for_payment() |> List.first()
     refunded = MeetingPayments.refunds_made_cents(payment)
     locale = booker_locale(payment, meeting)
+    address_form = GuestAddress.for_host(payment.host_user_id)
 
     context = %RefundContext{
       attendee_email: payment.attendee_email,
       attendee_name: payment.attendee_name,
       host_email: payment.host_email,
       host_name: payment.host_name,
-      meeting_title: meeting_title(meeting, payment, locale),
+      meeting_title: meeting_title(meeting, payment, locale, address_form),
       amount_cents: payment.amount_cents,
       refunded_amount_cents: refunded,
       currency: payment.currency,
       is_full_refund?: refunded >= payment.amount_cents,
       locale: locale,
+      address_form: address_form,
       abuse_report_url: ReportLine.for_host(payment.host_user_id, meeting: meeting && meeting.id)
     }
 
@@ -201,13 +204,13 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   # The refund notice goes to the booker, so the booking is named from their
   # side, "<meeting type> with <host>", in their language. The stored title
   # names the booker instead, being the host's calendar event.
-  defp meeting_title(meeting, payment, locale) do
+  defp meeting_title(meeting, payment, locale, address_form) do
     case meeting_type_name(meeting, payment) do
       nil ->
         nil
 
       type ->
-        Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+        RecipientLocale.with_guest(locale, address_form, fn ->
           title_with_host(type, payment.host_name)
         end)
     end

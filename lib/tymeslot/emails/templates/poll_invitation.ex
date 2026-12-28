@@ -11,6 +11,8 @@ defmodule Tymeslot.Emails.Templates.PollInvitation do
 
   import Swoosh.Email
 
+  alias Tymeslot.Emails.RecipientLocale
+
   alias Tymeslot.Emails.Shared.{
     Buttons,
     Formatting,
@@ -45,20 +47,13 @@ defmodule Tymeslot.Emails.Templates.PollInvitation do
     host_name = PollHost.display_name(poll)
     timezone = participant.timezone || poll.timezone || "UTC"
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
-      times = candidate_times(poll, timezone, locale)
-      deadline = formatted_deadline(poll, timezone, locale)
-      place = PollPlace.line(poll)
-
-      subtitle =
-        dgettext("emails_polls", "%{host} is looking for a time for %{title}.",
-          host: host_name,
-          title: poll.title
-        )
+    RecipientLocale.with_guest(locale, PollHost.address_form(poll), fn ->
+      offer = offer(poll, timezone, locale)
+      subtitle = subtitle(poll, host_name)
 
       html_body =
         TemplateHelper.compile_system_template(
-          mjml_content(poll, host_name, {times, deadline, place}, voting_url),
+          mjml_content(poll, host_name, offer, voting_url),
           headline(poll, host_name),
           subtitle,
           report_url: report_url,
@@ -74,15 +69,28 @@ defmodule Tymeslot.Emails.Templates.PollInvitation do
       |> MjmlEmail.put_reply_to(host_name, PollHost.email(poll))
       |> subject(headline(poll, host_name))
       |> html_body(html_body)
-      |> text_body(build_text_body(poll, host_name, {times, deadline, place}, voting_url))
+      |> text_body(build_text_body(poll, host_name, offer, voting_url))
       |> ReportLine.put_text(report_url)
     end)
+  end
+
+  # What the bodies say of the poll: its times, its deadline and its place.
+  defp offer(poll, timezone, locale) do
+    {candidate_times(poll, timezone, locale), formatted_deadline(poll, timezone, locale),
+     PollPlace.line(poll)}
   end
 
   defp report_url(poll), do: ReportLine.for_host(poll.user_id, poll: poll.token)
 
   defp headline(poll, host_name) do
     dgettext("emails_polls", "%{host} invites you to vote on \"%{title}\"",
+      host: host_name,
+      title: poll.title
+    )
+  end
+
+  defp subtitle(poll, host_name) do
+    dgettext("emails_polls", "%{host} is looking for a time for %{title}.",
       host: host_name,
       title: poll.title
     )

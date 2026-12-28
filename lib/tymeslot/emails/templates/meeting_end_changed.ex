@@ -45,7 +45,7 @@ defmodule Tymeslot.Emails.Templates.MeetingEndChanged do
   def render(:attendee, attendee_email, appointment_details) do
     locale = RecipientLocale.attendee_locale(appointment_details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(appointment_details), fn ->
       {to, from} = end_times(appointment_details, locale)
 
       intro =
@@ -71,7 +71,7 @@ defmodule Tymeslot.Emails.Templates.MeetingEndChanged do
     # Guests inherit the booker's locale, as their invitation does.
     locale = RecipientLocale.attendee_locale(appointment_details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(appointment_details), fn ->
       {to, from} = end_times(appointment_details, locale)
       guest_name = Map.get(appointment_details, :guest_name) || guest_email
 

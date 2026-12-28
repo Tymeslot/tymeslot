@@ -56,7 +56,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestReceived do
     report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.id)
     locale = RecipientLocale.attendee_locale(meeting)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(meeting), fn ->
       # The stored title and texts are in the organiser's language; the booker
       # reads them in theirs (`AttendeeTexts`). The links are built now, not
       # read from the booking-time copy, and the withdraw link is left out

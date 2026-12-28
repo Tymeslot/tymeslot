@@ -52,7 +52,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequest do
   def render(:organizer, organizer_email, details) do
     locale = RecipientLocale.organizer_locale(details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_host(locale, fn ->
       first = hd(details.sessions)
       rule = rule(details, first.start_time_owner_tz, locale, details[:organizer_time_format])
       deadline = organizer_deadline(details, locale)
@@ -96,7 +96,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequest do
     report_url = ReportLine.url(details)
     locale = RecipientLocale.attendee_locale(details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(details), fn ->
       rule = rule(details, hd(details.sessions).start_time_attendee_tz, locale, nil)
       intro = attendee_intro(details, locale)
 

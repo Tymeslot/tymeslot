@@ -71,7 +71,7 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
     report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.id)
     locale = RecipientLocale.attendee_locale(meeting)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(meeting), fn ->
       meeting = %{meeting | title: BookingTitle.localise(meeting)}
       attendee_time = TimezoneHelper.convert_to_attendee_timezone(meeting)
       details = meeting_details(meeting, attendee_time)

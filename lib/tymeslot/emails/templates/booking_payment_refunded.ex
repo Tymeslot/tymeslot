@@ -10,6 +10,7 @@ defmodule Tymeslot.Emails.Templates.BookingPaymentRefunded do
 
   import Swoosh.Email
 
+  alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Shared.Stack
 
   alias Tymeslot.Emails.Shared.{
@@ -66,6 +67,9 @@ defmodule Tymeslot.Emails.Templates.BookingPaymentRefunded do
       :currency,
       :is_full_refund?,
       :locale,
+      # How the host addresses their guests (`Tymeslot.Profiles.GuestAddress`),
+      # nil for each language's usual form.
+      :address_form,
       :email_sender,
       # The booking's abuse report link (`ReportLine`), nil while reports are off.
       :abuse_report_url
@@ -82,6 +86,7 @@ defmodule Tymeslot.Emails.Templates.BookingPaymentRefunded do
             currency: String.t(),
             is_full_refund?: boolean(),
             locale: String.t(),
+            address_form: Tymeslot.AddressForm.form() | nil,
             email_sender: Sender.t() | nil
           }
   end
@@ -91,7 +96,7 @@ defmodule Tymeslot.Emails.Templates.BookingPaymentRefunded do
   def render(%RefundContext{} = context) do
     locale = context.locale || Locales.booking_default_locale()
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, context.address_form, fn ->
       has_name? = is_binary(context.attendee_name) and context.attendee_name != ""
       host_name = context.host_name || dgettext("emails_booking_changes", "your host")
 
@@ -139,20 +144,18 @@ defmodule Tymeslot.Emails.Templates.BookingPaymentRefunded do
           else: context.attendee_email
       )
       |> MjmlEmail.put_reply_to(context.host_name, context.host_email)
-      |> subject(
-        if context.is_full_refund? do
-          dgettext("emails_booking_changes", "Refund Issued - %{amount}", amount: refunded_amount)
-        else
-          dgettext("emails_booking_changes", "Partial Refund Issued - %{amount}",
-            amount: refunded_amount
-          )
-        end
-      )
+      |> subject(subject_line(context, refunded_amount))
       |> html_body(html_body)
       |> text_body(text_body(context, refunded_amount, original_amount, has_name?, host_name))
       |> ReportLine.put_text(context.abuse_report_url)
     end)
   end
+
+  defp subject_line(%RefundContext{is_full_refund?: true}, amount),
+    do: dgettext("emails_booking_changes", "Refund Issued - %{amount}", amount: amount)
+
+  defp subject_line(_context, amount),
+    do: dgettext("emails_booking_changes", "Partial Refund Issued - %{amount}", amount: amount)
 
   defp html_intro(context, true = _has_name?, refunded_amount, original_amount) do
     if context.is_full_refund? do

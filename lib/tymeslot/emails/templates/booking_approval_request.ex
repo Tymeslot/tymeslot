@@ -23,6 +23,7 @@ defmodule Tymeslot.Emails.Templates.BookingApprovalRequest do
   import Swoosh.Email
 
   alias Tymeslot.Emails.HostClock
+  alias Tymeslot.Emails.RecipientLocale
 
   alias Tymeslot.Emails.Shared.{
     Buttons,
@@ -56,7 +57,7 @@ defmodule Tymeslot.Emails.Templates.BookingApprovalRequest do
   @spec render(variant(), Meeting.t(), map(), String.t(), keyword()) :: Swoosh.Email.t()
   def render(variant, %Meeting{} = meeting, urls, locale, opts \\ [])
       when variant in [:request, :nudge] do
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_host(locale, fn ->
       kind = if rescheduled?(meeting), do: :reschedule, else: :booking
       clock = HostClock.for_meeting(meeting, locale)
       host_time = DateTimeUtils.convert_to_timezone(meeting.start_time, clock.timezone)

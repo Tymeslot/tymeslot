@@ -13,11 +13,16 @@ defmodule Tymeslot.Emails.RecipientLocale do
   An admin changing a user's address, or a webhook cancelling a booking, must
   still produce mail in the reader's language.
 
+  The same goes for the form of address (German *Sie* or *du*,
+  `Tymeslot.AddressForm`). Mail to a guest is in the form their host chose
+  (`with_guest/3`, `guest_form/1`); mail to a host or any other registered user
+  is in each language's usual form (`with_host/2`, `with_user_locale/2`,
+  `with_user_id_locale/2`), even when it is built while a guest's copy renders.
+
   Booking mail to the attendee resolves its locale from the meeting
-  (`attendee_locale`) and is wrapped by `Tymeslot.Emails.AppointmentBuilder`.
-  Everything addressed to a registered user — account, auth and calendar mail,
-  and the organiser's copy of booking mail — goes through this module, which
-  reads two columns in turn:
+  (`attendee_locale/1`). Everything addressed to a registered user (account,
+  auth and calendar mail, and the organiser's copy of booking mail) reads two
+  columns in turn:
 
     1. `users.locale`, the interface language the user chose. NULL means "no
        explicit choice": the web layer follows their browser, which an email
@@ -28,11 +33,33 @@ defmodule Tymeslot.Emails.RecipientLocale do
   With neither, the mail renders in the admin default locale.
   """
 
+  alias Tymeslot.AddressForm
   alias Tymeslot.Auth
   alias Tymeslot.Locales
+  alias Tymeslot.Profiles.GuestAddress
 
   @doc """
-  Runs `fun` with the Gettext locale set to `user`'s, restoring it afterwards.
+  Runs `fun` for a guest: with the Gettext locale `locale` (`attendee_locale/1`)
+  and the form of address `form` (`guest_form/1`), restoring both afterwards.
+  """
+  @spec with_guest(String.t(), AddressForm.form() | nil, (-> result)) :: result when result: var
+  def with_guest(locale, form, fun),
+    do:
+      AddressForm.with_form(form, fn -> Gettext.with_locale(TymeslotWeb.Gettext, locale, fun) end)
+
+  @doc """
+  Runs `fun` for the host, whose locale is already resolved
+  (`organizer_locale/1`): with the Gettext locale `locale` and each language's
+  usual form of address.
+  """
+  @spec with_host(String.t(), (-> result)) :: result when result: var
+  def with_host(locale, fun),
+    do:
+      AddressForm.with_form(nil, fn -> Gettext.with_locale(TymeslotWeb.Gettext, locale, fun) end)
+
+  @doc """
+  Runs `fun` with the Gettext locale set to `user`'s and the usual form of
+  address, restoring both afterwards.
 
   Accepts any map carrying an optional `:locale` and `:detected_locale`, so it
   works with both `User` structs and the looser
@@ -40,11 +67,12 @@ defmodule Tymeslot.Emails.RecipientLocale do
   """
   @spec with_user_locale(map(), (-> result)) :: result when result: var
   def with_user_locale(user, fun) do
-    Gettext.with_locale(TymeslotWeb.Gettext, locale_for(user), fun)
+    with_host(locale_for(user), fun)
   end
 
   @doc """
-  Runs `fun` with the Gettext locale of the user identified by `user_id`.
+  Runs `fun` with the Gettext locale of the user identified by `user_id` and
+  the usual form of address.
 
   For senders that hold only an id — calendar mail keys off `organizer_user_id`.
   An unknown or `nil` id falls back to the default locale: a sync-failure alert
@@ -52,7 +80,7 @@ defmodule Tymeslot.Emails.RecipientLocale do
   """
   @spec with_user_id_locale(term(), (-> result)) :: result when result: var
   def with_user_id_locale(user_id, fun) do
-    Gettext.with_locale(TymeslotWeb.Gettext, locale_for_user_id(user_id), fun)
+    with_host(locale_for_user_id(user_id), fun)
   end
 
   @doc """
@@ -92,6 +120,16 @@ defmodule Tymeslot.Emails.RecipientLocale do
   end
 
   def attendee_locale(_details), do: Locales.booking_default_locale()
+
+  @doc """
+  The form of address for the guests of the host `details` name: the one the
+  payload was built with (`:address_form`, resolved once for all its
+  recipients), or, for a meeting or a payload without one, that of the host
+  `organizer_user_id`, which costs a query.
+  """
+  @spec guest_form(map()) :: AddressForm.form() | nil
+  def guest_form(%{address_form: form}), do: form
+  def guest_form(details), do: GuestAddress.for_host(Map.get(details, :organizer_user_id))
 
   @doc "The locale to render for the user identified by `user_id`."
   @spec locale_for_user_id(term()) :: String.t()

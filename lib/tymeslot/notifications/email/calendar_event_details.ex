@@ -35,8 +35,10 @@ defmodule Tymeslot.Notifications.Email.CalendarEventDetails do
   as the organiser sees the event: every time is shown in the organiser's
   timezone (`:timezone`), the date is that day in their timezone, and the
   email is in the organiser's language (`:attendee_locale`, the key the
-  templates read for their recipient). The ICS attachment carries the
-  instants themselves, so calendars still place the event correctly.
+  templates read for their recipient), addressing them in the form the
+  organiser chose for their guests (`:address_form`). The ICS attachment
+  carries the instants themselves, so calendars still place the event
+  correctly.
   """
 
   alias Tymeslot.CalendarGrid.AllDay
@@ -44,6 +46,7 @@ defmodule Tymeslot.Notifications.Email.CalendarEventDetails do
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
   alias Tymeslot.Profiles
+  alias Tymeslot.Profiles.GuestAddress
 
   @typedoc "One announced change: the field, its previous value (nil when unknown) and its current one."
   @type change :: {:title | :location | :description | :video_link | :time, term(), term()}
@@ -249,7 +252,8 @@ defmodule Tymeslot.Notifications.Email.CalendarEventDetails do
     |> shift_timing(timezone)
     |> Map.merge(%{
       timezone: timezone,
-      attendee_locale: RecipientLocale.locale_for(user)
+      attendee_locale: RecipientLocale.locale_for(user),
+      address_form: GuestAddress.of_profile(Map.get(user, :profile))
     })
   end
 

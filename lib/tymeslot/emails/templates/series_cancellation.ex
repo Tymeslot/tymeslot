@@ -39,7 +39,7 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
     report_url = ReportLine.url(details)
     locale = RecipientLocale.attendee_locale(details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(details), fn ->
       mjml_content = """
       #{Text.centered_text(attendee_intro(details), padding: "8px 0 16px 0")}
 
@@ -84,7 +84,7 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
   def render(:organizer, organizer_email, details) do
     locale = RecipientLocale.organizer_locale(details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_host(locale, fn ->
       mjml_content = """
       #{Text.centered_text(organizer_intro(details), padding: "8px 0 16px 0")}
 

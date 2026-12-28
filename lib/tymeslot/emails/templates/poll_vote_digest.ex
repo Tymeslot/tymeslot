@@ -37,7 +37,7 @@ defmodule Tymeslot.Emails.Templates.PollVoteDigest do
     locale = RecipientLocale.locale_for(poll.user)
     host_name = PollHost.display_name(poll)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_host(locale, fn ->
       headline = headline(poll, voters)
       names = Enum.map_join(voters, ", ", &PollParticipantSchema.display_name/1)
 

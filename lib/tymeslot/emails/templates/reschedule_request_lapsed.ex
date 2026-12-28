@@ -37,6 +37,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
   alias Tymeslot.Meetings.CalendarText.IcsGenerator
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Profiles
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Utils.UrlBuilder
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -48,9 +49,10 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
   def render(%Meeting{} = meeting) do
     report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.id)
     locale = RecipientLocale.attendee_locale(meeting)
-    booking_page_url = booking_page_url(meeting)
+    host_profile = host_profile(meeting)
+    booking_page_url = booking_page_url(meeting, host_profile)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, GuestAddress.of_profile(host_profile), fn ->
       # The stored title and texts are in the organiser's language; the
       # attendee reads them in theirs.
       meeting = AttendeeView.build(meeting, locale)
@@ -109,20 +111,11 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
   end
 
   # The application's root for a host without a username.
-  defp booking_page_url(meeting) do
-    meeting
-    |> BookingPages.rebooking_address(organizer_profile(meeting))
-    |> UrlBuilder.booking_url()
-  end
+  defp booking_page_url(meeting, host_profile),
+    do: meeting |> BookingPages.rebooking_address(host_profile) |> UrlBuilder.booking_url()
 
-  defp organizer_profile(%{organizer_user_id: nil}), do: nil
-
-  defp organizer_profile(%{organizer_user_id: user_id}) do
-    case Profiles.get_profile_by_user_id(user_id) do
-      {:ok, profile} -> profile
-      {:error, :not_found} -> nil
-    end
-  end
+  defp host_profile(%{organizer_user_id: nil}), do: nil
+  defp host_profile(%{organizer_user_id: user_id}), do: Profiles.get_profile(user_id)
 
   defp headline, do: dgettext("emails_booking_requests", "Reschedule Request Lapsed")
 
