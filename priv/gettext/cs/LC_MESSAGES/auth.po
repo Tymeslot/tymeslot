@@ -163,11 +163,6 @@ msgstr "Přihlášení do služby Tymeslot"
 msgid "Logged out successfully."
 msgstr "Odhlášení proběhlo úspěšně."
 
-#: lib/tymeslot_web/components/auth/session/login_component.ex
-#, elixir-autogen, elixir-format
-msgid "Logging in..."
-msgstr "Přihlašování…"
-
 #: lib/tymeslot_web/components/auth/session/password_reset_component.ex
 #, elixir-autogen, elixir-format
 msgid "New Password"
@@ -255,12 +250,6 @@ msgid "Send Reset Instructions"
 msgstr "Odeslat pokyny k obnovení"
 
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
-#: lib/tymeslot_web/components/auth/session/password_reset_component.ex
-#, elixir-autogen, elixir-format
-msgid "Sending..."
-msgstr "Odesílání…"
-
-#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
 msgid "Sent to"
 msgstr "Odesláno na adresu"
@@ -275,11 +264,6 @@ msgstr "Nastavit nové heslo"
 #, elixir-autogen, elixir-format
 msgid "Sign up"
 msgstr "Zaregistrovat se"
-
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
-#, elixir-autogen, elixir-format
-msgid "Signing up..."
-msgstr "Registrace…"
 
 #: lib/tymeslot_web/components/auth/registration/signup_component.ex
 #, elixir-autogen, elixir-format
@@ -898,3 +882,8 @@ msgstr "Nesprávná adresa? Začít znovu"
 #, elixir-autogen, elixir-format
 msgid "Welcome back. Your account has been restored, but your booking page offers no times, because the calendar server refuses access to %{names}."
 msgstr "Vítejte zpět. Váš účet byl obnoven, ale vaše rezervační stránka nenabízí žádné termíny, protože kalendářový server odmítá přístup (%{names})."
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#, elixir-autogen, elixir-format
+msgid "Start again with %{provider}"
+msgstr "Začít znovu přes %{provider}"

@@ -163,11 +163,6 @@ msgstr "Увійти в Tymeslot"
 msgid "Logged out successfully."
 msgstr "Ви успішно вийшли з системи."
 
-#: lib/tymeslot_web/components/auth/session/login_component.ex
-#, elixir-autogen, elixir-format
-msgid "Logging in..."
-msgstr "Вхід…"
-
 #: lib/tymeslot_web/components/auth/session/password_reset_component.ex
 #, elixir-autogen, elixir-format
 msgid "New Password"
@@ -255,12 +250,6 @@ msgid "Send Reset Instructions"
 msgstr "Надіслати інструкції для скидання"
 
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
-#: lib/tymeslot_web/components/auth/session/password_reset_component.ex
-#, elixir-autogen, elixir-format
-msgid "Sending..."
-msgstr "Надсилання…"
-
-#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
 msgid "Sent to"
 msgstr "Надіслано на"
@@ -275,11 +264,6 @@ msgstr "Встановити новий пароль"
 #, elixir-autogen, elixir-format
 msgid "Sign up"
 msgstr "Зареєструватися"
-
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
-#, elixir-autogen, elixir-format
-msgid "Signing up..."
-msgstr "Реєстрація…"
 
 #: lib/tymeslot_web/components/auth/registration/signup_component.ex
 #, elixir-autogen, elixir-format
@@ -898,3 +882,8 @@ msgstr "Неправильна адреса? Почати спочатку"
 #, elixir-autogen, elixir-format
 msgid "Welcome back. Your account has been restored, but your booking page offers no times, because the calendar server refuses access to %{names}."
 msgstr "З поверненням. Ваш обліковий запис відновлено, але ваша сторінка бронювання не пропонує слотів, бо сервер календаря відмовляє в доступі (%{names})."
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#, elixir-autogen, elixir-format
+msgid "Start again with %{provider}"
+msgstr "Почати спочатку через %{provider}"

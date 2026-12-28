@@ -163,11 +163,6 @@ msgstr "Agora um tipo de reunião de grupo pode receber pagamento. Defina um pre
 msgid "Charge for your group sessions"
 msgstr "Cobre pelas suas sessões de grupo"
 
-#: lib/tymeslot/onboarding/dashboard_tour.ex
-#, elixir-autogen, elixir-format
-msgid "Go create your first meeting type - and let people book you."
-msgstr "Crie o seu primeiro tipo de reunião e deixe que as pessoas marquem consigo."
-
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
 msgid "A live metrics dashboard for your instance"
@@ -187,3 +182,8 @@ msgstr "Veja os erros que a sua instância registou"
 #, elixir-autogen, elixir-format
 msgid "When something goes wrong, Tymeslot records it, and as an admin you can now look through those errors yourself. Errors of the same kind are grouped, with a stack trace and when each last happened. Resolve one you have dealt with, or mute a known one to stop its alerts. You'll find the Errors button in Admin Settings."
 msgstr "Quando algo corre mal, o Tymeslot regista o erro e, com acesso de administração, pode agora consultar esses erros diretamente. Os erros do mesmo tipo aparecem agrupados, com o rastreio da pilha e a data da última ocorrência de cada um. Assinale como resolvido um erro que já tratou ou silencie um que já conhece para deixar de receber os respetivos alertas. O botão Erros está nas Definições de administrador."
+
+#: lib/tymeslot/onboarding/dashboard_tour.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types are what people book with you. Add, change or remove them any time from the menu."
+msgstr "Os tipos de reunião são o que as pessoas marcam consigo. Pode adicioná-los, alterá-los ou removê-los em qualquer altura a partir do menu."

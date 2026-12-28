@@ -869,3 +869,8 @@ msgstr "Додайте гостя, щоб надіслати зустріч Tyme
 #, elixir-autogen, elixir-format
 msgid "%{calendar} can't hold all of the event's reminders, so some were not carried."
 msgstr "Календар %{calendar} не вміщує всі нагадування події, тому частину з них не перенесено."
+
+#: lib/tymeslot_web/live/dashboard/calendar/panel_new_form.ex
+#, elixir-autogen, elixir-format
+msgid "Times in this form are in %{timezone}, your time zone when you opened it."
+msgstr "Час у цій формі вказано в часовому поясі %{timezone}, який був вашим, коли ви її відкрили."

@@ -163,11 +163,6 @@ msgstr "Iniciar sessão no Tymeslot"
 msgid "Logged out successfully."
 msgstr "Sessão terminada."
 
-#: lib/tymeslot_web/components/auth/session/login_component.ex
-#, elixir-autogen, elixir-format
-msgid "Logging in..."
-msgstr "A iniciar sessão…"
-
 #: lib/tymeslot_web/components/auth/session/password_reset_component.ex
 #, elixir-autogen, elixir-format
 msgid "New Password"
@@ -254,12 +249,6 @@ msgid "Send Reset Instructions"
 msgstr "Enviar instruções de reposição"
 
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
-#: lib/tymeslot_web/components/auth/session/password_reset_component.ex
-#, elixir-autogen, elixir-format
-msgid "Sending..."
-msgstr "A enviar…"
-
-#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
 msgid "Sent to"
 msgstr "Enviado para"
@@ -274,11 +263,6 @@ msgstr "Definir nova palavra-passe"
 #, elixir-autogen, elixir-format
 msgid "Sign up"
 msgstr "Criar conta"
-
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
-#, elixir-autogen, elixir-format
-msgid "Signing up..."
-msgstr "A criar a conta…"
 
 #: lib/tymeslot_web/components/auth/registration/signup_component.ex
 #, elixir-autogen, elixir-format
@@ -896,3 +880,8 @@ msgstr "Endereço errado? Começar de novo"
 #, elixir-autogen, elixir-format
 msgid "Welcome back. Your account has been restored, but your booking page offers no times, because the calendar server refuses access to %{names}."
 msgstr "Olá de novo. A sua conta foi restaurada, mas a sua página de marcação não apresenta horas disponíveis, porque o servidor de calendário recusa o acesso a %{names}."
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#, elixir-autogen, elixir-format
+msgid "Start again with %{provider}"
+msgstr "Recomeçar com %{provider}"

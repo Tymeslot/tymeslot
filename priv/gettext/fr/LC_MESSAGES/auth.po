@@ -163,11 +163,6 @@ msgstr "Connectez-vous à Tymeslot"
 msgid "Logged out successfully."
 msgstr "Déconnexion réussie."
 
-#: lib/tymeslot_web/components/auth/session/login_component.ex
-#, elixir-autogen, elixir-format
-msgid "Logging in..."
-msgstr "Connexion en cours..."
-
 #: lib/tymeslot_web/components/auth/session/password_reset_component.ex
 #, elixir-autogen, elixir-format
 msgid "New Password"
@@ -254,12 +249,6 @@ msgid "Send Reset Instructions"
 msgstr "Envoyer les instructions de réinitialisation"
 
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
-#: lib/tymeslot_web/components/auth/session/password_reset_component.ex
-#, elixir-autogen, elixir-format
-msgid "Sending..."
-msgstr "Envoi en cours..."
-
-#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
 msgid "Sent to"
 msgstr "Envoyé à"
@@ -274,11 +263,6 @@ msgstr "Définir un nouveau mot de passe"
 #, elixir-autogen, elixir-format
 msgid "Sign up"
 msgstr "S’inscrire"
-
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
-#, elixir-autogen, elixir-format
-msgid "Signing up..."
-msgstr "Inscription en cours..."
 
 #: lib/tymeslot_web/components/auth/registration/signup_component.ex
 #, elixir-autogen, elixir-format
@@ -896,3 +880,8 @@ msgstr "Mauvaise adresse ? Recommencer"
 #, elixir-autogen, elixir-format
 msgid "Welcome back. Your account has been restored, but your booking page offers no times, because the calendar server refuses access to %{names}."
 msgstr "Bon retour parmi nous. Votre compte a été restauré, mais votre page de réservation ne propose aucun créneau, car le serveur de calendrier refuse l’accès à %{names}."
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#, elixir-autogen, elixir-format
+msgid "Start again with %{provider}"
+msgstr "Recommencer avec %{provider}"
