@@ -54,11 +54,14 @@ defmodule Tymeslot.Auth.OAuth.ProviderLogout do
   `token` names, or `nil` when there is nothing to end there. The provider
   sends the visitor back to `return_url`.
 
+  An expired session counts: the provider's own may well outlast it, and
+  whoever presses Sign out on a page left open expects both to end.
+
   Read it before the session is deleted.
   """
   @spec url(String.t() | nil, String.t()) :: String.t() | nil
   def url(token, return_url) when is_binary(token) do
-    case UserSessionQueries.get_live_session(token) do
+    case UserSessionQueries.get_session_by_token(token) do
       nil -> nil
       session -> Client.logout_url(session.sign_in_provider, session.oauth_id_token, return_url)
     end

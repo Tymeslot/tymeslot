@@ -99,6 +99,18 @@ defmodule TymeslotWeb.ProviderLogoutJourneyTest do
       assert get_session(signed_up, :user_token)
       assert signed_up |> sign_out() |> provider_logout() == {@logout_url, %{}}
     end
+
+    test "still ends the provider's when the session here has expired" do
+      signed_in = sso_sign_in(%{"id_token" => @id_token})
+      yesterday = DateTime.add(DateTime.utc_now(:second), -1, :day)
+      Repo.update_all(UserSessionSchema, set: [expires_at: yesterday])
+
+      conn = sign_out(signed_in)
+
+      assert {@logout_url, %{"id_token_hint" => @id_token}} = provider_logout(conn)
+      refute get_session(conn, :user_token)
+      assert Repo.all(UserSessionSchema) == []
+    end
   end
 
   describe "signing out ends the Tymeslot session only" do

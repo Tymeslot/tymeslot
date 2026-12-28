@@ -30,18 +30,12 @@ defmodule Tymeslot.Auth.UserSessionQueries do
   end
 
   @doc """
-  The unexpired session `token` names, whoever it belongs to.
+  The session `token` names, whoever it belongs to and even if it has expired.
+  It says nothing about whether anyone is signed in.
   """
-  @spec get_live_session(String.t()) :: UserSessionSchema.t() | nil
-  def get_live_session(token) when is_binary(token) do
-    token_hash = Token.hash_token(token)
-
-    Repo.one(
-      from(s in UserSessionSchema,
-        where: s.token_hash == ^token_hash and s.expires_at > ^DateTime.utc_now()
-      )
-    )
-  end
+  @spec get_session_by_token(String.t()) :: UserSessionSchema.t() | nil
+  def get_session_by_token(token) when is_binary(token),
+    do: Repo.get_by(UserSessionSchema, token_hash: Token.hash_token(token))
 
   @doc """
   The unexpired session `token` names, if it belongs to `user_id`.

@@ -347,7 +347,7 @@ defmodule TymeslotWeb.Router do
     plug :put_root_layout, html: {TymeslotWeb.Layouts, :root}
     plug :put_secure_browser_headers
     plug TymeslotWeb.Plugs.SecurityHeadersPlug
-    plug TymeslotWeb.Plugs.FetchCurrentUser
+    plug TymeslotWeb.Plugs.FetchCurrentUser, keep_dead_token: true
     plug TymeslotWeb.Plugs.SetLoggerMetadata
     plug TymeslotWeb.Plugs.LocalePlug, prefer_user_locale: true, surface: :admin
   end
