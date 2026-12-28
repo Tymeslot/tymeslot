@@ -340,7 +340,7 @@ defmodule Tymeslot.Auth.OAuth.Providers do
 
   # An endpoint may be configured as a path relative to the provider's base
   # URL (`OAUTH_PROVIDER_URL`).
-  defp absolute_url(url, site) do
+  defp absolute_url(url, site) when is_binary(url) do
     case URI.parse(url) do
       %URI{scheme: nil} when is_binary(site) -> site |> URI.merge(url) |> URI.to_string()
       _absolute_or_no_site -> url
