@@ -69,12 +69,12 @@ msgstr "Reservar una reunión"
 #: lib/tymeslot_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "This %{context} requires a modern browser with ES module support. Please upgrade to the latest version of Chrome, Firefox, Safari, or Edge."
-msgstr "Esta %{context} necesita un navegador actual compatible con módulos ES. Actualiza a la última versión de Chrome, Firefox, Safari o Edge."
+msgstr "Esta %{context} necesita un navegador actual compatible con módulos ES. <<Actualiza|Actualice>> a la última versión de Chrome, Firefox, Safari o Edge."
 
 #: lib/tymeslot_web/components/layouts/root.html.heex
 #, elixir-autogen, elixir-format
 msgid "This app requires JavaScript to function. Please enable it in your browser settings."
-msgstr "Esta aplicación necesita JavaScript para funcionar. Actívalo en la configuración de tu navegador."
+msgstr "Esta aplicación necesita JavaScript para funcionar. <<Actívalo|Actívelo>> en la configuración de <<tu|su>> navegador."
 
 #: lib/tymeslot_web/components/core_components/brand.ex
 #, elixir-autogen, elixir-format
@@ -114,7 +114,7 @@ msgstr "✓ Confirmado"
 #: lib/tymeslot_web/plugs/forgery_protection.ex
 #, elixir-autogen, elixir-format
 msgid "Your session has changed since this page was opened. Please try again."
-msgstr "Tu sesión ha cambiado desde que se abrió esta página. Inténtalo de nuevo."
+msgstr "<<Tu|Su>> sesión ha cambiado desde que se abrió esta página. <<Inténtalo|Inténtelo>> de nuevo."
 
 #. Spoken name of the language menu button. Keep %{language} first: speech input users say the language name they see on the button.
 #: lib/tymeslot_web/components/language_switcher.ex
@@ -160,22 +160,22 @@ msgstr "Hora"
 #: lib/tymeslot_web/components/core_components/date_time_picker/value.ex
 #, elixir-autogen, elixir-format
 msgid "Add a date"
-msgstr "Agrega una fecha"
+msgstr "<<Agrega|Agregue>> una fecha"
 
 #: lib/tymeslot_web/components/core_components/date_time_picker/value.ex
 #, elixir-autogen, elixir-format
 msgid "Add a time"
-msgstr "Agrega una hora"
+msgstr "<<Agrega|Agregue>> una hora"
 
 #: lib/tymeslot_web/components/core_components/flash.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't copy. Your browser blocked the clipboard."
-msgstr "No se pudo copiar. Tu navegador bloqueó el portapapeles."
+msgstr "No se pudo copiar. <<Tu|Su>> navegador bloqueó el portapapeles."
 
 #: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
 #, elixir-autogen, elixir-format
 msgid "Access from your network is paused"
-msgstr "El acceso desde tu red está en pausa"
+msgstr "El acceso desde <<tu|su>> red está en pausa"
 
 #: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
 #, elixir-autogen, elixir-format
@@ -186,10 +186,10 @@ msgstr "Acceso en pausa temporalmente"
 #, elixir-autogen, elixir-format
 msgid "The pause ends by itself in about %{count} minute. Please try again then."
 msgid_plural "The pause ends by itself in about %{count} minutes. Please try again then."
-msgstr[0] "La pausa terminará por sí sola en aproximadamente %{count} minuto. Inténtalo de nuevo pasado ese tiempo."
-msgstr[1] "La pausa terminará por sí sola en aproximadamente %{count} minutos. Inténtalo de nuevo pasado ese tiempo."
+msgstr[0] "La pausa terminará por sí sola en aproximadamente %{count} minuto. <<Inténtalo|Inténtelo>> de nuevo pasado ese tiempo."
+msgstr[1] "La pausa terminará por sí sola en aproximadamente %{count} minutos. <<Inténtalo|Inténtelo>> de nuevo pasado ese tiempo."
 
 #: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
 #, elixir-autogen, elixir-format
 msgid "We noticed unusual traffic from your network, so we have paused access from it for a while. Someone else may have caused it: offices, universities and mobile providers often share one connection between many people."
-msgstr "Detectamos tráfico inusual desde tu red, así que pausamos el acceso desde ella por un tiempo. Es posible que lo haya causado otra persona: en oficinas, universidades y redes de telefonía móvil, muchas personas suelen compartir una misma conexión."
+msgstr "Detectamos tráfico inusual desde <<tu|su>> red, así que pausamos el acceso desde ella por un tiempo. Es posible que lo haya causado otra persona: en oficinas, universidades y redes de telefonía móvil, muchas personas suelen compartir una misma conexión."

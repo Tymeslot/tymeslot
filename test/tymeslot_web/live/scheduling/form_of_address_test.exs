@@ -170,6 +170,7 @@ defmodule TymeslotWeb.Live.Scheduling.FormOfAddressTest do
   @languages [
     {"cs", "informal", :attendee, "Tvoje jméno", "Vaše jméno"},
     {"de", "informal", :attendee, "Dein Name", "Ihr Name"},
+    {"es", "formal", :attendee, "Su nombre", "Tu nombre"},
     {"fr", "informal", :attendee, "Ton nom", "Votre nom"},
     {"it", "formal", :attendee, "Il suo nome", "Il tuo nome"},
     {"nl", "formal", :attendee, "Uw naam", "Je naam"},
