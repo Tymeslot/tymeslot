@@ -157,6 +157,20 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarWriteFailedElsewhereTest do
     refute told?(page, "Lunch")
   end
 
+  test "writes ending close together are all told", %{conn: conn, lv: lv, work: work} do
+    task = start_create(lv, work)
+    kill(lv)
+    {:ok, page, _html} = live(conn, ~p"/dashboard/account")
+    answer(task, {:error, :forbidden})
+
+    moved = {:event_move_result, {:error, [reason: :forbidden]}}
+    for _twice <- 1..2, do: send(page.pid, {:calendar_write_report, moved})
+
+    text = page |> element("#app-flash-group-error") |> render()
+    assert text =~ @not_added
+    assert [_before, _after] = String.split(text, "Could not move the event")
+  end
+
   test "a move that left its original behind is told", %{conn: conn, user: user, lv: lv} do
     kill(lv)
     {:ok, page, _html} = live(conn, ~p"/dashboard/account")
