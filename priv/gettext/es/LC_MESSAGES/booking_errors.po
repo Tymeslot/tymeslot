@@ -390,3 +390,8 @@ msgstr "Este tipo de reunión ya no se reserva como paquete. Elige una fecha y u
 #, elixir-autogen, elixir-format
 msgid "The host has changed how long this meeting lasts. Please check the new times and choose again."
 msgstr "El anfitrión cambió la duración de esta reunión. Revisa los nuevos horarios y elige de nuevo."
+
+#: lib/tymeslot_web/live/scheduling/invitation_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting can't be booked at the moment. Please contact the host."
+msgstr "Esta reunión no se puede reservar en este momento. Ponte en contacto con el anfitrión."

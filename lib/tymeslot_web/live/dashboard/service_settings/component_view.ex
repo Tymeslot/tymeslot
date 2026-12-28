@@ -75,6 +75,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
                 profile={@profile}
                 current_user_id={@current_user.id}
                 time_format={@time_format}
+                unbookable_reason={@unbookable_reason}
               />
 
               <%!-- Direct booking link, always at hand while editing (needs a username) --%>

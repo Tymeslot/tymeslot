@@ -39,6 +39,7 @@ defmodule TymeslotWeb.Live.Scheduling.EntryRefusal do
     used: "invitation-used",
     expired: "invitation-expired",
     revoked: "invitation-revoked",
+    unsellable: "invitation-unsellable",
     required: "invitation-required"
   }
 

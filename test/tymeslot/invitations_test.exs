@@ -3,6 +3,7 @@ defmodule Tymeslot.InvitationsTest do
 
   @moduletag :bookings
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 2]
   import Tymeslot.Test.ClockHelpers
 
   alias Ecto.Changeset
@@ -153,6 +154,35 @@ defmodule Tymeslot.InvitationsTest do
 
       type |> Changeset.change(is_active: false) |> Repo.update!()
       assert {:error, :not_found} = Invitations.resolve(invitation.token)
+    end
+
+    test "is unsellable while the host of a paid type can't take payments, and stays available",
+         %{user: user} do
+      with_scoped_config(:tymeslot,
+        feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+        meeting_payments_enabled: true
+      )
+
+      paid =
+        insert(:meeting_type,
+          user: user,
+          invitation_only: true,
+          payment_required: true,
+          price_cents: 5000
+        )
+
+      {:ok, invitation} = Invitations.create(user.id, paid, %{})
+      {:ok, revoked} = Invitations.create(user.id, paid, %{})
+      {:ok, _revoked} = Invitations.revoke(user.id, revoked.id)
+
+      assert {:error, :unsellable} = Invitations.resolve(invitation.token)
+      # What is wrong with the link itself comes first.
+      assert {:error, :revoked} = Invitations.resolve(revoked.token)
+      assert Invitations.host_user_id(invitation.token) == user.id
+
+      insert(:connect_account, user: user, default_currency: "eur", charges_enabled: true)
+      assert {:ok, %{id: id}} = Invitations.resolve(invitation.token)
+      assert id == invitation.id
     end
 
     test "is not found once the type stops being invitation-only", %{user: user, type: type} do

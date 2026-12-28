@@ -4,6 +4,7 @@ defmodule TymeslotWeb.BookingInvitationControllerTest do
   @moduletag :controllers
   @moduletag :bookings
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 2]
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -58,6 +59,22 @@ defmodule TymeslotWeb.BookingInvitationControllerTest do
 
       assert_refused(conn, invitation, :revoked)
     end
+  end
+
+  test "a paid type whose host can't take payments redirects to the profile with a message, until they can",
+       %{conn: conn, user: user, type: type, invitation: invitation} do
+    with_scoped_config(:tymeslot,
+      feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+      meeting_payments_enabled: true
+    )
+
+    type |> Changeset.change(payment_required: true, price_cents: 5000) |> Repo.update!()
+
+    assert_refused(conn, invitation, :unsellable)
+
+    insert(:connect_account, user: user, default_currency: "eur", charges_enabled: true)
+    conn = get(conn, "/invite/#{invitation.token}")
+    assert redirected_to(conn, 302) =~ "/invitehost/coaching?invite="
   end
 
   describe "the refusal is in the language the host's page is shown in" do

@@ -390,3 +390,8 @@ msgstr "Tento typ schůzky se už nerezervuje jako balíček. Vyberte prosím da
 #, elixir-autogen, elixir-format
 msgid "The host has changed how long this meeting lasts. Please check the new times and choose again."
 msgstr "Hostitel změnil délku této schůzky. Zkontrolujte prosím nové časy a vyberte si znovu."
+
+#: lib/tymeslot_web/live/scheduling/invitation_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting can't be booked at the moment. Please contact the host."
+msgstr "Tuto schůzku momentálně nelze rezervovat. Obraťte se prosím na hostitele."

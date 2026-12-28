@@ -390,3 +390,8 @@ msgstr "Dieser Termintyp wird nicht mehr als Terminpaket gebucht. Bitte wählen 
 #, elixir-autogen, elixir-format
 msgid "The host has changed how long this meeting lasts. Please check the new times and choose again."
 msgstr "Der Gastgeber hat die Dauer dieses Termins geändert. Bitte prüfen Sie die neuen Zeiten und wählen Sie erneut."
+
+#: lib/tymeslot_web/live/scheduling/invitation_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting can't be booked at the moment. Please contact the host."
+msgstr "Dieser Termin kann derzeit nicht gebucht werden. Bitte wenden Sie sich an den Gastgeber."

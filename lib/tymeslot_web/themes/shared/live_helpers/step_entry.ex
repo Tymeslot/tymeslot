@@ -258,8 +258,8 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
     end
   end
 
-  defp assign_resolved_meeting_type(nil, socket, _params, _step),
-    do: refuse(socket, :invalid_type)
+  defp assign_resolved_meeting_type(nil, socket, params, _step),
+    do: refuse(socket, InvitationGate.unresolved_reason(socket, params))
 
   defp assign_resolved_meeting_type(meeting_type, socket, params, step) do
     profile = socket.assigns[:organizer_profile]
