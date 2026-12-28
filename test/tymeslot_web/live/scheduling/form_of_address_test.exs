@@ -173,6 +173,7 @@ defmodule TymeslotWeb.Live.Scheduling.FormOfAddressTest do
     {"fr", "informal", :attendee, "Ton nom", "Votre nom"},
     {"it", "formal", :attendee, "Il suo nome", "Il tuo nome"},
     {"nl", "formal", :attendee, "Uw naam", "Je naam"},
+    {"pl", "formal", :overview, "Prosimy wybrać opcję", "Wybierz opcję"},
     {"uk", "informal", :attendee, "Твоє ім", "Ваше ім"}
   ]
 
