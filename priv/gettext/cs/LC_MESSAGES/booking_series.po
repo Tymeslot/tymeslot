@@ -316,9 +316,9 @@ msgstr "Přidat termín"
 #, elixir-autogen, elixir-format
 msgid "Add at least %{count} more session to continue."
 msgid_plural "Add at least %{count} more sessions to continue."
-msgstr[0] "Pro pokračování přidejte ještě alespoň %{count} termín."
-msgstr[1] "Pro pokračování přidejte ještě alespoň %{count} termíny."
-msgstr[2] "Pro pokračování přidejte ještě alespoň %{count} termínů."
+msgstr[0] "Pro pokračování <<přidejte|přidej>> ještě alespoň %{count} termín."
+msgstr[1] "Pro pokračování <<přidejte|přidej>> ještě alespoň %{count} termíny."
+msgstr[2] "Pro pokračování <<přidejte|přidej>> ještě alespoň %{count} termínů."
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
@@ -370,20 +370,20 @@ msgstr "Kontrolujeme dostupnost…"
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "Choose between %{min} and %{max} sessions."
-msgstr "Vyberte od %{min} do %{max} termínů."
+msgstr "<<Vyberte|Vyber>> od %{min} do %{max} termínů."
 
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "Choose your %{count} session"
 msgid_plural "Choose your %{count} sessions"
-msgstr[0] "Vyberte %{count} termín"
-msgstr[1] "Vyberte %{count} termíny"
-msgstr[2] "Vyberte %{count} termínů"
+msgstr[0] "<<Vyberte|Vyber>> %{count} termín"
+msgstr[1] "<<Vyberte|Vyber>> %{count} termíny"
+msgstr[2] "<<Vyberte|Vyber>> %{count} termínů"
 
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "Choose your sessions"
-msgstr "Vyberte své termíny"
+msgstr "<<Vyberte|Vyber>> své termíny"
 
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
@@ -398,7 +398,7 @@ msgstr "Dny"
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "Every session must be available to continue."
-msgstr "Abyste mohli pokračovat, musí být volné všechny termíny."
+msgstr "<<Abyste mohli pokračovat,|Pro pokračování>> musí být volné všechny termíny."
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
@@ -463,7 +463,7 @@ msgstr "O termín více"
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Overlaps another of your sessions"
-msgstr "Překrývá se s jiným vaším termínem"
+msgstr "Překrývá se s jiným <<vaším|tvým>> termínem"
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
@@ -479,7 +479,7 @@ msgstr "Přesunout"
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Some sessions aren't available at this time. Pick another time for your first session, or book fewer sessions."
-msgstr "Některé termíny v tento čas nejsou volné. Vyberte pro první termín jiný čas, nebo si zarezervujte méně termínů."
+msgstr "Některé termíny v tento čas nejsou volné. <<Vyberte|Vyber>> pro první termín jiný čas, nebo si <<zarezervujte|zarezervuj>> méně termínů."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
@@ -511,30 +511,30 @@ msgstr "Zkusit znovu"
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "We couldn't check the host's calendar just now. Please try again in a moment."
-msgstr "Kalendář hostitele se nám teď nepodařilo ověřit. Zkuste to prosím za chvíli znovu."
+msgstr "Kalendář hostitele se nám teď nepodařilo ověřit. <<Zkuste|Zkus>> to prosím za chvíli znovu."
 
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "We've emailed you all the details."
-msgstr "Všechny podrobnosti jsme vám poslali e-mailem."
+msgstr "Všechny podrobnosti jsme <<vám|ti>> poslali e-mailem."
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "You already have this session"
-msgstr "Tento termín už máte"
+msgstr "Tento termín už <<máte|máš>>"
 
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "You're booking just this session:"
-msgstr "Rezervujete jen tento termín:"
+msgstr "<<Rezervujete|Rezervuješ>> jen tento termín:"
 
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "Your request for %{count} session has been sent"
 msgid_plural "Your request for %{count} sessions has been sent"
-msgstr[0] "Vaše žádost o %{count} termín byla odeslána"
-msgstr[1] "Vaše žádost o %{count} termíny byla odeslána"
-msgstr[2] "Vaše žádost o %{count} termínů byla odeslána"
+msgstr[0] "<<Vaše|Tvoje>> žádost o %{count} termín byla odeslána"
+msgstr[1] "<<Vaše|Tvoje>> žádost o %{count} termíny byla odeslána"
+msgstr[2] "<<Vaše|Tvoje>> žádost o %{count} termínů byla odeslána"
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
@@ -571,7 +571,7 @@ msgstr[2] "Požádat o %{count} termínů"
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} hasn't answered your request yet."
-msgstr "Vaše žádost čeká, až na ni %{host} odpoví."
+msgstr "<<Vaše|Tvoje>> žádost čeká, až na ni %{host} odpoví."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -612,7 +612,7 @@ msgstr "Zrušeno"
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelling doesn't refund your payment automatically. Contact %{host} about a refund."
-msgstr "Zrušením se platba automaticky nevrací. Vrácení platby vyřizuje %{host}, ozvěte se kvůli němu přímo."
+msgstr "Zrušením se platba automaticky nevrací. Vrácení platby vyřizuje %{host}, <<ozvěte|ozvi>> se kvůli němu přímo."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -637,7 +637,7 @@ msgstr "V této sérii už nezbývá žádný nadcházející termín."
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "Nothing was left to cancel. The list shows where each session stands."
-msgstr "Už nebylo co zrušit. V seznamu vidíte, jak jsou na tom jednotlivé termíny."
+msgstr "Už nebylo co zrušit. V seznamu <<vidíte|vidíš>>, jak jsou na tom jednotlivé termíny."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -647,12 +647,12 @@ msgstr "Proběhlo"
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The sessions could not be cancelled. Please try again."
-msgstr "Termíny se nepodařilo zrušit. Zkuste to prosím znovu."
+msgstr "Termíny se nepodařilo zrušit. <<Zkuste|Zkus>> to prosím znovu."
 
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "This series could not be found. Check the link in your email."
-msgstr "Tuto sérii se nepodařilo najít. Zkontrolujte odkaz v e-mailu."
+msgstr "Tuto sérii se nepodařilo najít. <<Zkontrolujte|Zkontroluj>> odkaz v e-mailu."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -664,6 +664,7 @@ msgstr "Nadcházející"
 msgid "Withdraw request"
 msgstr "Stáhnout žádost"
 
+# one form
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "Withdraw your request for %{count} session? This can't be undone."
@@ -685,22 +686,22 @@ msgstr "Ano, stáhnout žádost"
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "Your remaining sessions are cancelled. We've emailed you."
-msgstr "Zbývající termíny jsou zrušené. Poslali jsme vám e-mail."
+msgstr "Zbývající termíny jsou zrušené. Poslali jsme <<vám|ti>> e-mail."
 
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "Your request is withdrawn. We've emailed you."
-msgstr "Žádost je stažená. Poslali jsme vám e-mail."
+msgstr "Žádost je stažená. Poslali jsme <<vám|ti>> e-mail."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "Your sessions"
-msgstr "Vaše termíny"
+msgstr "<<Vaše|Tvoje>> termíny"
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "your host"
-msgstr "váš hostitel"
+msgstr "<<váš|tvůj>> hostitel"
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -718,12 +719,12 @@ msgstr "termín %{position}, %{when}"
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each session now stands."
-msgstr "Hostitel mezitím na vaši žádost odpověděl, takže nic nebylo staženo. Seznam ukazuje, jak si teď stojí každý termín."
+msgstr "Hostitel mezitím na <<vaši|tvou>> žádost odpověděl, takže nic nebylo staženo. Seznam ukazuje, jak si teď stojí každý termín."
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Your payment is still open"
-msgstr "Vaše platba ještě není dokončená"
+msgstr "<<Vaše|Tvoje>> platba ještě není dokončená"
 
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
@@ -758,15 +759,16 @@ msgstr "Zrušit všechny zbývající termíny"
 #, elixir-autogen, elixir-format
 msgid "Cancel the %{count} upcoming date of your package? This can't be undone."
 msgid_plural "Cancel all %{count} upcoming dates of your package? This can't be undone."
-msgstr[0] "Zrušit %{count} nadcházející termín vašeho balíčku? Tuto akci nelze vrátit zpět."
-msgstr[1] "Zrušit všechny %{count} nadcházející termíny vašeho balíčku? Tuto akci nelze vrátit zpět."
-msgstr[2] "Zrušit všech %{count} nadcházejících termínů vašeho balíčku? Tuto akci nelze vrátit zpět."
+msgstr[0] "Zrušit %{count} nadcházející termín <<vašeho|tvého>> balíčku? Tuto akci nelze vrátit zpět."
+msgstr[1] "Zrušit všechny %{count} nadcházející termíny <<vašeho|tvého>> balíčku? Tuto akci nelze vrátit zpět."
+msgstr[2] "Zrušit všech %{count} nadcházejících termínů <<vašeho|tvého>> balíčku? Tuto akci nelze vrátit zpět."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "Keep my package"
 msgstr "Ponechat balíček"
 
+# one form
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "Manage your package"
@@ -780,27 +782,27 @@ msgstr "V tomto balíčku už nezbývá žádný nadcházející termín."
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "Nothing was left to cancel. The list shows where each date stands."
-msgstr "Už nebylo co zrušit. V seznamu vidíte, jak jsou na tom jednotlivé termíny."
+msgstr "Už nebylo co zrušit. V seznamu <<vidíte|vidíš>>, jak jsou na tom jednotlivé termíny."
 
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The dates could not be cancelled. Please try again."
-msgstr "Termíny se nepodařilo zrušit. Zkuste to prosím znovu."
+msgstr "Termíny se nepodařilo zrušit. <<Zkuste|Zkus>> to prosím znovu."
 
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each date now stands."
-msgstr "Hostitel mezitím na vaši žádost odpověděl, takže nic nebylo staženo. V seznamu vidíte, jak jsou na tom teď jednotlivé termíny."
+msgstr "Hostitel mezitím na <<vaši|tvou>> žádost odpověděl, takže nic nebylo staženo. V seznamu <<vidíte|vidíš>>, jak jsou na tom teď jednotlivé termíny."
 
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The remaining dates of your package are cancelled. We've emailed you."
-msgstr "Zbývající termíny vašeho balíčku jsou zrušené. Poslali jsme vám e-mail."
+msgstr "Zbývající termíny <<vašeho|tvého>> balíčku jsou zrušené. Poslali jsme <<vám|ti>> e-mail."
 
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "Your package of %{count} date is booked"
 msgid_plural "Your package of %{count} dates is booked"
-msgstr[0] "Váš balíček %{count} termínu je zarezervovaný"
-msgstr[1] "Váš balíček %{count} termínů je zarezervovaný"
-msgstr[2] "Váš balíček %{count} termínů je zarezervovaný"
+msgstr[0] "<<Váš|Tvůj>> balíček %{count} termínu je zarezervovaný"
+msgstr[1] "<<Váš|Tvůj>> balíček %{count} termínů je zarezervovaný"
+msgstr[2] "<<Váš|Tvůj>> balíček %{count} termínů je zarezervovaný"

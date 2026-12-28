@@ -168,6 +168,7 @@ defmodule TymeslotWeb.Live.Scheduling.FormOfAddressTest do
   # the guest's details, for the name field's label, except in Polish, whose
   # label addresses nobody.
   @languages [
+    {"cs", "informal", :attendee, "Tvoje jméno", "Vaše jméno"},
     {"de", "informal", :attendee, "Dein Name", "Ihr Name"},
     {"fr", "informal", :attendee, "Ton nom", "Votre nom"}
   ]

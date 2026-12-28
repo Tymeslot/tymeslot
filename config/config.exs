@@ -447,6 +447,7 @@ config :tymeslot, :locales,
 # translations write both as `<<usual|other>>` (see `Tymeslot.AddressForm`).
 # A language is added here once its second form is complete.
 config :tymeslot, :address_forms, %{
+  "cs" => :informal,
   "de" => :informal,
   "fr" => :informal
 }
