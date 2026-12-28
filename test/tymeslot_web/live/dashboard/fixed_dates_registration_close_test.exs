@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Dashboard.FixedDatesRegistrationCloseTest do
 
   alias Ecto.Changeset
   alias Tymeslot.Meetings.PlannedSessions
+  alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
 
@@ -72,6 +73,14 @@ defmodule TymeslotWeb.Dashboard.FixedDatesRegistrationCloseTest do
   end
 
   defp move_close(view, session, value), do: edit_date(view, session, %{"closes_at" => value})
+
+  defp plan!(meeting_type, starts_at) do
+    {:ok, session} = PlannedSessions.add(meeting_type, meeting_type.user_id, starts_at)
+    session
+  end
+
+  defp listed?(%{meeting_type: %{id: id, user_id: user_id}}),
+    do: Enum.any?(MeetingTypes.get_public_meeting_types(user_id), &(&1.id == id))
 
   describe "the meeting-type form" do
     test "moves a date's registration close, and closes it at once", ctx do
@@ -313,6 +322,31 @@ defmodule TymeslotWeb.Dashboard.FixedDatesRegistrationCloseTest do
 
       assert has_element?(view, "[data-testid='no-open-dates']", "No open dates")
       refute has_element?(view, "[data-testid='next-fixed-date']")
+    end
+
+    test "names the first date with a seat left, not a full one before it", ctx do
+      full = plan!(ctx.meeting_type, at(10, ~T[18:00:00]))
+      plan!(ctx.meeting_type, at(11, ~T[09:00:00]))
+      insert_list(full.capacity, :participant, meeting: full)
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/dashboard/meeting-settings")
+
+      assert has_element?(view, "[data-testid='next-fixed-date']", "9:00 AM")
+      refute has_element?(view, "[data-testid='next-fixed-date']", "6:00 PM")
+    end
+
+    test "says no date is open once all are full, as the booking page leaves it out", ctx do
+      session = plan!(ctx.meeting_type, at(10, ~T[18:00:00]))
+      assert listed?(ctx)
+
+      insert_list(session.capacity, :participant, meeting: session)
+      refute listed?(ctx)
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/dashboard/meeting-settings")
+
+      assert has_element?(view, "[data-testid='no-open-dates']", "No open dates")
+      refute has_element?(view, "[data-testid='next-fixed-date']")
+      assert render(view) =~ "open for registration with a seat left"
     end
   end
 

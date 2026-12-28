@@ -386,8 +386,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Card do
     end
   end
 
-  # A group type waits for a session open for registration, a package for all
-  # of its dates to be; a one-to-one type for an offered time a booker can
+  # A group type waits for a session open for registration with a seat left, a
+  # package for all of its dates to be; a one-to-one type for an offered time a booker can
   # pick now.
   defp no_open_dates_reason(%{series_mode: :package}) do
     dgettext(
@@ -399,7 +399,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Card do
   defp no_open_dates_reason(%{max_participants: max}) when is_integer(max) and max > 1 do
     dgettext(
       "dashboard_meeting_types",
-      "Not on your booking page until one of its dates is open for registration. Plan a date, or move a registration close."
+      "Not on your booking page until one of its dates is open for registration with a seat left. Plan a date, move a registration close, or raise the participant limit."
     )
   end
 
