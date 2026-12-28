@@ -45,7 +45,7 @@ msgstr "JavaScript wyłączony"
 #: lib/tymeslot_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "Learn About Modern Browsers"
-msgstr "<<Poznaj nowoczesne przeglądarki|Więcej o nowoczesnych przeglądarkach>>"
+msgstr "Poznaj nowoczesne przeglądarki"
 
 #: lib/tymeslot_web/components/core_components/buttons.ex
 #, elixir-autogen, elixir-format
