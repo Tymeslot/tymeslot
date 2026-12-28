@@ -24,7 +24,7 @@ A host can choose to address their guests with **Lei**. In the guest catalogues 
 - Mark whole words, and the smallest run that differs. With more than two markers in a sentence, or a different word order, put the whole sentence in one marker.
 - Both texts hold the same placeholders, tags and spacing. No nesting, exactly one `|`. A plural is marked in every form or in none.
 - In Italian often only the verb shows the form, and no check finds it: read every string for *scegli, riprova, puoi, hai, trovi, apri* as well as for *tu* and *tuo*.
-- An entry whose English addresses the reader but which reads the same in both forms takes the comment `# one form` above its `#:` lines instead of a marker. So does a text said to the host (`Hai ricevuto %{amount}`, `I tuoi ospiti sono stati informati…`): it stays *tu*.
+- An entry whose English addresses the reader but which reads the same in both forms takes the comment `# one form` above its `#:` lines instead of a marker. A text said to the host (`Hai ricevuto %{amount}`, `I tuoi ospiti sono stati informati…`) stays *tu* and takes `# host only`.
 
 **Wording of the second text**
 

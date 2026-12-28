@@ -559,7 +559,7 @@ msgstr "Вилучено з події"
 msgid "Video call:"
 msgstr "Відеодзвінок:"
 
-# one form
+# host only
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "Booked through your %{page} page"

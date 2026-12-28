@@ -13,7 +13,10 @@ defmodule Tymeslot.GettextCompletenessCase.AddressForms do
   alias Tymeslot.GettextCompletenessCase.Catalogue
   alias TymeslotWeb.Gettext.AddressFormInterpolation
 
+  # Reads the same in both forms.
   @one_form "one form"
+  # Said to the host, who always reads the usual form.
+  @host_only "host only"
   @english_address ~r/\b(?:you|your|yours|yourself|please)\b/iu
   # The words of each language's usual form, so that a translation which
   # addresses the reader is found even where its English does not. German is
@@ -30,15 +33,50 @@ defmodule Tymeslot.GettextCompletenessCase.AddressForms do
     "uk" => ~r/\b(?:ви|вас|вам|вами|ваш\w*)\b/iu
   }
 
+  # The words of each language's second form that mean nothing else, so that one
+  # every guest would read is found. Left out are words that do: Italian's
+  # capitalised *La* and *Le*, Spanish *su*, Czech *ti* ("those"). Italian has
+  # none left, so it is not checked.
+  @second_form %{
+    "cs" => ~r/\b(?:ty|tě|tebe|tobě|tebou|tvůj|tvoj\w*|tvé\w*|tvou|tvým\w*|tvých)\b/iu,
+    "de" => ~r/\b(?:du|dich|dir|dein(?:e[nmrs]?)?)\b/iu,
+    "es" => ~r/\b(?:usted|ustedes)\b/iu,
+    "fr" => ~r/\b(?:tu|toi|ta|tes)\b/iu,
+    "nl" => ~r/\b(?:u|uw|uzelf)\b/iu,
+    "pl" => ~r/\bPaństw(?:o|a|u|em)\b/u,
+    "uk" => ~r/\b(?:ти|тебе|тобі|тобою|твій|тво(?:я|є|ї|ю|го|єї|єму|єю|їй|їм|їх|їми))\b/iu
+  }
+
   @doc """
   Guest translations that address the reader, with no marker and no
-  `# one form` comment.
+  `# host only` comment. The comment `# one form` answers for the English alone:
+  a translation that uses the usual form does not read the same in both.
   """
   @spec unmarked(Catalogue.t()) :: [String.t()]
   def unmarked(catalogues) do
     check_second_form(catalogues, fn locale, message ->
-      not marked?(message) and not one_form?(message) and
-        (addresses_in_english?(message) or usual_form_outside_markers?(locale, message))
+      not marked?(message) and not commented?(message, @host_only) and
+        (usual_form_outside_markers?(locale, message) or
+           (addresses_in_english?(message) and not commented?(message, @one_form)))
+    end)
+  end
+
+  @doc """
+  Guest translations with a word of the second form in the text the usual form
+  reads: outside every marker, or in a marker's first text.
+  """
+  @spec in_first_text(Catalogue.t()) :: [String.t()]
+  def in_first_text(catalogues) do
+    check_second_form(catalogues, fn locale, message ->
+      case @second_form do
+        %{^locale => pattern} ->
+          message
+          |> Catalogue.raw_msgstrs()
+          |> Enum.any?(&(&1 |> AddressFormInterpolation.split!() |> elem(0) =~ pattern))
+
+        _unchecked ->
+          false
+      end
     end)
   end
 
@@ -94,11 +132,11 @@ defmodule Tymeslot.GettextCompletenessCase.AddressForms do
     end)
   end
 
-  @doc "Guest translations with both a marker and the `# one form` comment."
-  @spec marked_and_one_form(Catalogue.t()) :: [String.t()]
-  def marked_and_one_form(catalogues) do
+  @doc "Guest translations with both a marker and a comment that they need none."
+  @spec marked_and_commented(Catalogue.t()) :: [String.t()]
+  def marked_and_commented(catalogues) do
     check_second_form(catalogues, fn _locale, message ->
-      marked?(message) and one_form?(message)
+      marked?(message) and (commented?(message, @one_form) or commented?(message, @host_only))
     end)
   end
 
@@ -146,7 +184,8 @@ defmodule Tymeslot.GettextCompletenessCase.AddressForms do
      length(Regex.scan(~r/ {2,}/, text))}
   end
 
-  defp one_form?(message), do: Enum.any?(message.comments, &(String.trim(&1) == @one_form))
+  defp commented?(message, comment),
+    do: Enum.any?(message.comments, &(String.trim(&1) == comment))
 
   defp addresses_in_english?(%Message.Singular{msgid: msgid}), do: english_address?(msgid)
 

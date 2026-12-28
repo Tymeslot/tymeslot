@@ -439,7 +439,7 @@ msgstr "Opmerking van de organisator"
 msgid "%{meeting_type} with %{name}"
 msgstr "%{meeting_type} met %{name}"
 
-# one form
+# host only
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "The address is to be arranged with the booker."
@@ -550,7 +550,7 @@ msgstr "Verwijderd uit afspraak"
 msgid "Video call:"
 msgstr "Videogesprek:"
 
-# one form
+# host only
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "Booked through your %{page} page"

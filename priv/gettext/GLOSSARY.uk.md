@@ -34,7 +34,7 @@ A host can choose to have their guests addressed as **ти**. Both forms sit in 
 - Mark whole words, and the smallest run that differs. Neighbouring words that both change share one marker (`<<Ви можете|Ти можеш>>`). At most two markers in a sentence; if it needs more, the whole sentence goes in one marker.
 - Placeholders, tags and spaces are the same on both sides. Punctuation common to both stays outside.
 - A plural is marked in all three forms or in none.
-- An entry whose English has *you*, *your* or *please* but whose Ukrainian reads the same in both forms gets the translator comment `# one form` above it. So does a text in a guest catalogue that is addressed to the host (`Ви отримали %{amount}`), who is always **ви**.
+- An entry whose English has *you*, *your* or *please* but whose Ukrainian reads the same in both forms gets the translator comment `# one form` above it. A text in a guest catalogue that is addressed to the host (`Ви отримали %{amount}`), who is always **ви**, gets `# host only`.
 - The checks find only **ви**, **вас**, **вам**, **вами** and **ваш…**. A bare verb (`Виберіть`, `маєте`, `Бажаєте`) gets past them, so read every guest entry.
 
 **Wording**

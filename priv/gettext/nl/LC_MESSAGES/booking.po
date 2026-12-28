@@ -843,7 +843,7 @@ msgstr "Kies eerst hoe lang de afspraak duurt"
 msgid "Reconnect"
 msgstr "Opnieuw koppelen"
 
-# one form
+# host only
 #: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendar %{names} needs reconnecting. Until you do, visitors may see no times here."
@@ -1050,7 +1050,7 @@ msgid_plural "Group session: you have %{taken} of %{count} spots."
 msgstr[0] "Groepssessie: <<je|u>> hebt %{taken} van %{count} plek."
 msgstr[1] "Groepssessie: <<je|u>> hebt %{taken} van de %{count} plekken."
 
-# one form
+# host only
 #: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
 #, elixir-autogen, elixir-format
 msgid "See what to do"

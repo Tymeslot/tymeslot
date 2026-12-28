@@ -66,9 +66,10 @@ defmodule TymeslotWeb.Gettext.CompletenessAddressFormTest do
     assert AddressForms.unmarked(catalogues) == []
     assert AddressForms.outside_markers(catalogues) == []
     assert AddressForms.in_second_text(catalogues) == []
+    assert AddressForms.in_first_text(catalogues) == []
     assert AddressForms.partly_marked_plurals(catalogues) == []
     assert AddressForms.uneven_spacing(catalogues) == []
-    assert AddressForms.marked_and_one_form(catalogues) == []
+    assert AddressForms.marked_and_commented(catalogues) == []
     assert AddressForms.misplaced(catalogues) == []
     assert Catalogue.untranslated(catalogues) == []
     assert Catalogue.placeholder_mismatches(catalogues) == []
@@ -111,6 +112,26 @@ defmodule TymeslotWeb.Gettext.CompletenessAddressFormTest do
       assert AddressForms.unmarked(load(path)) == ["de/booking: Your time zone"]
     end
 
+    test "is found by the usual form although it is said to have one form", %{path: path} do
+      write(path, "de", """
+      # one form
+      msgid "Changed your mind?"
+      msgstr "Ihre Meinung geändert?"
+      """)
+
+      assert AddressForms.unmarked(load(path)) == ["de/booking: Changed your mind?"]
+    end
+
+    test "is left alone when only the host reads it", %{path: path} do
+      write(path, "de", """
+      # host only
+      msgid "Your guests were told"
+      msgstr "Ihre Gäste wurden informiert"
+      """)
+
+      assert AddressForms.unmarked(load(path)) == []
+    end
+
     test "is not asked for in a host domain or an unlisted language", %{path: path} do
       edit(path, "es", "booking", "<<Tu|Su>>", "Tu")
 
@@ -149,6 +170,62 @@ defmodule TymeslotWeb.Gettext.CompletenessAddressFormTest do
       edit(path, "es", "booking", "|Espere>>", "|Espere tu turno>>")
 
       assert AddressForms.in_second_text(load(path)) == ["es/booking: Please wait"]
+    end
+  end
+
+  describe "a second-form word in the text the usual form reads" do
+    test "fails outside every marker", %{path: path} do
+      edit(path, "de", "booking", "<<Ihre|Deine>> Buchung", "<<Ihre|Deine>> Buchung bei dir")
+
+      assert AddressForms.in_first_text(load(path)) == ["de/booking: Your booking, %{name}"]
+    end
+
+    test "fails in a marker's first text", %{path: path} do
+      edit(path, "de", "booking", "<<Ihre|Deine>> Buchung", "<<Deine|Deine>> Buchung")
+
+      assert AddressForms.in_first_text(load(path)) == ["de/booking: Your booking, %{name}"]
+    end
+
+    test "fails in an entry without a marker", %{path: path} do
+      write(path, "de", """
+      msgid "Booked"
+      msgstr "Für dich gebucht"
+      """)
+
+      assert AddressForms.in_first_text(load(path)) == ["de/booking: Booked"]
+    end
+  end
+
+  # Translations that each hold one word of the second form, and ones with words
+  # that merely start, end or look like one. Italian has no word to look for.
+  for {locale, addressed, unaddressed} <- [
+        {"cs", ["Pro tebe", "Tvoje rezervace"], ["Vyberte ti dva hosty", "Tyto časy"]},
+        {"de", ["Für dich", "Deine Buchung"], ["Direkt zur Dusche"]},
+        {"es", ["Usted asistirá"], ["Su reserva", "Gusto"]},
+        {"fr", ["Tu as réservé", "Tes réservations"], ["Votre total", "Tous les tests"]},
+        {"it", [], ["La sua prenotazione", "Le date con Lei"]},
+        {"nl", ["Voor u", "Uw boeking"], ["Een uur", "Uitnodiging"]},
+        {"pl", ["Państwa rezerwacja"], ["W tym państwie", "Trzy państwa"]},
+        {"uk", ["Твоя зустріч", "Для тебе"], ["Творити", "Тижні"]}
+      ] do
+    test "knows the second form of #{locale} by whole words", %{path: path} do
+      addressed = unquote(addressed)
+      entries = addressed ++ unquote(unaddressed)
+
+      write(
+        path,
+        unquote(locale),
+        Enum.map_join(entries, "\n", &~s(msgid "#{&1}"\nmsgstr "#{&1}"\n))
+      )
+
+      catalogues =
+        load(path,
+          admin_locales: ["en", unquote(locale)],
+          address_form_locales: [unquote(locale)]
+        )
+
+      assert Enum.sort(AddressForms.in_first_text(catalogues)) ==
+               Enum.sort(Enum.map(addressed, &"#{unquote(locale)}/booking: #{&1}"))
     end
   end
 
@@ -200,16 +277,18 @@ defmodule TymeslotWeb.Gettext.CompletenessAddressFormTest do
     end
   end
 
-  test "an entry both marked and said to have one form fails", %{path: path} do
-    edit(
-      path,
-      "de",
-      "booking",
-      ~s(msgid "Please wait"),
-      ~s(# one form\nmsgid "Please wait")
-    )
+  for comment <- ["one form", "host only"] do
+    test "an entry both marked and commented `#{comment}` fails", %{path: path} do
+      edit(
+        path,
+        "de",
+        "booking",
+        ~s(msgid "Please wait"),
+        ~s(# #{unquote(comment)}\nmsgid "Please wait")
+      )
 
-    assert AddressForms.marked_and_one_form(load(path)) == ["de/booking: Please wait"]
+      assert AddressForms.marked_and_commented(load(path)) == ["de/booking: Please wait"]
+    end
   end
 
   describe "a marker no reader gets a second form from" do

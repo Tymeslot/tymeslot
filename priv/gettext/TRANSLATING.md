@@ -114,10 +114,11 @@ A guest of a host who chose the other form reads the second text; everyone else,
 - **Only guests' strings carry markers**, in the domains `TymeslotWeb.Gettext.Audience.guest_domains/0` lists. A marker anywhere else is a mistake.
 - **Mark whole words, and as few as differ.** Each marker holds exactly one `|`, and both texts the same placeholders, markup and spacing. A plural is marked in all of its forms or in none; one that reads the same is `<<x|x>>`.
 - **Change both texts together.** A corrected sentence is corrected in both.
-- **A string that addresses the reader but reads the same in both forms** gets the translator comment `# one form` on its own line above the msgid.
-- **The test does not see everything.** It asks for a marker where the English says *you*, *your* or *please*, or the translation holds one of the usual form's pronouns. Where only the verb shows the form (Spanish *elige*, Czech *vyberte*), it is the translator who has to notice.
+- **A string that addresses the reader but reads the same in both forms** gets the translator comment `# one form` on its own line above the msgid. Its translation then holds none of the usual form's pronouns; one that only looks like an address (German *Sie* for *they*) goes into a marker, `<<Sie|Sie>>`.
+- **A string in a guest catalogue that only the host reads** (a line of the host's own copy of an email) may stay unmarked, in the usual form, with the comment `# host only`.
+- **The test does not see everything.** It asks for a marker where the English says *you*, *your* or *please*, or the translation holds one of the usual form's pronouns, and it finds a pronoun of the other form in the first text (except in Italian, whose *La* and *Le* are also articles). Where only the verb shows the form (Spanish *elige*, Czech *vyberte*), it is the translator who has to notice.
 
-To give another language a second form: mark every guest string, write the glossary section, add the usual form's words to `test/support/gettext_completeness_case/address_forms.ex` and both pronouns to `Tymeslot.AddressForm`, then list the language in `:address_forms`.
+To give another language a second form: mark every guest string, write the glossary section, add both forms' words to `test/support/gettext_completeness_case/address_forms.ex` and both pronouns to `Tymeslot.AddressForm`, then list the language in `:address_forms`.
 
 ## Domains
 

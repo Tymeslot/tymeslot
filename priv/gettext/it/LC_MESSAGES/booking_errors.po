@@ -151,7 +151,7 @@ msgstr "<<Seleziona|Selezioni>> la durata della riunione"
 msgid "Please select a time"
 msgstr "<<Seleziona|Selezioni>> un orario"
 
-# one form
+# host only
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "The guest email must differ from your own address"

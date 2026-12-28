@@ -48,10 +48,12 @@ defmodule Tymeslot.GettextCompletenessCase do
     * **Form of address**: in the guest domains (`:booking_only_domains`) of a language
       with a second form (`config :tymeslot, :address_forms`), a translation whose
       English says *you*, *your* or *please*, or which uses the language's usual form,
-      offers both as `<<usual|other>>` or carries the translator comment `# one form`,
-      never both. A marked one leaves no word of the usual form outside its markers or
+      offers both as `<<usual|other>>`, or carries a translator comment, never both:
+      `# one form` where the translation addresses nobody, `# host only` where only the
+      host reads it. A marked one leaves no word of the usual form outside its markers or
       in a second text that differs from the first, marks every form of a plural or
-      none, and spaces its two texts alike. A marker in any other catalogue fails. The
+      none, and spaces its two texts alike. No word of the second form stands in the
+      text the usual form reads. A marker in any other catalogue fails. The
       placeholder, completeness and apostrophe gates read both texts of a marker, and
       `:backend` must be a backend that reads them.
     * **Catalogue size**: no domain holds more than `:max_msgids` messages (default
@@ -341,8 +343,10 @@ defmodule Tymeslot.GettextCompletenessCase do
 
           assert unmarked == [], """
           Translations that address the reader in one form only. Write the words that
-          differ as `<<usual|other>>`, or add the translator comment `# one form` above an
-          entry that reads the same in both:
+          differ as `<<usual|other>>`, or add a translator comment above the entry:
+          `# one form` if it uses no word of the usual form and reads the same in both,
+          `# host only` if no guest reads it. A word that only looks like an address
+          (German Sie for they) goes into a marker, `<<Sie|Sie>>`:
           #{Catalogue.format_list(unmarked)}
           """
         end
@@ -372,6 +376,16 @@ defmodule Tymeslot.GettextCompletenessCase do
           """
         end
 
+        test "no word of the second form is read in the usual one", %{catalogues: catalogues} do
+          first = AddressForms.in_first_text(catalogues)
+
+          assert first == [], """
+          Translations with a word of the second form outside every marker or in a first
+          text, so a reader of the usual form gets it. Move it into a second text:
+          #{Catalogue.format_list(first)}
+          """
+        end
+
         test "a plural has a marker in every form or in none", %{catalogues: catalogues} do
           partly = AddressForms.partly_marked_plurals(catalogues)
 
@@ -394,14 +408,14 @@ defmodule Tymeslot.GettextCompletenessCase do
           """
         end
 
-        test "no translation is both marked and said to have one form", %{
+        test "no translation is both marked and said to need no marker", %{
           catalogues: catalogues
         } do
-          both = AddressForms.marked_and_one_form(catalogues)
+          both = AddressForms.marked_and_commented(catalogues)
 
           assert both == [], """
-          Entries with a `<<usual|other>>` marker and the comment `# one form`. Remove the
-          comment, or the marker if the entry reads the same in both forms:
+          Entries with a `<<usual|other>>` marker and the comment `# one form` or
+          `# host only`. Remove the comment, or the marker if the comment is right:
           #{Catalogue.format_list(both)}
           """
         end

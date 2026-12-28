@@ -20,7 +20,7 @@ A host can choose to have guests addressed as *u*. Both forms sit in one msgstr,
 
 - Whole words, the smallest run that differs; neighbouring words that both change share one marker (`<<kun je|kunt u>>`), and an email address counts as one word (`<<jouw.naam@example.com|uw.naam@example.com>>`). At most two markers in a sentence: beyond that, widen one to cover the words in between.
 - Exactly one `|`, no nesting; the same placeholders, tags and spacing on both sides. A plural is marked in every `msgstr[n]` or in none; a form that addresses nobody then gets `<<x|x>>` around any word.
-- An entry whose English has *you*, *your* or *please*, but whose Dutch reads the same in both forms, gets the translator comment `# one form` above its `#:` lines instead of a marker. So does a text only the host reads (*Je gasten zijn op de hoogte gebracht…*), which keeps *je*. `errors` and `errors_input` are read by guests and hosts alike and are always marked.
+- An entry whose English has *you*, *your* or *please*, but whose Dutch reads the same in both forms, gets the translator comment `# one form` above its `#:` lines instead of a marker. A text only the host reads (*Je gasten zijn op de hoogte gebracht…*) keeps *je* and gets `# host only`. `errors` and `errors_input` are read by guests and hosts alike and are always marked.
 
 **Wording of the second text**
 

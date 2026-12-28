@@ -558,7 +558,7 @@ msgstr "Odebrání z události"
 msgid "Video call:"
 msgstr "Videohovor:"
 
-# one form
+# host only
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "Booked through your %{page} page"

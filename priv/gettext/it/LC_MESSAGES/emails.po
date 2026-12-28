@@ -544,7 +544,7 @@ msgstr "<<Rimosso|Rimozione>> dall’evento"
 msgid "Video call:"
 msgstr "Videochiamata:"
 
-# one form
+# host only
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "Booked through your %{page} page"

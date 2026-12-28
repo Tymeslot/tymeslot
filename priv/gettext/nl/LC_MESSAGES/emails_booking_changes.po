@@ -76,7 +76,7 @@ msgstr "GEANNULEERDE PLEK:"
 msgid "Cancelled"
 msgstr "Geannuleerd"
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelling does not refund anything on its own. Issue or decline the refund under Payments in your dashboard."
@@ -387,7 +387,7 @@ msgstr "<<Wil je|Wilt u>> een nieuwe afspraak plannen?"
 msgid "You don't need to do anything. If you added the meeting to your calendar, the attached file marks it as cancelled there."
 msgstr "<<Je|U>> hoeft niets te doen. <<Heb je|Hebt u>> de afspraak aan <<je|uw>> agenda toegevoegd? Dan markeert het bijgevoegde bestand die daar als geannuleerd."
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "You still hold %{amount} for this booking."
@@ -418,7 +418,7 @@ msgstr "%{title} is geannuleerd."
 msgid "Meeting Cancelled - %{date}: %{title}"
 msgstr "Afspraak geannuleerd - %{date}: %{title}"
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Your guests have been notified of the cancellation."
@@ -456,7 +456,7 @@ msgstr "Terugbetalingen onderweg"
 msgid "Refunds outstanding"
 msgstr "Terugbetalingen nog open"
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "You still hold %{amount} from %{count} participant. Refund it under Payments in your dashboard if you need to."
@@ -464,7 +464,7 @@ msgid_plural "You still hold %{amount} from %{count} participants. Refund them u
 msgstr[0] "Van %{count} deelnemer staat nog %{amount} bij jou. Betaal dat zo nodig terug onder Betalingen in je dashboard."
 msgstr[1] "Van %{count} deelnemers staat nog %{amount} bij jou. Betaal die bedragen zo nodig terug onder Betalingen in je dashboard."
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "%{amount} from %{count} participant can't be refunded automatically: the payment is older than the 60-day refund window. Refund it from your Stripe dashboard."

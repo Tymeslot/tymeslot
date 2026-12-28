@@ -549,7 +549,7 @@ msgstr "<<Ya no formas|Usted ya no forma>> parte del evento"
 msgid "Video call:"
 msgstr "Videollamada:"
 
-# one form
+# host only
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "Booked through your %{page} page"

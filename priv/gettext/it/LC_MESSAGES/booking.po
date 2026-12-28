@@ -830,7 +830,7 @@ msgstr "<<Seleziona|Selezioni>> prima la durata della riunione"
 msgid "Reconnect"
 msgstr "Ricollega"
 
-# one form
+# host only
 #: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendar %{names} needs reconnecting. Until you do, visitors may see no times here."

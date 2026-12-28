@@ -44,7 +44,7 @@ In the guest catalogues (`booking*`, `common`, `datetime`, `emails` and its `ema
 - At most two markers in a sentence. If it needs more, or the word order changes, the whole sentence goes in one marker.
 - No nesting, one `|` per marker, the same placeholders, tags and spacing on both sides. Punctuation common to both stays outside.
 - A plural is marked in every `msgstr[n]` or in none.
-- A string that addresses the reader in English but reads the same in both forms carries the translator comment `# one form` above its msgid. So does a text said to the host inside a guest catalogue: it keeps `tú`.
+- A string that addresses the reader in English but reads the same in both forms carries the translator comment `# one form` above its msgid. A text said to the host inside a guest catalogue keeps `tú` and carries `# host only`.
 - Often only the verb shows the form (`elige`/`elija`, `puedes`/`puede`), and no check can see that. Read every string.
 
 **Wording of the `usted` text [DECIDED]**

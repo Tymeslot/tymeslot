@@ -49,7 +49,7 @@ A host can have their guests addressed as *tu* instead of *vous*. In the guest c
 - A plural is marked in both `msgstr[0]` and `msgstr[1]`, or in neither.
 - An entry whose English says *you*, *your* or *please* but whose French addresses nobody gets the translator comment `# one form` above it and no marker: *Tout est prêt !*, *Rendez-vous %{time_until} !* (a noun here, so it fits both).
 - An imperative without a pronoun (*Choisissez*, *Rechargez*, *Votez*) needs a marker, and no check finds it: it is the translator's to notice. Infinitive buttons (*Réserver la réunion*) and first-person plurals (*Prenons rendez-vous !*) need none.
-- Text only the host reads, in a guest catalogue, is marked like the rest. The host always gets the first form.
+- Text only the host reads, in a guest catalogue, is marked like the rest. The host always gets the first form. Left unmarked, it needs the comment `# host only`.
 
 **The *tu* wording**
 

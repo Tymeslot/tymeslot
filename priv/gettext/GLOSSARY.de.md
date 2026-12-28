@@ -26,9 +26,10 @@ Both forms sit in one msgstr, in a marker around the words that differ: `<<forma
 
 **What needs a marker or a comment**
 
-- No `Sie`, `Ihnen` or `Ihr…` stays outside a marker. Where such a word means *they* or *she* at the start of a sentence, write `<<Sie|Sie>>` if the string has other markers; otherwise leave it and add the comment `# one form` above the entry.
+- No `Sie`, `Ihnen` or `Ihr…` stays outside a marker. Where such a word means *they* or *she* at the start of a sentence, write `<<Sie|Sie>>`.
 - An entry without a marker whose English contains *you*, *your*, *yours*, *yourself* or *please* needs `# one form` too, on its own line above the msgid. Typical cases are infinitives and impersonal wording: `Bitte warten…`, `Terminpaket verwalten`, `Jetzt abstimmen`, `Meinung geändert?`.
-- An entry never has both a marker and the comment.
+- Text only the host reads, in a guest catalogue, is marked like the rest; the host always gets the first form. Left unmarked, it needs the comment `# host only`.
+- An entry never has both a marker and a comment.
 - Look for more than the pronouns: `sich` that refers to the reader becomes `dich` or `dir`.
 
 **Wording**

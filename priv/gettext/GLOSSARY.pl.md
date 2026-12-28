@@ -52,7 +52,7 @@ A host can choose to have guests addressed formally. The guest catalogues theref
 
 - Whole words, the smallest run that differs, at most two markers in a sentence; beyond that, or when the word order changes, the whole sentence goes in one marker. No nesting. Both texts hold the same placeholders and spacing.
 - A plural is marked in all three forms or in none.
-- An entry whose English says "you" but whose Polish reads the same in both forms has the comment `# one form` above it and no marker. So has a text addressed to the host inside a guest catalogue ("Twoi goście zostali powiadomieni…").
+- An entry whose English says "you" but whose Polish reads the same in both forms has the comment `# one form` above it and no marker. A text addressed to the host inside a guest catalogue ("Twoi goście zostali powiadomieni…") has `# host only`.
 - *ty* often shows only in the verb ("masz", "możesz", "chcesz", "wybierz", "znajdziesz") and no check finds it there: read every new guest entry.
 
 **Wording of the second text**

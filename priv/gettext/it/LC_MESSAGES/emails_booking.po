@@ -21,13 +21,13 @@ msgstr "%{amount} pagato"
 msgid "%{booker} has invited you as a guest to this meeting with %{organizer}."
 msgstr "%{booker} <<ti ha invitato come ospite a|le ha inviato un invito come ospite per>> questa riunione con %{organizer}."
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has moved your meeting."
 msgstr "%{name} ha spostato la tua riunione."
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has scheduled a meeting with you."
@@ -105,7 +105,7 @@ msgstr "Data: %{date}"
 msgid "Does the new time not work?"
 msgstr "Il nuovo orario non va bene?"
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
 msgid "Funds will arrive on your usual Stripe payout schedule."
@@ -484,7 +484,7 @@ msgstr "<<Puoi|Può>> modificare la <<tua|sua>> risposta in qualsiasi momento us
 msgid "You can change your response any time using the links above."
 msgstr "<<Puoi|Può>> modificare la <<tua|sua>> risposta in qualsiasi momento usando i link qui sopra."
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
 msgid "You received %{amount}"
@@ -634,13 +634,13 @@ msgstr "Stesso link, nuovo orario di fine"
 msgid "The meeting now ends at %{time}."
 msgstr "La riunione ora termina alle %{time}."
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
 msgid "You received: %{amount} (before Stripe processing fees)"
 msgstr "Hai ricevuto: %{amount} (al lordo delle commissioni di elaborazione Stripe)"
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "You moved this meeting in your calendar."
@@ -656,19 +656,19 @@ msgstr "Sondaggio confermato"
 msgid "Poll confirmed: %{title} - %{date}"
 msgstr "Sondaggio confermato: %{title} - %{date}"
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "You moved this meeting."
 msgstr "Hai spostato questa riunione."
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Your guests have been notified of the new time."
 msgstr "I tuoi ospiti sono stati informati del nuovo orario."
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Your poll is confirmed, and everyone on it is invited."
@@ -736,7 +736,7 @@ msgstr "Riunione programmata"
 msgid "Meeting scheduled: %{title} - %{date}"
 msgstr "Riunione programmata: %{title} - %{date}"
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Your meeting is set, and everyone on it is invited."

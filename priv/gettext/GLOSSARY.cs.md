@@ -33,7 +33,7 @@ A host can choose to have their guests addressed as `ty`. Both forms then sit in
 - Whole words, the smallest run that differs, at most two markers in a sentence. If it needs more, or the word order changes, one marker holds the whole run. Punctuation, spaces and words common to both stay outside.
 - Both texts hold the same `%{placeholders}` and tags. In a plural, all three `msgstr[n]` are marked or none is.
 - The first text is the ordinary `vy` translation and follows every other rule in this file.
-- An entry that addresses the reader in English (*you*, *your*, *please*) or contains a form of `vy`/`váš`, but does not change with the form, gets the translator comment `# one form` above its references instead. That covers impersonal Czech (*Rezervaci nelze vytvořit…*) and lines in guest mail templates that only the host reads (*Vaši hosté byli informováni…*).
+- An entry that addresses the reader in English (*you*, *your*, *please*) but whose Czech does not, and so does not change with the form, gets the translator comment `# one form` above its references instead. That covers impersonal Czech (*Rezervaci nelze vytvořit…*). Lines in guest mail templates that only the host reads (*Vaši hosté byli informováni…*) keep `vy` and get `# host only`.
 - Look at the verb, not only the pronoun: *Vyberte datum*, *Máte hotovo!*, *Hlasujete jako…* carry no pronoun, so no check finds them.
 
 **The wording**

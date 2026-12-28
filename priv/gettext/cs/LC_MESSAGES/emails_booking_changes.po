@@ -76,7 +76,7 @@ msgstr "ZRUŠENÉ MÍSTO:"
 msgid "Cancelled"
 msgstr "Zrušeno"
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelling does not refund anything on its own. Issue or decline the refund under Payments in your dashboard."
@@ -387,7 +387,7 @@ msgstr "<<Chcete|Chceš>> si naplánovat novou schůzku?"
 msgid "You don't need to do anything. If you added the meeting to your calendar, the attached file marks it as cancelled there."
 msgstr "<<Nemusíte|Nemusíš>> nic dělat. Pokud <<jste si schůzku přidali do kalendáře|máš schůzku v kalendáři>>, přiložený soubor ji tam označí jako zrušenou."
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "You still hold %{amount} for this booking."
@@ -418,7 +418,7 @@ msgstr "Schůzka %{title} byla zrušena."
 msgid "Meeting Cancelled - %{date}: %{title}"
 msgstr "Schůzka zrušena: %{date} – %{title}"
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Your guests have been notified of the cancellation."
@@ -457,7 +457,7 @@ msgstr "Platby se vracejí"
 msgid "Refunds outstanding"
 msgstr "Platby k vrácení"
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "You still hold %{amount} from %{count} participant. Refund it under Payments in your dashboard if you need to."
@@ -466,7 +466,7 @@ msgstr[0] "Stále u vás zůstává %{amount} od %{count} účastníka. Pokud je
 msgstr[1] "Stále u vás zůstává %{amount} od %{count} účastníků. Pokud je to potřeba, vraťte platby v sekci Platby na své nástěnce."
 msgstr[2] "Stále u vás zůstává %{amount} od %{count} účastníků. Pokud je to potřeba, vraťte platby v sekci Platby na své nástěnce."
 
-# one form
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "%{amount} from %{count} participant can't be refunded automatically: the payment is older than the 60-day refund window. Refund it from your Stripe dashboard."
