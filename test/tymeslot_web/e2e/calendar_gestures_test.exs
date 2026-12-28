@@ -31,7 +31,6 @@ defmodule TymeslotWeb.E2E.CalendarGesturesTest do
   alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarMock
   alias Tymeslot.Integrations.Calendar.CalendarPreferencesQueries
-  alias Tymeslot.Profiles
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
 
@@ -83,10 +82,10 @@ defmodule TymeslotWeb.E2E.CalendarGesturesTest do
   # An organiser in UTC with a 24-hour clock and one writable Google calendar.
   defp organiser(conn) do
     {conn, user} =
-      log_in_via_browser(conn, %{dashboard_tour_seen_at: DateTime.utc_now(:second)})
+      log_in_via_browser(conn, %{dashboard_tour_seen_at: DateTime.utc_now(:second)},
+        timezone: "Etc/UTC"
+      )
 
-    {:ok, profile} = Profiles.get_or_create_profile(user.id)
-    {:ok, _profile} = Profiles.update_timezone(profile, "Etc/UTC")
     {:ok, _prefs} = CalendarPreferencesQueries.upsert(user.id, %{time_format: "24h"})
 
     integration =
