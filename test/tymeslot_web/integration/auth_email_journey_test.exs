@@ -142,7 +142,7 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
     |> form("#signup-form", %{"user" => %{"email" => email, "password" => @password}})
     |> render_submit()
 
-    assert_patch(view, ~p"/auth/verify-email")
+    assert_patch(view, ~p"/auth/verify-email?signed_up=1")
     {conn, view}
   end
 

@@ -40,7 +40,7 @@ defmodule TymeslotWeb.AuthLiveFirstAccountTest do
 
     view = sign_up(conn)
 
-    assert_patch(view, ~p"/auth/verify-email")
+    assert_patch(view, ~p"/auth/verify-email?signed_up=1")
     assert render(view) =~ "Please check your email"
 
     user = Repo.get_by!(UserSchema, email: @credentials["email"])

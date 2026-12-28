@@ -168,8 +168,10 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
   # `signed_up_here` marks that this process answered a sign-up, whatever its
   # outcome, so the resend knows it owes the visitor the sign-up's answer and
   # not the reload one (see `TymeslotWeb.AuthLive.VerificationEvents`).
+  #
   # A social sign-up the session remembers gives way to this one, whose screen
-  # must not show the other's address.
+  # must not show the other's address; `?signed_up=1` keeps it so on a reload.
+  #
   # The address is shown as an account stores it, so that a new account, whose
   # address is read back from it, and a taken or decoyed one look the same.
   defp to_verify_email(socket, new_state, message, user_params) do
@@ -180,6 +182,6 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
     |> assign(:signed_up_here, true)
     |> assign(:emailed_signup, nil)
     |> assign(:verification_email_sent, true)
-    |> push_patch(to: ~p"/auth/verify-email")
+    |> push_patch(to: ~p"/auth/verify-email?signed_up=1")
   end
 end

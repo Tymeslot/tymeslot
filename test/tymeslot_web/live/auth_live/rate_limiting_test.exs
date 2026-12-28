@@ -293,7 +293,7 @@ defmodule TymeslotWeb.AuthLive.RateLimitingTest do
       })
       |> render_submit()
 
-      assert_patch(view, ~p"/auth/verify-email")
+      assert_patch(view, ~p"/auth/verify-email?signed_up=1")
 
       # The sign-up spent one of the five, exactly as a new account's
       # verification email would have, so four resends remain.

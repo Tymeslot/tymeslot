@@ -144,7 +144,7 @@ defmodule TymeslotWeb.AuthLiveTest do
       email = "resend-#{System.unique_integer([:positive])}@example.com"
       {:ok, view, _html} = live(conn, ~p"/auth/signup")
       submit_signup(view, email)
-      assert_patch(view, ~p"/auth/verify-email")
+      assert_patch(view, ~p"/auth/verify-email?signed_up=1")
 
       user = Repo.get_by!(UserSchema, email: email)
       Repo.delete_all(Oban.Job)
@@ -163,7 +163,7 @@ defmodule TymeslotWeb.AuthLiveTest do
       owner = insert(:unverified_user)
       {:ok, view, _html} = live(conn, ~p"/auth/signup")
       submit_signup(view, owner.email)
-      assert_patch(view, ~p"/auth/verify-email")
+      assert_patch(view, ~p"/auth/verify-email?signed_up=1")
       Repo.delete_all(Oban.Job)
 
       render_hook(view, "resend_verification", %{})
@@ -594,7 +594,7 @@ defmodule TymeslotWeb.AuthLiveTest do
   defp signup_outcome(conn, typed, shown, overrides \\ %{}) do
     {:ok, view, _html} = live(conn, ~p"/auth/signup")
     submit_signup(view, typed, overrides)
-    assert_patch(view, ~p"/auth/verify-email")
+    assert_patch(view, ~p"/auth/verify-email?signed_up=1")
 
     {view |> element("#auth-live") |> render() |> String.replace(shown, "EMAIL"),
      view |> element("#app-flash-group") |> render()}

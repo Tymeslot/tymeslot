@@ -7,7 +7,8 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
 
   A social sign-up with a typed address has no account to resend for: the
   link is what creates it. It is offered its provider's sign-in again
-  instead, which leads back to the form and sends a new link.
+  instead, which leads back to the form and sends a new link, or, once that
+  provider is switched off, only the sign-up form.
   """
 
   use TymeslotWeb, :html
@@ -67,7 +68,7 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
             {dgettext("auth", "Start again with %{provider}", provider: @start_again_with.name)}
           </a>
           <.resend_verification_button
-            :if={!@start_again_with}
+            :if={!assigns[:emailed_signup]}
             cooldown={assigns[:resend_cooldown] || 0}
           />
           <div class="relative py-2">

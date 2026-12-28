@@ -324,14 +324,35 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
           })
           |> render_submit()
 
-          assert_patch(view, ~p"/auth/verify-email")
+          signed_up = assert_patch(view)
           assert has_element?(view, "button[phx-click='resend_verification']")
-          view |> element("#auth-live") |> render() |> mask(email)
+          shown = view |> element("#auth-live") |> render() |> mask(email)
+
+          # A reload names no address, the social sign-up's least of all.
+          {:ok, reloaded, _html} = live(recycle(conn), signed_up)
+          assert has_element?(reloaded, "button[phx-click='resend_verification']")
+          refute has_element?(reloaded, @start_again)
+
+          {shown, signed_up, reloaded |> element("#auth-live") |> render()}
         end
 
       assert [same, same] = outcomes
-      assert same =~ "EMAIL"
-      refute same =~ "social-before@example.com"
+      assert {shown, _signed_up, reloaded} = same
+      assert shown =~ "EMAIL"
+      refute shown =~ "social-before@example.com"
+      refute reloaded =~ "social-before@example.com"
+    end
+
+    test "with the provider switched off since, it can only start again from the form" do
+      stub_github(%{"id" => 6131, "email" => nil}, [])
+      conn = build_conn() |> sign_in("github") |> complete("switched-off@example.com")
+      with_scoped_config(:tymeslot, :social_auth, github_enabled: false)
+
+      {:ok, view, _html} = live(recycle(conn), ~p"/auth/verify-email")
+
+      refute has_element?(view, @start_again)
+      refute has_element?(view, "button[phx-click='resend_verification']")
+      assert has_element?(view, "[data-testid='start-signup-again']")
     end
 
     test "opening the verify screen directly names nobody and offers no provider" do

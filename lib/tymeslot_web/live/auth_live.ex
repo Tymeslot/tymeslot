@@ -83,6 +83,7 @@ defmodule TymeslotWeb.AuthLive do
       |> StateHelper.determine_auth_state(params, uri)
       |> start_signup_clock(previous_state)
       |> StateHelper.handle_auth_params(params)
+      |> VerificationEvents.note_signed_up(params)
       |> prefill_verification_email()
       |> VerificationEvents.note_resent(params)
       |> StateHelper.clear_errors()

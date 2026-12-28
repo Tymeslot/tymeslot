@@ -74,7 +74,7 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
     |> render_submit()
 
     # Should proceed to verify-email (reCAPTCHA disabled)
-    assert_patch(view, ~p"/auth/verify-email")
+    assert_patch(view, ~p"/auth/verify-email?signed_up=1")
     assert Repo.aggregate(UserSchema, :count, :id) == 1
   end
 
@@ -104,7 +104,7 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
     |> render_submit()
 
     # Should proceed (fail-open when keys missing)
-    assert_patch(view, ~p"/auth/verify-email")
+    assert_patch(view, ~p"/auth/verify-email?signed_up=1")
     assert Repo.aggregate(UserSchema, :count, :id) == 1
   end
 
@@ -148,7 +148,7 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
       {:ok, view, _html} = live(conn, ~p"/auth/signup")
       submit_signup_with_token(view, "outage@example.com", "some-token")
 
-      assert_patch(view, ~p"/auth/verify-email")
+      assert_patch(view, ~p"/auth/verify-email?signed_up=1")
       assert Repo.aggregate(UserSchema, :count, :id) == 1
     end
 
@@ -159,7 +159,7 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
       {:ok, view, _html} = live(conn, ~p"/auth/signup")
       submit_signup_with_token(view, "outage-5xx@example.com", "some-token")
 
-      assert_patch(view, ~p"/auth/verify-email")
+      assert_patch(view, ~p"/auth/verify-email?signed_up=1")
       assert Repo.aggregate(UserSchema, :count, :id) == 1
     end
 
