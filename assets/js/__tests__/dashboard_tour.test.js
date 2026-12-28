@@ -1,13 +1,5 @@
 /**
- * Tests for the DashboardTour hook's positioning cache.
- *
- * The hook short-circuits in updated() when the step's anchor/placement are
- * unchanged, to avoid re-running layout work on unrelated LiveView patches.
- * The cache must be kept in sync for *every* layout path — including the
- * centered (anchorless) welcome step. A regression here is invisible in the
- * happy path but breaks Back-then-forward navigation: returning to a centered
- * step and then advancing to the same anchored step would leave the spotlight
- * unpositioned (full-page dim, no cut-out).
+ * Tests for the DashboardTour hook.
  */
 
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
@@ -36,6 +28,15 @@ function makeHook(el) {
   return hook;
 }
 
+/*
+ * The hook short-circuits in updated() when the step's anchor/placement are
+ * unchanged, to avoid re-running layout work on unrelated LiveView patches.
+ * The cache must be kept in sync for *every* layout path, including the
+ * centered (anchorless) welcome step. A regression here is invisible in the
+ * happy path but breaks Back-then-forward navigation: returning to a centered
+ * step and then advancing to the same anchored step would leave the spotlight
+ * unpositioned (full-page dim, no cut-out).
+ */
 describe('DashboardTour layout cache', () => {
   beforeEach(() => {
     // Force the >= 1024px branch so the hook does not bail to viewport-too-small.

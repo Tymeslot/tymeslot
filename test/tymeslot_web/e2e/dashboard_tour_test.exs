@@ -12,7 +12,7 @@ defmodule TymeslotWeb.E2E.DashboardTourTest do
   # (matched by the DashboardTour JS hook). On narrower viewports the hook
   # pushes `tour:viewport-too-small`, which dismisses the overlay *without*
   # marking the user seen, so a mobile visitor still gets the tour the next
-  # time they open the dashboard on a large enough screen. These two scenarios
+  # time they open the dashboard on a large enough screen. The first two tests
   # exercise that branching end-to-end in a real browser.
 
   test "desktop viewport: tour appears, Next advances the step, Skip dismisses", %{conn: conn} do
