@@ -341,7 +341,10 @@ defmodule TymeslotWeb.OAuthController do
                 :email_already_taken
               ] do
     log_completion_failure(conn, pending, "validation_failed")
-    redirect_to_registration_with_error(conn, reason)
+
+    if shown_at_field?(reason, pending),
+      do: back_to_registration(conn, reason),
+      else: redirect_to_registration_with_error(conn, reason)
   end
 
   defp completion_failed(conn, reason, pending) do
@@ -373,12 +376,26 @@ defmodule TymeslotWeb.OAuthController do
     end
   end
 
+  # The form shows these at the field they are about, from the `error` parameter
+  # (`TymeslotWeb.AuthLive.StateHelper`). It has an address field only when the
+  # provider vouched for no address.
+  defp shown_at_field?(reason, _pending) when reason in [:terms_not_accepted, :name_too_long],
+    do: true
+
+  defp shown_at_field?(_address_reason, pending), do: pending[:email_from_provider] != true
+
+  # For an error no field will show.
   @spec redirect_to_registration_with_error(Plug.Conn.t(), any()) :: Plug.Conn.t()
   defp redirect_to_registration_with_error(conn, error) do
+    conn
+    |> put_flash(:error, AuthControllerHelpers.format_oauth_error_for_flash(error))
+    |> back_to_registration(error)
+  end
+
+  defp back_to_registration(conn, error) do
     query_params = %{"error" => AuthControllerHelpers.format_oauth_error_for_params(error)}
 
     conn
-    |> put_flash(:error, AuthControllerHelpers.format_oauth_error_for_flash(error))
     |> put_flash(:completion_draft, completion_draft(conn.params))
     |> redirect(to: ~p"/auth/complete-registration?#{query_params}")
   end
