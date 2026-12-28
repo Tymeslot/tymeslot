@@ -114,6 +114,46 @@ defmodule Tymeslot.GettextCheck.DomainMoveTest do
     end
   end
 
+  describe "carry/3 and translator comments" do
+    setup do
+      priv = Path.join(System.tmp_dir!(), "domain_move_#{System.unique_integer([:positive])}")
+      on_exit(fn -> File.rm_rf!(priv) end)
+      %{priv: priv}
+    end
+
+    test "carries them with the translations, over those of a wrong fuzzy match", %{
+      priv: priv
+    } do
+      write(priv, "de", "booking", """
+      # one form
+      msgid "Book"
+      msgstr "Buchen"
+
+      msgid "Cancel"
+      msgstr "Abbrechen"
+      """)
+
+      snapshot = DomainMove.snapshot(priv, ["booking", "booking_errors"])
+
+      write(priv, "de", "booking_errors", """
+      msgid "Book"
+      msgstr ""
+
+      # one form
+      #, fuzzy
+      msgid "Cancel"
+      msgstr "Falsch"
+      """)
+
+      assert DomainMove.carry(priv, "booking_errors", snapshot) == %{"de" => []}
+
+      [book, cancel] = PO.parse_file!(po(priv, "de", "booking_errors")).messages
+
+      assert Enum.map(book.comments, &String.trim/1) == ["one form"]
+      assert cancel.comments == []
+    end
+  end
+
   defp write(priv, locale, domain, body) do
     path = po(priv, locale, domain)
     File.mkdir_p!(Path.dirname(path))
