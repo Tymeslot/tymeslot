@@ -6,7 +6,8 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
 
   The tables render every email a guest can get, and the host's copy of every
   template that has one, for a German host who says *du*. A guest template
-  missing from the table fails the test beside it.
+  missing from the table fails the test beside it. The other languages are in
+  `Tymeslot.Emails.FormOfAddressLanguagesTest`.
   """
 
   use Tymeslot.DataCase, async: true
@@ -432,37 +433,6 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
              formal_words(text) == [] or text =~ @informal or marked?(text),
              do: {template, name}
            ) == []
-  end
-
-  # The tables above hold every template to its form in German; what is left to
-  # show for another language is that its own second form is the one read.
-  test "a confirmation is in the chosen form in every language that has two" do
-    user = host(nil).user
-    profile = Repo.preload(user, :profile, force: true).profile
-    forms = AddressForm.alternatives()
-    assert map_size(forms) > 1
-
-    for {{locale, form}, day} <- Enum.with_index(forms, 1) do
-      meeting = meeting(user, day, %{attendee_locale: locale})
-
-      confirmation = fn choice ->
-        profile |> Changeset.change(guest_address_form: choice) |> Repo.update!()
-        details = AppointmentBuilder.from_meeting(meeting)
-        email = AppointmentConfirmation.render(:attendee, @guest_email, details)
-
-        # The calendar file carries the second it was made in.
-        words(%{email | attachments: []})
-      end
-
-      [usual, informal, formal] = Enum.map(["usual", "informal", "formal"], confirmation)
-
-      {second, unavailable} =
-        if form == :informal, do: {informal, formal}, else: {formal, informal}
-
-      assert second != usual, "#{locale} reads the same in its #{form} form"
-      assert unavailable == usual, "#{locale} has no such form, so it keeps its usual one"
-      refute marked?(usual <> second)
-    end
   end
 
   test "the abuse report line is in the host's form too" do
