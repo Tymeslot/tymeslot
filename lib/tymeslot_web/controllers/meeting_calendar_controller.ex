@@ -29,8 +29,9 @@ defmodule TymeslotWeb.MeetingCalendarController do
   These links are followed in a browser, most often from an email, so a
   refusal is a short page saying why (`TymeslotWeb.MeetingCalendarHTML`),
   with the 404 or 429 status, in the visitor's browser language. It addresses
-  them in the form of the host the link names, and in the instance's where it
-  names none (a seat's or guest's token that resolves to nothing).
+  them in the form of the host the link names, also when it no longer adds
+  anything, and in the instance's when it names none or the limit refuses it
+  before it is looked up.
   """
 
   use TymeslotWeb, :controller
@@ -44,6 +45,9 @@ defmodule TymeslotWeb.MeetingCalendarController do
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Plugs.LocalePlug
+
+  # A file named without the token, which is its holder's credential.
+  @token_filename "meeting.ics"
 
   # No session in these pipelines, so the refusal page takes the browser's
   # language.
@@ -80,15 +84,32 @@ defmodule TymeslotWeb.MeetingCalendarController do
     end
   end
 
-  defp serve_seat(conn, token, format),
-    do: serve_token(conn, Meetings.seat_calendar_export(token, format), format)
+  defp serve_seat(conn, token, format) do
+    case Meetings.seat_calendar_export(token, format) do
+      {:ok, entry} -> send_entry(conn, entry, format, @token_filename)
+      {:error, :not_found} -> refuse_for(conn, Meetings.seat_organizer_user_id(token))
+    end
+  end
 
-  defp serve_guest(conn, token, format),
-    do: serve_token(conn, Meetings.guest_calendar_export(token, format), format)
+  defp serve_guest(conn, token, format) do
+    case Meetings.guest_calendar_export(token, format) do
+      {:ok, entry} -> send_entry(conn, entry, format, @token_filename)
+      {:error, :not_found} -> refuse_for(conn, Meetings.guest_organizer_user_id(token))
+    end
+  end
 
-  # The file is named without the token, which is its holder's credential.
-  defp serve_token(conn, {:ok, entry}, format), do: send_entry(conn, entry, format, "meeting.ics")
-  defp serve_token(conn, {:error, :not_found}, _format), do: refuse(conn, :not_found)
+  # A given-up seat, a declined invitation or a cancelled meeting adds nothing,
+  # but its token still says whose meeting it was.
+  defp refuse_for(conn, host) do
+    host_user_id =
+      case host do
+        {:ok, user_id} -> user_id
+        {:error, :not_found} -> nil
+      end
+
+    AddressForm.put(GuestAddress.for_host(host_user_id))
+    refuse(conn, :not_found)
+  end
 
   defp serve(conn, username, uid, format) do
     profile = Profiles.get_profile_by_username(username)
