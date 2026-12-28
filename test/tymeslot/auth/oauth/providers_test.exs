@@ -6,6 +6,7 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Auth.OAuth.Providers
+  alias Tymeslot.Test.LogCapture
 
   describe "config(:oauth)" do
     test "resolves relative endpoints against the provider's base URL" do
@@ -114,6 +115,56 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
     end
   end
 
+  describe "warn_if_plain_http/0" do
+    test "names the variables behind plain HTTP addresses" do
+      put_sso_config(
+        authorize_url: "https://idp.example.com/auth",
+        token_url: "http://idp.internal:9000/token",
+        userinfo_url: "HTTP://192.168.1.10/userinfo",
+        logout_url: "http://idp.internal:9000/logout"
+      )
+
+      assert plain_http_warnings() == [
+               ["OAUTH_TOKEN_URL", "OAUTH_USERINFO_URL", "OAUTH_LOGOUT_URL"]
+             ]
+    end
+
+    test "names the base URL once for the relative endpoints that inherit it" do
+      put_sso_config(
+        site: "http://idp.internal:9000",
+        authorize_url: "https://idp.example.com/auth",
+        token_url: "/token",
+        userinfo_url: "/userinfo"
+      )
+
+      assert plain_http_warnings() == [["OAUTH_PROVIDER_URL"]]
+    end
+
+    test "stays silent over HTTPS, even with an unused plain HTTP base URL" do
+      put_sso_config([site: "http://idp.example.com"] ++ @absolute)
+
+      assert plain_http_warnings() == []
+    end
+
+    test "stays silent for loopback addresses, but not for hosts that resemble them" do
+      for host <- ~w(localhost LOCALHOST 127.0.0.1 [::1]) do
+        put_sso_config(Keyword.put(@absolute, :token_url, "http://#{host}:9000/token"))
+        assert {host, plain_http_warnings()} == {host, []}
+      end
+
+      for host <- ~w(localhost.example.com localhost@idp.example.com) do
+        put_sso_config(Keyword.put(@absolute, :token_url, "http://#{host}/token"))
+        assert {host, plain_http_warnings()} == {host, [["OAUTH_TOKEN_URL"]]}
+      end
+    end
+
+    test "stays silent while the provider is not fully configured" do
+      put_sso_config(client_secret: nil, token_url: "http://idp.example.com/token")
+
+      assert plain_http_warnings() == []
+    end
+  end
+
   describe "name/1" do
     test "names the generic provider after its configured name" do
       put_sso_config(name: "  Beaver Cloud ")
@@ -134,6 +185,15 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
 
       assert Providers.name(:github) == "GitHub"
     end
+  end
+
+  # The variables each logged warning names.
+  defp plain_http_warnings do
+    LogCapture.with_capture([scope: :test, level: :warning], fn ->
+      assert Providers.warn_if_plain_http() == :ok
+    end)
+
+    for %{meta: %{env_vars: vars}} <- LogCapture.drain(), do: vars
   end
 
   defp put_sso_config(overrides) do

@@ -12,6 +12,7 @@ defmodule Tymeslot.Application do
   alias Tymeslot.Application.ObanCron
   alias Tymeslot.AppSettings
   alias Tymeslot.Auth.AdminBootstrap
+  alias Tymeslot.Auth.OAuth.Providers
   alias Tymeslot.CalendarGrid.WriteGuardianSupervisor
 
   alias Tymeslot.Infrastructure.{
@@ -286,6 +287,10 @@ defmodule Tymeslot.Application do
 
     # A variable fixing a sign-in setting can lock every admin out.
     AppSettings.warn_if_pins_block_sign_in()
+
+    # SSO can be switched on in the admin settings, so its addresses are checked
+    # whether or not it is on now.
+    Providers.warn_if_plain_http()
   end
 
   defp validate_config! do

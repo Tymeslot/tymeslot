@@ -847,14 +847,10 @@ config :tymeslot, :oauth_provider,
 if oauth_enabled do
   # The provider's base URL is only needed to resolve an endpoint given as a
   # relative path; with absolute endpoints it may be left unset.
-  relative_url? = fn url ->
-    is_binary(url) and String.trim(url) != "" and URI.parse(url).scheme == nil
-  end
-
   relative_oauth_endpoint? =
     Enum.any?(
       [oauth_authorize_url, oauth_token_url, oauth_userinfo_url, oauth_logout_url],
-      relative_url?
+      fn url -> is_binary(url) and String.trim(url) != "" and URI.parse(url).scheme == nil end
     )
 
   required_oauth_vars =
@@ -886,38 +882,6 @@ if oauth_enabled do
 
     Set all required variables or disable OAuth with ENABLE_OAUTH_AUTH=false.
     See the OIDC/SSO documentation for configuration details.
-    """
-  end
-
-  # Enforce HTTPS for OAuth URLs that carry secret material or security tokens.
-  # Relative paths (no scheme) are allowed: they're resolved against OAUTH_PROVIDER_URL.
-  https_required_vars = %{
-    "OAUTH_AUTHORIZE_URL / CLOUDRON_OIDC_AUTH_ENDPOINT" => oauth_authorize_url,
-    "OAUTH_TOKEN_URL / CLOUDRON_OIDC_TOKEN_ENDPOINT" => oauth_token_url,
-    "OAUTH_USERINFO_URL / CLOUDRON_OIDC_PROFILE_ENDPOINT" => oauth_userinfo_url,
-    "OAUTH_LOGOUT_URL" => oauth_logout_url,
-    "OAUTH_PROVIDER_URL / CLOUDRON_OIDC_ISSUER (OAUTH_LOGOUT_URL is relative to it)" =>
-      if(relative_url?.(oauth_logout_url), do: oauth_provider_url)
-  }
-
-  non_https =
-    https_required_vars
-    |> Enum.filter(fn {_, val} ->
-      not is_nil(val) and
-        not String.starts_with?(val, "https://") and
-        String.starts_with?(val, "http://")
-    end)
-    |> Enum.map(&elem(&1, 0))
-    |> Enum.sort()
-
-  if non_https != [] do
-    raise """
-    OAuth/OIDC is enabled but the following URLs must use HTTPS (or be relative paths):
-
-      #{Enum.join(non_https, "\n  ")}
-
-    They carry secret material (client credentials, access tokens, ID tokens) and
-    must not be served over plaintext HTTP.
     """
   end
 

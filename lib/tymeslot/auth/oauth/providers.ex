@@ -45,6 +45,8 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Integrations.Shared.GoogleConfig
 
+  require Logger
+
   @type provider :: :github | :google | :oauth
 
   @type config :: %{
@@ -241,6 +243,54 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   end
 
   def logout_url(_provider), do: nil
+
+  @url_vars [
+    authorize_url: "OAUTH_AUTHORIZE_URL",
+    token_url: "OAUTH_TOKEN_URL",
+    userinfo_url: "OAUTH_USERINFO_URL",
+    logout_url: "OAUTH_LOGOUT_URL"
+  ]
+
+  @doc """
+  Logs a warning naming the variables that make the generic provider's sign-ins
+  travel over plain HTTP. Run at boot. It never refuses them: only the operator
+  knows whether the network in between is safe, as it is between containers on
+  one machine or inside a VPN. Loopback addresses are left out.
+  """
+  @spec warn_if_plain_http() :: :ok
+  def warn_if_plain_http do
+    vars = if configured?(:oauth), do: plain_http_vars(), else: []
+
+    if vars != [] do
+      Logger.warning(
+        "SSO is set up over plain HTTP (#{Enum.join(vars, ", ")}), so sign-ins send the " <>
+          "client secret and access tokens unencrypted. Anyone who can read or change " <>
+          "that traffic can take over accounts. Use HTTPS unless the network between " <>
+          "Tymeslot, your users and the identity provider is private to you.",
+        env_vars: vars
+      )
+    end
+
+    :ok
+  end
+
+  # A relative endpoint takes its scheme from the base URL, so that is the
+  # variable to change.
+  defp plain_http_vars do
+    config = AppEnv.get_env(:tymeslot, :oauth_provider, [])
+
+    for {key, var} <- @url_vars,
+        url = config[key],
+        plain_http?(absolute_url(url, config[:site])),
+        uniq: true do
+      if URI.parse(url).scheme, do: var, else: "OAUTH_PROVIDER_URL"
+    end
+  end
+
+  defp plain_http?(url) do
+    %URI{scheme: scheme, host: host} = URI.parse(url)
+    scheme == "http" and String.downcase(host || "") not in ["localhost", "127.0.0.1", "::1"]
+  end
 
   @doc """
   Endpoints, scope and client credentials for `provider`. The generic
