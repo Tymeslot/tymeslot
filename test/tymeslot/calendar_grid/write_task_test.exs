@@ -82,33 +82,57 @@ defmodule Tymeslot.CalendarGrid.WriteTaskTest do
     test "a failure is told on the organiser's open page, once", %{user_id: user_id} do
       write_from_a_gone_process(user_id, {:error, :provider_down})
 
-      assert_receive {:calendar_write_failed,
+      assert_receive {:calendar_write_report,
                       {:calendar_create_result, "d1", {:error, :provider_down}}}
 
-      refute_receive {:calendar_write_failed, _message}, 50
+      refute_receive {:calendar_write_report, _message}, 50
     end
 
     test "a success is told to nobody", %{user_id: user_id} do
       write_from_a_gone_process(user_id, {:ok, :written})
-      refute_receive {:calendar_write_failed, _message}, 50
+      refute_receive {:calendar_write_report, _message}, 50
+    end
+
+    test "a create that leaves the organiser something to do is told", %{user_id: user_id} do
+      for created <- [%{warning: "No video link."}, %{reauth_required: true}] do
+        write_from_a_gone_process(user_id, {:ok, created})
+
+        assert_receive {:calendar_write_report, {:calendar_create_result, "d1", {:ok, ^created}}}
+      end
+
+      write_from_a_gone_process(user_id, {:ok, %{warning: nil, reauth_required: false}})
+      refute_receive {:calendar_write_report, _message}, 50
+    end
+
+    test "a move is told when its original may still be there", %{user_id: user_id} do
+      for source <- [:left_behind, :unknown] do
+        write_from_a_gone_process(user_id, {:ok, [source: source]}, :event_move_result)
+        assert_receive {:calendar_write_report, {:event_move_result, {:ok, [source: ^source]}}}
+      end
+
+      for source <- [nil, :queued_delete] do
+        write_from_a_gone_process(user_id, {:ok, [source: source]}, :event_move_result)
+      end
+
+      refute_receive {:calendar_write_report, _message}, 50
     end
 
     test "another organiser's page hears nothing", %{user_id: user_id} do
       write_from_a_gone_process(user_id + 1_000_000_000, {:error, :provider_down})
-      refute_receive {:calendar_write_failed, _message}, 50
+      refute_receive {:calendar_write_report, _message}, 50
     end
   end
 
   # Starts a write answering `result` from a process that is gone by the time
   # the write returns.
-  defp write_from_a_gone_process(user_id, result) do
+  defp write_from_a_gone_process(user_id, result, tag \\ {:calendar_create_result, "d1"}) do
     test_pid = self()
 
     owner =
       spawn(fn ->
         WriteTask.start(
           user_id,
-          {:calendar_create_result, "d1"},
+          tag,
           fn ->
             send(test_pid, {:writing, self()})
             receive do: (:finish -> result)
