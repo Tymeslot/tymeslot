@@ -461,10 +461,15 @@ msgstr "Tykání"
 
 #: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
 #, elixir-autogen, elixir-format
-msgid "Used on your booking page and in emails to guests. Texts you write yourself are not changed."
-msgstr "Platí pro vaši rezervační stránku a e-maily hostům. Vaše vlastní texty zůstanou beze změny."
+msgid "Usual for each language"
+msgstr "Podle zvyklostí jazyka"
 
 #: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
 #, elixir-autogen, elixir-format
-msgid "Usual for each language"
-msgstr "Podle zvyklostí jazyka"
+msgid "Use default"
+msgstr "Použít výchozí"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Used on all your booking pages and in emails to guests. Texts you write yourself are not changed."
+msgstr "Platí pro všechny vaše rezervační stránky a e-maily hostům. Vaše vlastní texty zůstanou beze změny."

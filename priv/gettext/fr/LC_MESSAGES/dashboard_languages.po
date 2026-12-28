@@ -458,10 +458,15 @@ msgstr "Tutoiement"
 
 #: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
 #, elixir-autogen, elixir-format
-msgid "Used on your booking page and in emails to guests. Texts you write yourself are not changed."
-msgstr "S’applique à votre page de réservation et aux e-mails envoyés aux invités. Les textes que vous rédigez vous-même ne sont pas modifiés."
+msgid "Usual for each language"
+msgstr "Usage de chaque langue"
 
 #: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
 #, elixir-autogen, elixir-format
-msgid "Usual for each language"
-msgstr "Usage de chaque langue"
+msgid "Use default"
+msgstr "Revenir au défaut"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Used on all your booking pages and in emails to guests. Texts you write yourself are not changed."
+msgstr "S’applique à toutes vos pages de réservation et aux e-mails envoyés aux invités. Les textes que vous rédigez vous-même ne sont pas modifiés."

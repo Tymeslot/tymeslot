@@ -20,6 +20,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesGuestAddressTest do
   alias Tymeslot.TestMocks
 
   @card "[data-testid='guest-address']"
+  @reset "#guest-address-form-reset"
   @examples "[data-testid='guest-address-examples']"
 
   setup :verify_on_exit!
@@ -144,6 +145,34 @@ defmodule TymeslotWeb.Dashboard.LanguagesGuestAddressTest do
 
       with_scoped_config(:tymeslot, :booking_address_form, "formal")
       assert conn |> open() |> chosen?("informal")
+    end
+  end
+
+  describe "a host who chose" do
+    test "can go back to following the instance default", %{conn: conn, profile: profile} do
+      with_scoped_config(:tymeslot, :booking_address_form, "informal")
+      view = open(conn)
+      refute has_element?(view, @reset)
+
+      choose(view, "usual")
+      assert chosen?(view, "usual")
+
+      view |> element(@reset) |> render_click()
+
+      assert Repo.reload!(profile).guest_address_form == nil
+      assert chosen?(view, "informal")
+      refute has_element?(view, @reset)
+
+      with_scoped_config(:tymeslot, :booking_address_form, "formal")
+      assert conn |> open() |> chosen?("formal")
+    end
+
+    test "is offered no way back while the default is the usual form", %{conn: conn} do
+      view = open(conn)
+      choose(view, "informal")
+
+      assert chosen?(view, "informal")
+      refute has_element?(view, @reset)
     end
   end
 

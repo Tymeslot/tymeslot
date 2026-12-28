@@ -191,7 +191,8 @@ defmodule TymeslotWeb.Dashboard.LanguagesComponent do
   end
 
   # The card shows the form in force, which may be the instance's; only a click
-  # stores one, the form already shown included.
+  # stores one, the form already shown included. An empty form, from "Use
+  # default", clears the host's own.
   def handle_event("set_guest_address", %{"form" => form}, socket) do
     case Profiles.update_guest_address(socket.assigns.profile, %{guest_address_form: form}) do
       {:ok, profile} ->

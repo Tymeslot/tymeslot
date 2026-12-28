@@ -458,10 +458,15 @@ msgstr "Informal"
 
 #: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
 #, elixir-autogen, elixir-format
-msgid "Used on your booking page and in emails to guests. Texts you write yourself are not changed."
-msgstr "Vale para a sua página de agendamento e para os e-mails enviados aos convidados. Os textos que você escreve não são alterados."
+msgid "Usual for each language"
+msgstr "Habitual em cada idioma"
 
 #: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
 #, elixir-autogen, elixir-format
-msgid "Usual for each language"
-msgstr "Habitual em cada idioma"
+msgid "Use default"
+msgstr "Usar o padrão"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Used on all your booking pages and in emails to guests. Texts you write yourself are not changed."
+msgstr "Vale para todas as suas páginas de agendamento e para os e-mails enviados aos convidados. Os textos que você escreve não são alterados."

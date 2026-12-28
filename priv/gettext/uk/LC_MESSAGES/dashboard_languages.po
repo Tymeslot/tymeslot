@@ -461,10 +461,15 @@ msgstr "Неформально"
 
 #: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
 #, elixir-autogen, elixir-format
-msgid "Used on your booking page and in emails to guests. Texts you write yourself are not changed."
-msgstr "Ця форма звертання використовується на вашій сторінці бронювання та в листах до гостей. Тексти, які ви пишете самі, не змінюються."
+msgid "Usual for each language"
+msgstr "Як заведено в кожній мові"
 
 #: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
 #, elixir-autogen, elixir-format
-msgid "Usual for each language"
-msgstr "Як заведено в кожній мові"
+msgid "Use default"
+msgstr "Скинути до типового"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Used on all your booking pages and in emails to guests. Texts you write yourself are not changed."
+msgstr "Ця форма звертання використовується на всіх ваших сторінках бронювання та в листах до гостей. Тексти, які ви пишете самі, не змінюються."
