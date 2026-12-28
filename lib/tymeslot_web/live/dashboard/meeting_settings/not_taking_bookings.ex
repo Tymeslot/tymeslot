@@ -6,7 +6,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.NotTakingBookings do
   and a paid one is not offered while the host cannot take payments
   (`Tymeslot.MeetingTypes.PaymentAccess`). The booking page leaves both out,
   so the host is told here rather than by a guest, and is not offered the
-  type's link to send (`reason/3`).
+  link to send. A type's card says it with a pill and a notice; a one-off
+  event's row only gives `reason/3` where its link would be.
   """
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext

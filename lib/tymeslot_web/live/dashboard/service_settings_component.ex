@@ -103,7 +103,8 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
   end
 
   # For each fixed-date type, the start of its next session open for
-  # registration, or of its next offered time for a one-to-one type, or nil:
+  # registration with a seat left, or of its next offered time for a
+  # one-to-one type, or nil:
   # the card says when that is, or that the type is off the booking page for
   # want of one.
   defp next_dates(meeting_types) do

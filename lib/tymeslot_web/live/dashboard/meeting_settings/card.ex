@@ -42,7 +42,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Card do
 
   attr :next_date, :any,
     default: :not_fixed,
-    doc: "a fixed-date type's next date open for registration, or nil when it has none"
+    doc: "a fixed-date type's next date guests can still book, or nil when it has none"
 
   attr :timezone, :string, default: "Etc/UTC"
   attr :time_format, :string, default: "24h"
@@ -364,8 +364,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Card do
   end
 
   # A group type waits for a session open for registration with a seat left, a
-  # package for all of its dates to be; a one-to-one type for an offered time a booker can
-  # pick now.
+  # package for all of its dates to be; a one-to-one type for an offered time a
+  # booker can pick now.
   defp no_open_dates_reason(%{series_mode: :package}) do
     dgettext(
       "dashboard_meeting_types",

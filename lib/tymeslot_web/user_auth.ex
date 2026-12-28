@@ -171,8 +171,8 @@ defmodule TymeslotWeb.UserAuth do
   whose address and resend are another account's.
 
   No account exists for the address, unless it was already taken, and nothing
-  here may depend on which, `delivery` included: the session cookie is readable by its holder, and
-  the page is drawn from this alone.
+  here may depend on which, `delivery` included: the session cookie is
+  readable by its holder, and the page is drawn from this alone.
   """
   @spec put_emailed_signup(Plug.Conn.t(), String.t(), String.t(), delivery()) :: Plug.Conn.t()
   def put_emailed_signup(conn, provider, email, delivery) do

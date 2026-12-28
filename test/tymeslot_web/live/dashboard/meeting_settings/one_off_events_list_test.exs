@@ -2,8 +2,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.OneOffEventsListTest do
   @moduledoc """
   One-off group events (`Tymeslot.MeetingTypes.OneOffEvents`) on the meeting
   settings page: listed apart from the meeting types with their seats and
-  booking link, the link not offered while guests cannot book, deleted with their session cancelled and everyone who
-  signed up told, and shown without a link once cancelled.
+  booking link, the link not offered while guests cannot book, deleted with
+  their session cancelled and everyone who signed up told, and shown without
+  a link once cancelled.
   """
 
   use TymeslotWeb.LiveCase, async: true
