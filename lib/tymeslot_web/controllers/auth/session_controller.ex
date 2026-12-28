@@ -7,6 +7,7 @@ defmodule TymeslotWeb.SessionController do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Auth
+  alias Tymeslot.Auth.OAuth.Providers
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Security.RedirectPath
@@ -173,7 +174,7 @@ defmodule TymeslotWeb.SessionController do
   defp auto_login(conn, user) do
     Logger.info("Auto-login approved - same browser", user_id: user.id)
 
-    case UserAuth.create_session(conn, user) do
+    case UserAuth.create_session(conn, user, provider: account_provider(user)) do
       {:ok, updated_conn, _token} ->
         # Signed in on a later request than the one that brought the page the
         # visitor asked for, so it comes from the session.
@@ -190,6 +191,16 @@ defmodule TymeslotWeb.SessionController do
       {:error, _reason, details} ->
         Logger.error("Failed to create session after verification", details: details)
         redirect_to_login_verified(conn)
+    end
+  end
+
+  # The provider an account signs in with, `nil` for a password account. An
+  # account made with a provider has no password, so whoever asked for its link
+  # had just been to the provider.
+  defp account_provider(user) do
+    case Providers.parse(user.provider) do
+      {:ok, provider} -> provider
+      {:error, :unsupported_provider} -> nil
     end
   end
 

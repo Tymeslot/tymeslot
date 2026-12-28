@@ -19,9 +19,11 @@ defmodule TymeslotWeb.ProviderLogoutJourneyTest do
   alias Tymeslot.AppEnv
   alias Tymeslot.Auth.Session
   alias Tymeslot.Auth.UserSessionSchema
+  alias Tymeslot.Auth.Verification
   alias Tymeslot.AuthTestHelpers
   alias Tymeslot.Repo
   alias TymeslotWeb.Endpoint
+  alias TymeslotWeb.Plugs.SignupBrowser
 
   @logout_url "https://sso.example.com/logout"
   @id_token "header.payload.signature"
@@ -98,6 +100,19 @@ defmodule TymeslotWeb.ProviderLogoutJourneyTest do
 
       assert get_session(signed_up, :user_token)
       assert signed_up |> sign_out() |> provider_logout() == {@logout_url, %{}}
+    end
+
+    test "after verifying the account's email from its link, uses the logout URL as written" do
+      user = insert(:user, provider: "oauth", provider_uid: "sub-2", verified_at: nil)
+      browser = get(build_conn(), ~p"/auth/signup")
+
+      {:ok, _user, token} =
+        Verification.issue_verification_token(user.id, SignupBrowser.id(browser))
+
+      signed_in = browser |> recycle() |> post(~p"/auth/verify-complete/#{token}")
+
+      assert get_session(signed_in, :user_token)
+      assert signed_in |> sign_out() |> provider_logout() == {@logout_url, %{}}
     end
 
     test "still ends the provider's when the session here has expired" do
