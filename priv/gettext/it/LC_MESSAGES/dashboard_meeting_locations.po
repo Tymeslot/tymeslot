@@ -91,7 +91,7 @@ msgstr "Modifica sede"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings use a location fixed in advance: one video provider, one saved location, or a number for bookers to call."
-msgstr "Le prenotazioni di gruppo usano un luogo fissato in anticipo: un fornitore video, una sede salvata o un numero da chiamare per chi prenota."
+msgstr "Le prenotazioni di gruppo usano un luogo fissato in anticipo: un provider video, una sede salvata o un numero da chiamare per chi prenota."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/location_editor_component.ex
 #, elixir-autogen, elixir-format

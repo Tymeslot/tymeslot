@@ -409,17 +409,17 @@ msgstr "Cancelada em %{on_date}"
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "Expired"
-msgstr "Caducada"
+msgstr "Expirada"
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "Expired, paid %{on_date}"
-msgstr "Caducada, paga em %{on_date}"
+msgstr "Expirada, paga em %{on_date}"
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "Expired bookings were paid for but never confirmed, for example because the payment arrived after the slot was taken. Their refund is issued automatically; if one is still listed later, refund it here or in Stripe."
-msgstr "As marcações caducadas foram pagas, mas nunca confirmadas, por exemplo porque o pagamento chegou depois de a hora já ter sido ocupada. O reembolso é efetuado automaticamente; se alguma ainda aparecer aqui mais tarde, efetue o reembolso aqui ou no Stripe."
+msgstr "As marcações expiradas foram pagas, mas nunca confirmadas, por exemplo porque o pagamento chegou depois de a hora já ter sido ocupada. O reembolso é efetuado automaticamente; se alguma ainda aparecer aqui mais tarde, efetue o reembolso aqui ou no Stripe."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
@@ -624,7 +624,7 @@ msgstr "Não foi possível verificar o estado da subscrição. Tente novamente."
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "These bookings were confirmed, then expired when a request to move them went unanswered. They are not refunded automatically: refund them here or in Stripe."
-msgstr "Estas marcações foram confirmadas e depois caducaram quando um pedido para as remarcar ficou sem resposta. Não são reembolsadas automaticamente: efetue o reembolso aqui ou no Stripe."
+msgstr "Estas marcações foram confirmadas e depois expiraram quando um pedido para as remarcar ficou sem resposta. Não são reembolsadas automaticamente: efetue o reembolso aqui ou no Stripe."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/settle_only.ex
 #, elixir-autogen, elixir-format

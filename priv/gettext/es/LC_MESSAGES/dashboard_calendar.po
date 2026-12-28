@@ -291,7 +291,7 @@ msgstr "Las teclas de flecha te mueven entre eventos. Pulsa C para agregar un ev
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Before %{time}: %{count}"
-msgstr "Antes de las %{time}: %{count}"
+msgstr "Hasta %{time}: %{count}"
 
 #: lib/tymeslot_web/live/dashboard/calendar/preview.ex
 #: lib/tymeslot_web/live/dashboard/calendar/treat_as.ex
@@ -426,7 +426,7 @@ msgstr "Contraer las primeras horas"
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Fold the hours before %{time}"
-msgstr "Contraer las horas anteriores a las %{time}"
+msgstr "Contraer las primeras horas del día (hasta %{time})"
 
 #: lib/tymeslot_web/live/dashboard/calendar/preview.ex
 #: lib/tymeslot_web/live/dashboard/calendar/treat_as.ex
@@ -538,12 +538,12 @@ msgstr "No hay nada que deshacer."
 #: lib/tymeslot_web/live/dashboard/calendar/manipulation.ex
 #, elixir-autogen, elixir-format
 msgid "Now ends at %{time}"
-msgstr "Ahora termina a las %{time}"
+msgstr "Hora de finalización actualizada: %{time}"
 
 #: lib/tymeslot_web/live/dashboard/calendar/manipulation.ex
 #, elixir-autogen, elixir-format
 msgid "Now starts at %{time}"
-msgstr "Ahora empieza a las %{time}"
+msgstr "Hora de inicio actualizada: %{time}"
 
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
@@ -637,7 +637,7 @@ msgstr "Mostrar u ocultar la lista de calendarios"
 #: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
 #, elixir-autogen, elixir-format
 msgid "Show the hours before %{time}"
-msgstr "Mostrar las horas anteriores a las %{time}"
+msgstr "Mostrar las primeras horas del día (hasta %{time})"
 
 #: lib/tymeslot_web/live/dashboard/calendar/rail.ex
 #, elixir-autogen, elixir-format

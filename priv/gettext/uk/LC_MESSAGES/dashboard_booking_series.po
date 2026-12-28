@@ -131,7 +131,7 @@ msgstr "Серія"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Series booking is paused: this meeting type books single sessions until you upgrade."
-msgstr "Бронювання серій призупинено: цей тип зустрічі приймає лише окремі сесії, доки ви не оновите підписку."
+msgstr "Бронювання серій призупинено: цей тип зустрічі приймає лише окремі сесії, доки ви не перейдете на вищий тариф."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format

@@ -54,7 +54,7 @@ msgstr "%{organizer} prüft Ihre Anfrage und meldet sich in Kürze bei Ihnen."
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Awaiting confirmation"
-msgstr "Warten auf Bestätigung"
+msgstr "Warten auf Freigabe"
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -307,7 +307,7 @@ msgstr "Vielen Dank für Ihr Verständnis und Ihre Flexibilität."
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "The new time is held for you in the meantime, so nobody else can take it. You'll get an email with the updated calendar entry as soon as %{organizer} accepts."
-msgstr "Die neue Zeit ist in der Zwischenzeit für Sie reserviert, sodass niemand anderes sie buchen kann. Sobald %{organizer} zustimmt, erhalten Sie eine E-Mail mit dem aktualisierten Kalendereintrag."
+msgstr "Die neue Zeit ist in der Zwischenzeit für Sie reserviert, sodass niemand anderes sie buchen kann. Sobald %{organizer} die Anfrage annimmt, erhalten Sie eine E-Mail mit dem aktualisierten Kalendereintrag."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -317,7 +317,7 @@ msgstr "Anmerkung:"
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "This time is held for you in the meantime, so nobody else can take it. You'll get a confirmation with the calendar invite as soon as %{organizer} accepts."
-msgstr "Die Zeit ist währenddessen für Sie reserviert, niemand sonst kann sie buchen. Sobald %{organizer} zusagt, erhalten Sie eine Bestätigung mit der Kalendereinladung."
+msgstr "Die Zeit ist währenddessen für Sie reserviert, niemand sonst kann sie buchen. Sobald %{organizer} die Anfrage annimmt, erhalten Sie eine Bestätigung mit der Kalendereinladung."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format

@@ -825,7 +825,7 @@ msgstr "Abrir la configuración de envío de correos"
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "The custom sender for your booking emails was added on %{date}."
-msgstr "El remitente personalizado de tus correos de reservas se añadió el %{date}."
+msgstr "El remitente personalizado de tus correos de reservas se agregó el %{date}."
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format

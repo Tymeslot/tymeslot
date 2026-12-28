@@ -62,7 +62,7 @@ one-way and strict: the same English word gets the same French word everywhere.
 | **availability** | **disponibilités** (plural) for the nav item and the page title **[SETTLED]**; *disponibilité* (singular) only for the abstract concept ("la disponibilité est calculée en direct") |
 | available times | **créneaux disponibles** |
 | **buffer / buffer time** | **marge** / **temps de marge** **[SETTLED]**, never *tampon* |
-| calendar | **calendrier** |
+| calendar | **calendrier** **[SETTLED]**, never *agenda*, also in emails (*mon calendrier est déjà à jour*) and compounds (*invitation de calendrier*, *entrée de calendrier*); *agenda* only for the calendar’s Agenda view, the English *diary*, and Google Agenda |
 | schedule (verb) | **planifier** |
 | scheduling (noun), product and dashboard sense | **planification** (the *Planification* feature section, "core scheduling is free" → *la planification de base*) |
 | **scheduling** in marketing taglines, page titles, SEO titles and the product descriptor | **prise de rendez-vous** **[SETTLED]**: "Open-Source Meeting Scheduling Software" → *Logiciel open source de prise de rendez-vous*, "the open-source scheduling platform" → *la plateforme open source de prise de rendez-vous*, "scheduling tool" in a title or FAQ question → *outil de prise de rendez-vous*. French readers search for *prise de rendez-vous*; *planification* reads as project planning there |

@@ -465,12 +465,12 @@ msgstr "%{name} möchte die bestätigte Buchung auf eine neue Zeit verschieben."
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
 msgid "Approve"
-msgstr "Bestätigen"
+msgstr "Annehmen"
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
 msgid "Approve:"
-msgstr "Bestätigen:"
+msgstr "Annehmen:"
 
 #: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format

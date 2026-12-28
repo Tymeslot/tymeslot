@@ -344,7 +344,7 @@ msgstr "Editar %{name}"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/events_list_component.ex
 #, elixir-autogen, elixir-format
 msgid "Booking link copied!"
-msgstr "Link de reserva copiado!"
+msgstr "Link de agendamento copiado!"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/events_list_component.ex
 #, elixir-autogen, elixir-format
@@ -365,7 +365,7 @@ msgstr "Eventos"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/events_list_component.ex
 #, elixir-autogen, elixir-format
 msgid "One-off events created from Quick Add. Each has its own booking link and ends on its own once it is over."
-msgstr "Eventos únicos criados pela adição rápida. Cada um tem seu próprio link de reserva e se encerra sozinho quando termina."
+msgstr "Eventos únicos criados pela adição rápida. Cada um tem seu próprio link de agendamento e se encerra sozinho quando termina."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/events_list_component.ex
 #, elixir-autogen, elixir-format
@@ -454,7 +454,7 @@ msgstr "Em nenhuma página de agendamento; acessível só pelo link direto"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
 #, elixir-autogen, elixir-format
 msgid "Booking link"
-msgstr "Link de reserva"
+msgstr "Link de agendamento"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format

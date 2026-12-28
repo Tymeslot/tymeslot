@@ -352,7 +352,7 @@ msgstr "Vous vous êtes authentifié avec un compte différent de celui associé
 #: lib/tymeslot/integrations/shared/reauth_handling.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar feed rejected the stored link. It was probably revoked or reset — subscribe again with a fresh URL."
-msgstr "Le flux de calendrier a rejeté le lien enregistré. Il a probablement été révoqué ou réinitialisé — abonnez-vous à nouveau avec une nouvelle URL."
+msgstr "Le flux de calendrier a rejeté le lien enregistré. Il a probablement été révoqué ou réinitialisé : abonnez-vous à nouveau avec une nouvelle URL."
 
 #: lib/tymeslot_web/components/dashboard/integrations/shared/delete_integration_modal.ex
 #, elixir-autogen, elixir-format

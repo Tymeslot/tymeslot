@@ -438,7 +438,7 @@ msgstr "No se pudo duplicar este tipo de reunión. Revisa su configuración y vu
 #: lib/tymeslot_web/live/dashboard/service_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting type duplicated and switched off. Add its dates, then switch it on."
-msgstr "Tipo de reunión duplicado y desactivado. Añade sus fechas y luego actívalo."
+msgstr "Tipo de reunión duplicado y desactivado. Agrega sus fechas y luego actívalo."
 
 #: lib/tymeslot_web/live/dashboard/service_settings_component.ex
 #, elixir-autogen, elixir-format

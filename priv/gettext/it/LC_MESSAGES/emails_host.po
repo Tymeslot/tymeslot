@@ -223,7 +223,7 @@ msgstr "Controlla la riunione di gruppo su Tymeslot."
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "Rescheduled"
-msgstr "Spostato"
+msgstr "Riprogrammato"
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format

@@ -526,7 +526,7 @@ msgstr "Événement :"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "If the event is still in your calendar, you can delete it there."
-msgstr "Si l’événement figure encore dans votre agenda, vous pouvez l’y supprimer."
+msgstr "Si l’événement figure encore dans votre calendrier, vous pouvez l’y supprimer."
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format

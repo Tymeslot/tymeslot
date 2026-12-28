@@ -471,7 +471,7 @@ msgstr "Dieser Termin wurde per Umfrage festgelegt, daher kann nur der Gastgeber
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} will confirm or decline it. We have emailed you the details."
-msgstr "%{organizer} wird sie bestätigen oder ablehnen. Wir haben Ihnen die Details per E-Mail gesendet."
+msgstr "%{organizer} wird sie annehmen oder ablehnen. Wir haben Ihnen die Details per E-Mail gesendet."
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
@@ -607,7 +607,7 @@ msgstr "Der Organisator verschiebt gerade diesen Termin, daher kann Ihre Buchung
 #: lib/tymeslot_web/controllers/meeting_calendar_html.ex
 #, elixir-autogen, elixir-format
 msgid "It may have been cancelled or moved to another time, or it may still be waiting for the host to confirm it. The most recent email about this meeting has the current details."
-msgstr "Möglicherweise wurde er abgesagt oder auf eine andere Zeit verschoben, oder er wartet noch auf die Bestätigung durch den Gastgeber. Die aktuellen Details finden Sie in der neuesten E-Mail zu diesem Termin."
+msgstr "Möglicherweise wurde er abgesagt oder auf eine andere Zeit verschoben, oder er wartet noch auf die Freigabe durch den Gastgeber. Die aktuellen Details finden Sie in der neuesten E-Mail zu diesem Termin."
 
 #: lib/tymeslot_web/controllers/meeting_calendar_controller.ex
 #: lib/tymeslot_web/controllers/meeting_calendar_html.ex

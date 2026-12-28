@@ -69,7 +69,7 @@ msgstr "Schůzka s %{name}"
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This calendar is read-only. Events on it can't be changed from Tymeslot."
-msgstr "Tento kalendář je jen pro čtení. Události v něm nelze měnit z Tymeslotu."
+msgstr "Tento kalendář je jen pro čtení. Události v něm nelze měnit z aplikace Tymeslot."
 
 #: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
 #, elixir-autogen, elixir-format

@@ -69,7 +69,7 @@ msgstr "Questo link non è valido. Usa lettere minuscole, numeri e trattini."
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} needs reconnecting."
-msgstr "%{name} deve essere riconnesso."
+msgstr "%{name} deve essere ricollegato."
 
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format

@@ -75,7 +75,7 @@ msgstr "Data e ora"
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
 #, elixir-autogen, elixir-format
 msgid "Dismiss"
-msgstr "Ignora"
+msgstr "Chiudi"
 
 #: lib/tymeslot_web/live/dashboard/bookings_management_component.ex
 #, elixir-autogen, elixir-format

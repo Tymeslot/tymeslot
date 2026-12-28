@@ -43,7 +43,7 @@ msgstr[1] "%{count} réservations se trouvent dans cette absence. Elles restent 
 #: lib/tymeslot_web/live/dashboard/availability/time_off_card.ex
 #, elixir-autogen, elixir-format
 msgid "Add a period and those days stop being offered, without touching your calendars."
-msgstr "Ajoutez une période et ces jours ne seront plus proposés, sans toucher à vos agendas."
+msgstr "Ajoutez une période et ces jours ne seront plus proposés, sans toucher à vos calendriers."
 
 #: lib/tymeslot_web/components/dashboard/availability/time_off_form_modal.ex
 #: lib/tymeslot_web/live/dashboard/availability/time_off_card.ex

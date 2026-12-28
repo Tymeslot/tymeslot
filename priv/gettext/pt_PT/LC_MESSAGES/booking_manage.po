@@ -522,7 +522,7 @@ msgstr "Quem organiza"
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "This booking has expired"
-msgstr "Esta marcação caducou"
+msgstr "Esta marcação expirou"
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format

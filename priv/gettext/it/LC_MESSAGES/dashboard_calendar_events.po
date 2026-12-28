@@ -389,7 +389,7 @@ msgstr[1] "Aggiungi fino a %{count} email di promemoria per questa riunione. Le 
 #: lib/tymeslot_web/live/dashboard/calendar/undelivered_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Dismiss"
-msgstr "Ignora"
+msgstr "Chiudi"
 
 #: lib/tymeslot_web/live/dashboard/calendar/undelivered_notice.ex
 #, elixir-autogen, elixir-format

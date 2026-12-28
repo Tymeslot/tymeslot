@@ -84,6 +84,8 @@ Instructions and prompts take the **2nd-person-plural imperative** (`Вибер�
 | plan (pricing tier) | **тариф** |
 | billing | **оплата** / **виставлення рахунків** |
 | upgrade (the action) | **розширити**, e.g. `Розширити дозволи`. Never `Оновити`, which collides head-on with *Refresh* |
+| upgrade (to a higher plan) | **перейти на вищий тариф** (`Перейдіть на вищий тариф, щоб…`); never `оновити тариф` or `оновити підписку` |
+| discard (close the form for a new calendar event without saving it) | **не зберігати** (the button) / **закрити без збереження** (in a sentence); never `відхилити`, which is *decline* |
 | refresh | **оновити** |
 | payment | **платіж** / **оплата** |
 | payment receipt | **квитанція про оплату** |

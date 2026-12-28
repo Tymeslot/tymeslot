@@ -961,7 +961,7 @@ msgstr "smí být při tomto opakování nejvýše %{max}, aby každý termín s
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting types that ask invitees to confirm their email cannot be booked as a series."
-msgstr "Typy schůzek, které žádají pozvané o potvrzení e-mailu, nelze rezervovat jako sérii."
+msgstr "Typy schůzek, které žádají hosty o potvrzení e-mailu, nelze rezervovat jako sérii."
 
 #: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
@@ -1101,7 +1101,7 @@ msgstr "musí být úplná webová adresa začínající http:// nebo https://"
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting types that ask invitees to confirm their email cannot be booked as one package."
-msgstr "Typy schůzek, které žádají pozvané o potvrzení e-mailu, nelze rezervovat jako jeden balíček."
+msgstr "Typy schůzek, které žádají hosty o potvrzení e-mailu, nelze rezervovat jako jeden balíček."
 
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format

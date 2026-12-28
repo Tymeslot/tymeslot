@@ -537,7 +537,7 @@ msgstr "Nous n’avons pas pu confirmer votre réservation pour le moment. Veuil
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "We have emailed you the details and a calendar invitation."
-msgstr "Nous vous avons envoyé par e-mail les détails et une invitation d’agenda."
+msgstr "Nous vous avons envoyé par e-mail les détails et une invitation de calendrier."
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format

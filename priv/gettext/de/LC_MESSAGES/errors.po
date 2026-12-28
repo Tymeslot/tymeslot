@@ -370,7 +370,7 @@ msgstr "der Videoanruf eines Gruppen-Termintyps muss genau einen Anbieter verwen
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format
 msgid "group bookings cannot require approval"
-msgstr "Gruppenbuchungen können keine Bestätigung erfordern"
+msgstr "Gruppenbuchungen können keine Freigabe erfordern"
 
 #: lib/tymeslot/meeting_types/meeting_type_schema.ex
 #, elixir-autogen, elixir-format

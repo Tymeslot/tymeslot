@@ -46,7 +46,7 @@ msgstr "Copiez les événements d’un fichier .ics dans l’un de vos calendrie
 #: lib/tymeslot_web/live/dashboard/calendar/import_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Exported from Google Calendar, Outlook, Apple Calendar or any other calendar app."
-msgstr "Exporté depuis Google Calendar, Outlook, Apple Calendar ou toute autre application de calendrier."
+msgstr "Exporté depuis Google Agenda, Outlook, Apple Calendar ou toute autre application de calendrier."
 
 #: lib/tymeslot_web/live/dashboard/calendar/import_modal.ex
 #, elixir-autogen, elixir-format
