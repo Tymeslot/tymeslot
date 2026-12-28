@@ -188,12 +188,16 @@ defmodule TymeslotWeb.Components.CoreComponents.Buttons do
     * `:variant` - `:neutral` (bordered tile), `:danger` (quiet until hovered,
       then red) or `:warning` (amber tile). Defaults to `:neutral`
     * `:size` - `:sm` (32px) or `:md` (36px). Defaults to `:md`
+    * `:loading` - Shows the loading spinner in place of the icon while what
+      the button started is under way. The button can still be pressed; pass
+      `disabled` as well where it should not be
   """
   attr :icon, :string, required: true
   attr :label, :string, required: true
   attr :tooltip, :any, default: nil
   attr :variant, :atom, default: :neutral, values: @icon_variants
   attr :size, :atom, default: :md, values: @icon_sizes
+  attr :loading, :boolean, default: false
   attr :type, :string, default: "button"
   attr :disabled, :boolean, default: false
   attr :class, :any, default: ""
@@ -210,10 +214,12 @@ defmodule TymeslotWeb.Components.CoreComponents.Buttons do
         disabled={@native_disabled}
         aria-label={@label}
         aria-describedby={describedby(tip, @rest)}
+        aria-busy={@loading && "true"}
         class={["icon-button", "icon-button--#{@variant}", "icon-button--#{@size}", @class]}
         {@control_rest}
       >
-        <Icons.icon name={@icon} class={icon_size_class(@size)} />
+        <Feedback.spinner :if={@loading} class={icon_size_class(@size)} aria-hidden="true" />
+        <Icons.icon :if={!@loading} name={@icon} class={icon_size_class(@size)} />
       </button>
     </Tooltip.tooltip>
     """

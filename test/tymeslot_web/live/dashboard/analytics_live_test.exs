@@ -424,6 +424,17 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLiveTest do
       # The dashboard shows an "Updated <time>" stamp so the refresh is visibly felt.
       assert html =~ "Updated"
     end
+
+    test "shows the spinner in place of the arrow until it is done", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/analytics")
+      refute has_element?(view, "button[phx-click='refresh'] .spinner")
+
+      view |> element("button[phx-click='refresh']") |> render_click()
+      assert has_element?(view, "button[phx-click='refresh'] .spinner")
+
+      send(view.pid, :stop_refresh_spin)
+      refute has_element?(view, "button[phx-click='refresh'] .spinner")
+    end
   end
 
   describe "collection start notice" do

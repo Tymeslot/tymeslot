@@ -396,6 +396,36 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
       assert refreshed_html =~ "#bookings"
       assert refreshed_html =~ "#new-channel"
     end
+
+    test "shows the spinner in place of the arrow while the channels load", %{
+      conn: conn,
+      pending: pending
+    } do
+      test_pid = self()
+
+      expect(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
+        send(test_pid, {:loading, self()})
+        receive do: (:answer -> :ok)
+
+        body =
+          Jason.encode!(%{
+            "ok" => true,
+            "channels" => [%{"id" => "C1", "name" => "bookings", "is_private" => false}],
+            "response_metadata" => %{"next_cursor" => ""}
+          })
+
+        {:ok, %{status: 200, body: body}}
+      end)
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation?slack_pending=#{pending.id}")
+      assert_receive {:loading, load}, 5_000
+      assert has_element?(view, "#slack-refresh-channels[disabled] .spinner")
+
+      send(load, :answer)
+      render_async(view)
+      assert has_element?(view, "#slack-refresh-channels:not([disabled]) svg")
+      refute has_element?(view, "#slack-refresh-channels .spinner")
+    end
   end
 
   describe "channel loading in start_async" do

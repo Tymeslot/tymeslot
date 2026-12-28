@@ -95,7 +95,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive do
   # is re-derived to *now* as well, so a visit made after the dashboard was opened
   # (it would otherwise fall past the mount-time `to`) is included.
   def handle_event("refresh", _params, %{assigns: %{range: range}} = socket) do
-    # Data reloads immediately; the spin is held briefly so the refresh is
+    # Data reloads immediately; the spinner is held briefly so the refresh is
     # perceptible even when the recompute returns in a few milliseconds.
     Process.send_after(self(), :stop_refresh_spin, 600)
 
@@ -148,13 +148,11 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive do
             <:option value="30d" label={dgettext("dashboard_analytics", "30 days")} />
             <:option value="90d" label={dgettext("dashboard_analytics", "90 days")} />
           </.segmented_control>
-          <%!-- The arbitrary variant spins the component's icon while a
-                  refresh is in flight; the button itself stays still. --%>
           <.icon_button
             icon="hero-arrow-path"
             label={dgettext("dashboard_analytics", "Refresh analytics")}
             size={:sm}
-            class={@refreshing? && "[&>svg]:animate-spin"}
+            loading={@refreshing?}
             phx-click="refresh"
           />
         </:actions>

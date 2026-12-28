@@ -332,10 +332,8 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackFormComponent do
             !@loading? && dgettext("dashboard_automation_chat", "Refresh channel list from Slack")
           }
         >
-          <.icon
-            name="hero-arrow-path"
-            class={"w-4 h-4 shrink-0" <> if(@loading?, do: " animate-spin", else: "")}
-          />
+          <.spinner :if={@loading?} class="w-4 h-4 shrink-0" aria-hidden="true" />
+          <.icon :if={!@loading?} name="hero-arrow-path" class="w-4 h-4 shrink-0" />
           {dgettext("dashboard_automation_chat", "Refresh")}
         </.action_button>
       </div>

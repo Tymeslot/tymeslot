@@ -171,7 +171,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Rail do
             text={dgettext("dashboard_calendar", "Syncing")}
           >
             <span data-syncing class="shrink-0 text-tymeslot-400">
-              <.icon name="hero-arrow-path-mini" class="h-4 w-4 motion-safe:animate-spin" />
+              <.spinner class="h-4 w-4 motion-reduce:animate-none!" aria-hidden="true" />
               <span class="sr-only">{dgettext("dashboard_calendar", "Syncing")}</span>
             </span>
           </.tooltip>
