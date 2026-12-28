@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
   alias Tymeslot.MeetingPayments
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.MeetingTypes.{FixedDates, OfferedTimes}
+  alias Tymeslot.MeetingTypes.{FixedDates, OfferedTimes, PaymentAccess}
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Utils.ChangesetErrors
   alias TymeslotWeb.Dashboard.BookingLinkShare
@@ -49,7 +49,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
      |> assign(:group_bookings_allowed, true)
      |> assign(:recurring_bookings_allowed, true)
      |> assign(:booking_redirect_allowed, true)
-     |> assign(:payments_accepted, true)
+     |> assign(:payments_access, :ok)
      |> assign(:slug_draft, "")
      |> assign(:delete_sign_ups, {0, 0})
      |> assign(:delete_seat_refunds, nil)
@@ -96,7 +96,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
     |> assign(:venues, data.venues)
     |> assign(:calendar_integrations, data.calendar_integrations)
     |> assign(:payment_currency, price_currency(data.meeting_types, user_id))
-    |> assign(:payments_accepted, payments_accepted?(data.meeting_types, user_id))
+    |> assign(:payments_access, PaymentAccess.host_access(data.meeting_types, user_id))
     |> assign(:booking_pages, BookingPages.list(socket.assigns.profile.id))
     |> assign(:page_memberships, BookingPages.memberships(socket.assigns.profile.id))
     |> assign(:pages_editable, BookingPages.editable?(user_id))
@@ -144,13 +144,6 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
     else
       MeetingPayments.account_currency(nil)
     end
-  end
-
-  # Whether the host's paid meeting types can be sold, for the card warning
-  # that the booking page leaves them out. Asked only when one is paid.
-  defp payments_accepted?(meeting_types, user_id) do
-    not Enum.any?(meeting_types, & &1.payment_required) or
-      MeetingPayments.accepting_payments?(user_id)
   end
 
   @impl Phoenix.LiveComponent

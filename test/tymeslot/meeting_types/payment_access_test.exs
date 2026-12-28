@@ -14,6 +14,7 @@ defmodule Tymeslot.MeetingTypes.PaymentAccessTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.MeetingTypes.PaymentAccess
 
   defmodule DenyPaymentsChecker do
     @moduledoc false
@@ -62,5 +63,40 @@ defmodule Tymeslot.MeetingTypes.PaymentAccessTest do
     assert public_ids(user) == [free.id]
     assert MeetingTypes.find_by_slug(user.id, "paid-consult") == nil
     assert MeetingTypes.find_by_slug(user.id, "free-call").id == free.id
+  end
+
+  describe "why the host cannot sell a type" do
+    test "nothing stands in the way while they can take payments", ctx do
+      assert PaymentAccess.host_access([ctx.paid], ctx.user.id) == :ok
+      assert PaymentAccess.refusal(ctx.paid, :ok) == nil
+    end
+
+    test "is the plan, whether or not the account is connected", ctx do
+      with_scoped_config(:tymeslot, :feature_access_checker, DenyPaymentsChecker)
+
+      assert {:error, :insufficient_plan} =
+               access = PaymentAccess.host_access([ctx.paid, ctx.free], ctx.user.id)
+
+      assert PaymentAccess.refusal(ctx.paid, access) == :insufficient_plan
+      assert PaymentAccess.refusal(ctx.free, access) == nil
+
+      disconnected = insert(:meeting_type, payment_required: true, price_cents: 5000)
+
+      assert PaymentAccess.host_access([disconnected], disconnected.user_id) ==
+               {:error, :insufficient_plan}
+    end
+
+    test "is the account, when only that cannot take charges" do
+      disconnected = insert(:meeting_type, payment_required: true, price_cents: 5000)
+
+      assert PaymentAccess.host_access([disconnected], disconnected.user_id) ==
+               {:error, :stripe_required}
+    end
+
+    test "is not asked of a host without a paid type", ctx do
+      with_scoped_config(:tymeslot, :feature_access_checker, DenyPaymentsChecker)
+
+      assert PaymentAccess.host_access([ctx.free], ctx.user.id) == :ok
+    end
   end
 end

@@ -165,7 +165,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
                 next_dates={@next_dates}
                 timezone={(@profile && @profile.timezone) || "Etc/UTC"}
                 time_format={@time_format}
-                payments_accepted={@payments_accepted}
+                payments_access={@payments_access}
                 username={@profile.username}
                 booking_pages={@booking_pages}
                 page_memberships={@page_memberships}
