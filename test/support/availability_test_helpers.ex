@@ -173,6 +173,19 @@ defmodule Tymeslot.AvailabilityTestHelpers do
   end
 
   @doc """
+  Returns the first of `count` weekdays in a row, at least `offset` days from
+  today, for a test that also reads the days after the one it starts from.
+  """
+  @spec first_of_bookable_weekdays(1..5, non_neg_integer()) :: Date.t()
+  def first_of_bookable_weekdays(count, offset \\ 10) when count in 1..5 do
+    date = next_bookable_weekday(offset)
+    day = Date.day_of_week(date)
+
+    # A run reaching past Friday starts on the Monday after instead.
+    if day + count - 1 > 5, do: Date.add(date, 8 - day), else: date
+  end
+
+  @doc """
   The times the booking page offers, through its own pipeline.
   """
   @spec offered(ProfileSchema.t(), Date.t(), String.t() | integer(), keyword()) :: [map()]

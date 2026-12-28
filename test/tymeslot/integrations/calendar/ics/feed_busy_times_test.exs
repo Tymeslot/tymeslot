@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
   @moduletag :bookings
   @moduletag :integration
 
+  import Tymeslot.AvailabilityTestHelpers, only: [first_of_bookable_weekdays: 1]
   import Tymeslot.BusyTimeHelpers
 
   alias Tymeslot.Availability.Bookability
@@ -21,6 +22,10 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
 
   setup :setup_feed_host
+
+  # Tests here read the page up to two days after `date`, which has to be open
+  # on each for a time missing there to be an event's doing.
+  setup do: %{date: first_of_bookable_weekdays(3)}
 
   # What the calendar's card tells the host after a sync.
   defp card_notice(%{integration: integration}),
