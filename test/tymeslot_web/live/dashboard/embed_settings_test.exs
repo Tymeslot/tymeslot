@@ -354,7 +354,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
       {:ok, view, _html} = live(conn, "/dashboard/embed")
 
       # Initially inline should be selected
-      assert render(view) =~ "Inline Mode"
+      assert has_element?(view, "#embed-preview-type", "Previewing: Inline Embed")
 
       # Click on popup option
       view
@@ -362,8 +362,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
       |> render_click()
 
       # Popup should now be selected (check for visual indicator)
-      html = render(view)
-      assert html =~ "Popup Mode"
+      assert has_element?(view, "#embed-preview-type", "Previewing: Popup Modal")
     end
 
     test "displays username in embed code snippets", %{conn: conn, profile: profile} do

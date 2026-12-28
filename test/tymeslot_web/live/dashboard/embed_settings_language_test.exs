@@ -1,7 +1,8 @@
 defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsLanguageTest do
   @moduledoc """
   The embed settings' language picker lists the languages the organiser's
-  booking page is offered in, and refuses any other.
+  booking page is offered in, and refuses any other; and the live preview
+  names the chosen embed type in the dashboard's language.
   """
   use TymeslotWeb.ConnCase, async: true
 
@@ -49,5 +50,26 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsLanguageTest do
     |> render_change(%{"customise" => %{"locale" => "nl"}})
 
     assert render(view) =~ "data-locale=&quot;nl&quot;"
+  end
+
+  test "the preview names the chosen embed type in the dashboard's language" do
+    user = insert(:user, onboarding_completed_at: DateTime.utc_now(), locale: "de")
+    insert(:profile, user: user, username: "embed-preview-user", allowed_embed_domains: [])
+    conn = build_conn() |> init_test_session(%{}) |> log_in_user(user)
+
+    {:ok, view, _html} = live(conn, "/dashboard/embed")
+
+    for {type, title} <- [
+          {"inline", "Inline-Einbettung"},
+          {"popup", "Popup-Modal"},
+          {"link", "Direkter Link"},
+          {"floating", "Schwebender Button"}
+        ] do
+      view
+      |> element("[phx-click='select_embed_type'][phx-value-type='#{type}']")
+      |> render_click()
+
+      assert has_element?(view, "#embed-preview-type", title)
+    end
   end
 end

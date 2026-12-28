@@ -3,6 +3,8 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
   Helper functions for the embed settings dashboard.
   """
 
+  use Gettext, backend: TymeslotWeb.Gettext
+
   alias Phoenix.HTML
   alias Tymeslot.Locales
   alias Tymeslot.Scheduling.ThemeFlow
@@ -13,6 +15,13 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers do
 
   # A slug segment of a snippet's address (`sanitize_username/1`).
   @slug_length [min_length: 1, max_length: 80]
+
+  @doc "The title of an embed type, as its option card and the live preview name it."
+  @spec embed_type_title(String.t()) :: String.t()
+  def embed_type_title("inline"), do: dgettext("dashboard_embed", "Inline Embed")
+  def embed_type_title("popup"), do: dgettext("dashboard_embed", "Popup Modal")
+  def embed_type_title("link"), do: dgettext("dashboard_embed", "Direct Link")
+  def embed_type_title("floating"), do: dgettext("dashboard_embed", "Floating Button")
 
   @doc "Returns the list of allowed layout values."
   @spec valid_layouts() :: [String.t()]

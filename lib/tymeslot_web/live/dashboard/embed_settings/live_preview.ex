@@ -7,6 +7,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.LivePreview do
 
   alias Tymeslot.Scheduling.LinkAccessPolicy
   alias TymeslotWeb.Components.CoreComponents.Icons
+  alias TymeslotWeb.Live.Dashboard.EmbedSettings.Helpers
   alias TymeslotWeb.Live.Dashboard.EmbedSettings.SnippetLabel
 
   @doc """
@@ -43,9 +44,9 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.LivePreview do
 
       <div class="bg-white rounded-token-xl p-6 border-2 border-tymeslot-300 shadow-xl">
         <div class="text-center text-tymeslot-600 mb-4">
-          <p class="font-semibold text-turquoise-700">
-            {dgettext("dashboard_embed", "Previewing: %{type} Mode",
-              type: String.capitalize(@selected_embed_type)
+          <p id="embed-preview-type" class="font-semibold text-turquoise-700">
+            {dgettext("dashboard_embed", "Previewing: %{type}",
+              type: Helpers.embed_type_title(@selected_embed_type)
             )}
           </p>
           <p class="text-token-sm">
