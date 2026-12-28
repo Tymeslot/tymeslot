@@ -887,3 +887,9 @@ msgstr "Vítejte zpět. Váš účet byl obnoven, ale vaše rezervační stránk
 #, elixir-autogen, elixir-format
 msgid "Start again with %{provider}"
 msgstr "Začít znovu přes %{provider}"
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#: lib/tymeslot_web/live/auth_live/verification_events.ex
+#, elixir-autogen, elixir-format
+msgid "We couldn't send you a verification email just now. Please try again later."
+msgstr "Ověřovací e-mail se teď nepodařilo odeslat. Zkuste to prosím později."

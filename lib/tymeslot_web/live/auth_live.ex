@@ -50,6 +50,9 @@ defmodule TymeslotWeb.AuthLive do
 
   @impl Phoenix.LiveView
   def mount(_params, session, socket) do
+    unverified_user = UserAuth.unverified_user_from_session(session)
+    emailed_signup = UserAuth.emailed_signup_from_session(session)
+
     socket =
       assign(socket,
         resend_cooldown: 0,
@@ -61,8 +64,9 @@ defmodule TymeslotWeb.AuthLive do
         csrf_token: Controller.get_csrf_token(),
         client_ip: ClientIP.get_from_mount(socket),
         user_agent: ClientIP.get_user_agent_from_mount(socket),
-        unverified_user: UserAuth.unverified_user_from_session(session),
-        emailed_signup: UserAuth.emailed_signup_from_session(session),
+        unverified_user: unverified_user,
+        emailed_signup: emailed_signup,
+        verification_email_sent: email_sent?(unverified_user || emailed_signup),
         pending_oauth_registration: session["pending_oauth_registration"],
         signup_browser: SignupBrowser.id(session)
       )
@@ -80,6 +84,7 @@ defmodule TymeslotWeb.AuthLive do
       |> start_signup_clock(previous_state)
       |> StateHelper.handle_auth_params(params)
       |> prefill_verification_email()
+      |> VerificationEvents.note_resent(params)
       |> StateHelper.clear_errors()
       |> PageMetaHelper.assign_page_meta()
 
@@ -143,6 +148,9 @@ defmodule TymeslotWeb.AuthLive do
 
   # Catch-all event handler
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp email_sent?(%{email_sent: sent?}), do: sent?
+  defp email_sent?(nil), do: true
 
   # A deployment can turn password auth or new registrations off, and the
   # sidebar links stay visible either way, so the navigation itself has to

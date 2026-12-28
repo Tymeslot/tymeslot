@@ -885,3 +885,9 @@ msgstr "Hola de nuevo. Tu cuenta se restauró, pero tu página de reservas no of
 #, elixir-autogen, elixir-format
 msgid "Start again with %{provider}"
 msgstr "Empezar de nuevo con %{provider}"
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#: lib/tymeslot_web/live/auth_live/verification_events.ex
+#, elixir-autogen, elixir-format
+msgid "We couldn't send you a verification email just now. Please try again later."
+msgstr "Ahora mismo no pudimos enviarte el correo de verificación. Inténtalo más tarde."

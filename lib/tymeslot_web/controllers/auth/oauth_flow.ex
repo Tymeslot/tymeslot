@@ -284,7 +284,9 @@ defmodule TymeslotWeb.OAuthFlow do
   defp carry({:sign_in, user}, conn, provider), do: create_user_session(conn, user, provider)
 
   defp carry({:verify, user, delivery}, conn, provider),
-    do: {:verification_required, UserAuth.put_unverified_user(conn, user), provider, delivery}
+    do:
+      {:verification_required, UserAuth.put_unverified_user(conn, user, delivery), provider,
+       delivery}
 
   defp carry({:register, pending}, conn, provider),
     do: {:registration_required, conn, provider, pending}

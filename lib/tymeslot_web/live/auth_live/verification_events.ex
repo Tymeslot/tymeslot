@@ -21,7 +21,10 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
   password at login, or created by this process at sign-up), never to an
   address typed into a form. Every outcome, sent, unknown, already verified or
   over the account's own allowance, reads "Verification email sent!", so the
-  button cannot be used to learn whether an address has an account.
+  button cannot be used to learn whether an address has an account. The one
+  exception is a visitor whose screen already says that no email went out: they
+  proved the account is theirs at its provider, so they are told how the resend
+  went, too.
 
   ## With nothing bound, the answer depends only on the session
 
@@ -31,6 +34,14 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
   keeps the "sent" reply instead, since it has to match a genuine one. A social
   sign-up waiting for its emailed link has no resend button at all (see
   `TymeslotWeb.Registration.VerifyEmailComponent`).
+
+  ## The screen follows the resend, across a reload too
+
+  The session may say that no email went out when the visitor arrived
+  (`TymeslotWeb.UserAuth.put_unverified_user/3`), and the screen then says so.
+  Once a resend answers "sent" the screen goes back to its usual text. This
+  process cannot write the session, so the address carries `?resent=1` from
+  then on, and `note_resent/2` reads it.
 
   ## Decoyed and duplicate signups have nothing to resend
 
@@ -83,10 +94,23 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
     socket = start_cooldown(socket)
 
     case attempt(socket) do
-      :sent -> {:noreply, put_flash(socket, :info, sent_message())}
-      {:rate_limited, message} -> {:noreply, put_flash(socket, :error, message)}
+      :sent -> {:noreply, socket |> put_flash(:info, sent_message()) |> show_sent()}
+      {:refused, message} -> {:noreply, put_flash(socket, :error, message)}
     end
   end
+
+  defp show_sent(%{assigns: %{verification_email_sent: false}} = socket),
+    do: push_patch(socket, to: ~p"/auth/verify-email?resent=1")
+
+  defp show_sent(socket), do: socket
+
+  @doc """
+  Shows the usual "we've sent you an email" text again when the address says a
+  resend went through.
+  """
+  @spec note_resent(Phoenix.LiveView.Socket.t(), map()) :: Phoenix.LiveView.Socket.t()
+  def note_resent(socket, %{"resent" => "1"}), do: assign(socket, :verification_email_sent, true)
+  def note_resent(socket, _params), do: socket
 
   @doc """
   Advances the countdown by one second, rescheduling itself until it runs out.
@@ -121,12 +145,14 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
     opts =
       [
         honeypot: socket.assigns[:honeypot_signup] == true,
-        browser: socket.assigns.signup_browser
+        browser: socket.assigns.signup_browser,
+        tell_outcome: not socket.assigns.verification_email_sent
       ] ++ ClientIP.request_opts(socket)
 
     case Auth.resend_verification_email(bound_email(socket), opts) do
       :ok -> :sent
-      {:error, :rate_limited, message} -> {:rate_limited, message}
+      {:error, :rate_limited, message} -> {:refused, message}
+      {:error, :not_sent} -> {:refused, not_sent_message()}
     end
   end
 
@@ -141,6 +167,14 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
   end
 
   defp schedule_tick, do: Process.send_after(self(), :resend_cooldown_tick, @tick_ms)
+
+  # The words of the screen that says no email went out (`VerifyEmailComponent`).
+  defp not_sent_message do
+    dgettext(
+      "auth",
+      "We couldn't send you a verification email just now. Please try again later."
+    )
+  end
 
   defp sent_message,
     do: dgettext("auth", "Verification email sent! Please check your inbox.")

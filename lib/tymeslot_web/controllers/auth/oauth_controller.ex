@@ -229,7 +229,8 @@ defmodule TymeslotWeb.OAuthController do
         |> delete_session(:pending_oauth_registration)
         |> UserAuth.put_emailed_signup(
           pending[:provider],
-          Auth.normalise_email(params["auth"]["email"])
+          Auth.normalise_email(params["auth"]["email"]),
+          delivery
         )
         |> check_your_email(provider, delivery)
 

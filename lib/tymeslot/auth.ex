@@ -302,11 +302,12 @@ defmodule Tymeslot.Auth do
 
   @doc """
   Resends the verification link to the session-bound unverified account
-  `email`, answering the same way whatever the address turns out to be; see
+  `email`, answering the same way whatever the address turns out to be unless
+  `:tell_outcome` is set; see
   `Tymeslot.Auth.Verification.resend_verification_email_by_email/2`.
   """
   @spec resend_verification_email(String.t() | nil, keyword()) ::
-          :ok | {:error, :rate_limited, String.t()}
+          :ok | {:error, :rate_limited, String.t()} | {:error, :not_sent}
   def resend_verification_email(email, opts),
     do: Verification.resend_verification_email_by_email(email, request_opts!(opts))
 

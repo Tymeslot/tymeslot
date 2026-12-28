@@ -884,3 +884,9 @@ msgstr "Witaj z powrotem. Konto zostało przywrócone, ale strona rezerwacji nie
 #, elixir-autogen, elixir-format
 msgid "Start again with %{provider}"
 msgstr "Zacznij od nowa przez konto %{provider}"
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#: lib/tymeslot_web/live/auth_live/verification_events.ex
+#, elixir-autogen, elixir-format
+msgid "We couldn't send you a verification email just now. Please try again later."
+msgstr "Nie udało się teraz wysłać e-maila potwierdzającego. Spróbuj ponownie później."

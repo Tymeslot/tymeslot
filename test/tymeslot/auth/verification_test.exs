@@ -241,6 +241,28 @@ defmodule Tymeslot.Auth.VerificationTest do
       assert job.args["token_hash"] == updated.verification_token
     end
 
+    test "an account over its own allowance is reported only to who may know" do
+      user = insert(:unverified_user)
+      for _i <- 1..5, do: RateLimiter.check(:verification_user, user.id)
+      resend = &Verification.resend_verification_email_by_email(user.email, &1)
+
+      assert :ok = resend.(ip: "192.0.2.61")
+      assert {:error, :rate_limited, _message} = resend.(ip: "192.0.2.61", tell_outcome: true)
+      assert [] = all_enqueued(worker: EmailWorker)
+    end
+
+    test "a requester told the outcome hears :ok when the email goes out" do
+      user = insert(:unverified_user)
+
+      assert :ok =
+               Verification.resend_verification_email_by_email(user.email,
+                 ip: "192.0.2.62",
+                 tell_outcome: true
+               )
+
+      assert [_job] = all_enqueued(worker: EmailWorker)
+    end
+
     test "a resend with no email in flight rotates the token and sends a fresh link" do
       user = insert(:unverified_user)
 

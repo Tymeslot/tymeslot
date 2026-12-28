@@ -38,9 +38,10 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
       </:heading>
 
       <:form>
-        <.email_verification_message email={
-          get_in(assigns, [:form_data, :email]) || get_in(assigns, [:unverified_user, :email])
-        } />
+        <.email_verification_message
+          sent={@verification_email_sent}
+          email={get_in(assigns, [:form_data, :email]) || get_in(assigns, [:unverified_user, :email])}
+        />
         <div
           :if={!@start_again_with && Auth.check_password_flow(:signup) == :ok}
           class="text-center"
@@ -98,6 +99,20 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
     do: Enum.find(Providers.enabled(), &(&1.slug == slug))
 
   attr :email, :string, default: nil
+  attr :sent, :boolean, required: true, doc: "whether an email went out, whoever asked for it"
+
+  defp email_verification_message(%{sent: false} = assigns) do
+    ~H"""
+    <div class="text-center mb-8" data-testid="verification-email-not-sent">
+      <p class="text-base text-tymeslot-600 font-medium max-w-md mx-auto leading-relaxed">
+        {dgettext(
+          "auth",
+          "We couldn't send you a verification email just now. Please try again later."
+        )}
+      </p>
+    </div>
+    """
+  end
 
   defp email_verification_message(assigns) do
     ~H"""

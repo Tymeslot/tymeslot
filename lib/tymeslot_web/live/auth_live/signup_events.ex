@@ -160,6 +160,7 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
     assign(socket, :unverified_user, %{
       id: id,
       email: email,
+      email_sent: true,
       timestamp: DateTime.to_unix(DateTime.utc_now())
     })
   end
@@ -178,6 +179,7 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
     |> assign(:form_data, %{email: Auth.normalise_email(user_params["email"])})
     |> assign(:signed_up_here, true)
     |> assign(:emailed_signup, nil)
+    |> assign(:verification_email_sent, true)
     |> push_patch(to: ~p"/auth/verify-email")
   end
 end

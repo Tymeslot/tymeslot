@@ -11,26 +11,29 @@ defmodule TymeslotWeb.UserAuth do
 
   import Plug.Conn
 
-  alias Tymeslot.Auth.{Session, UserSchema}
+  alias Tymeslot.Auth.{Session, SocialAuthentication, UserSchema}
   alias TymeslotWeb.Helpers.ClientIP
 
   @user_token_key :user_token
 
-  # How long the verify-email screen remembers what `put_unverified_user/2` or
-  # `put_emailed_signup/3` stored for it.
+  # How long the verify-email screen remembers what `put_unverified_user/3` or
+  # `put_emailed_signup/4` stored for it.
   @unverified_ttl_seconds 30 * 60
 
   @type user_minimal :: %{required(:id) => pos_integer(), optional(atom()) => term()}
   @type unverified_user :: %{
           required(:id) => pos_integer(),
           required(:email) => String.t(),
+          required(:email_sent) => boolean(),
           required(:timestamp) => integer()
         }
   @type emailed_signup :: %{
           required(:provider) => String.t(),
           required(:email) => String.t(),
+          required(:email_sent) => boolean(),
           required(:timestamp) => integer()
         }
+  @type delivery :: SocialAuthentication.delivery()
 
   @doc """
   Signs `user` in on this connection: creates a session (revoking one the
@@ -101,39 +104,46 @@ defmodule TymeslotWeb.UserAuth do
 
   @doc """
   Remembers an unverified user in the Plug session, so the verify-email page
-  can offer to resend their link.
+  can offer to resend their link. `delivery` is what became of the one just
+  asked for, so the page doesn't announce an email that never went out.
 
   Only call this once the user has proved who they are: whoever holds this
   session can have the verification email resent, which rotates the pending
   link. `unverified_user_from_session/1` reads it back. It replaces a sign-up
-  stored by `put_emailed_signup/3`.
+  stored by `put_emailed_signup/4`.
   """
-  @spec put_unverified_user(Plug.Conn.t(), %{
-          required(:id) => pos_integer(),
-          required(:email) => String.t(),
-          optional(atom()) => term()
-        }) :: Plug.Conn.t()
-  def put_unverified_user(conn, %{id: id, email: email}) do
+  @spec put_unverified_user(
+          Plug.Conn.t(),
+          %{
+            required(:id) => pos_integer(),
+            required(:email) => String.t(),
+            optional(atom()) => term()
+          },
+          delivery()
+        ) :: Plug.Conn.t()
+  def put_unverified_user(conn, %{id: id, email: email}, delivery) do
     conn
     |> put_session(:unverified_user_id, id)
     |> put_session(:unverified_user_email, email)
+    |> put_session(:unverified_email_sent, delivery == :sent)
     |> put_session(:unverified_session_timestamp, DateTime.to_unix(DateTime.utc_now()))
     |> delete_session(:emailed_signup)
   end
 
   @doc """
-  Forgets the unverified user stored by `put_unverified_user/2`.
+  Forgets the unverified user stored by `put_unverified_user/3`.
   """
   @spec clear_unverified_user(Plug.Conn.t()) :: Plug.Conn.t()
   def clear_unverified_user(conn) do
     conn
     |> delete_session(:unverified_user_id)
     |> delete_session(:unverified_user_email)
+    |> delete_session(:unverified_email_sent)
     |> delete_session(:unverified_session_timestamp)
   end
 
   @doc """
-  The unverified user stored by `put_unverified_user/2`, read from a session
+  The unverified user stored by `put_unverified_user/3`, read from a session
   map, or `nil` when there is none or it is older than thirty minutes.
   """
   @spec unverified_user_from_session(map()) :: unverified_user() | nil
@@ -142,35 +152,42 @@ defmodule TymeslotWeb.UserAuth do
          email when is_binary(email) <- session["unverified_user_email"],
          timestamp when is_integer(timestamp) <- session["unverified_session_timestamp"],
          true <- fresh?(timestamp) do
-      %{id: user_id, email: email, timestamp: timestamp}
+      %{
+        id: user_id,
+        email: email,
+        email_sent: session["unverified_email_sent"] != false,
+        timestamp: timestamp
+      }
     else
       _other -> nil
     end
   end
 
   @doc """
-  Remembers a social sign-up whose address was typed and sent a link, so the
-  verify-email page can show that address and offer to start again with the
-  `provider` (its URL segment). Replaces an unverified user stored by
-  `put_unverified_user/2`, whose address and resend are another account's.
+  Remembers a social sign-up whose address was typed, so the verify-email page
+  can show that address and offer to start again with the `provider` (its URL
+  segment). `delivery` says whether a link went out, as for
+  `put_unverified_user/3`. Replaces an unverified user stored by that function,
+  whose address and resend are another account's.
 
   No account exists for the address, unless it was already taken, and nothing
-  here may depend on which: the session cookie is readable by its holder, and
+  here may depend on which, `delivery` included: the session cookie is readable by its holder, and
   the page is drawn from this alone.
   """
-  @spec put_emailed_signup(Plug.Conn.t(), String.t(), String.t()) :: Plug.Conn.t()
-  def put_emailed_signup(conn, provider, email) do
+  @spec put_emailed_signup(Plug.Conn.t(), String.t(), String.t(), delivery()) :: Plug.Conn.t()
+  def put_emailed_signup(conn, provider, email, delivery) do
     conn
     |> clear_unverified_user()
     |> put_session(:emailed_signup, %{
       provider: provider,
       email: email,
+      email_sent: delivery == :sent,
       timestamp: DateTime.to_unix(DateTime.utc_now())
     })
   end
 
   @doc """
-  The sign-up stored by `put_emailed_signup/3`, read from a session map, or
+  The sign-up stored by `put_emailed_signup/4`, read from a session map, or
   `nil` when there is none or it is older than thirty minutes.
   """
   @spec emailed_signup_from_session(map()) :: emailed_signup() | nil

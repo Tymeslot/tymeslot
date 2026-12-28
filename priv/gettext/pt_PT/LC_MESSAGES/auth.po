@@ -885,3 +885,9 @@ msgstr "Olá de novo. A sua conta foi restaurada, mas a sua página de marcaçã
 #, elixir-autogen, elixir-format
 msgid "Start again with %{provider}"
 msgstr "Recomeçar com %{provider}"
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#: lib/tymeslot_web/live/auth_live/verification_events.ex
+#, elixir-autogen, elixir-format
+msgid "We couldn't send you a verification email just now. Please try again later."
+msgstr "Neste momento, não foi possível enviar-lhe um e-mail de verificação. Tente novamente mais tarde."

@@ -885,3 +885,9 @@ msgstr "Willkommen zurück. Ihr Konto wurde wiederhergestellt, aber Ihre Buchung
 #, elixir-autogen, elixir-format
 msgid "Start again with %{provider}"
 msgstr "Erneut mit %{provider} beginnen"
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#: lib/tymeslot_web/live/auth_live/verification_events.ex
+#, elixir-autogen, elixir-format
+msgid "We couldn't send you a verification email just now. Please try again later."
+msgstr "Wir konnten Ihnen gerade keine Verifizierungs-E-Mail senden. Bitte versuchen Sie es später erneut."
