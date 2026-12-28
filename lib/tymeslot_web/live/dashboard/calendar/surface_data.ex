@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceData do
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Meetings
   alias Tymeslot.Profiles
+  alias Tymeslot.Timezones
   alias TymeslotWeb.Dashboard.Calendar.AgendaLoader
   alias TymeslotWeb.Dashboard.Calendar.BookableLayer
   alias TymeslotWeb.Dashboard.Calendar.Deletion
@@ -371,6 +372,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceData do
         density: preferences.density,
         fold_night: preferences.fold_night,
         time_format: assigns.time_format,
+        # The zone the payload's times are in. Quick create stamps it on the
+        # draft it starts, and names it once the organiser's zone has changed.
+        timezone: assigns.timezone,
+        timezone_label: Timezones.format(assigns.timezone),
         working_hours: assigns.working_hours,
         calendars: CalendarDirectory.choices(assigns.accounts),
         default_calendar: CalendarDirectory.default_calendar(assigns.integrations),

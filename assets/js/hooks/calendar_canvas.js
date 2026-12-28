@@ -225,6 +225,7 @@ export const CalendarCanvas = {
     this.cache = applyPayload(this.cache, payload);
     this.settleDrafts();
     this.settle(payload);
+    const shownIn = this.settings?.timezone;
     if (payload.settings) this.settings = payload.settings;
     // Only the calendar:ready reply carries the bookable layer.
     if (payload.bookable) this.bookable = payload.bookable;
@@ -236,6 +237,8 @@ export const CalendarCanvas = {
       return;
     }
     this.render();
+    // Quick create names its draft's zone once the calendar shows another.
+    if (this.settings?.timezone !== shownIn) this.refreshQuick();
   },
 
   // Takes the server's period unless the organiser has asked for another one

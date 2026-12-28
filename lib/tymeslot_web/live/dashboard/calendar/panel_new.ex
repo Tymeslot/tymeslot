@@ -11,15 +11,16 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
   payload draws on the grid under `draft_id`. A change the domain refuses
   (an end before its start) leaves `draft` as it was and puts the reason in
   the header. `form` also holds the `"timezone"` its times were typed in:
-  the calendar's when it opened, which stays the form's should the organiser
-  change theirs in another tab, so a typed time never changes its meaning.
-  Nothing is written while the state is open. Create casts the
-  form again and runs the create path every create takes
-  (`Creation.start/3`); the draft then belongs to the pending create, and
-  once that answers the panel edits the new event. With a guest and "Send as a
-  Tymeslot meeting" ticked, Create books a Tymeslot meeting instead
-  (`PanelMeeting`); with "Group event" ticked, Create makes a one-off event
-  people sign up for (`PanelGroupEvent`).
+  the draft's own (`Creation.draft_zone/2`), which stays the form's should the
+  organiser change theirs in another tab, so a typed time never changes its
+  meaning.
+
+  Nothing is written while the state is open. Create casts the form again and
+  runs the create path every create takes (`Creation.start/3`); the draft then
+  belongs to the pending create, and once that answers the panel edits the new
+  event. With a guest and "Send as a Tymeslot meeting" ticked, Create books a
+  Tymeslot meeting instead (`PanelMeeting`); with "Group event" ticked, Create
+  makes a one-off event people sign up for (`PanelGroupEvent`).
 
   Duplicate creates a copy of the panel's event at the same time the next
   day through the same path, without its guests (nobody is emailed) or its
@@ -82,7 +83,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
         "all_day" => truthy?(params["all_day"]),
         "free" => truthy?(params["free"]),
         "guests" => guests,
-        "timezone" => socket.assigns.timezone
+        "timezone" => Creation.draft_zone(socket, params)
       })
       |> Map.merge(PanelMeeting.defaults(socket.assigns.current_user, socket.assigns[:profile]))
       |> Map.merge(PanelGroupEvent.defaults())
@@ -431,7 +432,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
   # video rather than a malformed id.
   defp cast_params(socket, form, calendar) do
     %{current_user: user, integrations: integrations} = socket.assigns
-    timezone = zone(socket, form)
+    timezone = zone(form, socket.assigns.timezone)
 
     # The reminders the cast writes are the event's own
     # (`"event_reminders"`). A meeting's reminder emails, which
@@ -465,10 +466,11 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
 
   @doc """
   The zone the times of `form` are read in: the one they were typed in, or
-  the calendar's for a copy (`duplicate/1`), which is made of an event.
+  the calendar's (`calendar_zone`) for a copy (`duplicate/1`), which is made of
+  an event.
   """
-  @spec zone(socket(), map()) :: String.t()
-  def zone(socket, form), do: form["timezone"] || socket.assigns.timezone
+  @spec zone(map(), String.t()) :: String.t()
+  def zone(form, calendar_zone), do: form["timezone"] || calendar_zone
 
   defp create_provider(integrations, create) do
     case Enum.find(integrations, &(&1.id == create.integration_id)) do

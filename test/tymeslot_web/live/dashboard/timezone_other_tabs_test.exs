@@ -17,6 +17,13 @@ defmodule TymeslotWeb.Dashboard.TimezoneOtherTabsTest do
   import Tymeslot.Factory, only: [insert: 2]
   import TymeslotWeb.CalendarSurfaceHelpers
 
+  alias Tymeslot.Availability.AvailabilityOverrideQueries
+  alias Tymeslot.Meetings.PlannedSessions
+  alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.Profiles.ProfileSchema
+  alias Tymeslot.Repo
+  alias Tymeslot.TestMocks
+
   @task_timeout 5_000
 
   setup %{conn: conn}, do: owner(conn)
@@ -145,6 +152,111 @@ defmodule TymeslotWeb.Dashboard.TimezoneOtherTabsTest do
     lv |> new_event_form() |> render_submit(%{"intent" => "create"})
     assert_receive {:provider_call, _task, payload}, @task_timeout
     assert DateTime.compare(payload.start_time, ~U[2026-10-15 17:00:00Z]) == :eq
+  end
+
+  # Quick create lives in the browser, so its draft outlasts the change there
+  # and arrives afterwards with the zone it was started in.
+  describe "a quick-create draft started before the change" do
+    test "is saved at the time it was given", %{conn: conn, integration: integration} do
+      forward_creates(self())
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      move_to_new_york(conn)
+
+      canvas_push(
+        lv,
+        "calendar:create",
+        panel_draft(integration, %{"timezone" => "Europe/London"})
+      )
+
+      assert_reply(lv, %{accepted: true})
+      assert_receive {:provider_call, _task, payload}, @task_timeout
+      assert DateTime.compare(payload.start_time, ~U[2026-10-15 12:00:00Z]) == :eq
+    end
+
+    test "opens in the panel in its own zone, and says so", %{
+      conn: conn,
+      integration: integration
+    } do
+      forward_creates(self())
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      move_to_new_york(conn)
+
+      open_panel_draft(lv, integration, %{"timezone" => "Europe/London"})
+      assert has_element?(lv, "#calendar-panel-new-timezone", "London")
+
+      lv |> new_event_form() |> render_submit(%{"intent" => "create"})
+      assert_receive {:provider_call, _task, payload}, @task_timeout
+      assert DateTime.compare(payload.start_time, ~U[2026-10-15 12:00:00Z]) == :eq
+    end
+
+    test "is read in the calendar's zone when it names none that exists", %{
+      conn: conn,
+      integration: integration
+    } do
+      forward_creates(self())
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+
+      canvas_push(lv, "calendar:create", panel_draft(integration, %{"timezone" => "Mars/Base"}))
+
+      assert_receive {:provider_call, _task, payload}, @task_timeout
+      assert DateTime.compare(payload.start_time, ~U[2026-10-15 12:00:00Z]) == :eq
+    end
+
+    test "opens its hours for booking at the instant it was given", %{conn: conn, user: user} do
+      profile = Repo.get_by!(ProfileSchema, user_id: user.id)
+      schedule = insert(:availability_schedule, profile: profile, is_default: true)
+      type = insert(:meeting_type, user: user, name: "Intro call", duration_minutes: 30)
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      move_to_new_york(conn)
+
+      canvas_push(lv, "calendar:open_booking", %{
+        "draft" => "d1",
+        "meeting_type" => type.id,
+        "start" => "2026-10-19T17:00",
+        "end" => "2026-10-19T18:30",
+        "repeat" => "once",
+        "timezone" => "Europe/London"
+      })
+
+      assert_reply(lv, %{accepted: true})
+
+      # The hours are kept in the host's zone, New York by now.
+      assert %{start_time: ~T[12:00:00], end_time: ~T[13:30:00]} =
+               AvailabilityOverrideQueries.get_override_by_schedule_and_date(
+                 schedule.id,
+                 ~D[2026-10-19]
+               )
+
+      assert has_element?(lv, "#calendar-toast", "12:00 to 13:30")
+    end
+  end
+
+  test "a group event's registration closes in the zone it was typed in", %{
+    conn: conn,
+    user: user,
+    integration: integration
+  } do
+    TestMocks.setup_all_mocks()
+    venue = insert(:venue, user: user)
+    {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+    open_panel_draft(lv, integration)
+    render_change(new_event_form(lv), %{"group_event" => "true"})
+
+    move_to_new_york(conn)
+
+    lv
+    |> new_event_form()
+    |> render_submit(%{
+      "intent" => "create",
+      "max_participants" => "12",
+      "group_location" => "venue:#{venue.id}",
+      "closes_at" => "2026-10-15T09:00"
+    })
+
+    assert [type] = Repo.all(MeetingTypeSchema)
+    assert [session] = PlannedSessions.list(type)
+    assert session.start_time == ~U[2026-10-15 12:00:00Z]
+    assert session.registration_closes_at == ~U[2026-10-15 08:00:00Z]
   end
 
   test "the dialog moving a meeting keeps the zone its new time is typed in", %{

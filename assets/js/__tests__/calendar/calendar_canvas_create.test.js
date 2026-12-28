@@ -6,7 +6,7 @@
  */
 import { afterEach, expect, test, vi } from "vitest";
 import { addDays, makeScale } from "../../calendar/time.js";
-import { mountHook, payload, pushes, unmountAll } from "./canvas_harness.js";
+import { mountHook, payload, pushes, settings, unmountAll } from "./canvas_harness.js";
 
 const days = Array.from({ length: 7 }, (_, k) => addDays("2026-10-12", k));
 const popover = () => document.getElementById("calendar-quick-create");
@@ -69,6 +69,7 @@ test("Enter saves: the draft's fields go to the server and the popover waits for
       location: "Café Nero",
       guests: [],
       free: false,
+      timezone: "Europe/London",
     },
   ]);
   expect(popover().querySelector("[data-qc-save]").textContent).toBe("Saving…");
@@ -523,4 +524,29 @@ test("a refused end on an all-day draft marks the date chip; a title refusal des
   hook.pushEventTo.mock.calls.filter(([, pushed]) => pushed === "calendar:create").at(-1)[3]({ accepted: false, field: "title", error: "Needs a title." });
   expect(field().getAttribute("aria-invalid")).toBe("true");
   expect(field().getAttribute("aria-describedby")).toContain("calendar-qc-error");
+});
+
+// The organiser changes zone in another tab: the server sends the grid anew.
+const inNewYork = () => payload({ now: "2026-10-14T03:30", settings: { ...settings, timezone: "America/New_York", timezone_label: "New York, United States" } });
+
+test("a draft open across a zone change keeps its times, says whose they are and moves on the grid", () => {
+  const { el, hook, handlers } = open();
+  expect(document.getElementById("calendar-qc-timezone")).toBeNull();
+
+  handlers["calendar:events"](inNewYork());
+
+  expect(popover().querySelector('[data-qc-pick="start"]').textContent).toBe("09:00");
+  expect(document.getElementById("calendar-qc-timezone").textContent).toContain("London, United Kingdom");
+  expect(drawn(el).querySelector(".cal-ev-time").textContent).toBe("04:00");
+
+  key(field(), "Enter");
+  expect(pushes(hook, "calendar:create")).toEqual([expect.objectContaining({ start: "2026-10-15T09:00", timezone: "Europe/London" })]);
+});
+
+test("a draft started after the change is in the new zone", () => {
+  const { hook } = open({ first: inNewYork() });
+
+  expect(document.getElementById("calendar-qc-timezone")).toBeNull();
+  key(field(), "Enter");
+  expect(pushes(hook, "calendar:create")).toEqual([expect.objectContaining({ timezone: "America/New_York" })]);
 });

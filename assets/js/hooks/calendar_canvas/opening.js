@@ -19,7 +19,7 @@
  * organiser to check their bookable times.
  */
 import { applyOpening, moveTo, nextOpenSlot, toOpenPayload, withKind } from "../../calendar/opening.js";
-import { periodDays } from "../../calendar/time.js";
+import { periodDays, rezone } from "../../calendar/time.js";
 
 export const OpeningMixin = {
   meetingTypes() {
@@ -39,7 +39,7 @@ export const OpeningMixin = {
     const next = withKind(draft, kind, this.meetingTypes());
     if (next.kind !== "open" || draft.kind === "open" || next.origin !== "next") return next;
     const range = this.nextOpenRange(next.end - next.start);
-    return range ? moveTo(next, range.startMin) : { ...next, origin: null };
+    return range ? moveTo(next, rezone(range.startMin, this.settings.timezone, next.timezone)) : { ...next, origin: null };
   },
 
   toKind(kind) {

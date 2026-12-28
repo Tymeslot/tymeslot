@@ -34,6 +34,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
   alias Tymeslot.CalendarGrid.EventPayload
   alias Tymeslot.CalendarGrid.WriteQueue
   alias Tymeslot.CalendarGrid.WriteTask
+  alias Tymeslot.Timezones
   alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Dashboard.Calendar.Deletion
   alias TymeslotWeb.Dashboard.Calendar.Manipulation
@@ -61,6 +62,19 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
 
   # How many landed drafts `created_drafts` remembers.
   @remembered 50
+
+  @doc """
+  The zone the times of the hook's draft `params` are in: the calendar's when
+  the draft was started, which the hook sends along and which stays the
+  draft's should the organiser change theirs in another tab. Without one the
+  database knows, the calendar's zone now.
+  """
+  @spec draft_zone(socket(), map()) :: String.t()
+  def draft_zone(socket, params) do
+    if Timezones.valid?(params["timezone"]),
+      do: params["timezone"],
+      else: socket.assigns.timezone
+  end
 
   @doc """
   Whether the draft `draft` already belongs to a create: one still saving,
@@ -96,7 +110,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
   def create(socket, _params), do: {refused(:params, :invalid), socket}
 
   defp cast_and_start(socket, draft, params) do
-    %{current_user: user, integrations: integrations, timezone: timezone} = socket.assigns
+    %{current_user: user, integrations: integrations} = socket.assigns
+    timezone = draft_zone(socket, params)
 
     with {:ok, create} <- CreateParams.cast(user.id, integrations, titled(params), timezone),
          {:ok, socket} <- start(socket, draft, create) do

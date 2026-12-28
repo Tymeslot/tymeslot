@@ -119,6 +119,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.ClientStrings do
         dgettext("dashboard_calendar_editing", "Couldn't add the event. Please try again."),
       create_unconfirmed:
         dgettext("dashboard_calendar_editing", "Couldn't confirm the save. Check your calendar."),
+      draft_timezone:
+        dgettext(
+          "dashboard_calendar_editing",
+          "Times in this form are in %{timezone}, your time zone when you opened it.",
+          timezone: "%{timezone}"
+        ),
       dismiss: dgettext("dashboard_calendar", "Dismiss")
     }
   end

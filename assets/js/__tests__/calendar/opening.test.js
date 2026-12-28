@@ -82,6 +82,10 @@ test("the params of calendar:open_booking", () => {
   expect(toOpenPayload(open)).toEqual({ draft: "d1", meeting_type: 11, start: "2026-10-15T10:00", end: "2026-10-15T10:30", repeat: "weekly" });
 });
 
+test("an opening sends the zone its times are in", () => {
+  expect(toOpenPayload({ ...withKind(slotDraft(), "open", types), timezone: "Europe/London" }).timezone).toBe("Europe/London");
+});
+
 test("an opening is drawn under its meeting type's name; an event is drawn as it was", () => {
   const strings = { open_draft_title: "Open for %{name}" };
   expect(openingLook(withKind(slotDraft(), "open", types), types, strings)).toEqual({ title: "Open for Intro call", colour: null, free: false, opening: true });

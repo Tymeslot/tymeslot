@@ -20,7 +20,7 @@
  * (calendar_canvas/create.js).
  */
 import { DRAG_THRESHOLD, previewBox, slotAt } from "../../calendar/drag.js";
-import { createRange, draftEvent, draftFromRange, draftFromSlot } from "../../calendar/draft.js";
+import { createRange, draftEvent, draftFromRange, draftFromSlot, shownIn } from "../../calendar/draft.js";
 import { openingLook } from "../../calendar/opening.js";
 import { MINUTES_PER_DAY, formatMinutes, isoFromDay, normaliseEvent } from "../../calendar/time.js";
 
@@ -195,7 +195,9 @@ export const DraftMixin = {
   startDraft(draft) {
     this.cancelMove?.({ announce: false });
     this.closeList();
-    this.draft = this.initialDraft ? this.initialDraft(draft) : draft;
+    const { timezone, timezone_label: timezoneLabel } = this.settings;
+    const zoned = { ...draft, timezone, timezoneLabel };
+    this.draft = this.initialDraft ? this.initialDraft(zoned) : zoned;
     this.render();
     this.openQuickCreate?.();
   },
@@ -252,7 +254,7 @@ export const DraftMixin = {
     const ids = new Set(local.map((draft) => `draft-${draft.id}`));
     const calendars = this.settings.calendars || [];
     const meetingTypes = this.settings.meeting_types || [];
-    const drawn = (draft) => normaliseEvent({ ...draftEvent(draft, calendars), ...openingLook(draft, meetingTypes, this.strings) });
+    const drawn = (draft) => normaliseEvent({ ...draftEvent(shownIn(draft, this.settings.timezone), calendars), ...openingLook(draft, meetingTypes, this.strings) });
     return [...events.filter((event) => !ids.has(event.id)), ...local.map(drawn)];
   },
 };

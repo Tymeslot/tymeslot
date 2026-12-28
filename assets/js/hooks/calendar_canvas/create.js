@@ -34,10 +34,10 @@
  * Create (which dispatches `calendar:quick-create` on the canvas), open
  * quick create at the next free slot (calendar/draft.js `nextSlot`).
  */
-import { applyChip, applyText, draftFromRange, nextSlot, toPayload } from "../../calendar/draft.js";
+import { applyChip, applyText, draftFromRange, nextSlot, shownIn, toPayload } from "../../calendar/draft.js";
 import { applyPlacement, placeOverlay, releaseSheet, sheetCovers } from "../../calendar/sheet.js";
 import { renderQuickBody, renderQuickCreate, renderQuickHead } from "../../calendar/quick_create.js";
-import { MINUTES_PER_DAY, isTimeGrid, isoFromDay, periodDays } from "../../calendar/time.js";
+import { MINUTES_PER_DAY, isTimeGrid, isoFromDay, periodDays, rezone } from "../../calendar/time.js";
 import { isCoarse } from "../../calendar/viewport.js";
 import { newDraftId } from "./draft.js";
 import { MODALS, TYPING } from "./keys.js";
@@ -129,11 +129,12 @@ export const CreateMixin = {
   },
 
   quickState() {
-    return { draft: this.draft, strings: this.strings, timeFormat: this.settings.time_format, calendars: this.settings.calendars || [], meetingTypes: this.settings.meeting_types || [], hasAccounts: Boolean(this.settings.has_accounts), coarse: isCoarse() };
+    return { draft: this.draft, strings: this.strings, timeFormat: this.settings.time_format, timezone: this.settings.timezone, calendars: this.settings.calendars || [], meetingTypes: this.settings.meeting_types || [], hasAccounts: Boolean(this.settings.has_accounts), coarse: isCoarse() };
   },
 
   parseOptions() {
-    return { today: isoFromDay(Math.floor(this.nowMinute() / MINUTES_PER_DAY)), calendars: this.settings.calendars || [] };
+    const now = rezone(this.nowMinute(), this.settings.timezone, this.draft?.timezone);
+    return { today: isoFromDay(Math.floor(now / MINUTES_PER_DAY)), calendars: this.settings.calendars || [] };
   },
 
   openQuickCreate() {
@@ -350,7 +351,7 @@ export const CreateMixin = {
     this.followTimer = setTimeout(() => {
       this.followTimer = null;
       if (!this.draft) return;
-      const iso = isoFromDay(Math.floor(this.draft.start / MINUTES_PER_DAY));
+      const iso = isoFromDay(Math.floor(shownIn(this.draft, this.settings.timezone).start / MINUTES_PER_DAY));
       const days = periodDays(this.view, this.date, this.settings.week_start, this.settings.show_weekends);
       if (!days.includes(iso)) {
         this.navigate({ view: this.view, date: iso });

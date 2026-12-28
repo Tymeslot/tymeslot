@@ -4,7 +4,7 @@
  * sends. Today is Sunday 18 October 2026.
  */
 import { describe, expect, test } from "vitest";
-import { applyChip, applyText, createRange, draftEvent, draftFromRange, draftFromSlot, toPayload } from "../../calendar/draft.js";
+import { applyChip, applyText, createRange, draftEvent, draftFromRange, draftFromSlot, shownIn, toPayload } from "../../calendar/draft.js";
 import { MINUTES_PER_DAY, dayNumber, formatWall, parseWall } from "../../calendar/time.js";
 
 const opts = { today: "2026-10-18", calendars: [{ key: "7:work", name: "Work" }, { key: "7:personal", name: "Personal", colour: "calendar-5" }] };
@@ -124,7 +124,25 @@ describe("what is sent and drawn", () => {
       location: "Room 4",
       guests: ["cfo@example.com"],
       free: false,
+      timezone: undefined,
     });
+  });
+
+  test("it sends the zone its times are in", () => {
+    expect(toPayload({ ...slotDraft(), timezone: "Europe/London" }).timezone).toBe("Europe/London");
+  });
+
+  test("another zone's calendar draws it where its times fall there, at the same length", () => {
+    const draft = { ...slotDraft(), timezone: "Europe/London" };
+    const shown = shownIn(draft, "America/New_York");
+    expect(formatWall(shown.start)).toBe(formatWall(draft.start - 300));
+    expect(shown.end - shown.start).toBe(draft.end - draft.start);
+    expect(shownIn(draft, "Europe/London")).toBe(draft);
+  });
+
+  test("an all-day draft keeps its day in any zone", () => {
+    const draft = { ...applyChip(slotDraft(), "allDay", true), timezone: "Europe/London" };
+    expect(shownIn(draft, "America/New_York")).toBe(draft);
   });
 
   test("an all-day draft sends dates with an exclusive end, and an empty title stays empty", () => {

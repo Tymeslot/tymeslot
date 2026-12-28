@@ -60,6 +60,7 @@ export const strings = {
   saving_draft: "Saving…",
   create_refused: "Couldn't save this event. Try again.",
   create_unconfirmed: "Couldn't confirm the save. Check your calendar.",
+  draft_timezone: "Times in this form are in %{timezone}, your time zone when you opened it.",
   dismiss: "Dismiss",
   kind_label: "What to add",
   kind_event: "Event",
@@ -118,7 +119,7 @@ export const calendars = [
 ];
 
 // The power layer's keys (PowerSettings) at their defaults, as the server sends them before Tasks 4 to 11 fill them.
-export const settings = { week_start: "monday", show_weekends: true, density: "comfortable", fold_night: false, time_format: "24h", working_hours: {}, calendars, default_calendar: "7:work", show_week_numbers: false, sets: [], active_set: 0, focus: false, desktop_reminders: false };
+export const settings = { week_start: "monday", show_weekends: true, density: "comfortable", fold_night: false, time_format: "24h", timezone: "Europe/London", timezone_label: "London, United Kingdom", working_hours: {}, calendars, default_calendar: "7:work", show_week_numbers: false, sets: [], active_set: 0, focus: false, desktop_reminders: false };
 
 export const event = (id, title, start, end, extra = {}) => ({
   id,
