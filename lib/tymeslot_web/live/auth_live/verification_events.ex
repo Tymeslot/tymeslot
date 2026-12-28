@@ -24,7 +24,7 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
   button cannot be used to learn whether an address has an account. The one
   exception is a visitor whose screen already says that no email went out: they
   proved the account is theirs at its provider, so they are told how the resend
-  went, too.
+  went, too, and sent to sign in once the account is verified.
 
   ## With nothing bound, the answer depends only on the session
 
@@ -104,7 +104,18 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
     case attempt(socket) do
       :sent -> {:noreply, socket |> put_flash(:info, sent_message()) |> show_sent()}
       {:refused, message} -> {:noreply, put_flash(socket, :error, message)}
+      :already_verified -> {:noreply, to_verified_login(socket)}
     end
+  end
+
+  # Verified since the screen opened, by the link of an earlier email.
+  defp to_verified_login(socket) do
+    socket
+    |> put_flash(
+      :info,
+      dgettext("auth", "Your email has been successfully verified! Please log in to continue.")
+    )
+    |> push_patch(to: ~p"/auth/login")
   end
 
   defp show_sent(%{assigns: %{verification_email_sent: false}} = socket),
@@ -174,6 +185,7 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
       :ok -> :sent
       {:error, :rate_limited, message} -> {:refused, message}
       {:error, :not_sent} -> {:refused, not_sent_message()}
+      {:error, :already_verified} -> :already_verified
     end
   end
 

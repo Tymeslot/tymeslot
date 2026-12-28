@@ -145,11 +145,12 @@ defmodule Tymeslot.Auth.Verification do
   traffic. `:tell_outcome`, `true` only for a requester who has already been
   told that this account's email did not go out (a provider sign-in to it,
   see `Tymeslot.Auth.SocialAuthentication.admit/3`), reports the account's own
-  allowance like the address's, and a failed send as `:not_sent`: there is
+  allowance like the address's, a failed send as `:not_sent` and an account
+  verified since, from another device say, as `:already_verified`: there is
   nothing left to hide from them, and "sent" would be untrue.
   """
   @spec resend_verification_email_by_email(String.t() | nil, keyword()) ::
-          :ok | {:error, :rate_limited, String.t()} | {:error, :not_sent}
+          :ok | {:error, :rate_limited, String.t()} | {:error, :not_sent | :already_verified}
   def resend_verification_email_by_email(email, opts) do
     ip = opts[:ip]
 
@@ -157,7 +158,7 @@ defmodule Tymeslot.Auth.Verification do
       RateLimit.with_limit(
         RateLimiter.check(:verification_ip, ip),
         [event: "email_verification", identifier: nil, ip: ip, user_agent: opts[:user_agent]],
-        fn -> email |> unverified_user() |> resend(opts) end
+        fn -> email |> account() |> resend(opts) end
       )
 
     if opts[:honeypot], do: audit_honeypot_resend(result, opts)
@@ -200,18 +201,16 @@ defmodule Tymeslot.Auth.Verification do
 
   def send_link_after_sign_in(_verified_user, _opts), do: :ok
 
-  defp unverified_user(nil), do: nil
+  defp account(nil), do: nil
 
-  defp unverified_user(email) do
+  defp account(email) do
     case Config.user_queries_module().get_user_by_email(email) do
-      {:ok, %{verified_at: nil} = user} -> user
-      _verified_or_unknown -> nil
+      {:ok, user} -> user
+      _unknown -> nil
     end
   end
 
-  defp resend(nil, _opts), do: :ok
-
-  defp resend(user, opts) do
+  defp resend(%{verified_at: nil} = user, opts) do
     result =
       RateLimit.with_limit(
         RateLimiter.check(:verification_user, user.id),
@@ -230,6 +229,12 @@ defmodule Tymeslot.Auth.Verification do
 
     if opts[:tell_outcome], do: outcome(result), else: :ok
   end
+
+  # No email goes out: the account is verified, or there is none.
+  defp resend(account, opts), do: if(opts[:tell_outcome], do: nothing_sent(account), else: :ok)
+
+  defp nothing_sent(nil), do: {:error, :not_sent}
+  defp nothing_sent(_verified), do: {:error, :already_verified}
 
   defp outcome({:ok, _user}), do: :ok
   defp outcome(refused_or_failed), do: refused_or_failed

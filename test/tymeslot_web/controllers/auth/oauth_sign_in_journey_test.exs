@@ -15,11 +15,13 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
 
   use Oban.Testing, repo: Tymeslot.Repo
 
+  import ExUnit.CaptureLog, only: [capture_log: 1]
   import Phoenix.LiveViewTest
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.Test.OAuthProviderStub
 
+  alias Ecto.Changeset
   alias Phoenix.Flash
   alias Phoenix.Token
   alias Tymeslot.AppEnv
@@ -28,6 +30,7 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.ClockHelpers
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.DataRetentionWorker
   alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.Endpoint
@@ -475,6 +478,66 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
 
       {:ok, view, _html} = live(recycle(conn), resent)
       assert_sent(view, "limited@example.com")
+    end
+
+    test "says so when the email could not be queued, on the way in and on a resend" do
+      insert(:user,
+        email: "unqueued@example.com",
+        provider: "github",
+        github_user_id: "6202",
+        password_hash: nil,
+        verified_at: nil
+      )
+
+      stub_github(%{"id" => 6202, "email" => nil}, [])
+      JobRefusal.refuse_inserts(JobRefusal.action("send_email_verification"))
+
+      capture_log(fn ->
+        conn = sign_in(build_conn(), "github")
+        assert redirected_to(conn) == "/auth/verify-email"
+
+        assert Flash.get(conn.assigns.flash, :error) =~
+                 "We could not send a new verification link"
+
+        {:ok, view, _html} = live(recycle(conn), ~p"/auth/verify-email")
+        assert_not_sent(view, "unqueued@example.com")
+
+        view |> element("button[phx-click='resend_verification']") |> render_click()
+
+        assert has_element?(
+                 view,
+                 "#app-flash-group-error",
+                 "We couldn't send you a verification email"
+               )
+
+        assert_not_sent(view, "unqueued@example.com")
+      end)
+
+      assert [] = all_enqueued(worker: EmailWorker)
+    end
+
+    test "sends an account verified on another device since to sign in" do
+      user =
+        insert(:user,
+          email: "verified-since@example.com",
+          provider: "github",
+          github_user_id: "6203",
+          password_hash: nil,
+          verified_at: nil
+        )
+
+      for _i <- 1..5, do: RateLimiter.check(:verification_user, user.id)
+      stub_github(%{"id" => 6203, "email" => nil}, [])
+      conn = sign_in(build_conn(), "github")
+      {:ok, view, _html} = live(recycle(conn), ~p"/auth/verify-email")
+      assert_not_sent(view, "verified-since@example.com")
+
+      user |> Changeset.change(verified_at: DateTime.utc_now(:second)) |> Repo.update!()
+      view |> element("button[phx-click='resend_verification']") |> render_click()
+
+      assert_patch(view, ~p"/auth/login")
+      assert render(view) =~ "Your email has been successfully verified!"
+      assert [] = all_enqueued(worker: EmailWorker)
     end
 
     test "says the same for a typed address, taken or free" do

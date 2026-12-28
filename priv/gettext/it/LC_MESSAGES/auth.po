@@ -340,6 +340,7 @@ msgid "Welcome Back!"
 msgstr "Bentornato!"
 
 #: lib/tymeslot_web/controllers/auth/session_controller.ex
+#: lib/tymeslot_web/live/auth_live/verification_events.ex
 #, elixir-autogen, elixir-format
 msgid "Your email has been successfully verified! Please log in to continue."
 msgstr "La tua email è stata verificata con successo! Accedi per continuare."
