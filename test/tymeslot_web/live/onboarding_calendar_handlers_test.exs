@@ -349,9 +349,8 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
       {:ok, view, _html, _user} = setup_onboarding(conn)
       view = navigate_to_calendar_step(view)
 
-      assert has_element?(view, ".onboarding-provider-cards")
-      refute has_element?(view, ~s{[phx-value-option="skip"]})
-      refute has_element?(view, "#skip-calendar-modal")
+      # The tiles, Back and Continue, and nothing else to press.
+      assert step_controls(view) == ~w(google outlook apple caldav previous_step next_step)
 
       # A forged skip choice is ignored, and Continue stays put.
       render_click(view, "select_calendar_option", %{"option" => "skip"})
@@ -401,10 +400,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
       assert has_element?(view, ~s{button[phx-value-option="google"]})
     end
 
-    test "the skip-setup events no longer exist", %{conn: conn} do
-      {:ok, view, _html, _user} = setup_onboarding(conn)
-      refute has_element?(view, "#skip-onboarding-modal")
-
+    test "the skip-setup events no longer exist" do
       # Their modals are no longer registered, so nothing can open them.
       for modal <- [:skip, :skip_calendar] do
         assert_raise ArgumentError, fn ->
@@ -549,5 +545,19 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
     insert(:calendar_integration, user: user)
     {:ok, _confirmed} = Onboarding.confirm_meeting_step(user)
     log_in_user(conn, user)
+  end
+
+  # What the question column lets a host press, each tile by its provider and
+  # everything else by its event.
+  defp step_controls(view) do
+    view
+    |> render()
+    |> Floki.parse_document!()
+    |> Floki.find(".onboarding-panel")
+    |> Floki.find("button, a[href], input[type='submit'], input[type='button'], [phx-click]")
+    |> Enum.map(fn {_tag, attributes, _children} ->
+      attributes = Map.new(attributes)
+      attributes["phx-value-option"] || attributes["phx-click"] || attributes["href"]
+    end)
   end
 end
