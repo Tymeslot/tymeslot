@@ -39,7 +39,7 @@ msgstr "Termintyp auswählen"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "That time was just booked. Choose another."
-msgstr "Dieser Termin wurde gerade gebucht. Wählen Sie einen anderen."
+msgstr "Dieser Termin wurde gerade gebucht. <<Wählen Sie|Wähle>> einen anderen."
 
 #: lib/tymeslot_web/themes/quill/voice.ex
 #, elixir-autogen, elixir-format
@@ -63,7 +63,7 @@ msgstr "Weiteren Termin buchen"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Enter your details"
-msgstr "Ihre Daten eingeben"
+msgstr "<<Ihre|Deine>> Daten eingeben"
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
@@ -117,13 +117,13 @@ msgstr "Jemand hat diese Zeit gerade gebucht. Hier sind die nächsten freien Zei
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "Ways to work with me"
-msgstr "So können Sie mit mir arbeiten"
+msgstr "So <<können Sie|kannst du>> mit mir arbeiten"
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/you_moment.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "A little about you"
-msgstr "Ein wenig über Sie"
+msgstr "Ein wenig über <<Sie|dich>>"
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
@@ -149,24 +149,28 @@ msgctxt "folio"
 msgid "I'm not taking new bookings at the moment."
 msgstr "Im Moment nehme ich keine neuen Buchungen an."
 
+# one form
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "See you on %{weekday} %{date}"
 msgstr "Bis %{weekday}, %{date}"
 
+# one form
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "See you on %{weekday} %{date} instead"
 msgstr "Dann bis %{weekday}, %{date}"
 
+# one form
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "See you on %{weekday} %{date} instead, %{name}"
 msgstr "Dann bis %{weekday}, %{date}, %{name}"
 
+# one form
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
@@ -183,13 +187,13 @@ msgstr "Meinen nächsten freien Tag zeigen"
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "Thank you. I'll reply to your request soon."
-msgstr "Danke. Ich antworte bald auf Ihre Anfrage."
+msgstr "Danke. Ich antworte bald auf <<Ihre|deine>> Anfrage."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "When suits you?"
-msgstr "Wann passt es Ihnen?"
+msgstr "Wann passt es <<Ihnen|dir>>?"
 
 #: lib/tymeslot_web/themes/paper/voice.ex
 #, elixir-autogen, elixir-format
@@ -225,34 +229,34 @@ msgstr "Option auswählen"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your meeting has been rescheduled."
-msgstr "Ihr Termin wurde verschoben."
+msgstr "<<Ihr|Dein>> Termin wurde verschoben."
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your meeting is confirmed."
-msgstr "Ihr Termin ist bestätigt."
+msgstr "<<Ihr|Dein>> Termin ist bestätigt."
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your meeting with %{organizer} has been rescheduled."
-msgstr "Ihr Termin mit %{organizer} wurde verschoben."
+msgstr "<<Ihr|Dein>> Termin mit %{organizer} wurde verschoben."
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your meeting with %{organizer} is confirmed."
-msgstr "Ihr Termin mit %{organizer} ist bestätigt."
+msgstr "<<Ihr|Dein>> Termin mit %{organizer} ist bestätigt."
 
 #: lib/tymeslot_web/themes/paper/voice.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your request has been sent."
-msgstr "Ihre Anfrage wurde gesendet."
+msgstr "<<Ihre|Deine>> Anfrage wurde gesendet."
 
 #: lib/tymeslot_web/themes/paper/voice.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your request to %{organizer} has been sent."
-msgstr "Ihre Anfrage an %{organizer} wurde gesendet."
+msgstr "<<Ihre|Deine>> Anfrage an %{organizer} wurde gesendet."

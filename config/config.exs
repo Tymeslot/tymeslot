@@ -445,9 +445,8 @@ config :tymeslot, :locales,
 
 # The languages with a second form of address, and which form that is: their
 # translations write both as `<<usual|other>>` (see `Tymeslot.AddressForm`).
-# A language is added here once its second form is complete, e.g.
-# `"de" => :informal` or `"es" => :formal`.
-config :tymeslot, :address_forms, %{}
+# A language is added here once its second form is complete.
+config :tymeslot, :address_forms, %{"de" => :informal}
 
 # Pseudo-localisation ("pseudo" locale) is a dev coverage tool that rewrites
 # every translated string into an accented, bracketed look-alike so un-wrapped
