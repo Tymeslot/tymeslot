@@ -145,6 +145,8 @@ defmodule Tymeslot.Onboarding.DashboardTour do
         title: dgettext("onboarding", "Your account"),
         body: dgettext("onboarding", "Account settings and log out are here in the top-right.")
       },
+      # A new account starts with a meeting type, which the host may have
+      # deleted since, so the text must be true with none, one or several.
       %{
         id: :done,
         anchor: nil,
@@ -152,7 +154,10 @@ defmodule Tymeslot.Onboarding.DashboardTour do
         requires: nil,
         title: dgettext("onboarding", "You're set"),
         body:
-          dgettext("onboarding", "Go create your first meeting type - and let people book you.")
+          dgettext(
+            "onboarding",
+            "Meeting types are what people book with you. Add, change or remove them any time from the menu."
+          )
       }
     ]
   end
