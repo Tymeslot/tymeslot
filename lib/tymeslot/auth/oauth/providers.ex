@@ -274,6 +274,27 @@ defmodule Tymeslot.Auth.OAuth.Providers do
     :ok
   end
 
+  @doc """
+  Logs a warning when `OAUTH_LOGOUT_URL` is set but cannot be used, so that
+  signing out ends the Tymeslot session only: a full address without its
+  `https://`, or a relative path without an absolute base URL. Run at boot.
+  """
+  @spec warn_if_logout_url_unusable() :: :ok
+  def warn_if_logout_url_unusable do
+    config = AppEnv.get_env(:tymeslot, :oauth_provider, [])
+
+    if configured?(:oauth) and present?(config[:logout_url]) and logout_url(:oauth) == nil do
+      Logger.warning(
+        "OAUTH_LOGOUT_URL is ignored, so signing out leaves SSO users signed in at the " <>
+          "identity provider. Set it to a full address starting with https://, or to a " <>
+          "path together with an OAUTH_PROVIDER_URL that starts with https://.",
+        env_vars: ["OAUTH_LOGOUT_URL"]
+      )
+    end
+
+    :ok
+  end
+
   # A relative endpoint takes its scheme from the base URL, so that is the
   # variable to change.
   defp plain_http_vars do

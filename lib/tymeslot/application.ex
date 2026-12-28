@@ -291,6 +291,7 @@ defmodule Tymeslot.Application do
     # SSO can be switched on in the admin settings, so its addresses are checked
     # whether or not it is on now.
     Providers.warn_if_plain_http()
+    Providers.warn_if_logout_url_unusable()
   end
 
   defp validate_config! do

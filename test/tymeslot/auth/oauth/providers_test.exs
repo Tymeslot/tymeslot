@@ -183,6 +183,32 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
     end
   end
 
+  describe "warn_if_logout_url_unusable/0" do
+    test "says so when the logout URL is set but cannot be used" do
+      for {site, logout_url} <- [
+            {"https://idp.example.com", "idp.example.com:8080/logout"},
+            {nil, "/logout"},
+            {"", "/logout"},
+            {"idp.example.com", "/logout"}
+          ] do
+        put_sso_config([site: site, logout_url: logout_url] ++ @absolute)
+        assert {site, logout_url_warnings()} == {site, [["OAUTH_LOGOUT_URL"]]}
+      end
+    end
+
+    test "stays silent when it is usable, unset, or the provider is not configured" do
+      for config <- [
+            [logout_url: "https://idp.example.com/logout"] ++ @absolute,
+            [site: "https://idp.example.com", logout_url: "/logout"] ++ @absolute,
+            [logout_url: nil] ++ @absolute,
+            [logout_url: "/logout", token_url: nil]
+          ] do
+        put_sso_config(config)
+        assert {config, logout_url_warnings()} == {config, []}
+      end
+    end
+  end
+
   describe "name/1" do
     test "names the generic provider after its configured name" do
       put_sso_config(name: "  Beaver Cloud ")
@@ -206,9 +232,12 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
   end
 
   # The variables each logged warning names.
-  defp plain_http_warnings do
+  defp plain_http_warnings, do: warned_vars(&Providers.warn_if_plain_http/0)
+  defp logout_url_warnings, do: warned_vars(&Providers.warn_if_logout_url_unusable/0)
+
+  defp warned_vars(check) do
     LogCapture.with_capture([scope: :test, level: :warning], fn ->
-      assert Providers.warn_if_plain_http() == :ok
+      assert check.() == :ok
     end)
 
     for %{meta: %{env_vars: vars}} <- LogCapture.drain(), do: vars
