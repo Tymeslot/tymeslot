@@ -10,7 +10,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
   the last of them the domain accepted (`CreateParams.cast/4`), which the
   payload draws on the grid under `draft_id`. A change the domain refuses
   (an end before its start) leaves `draft` as it was and puts the reason in
-  the header. Nothing is written while the state is open. Create casts the
+  the header. `form` also holds the `"timezone"` its times were typed in:
+  the calendar's when it opened, which stays the form's should the organiser
+  change theirs in another tab, so a typed time never changes its meaning.
+  Nothing is written while the state is open. Create casts the
   form again and runs the create path every create takes
   (`Creation.start/3`); the draft then belongs to the pending create, and
   once that answers the panel edits the new event. With a guest and "Send as a
@@ -78,7 +81,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
       |> Map.merge(%{
         "all_day" => truthy?(params["all_day"]),
         "free" => truthy?(params["free"]),
-        "guests" => guests
+        "guests" => guests,
+        "timezone" => socket.assigns.timezone
       })
       |> Map.merge(PanelMeeting.defaults(socket.assigns.current_user, socket.assigns[:profile]))
       |> Map.merge(PanelGroupEvent.defaults())
@@ -426,7 +430,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
   # The video select's "No video call" sends an empty value, which is no
   # video rather than a malformed id.
   defp cast_params(socket, form, calendar) do
-    %{current_user: user, integrations: integrations, timezone: timezone} = socket.assigns
+    %{current_user: user, integrations: integrations} = socket.assigns
+    timezone = zone(socket, form)
 
     # The reminders the cast writes are the event's own
     # (`"event_reminders"`). A meeting's reminder emails, which
@@ -457,6 +462,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
       end
     end
   end
+
+  @doc """
+  The zone the times of `form` are read in: the one they were typed in, or
+  the calendar's for a copy (`duplicate/1`), which is made of an event.
+  """
+  @spec zone(socket(), map()) :: String.t()
+  def zone(socket, form), do: form["timezone"] || socket.assigns.timezone
 
   defp create_provider(integrations, create) do
     case Enum.find(integrations, &(&1.id == create.integration_id)) do

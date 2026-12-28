@@ -1,8 +1,9 @@
 defmodule Tymeslot.Profiles.Timezone do
   @moduledoc """
   Profiles context helper for timezone decisions: which timezone a profile
-  reads its clock in, and what to prefill or persist for a profile that has
-  none. Reached through `Tymeslot.Profiles`.
+  reads its clock in, what to prefill or persist for a profile that has none,
+  and telling the user's open pages of a change. Reached through
+  `Tymeslot.Profiles`.
   """
 
   require Logger
@@ -82,6 +83,29 @@ defmodule Tymeslot.Profiles.Timezone do
         end
     end
   end
+
+  @doc "See `Tymeslot.Profiles.subscribe_to_timezone/1`."
+  @spec subscribe(pos_integer()) :: :ok | {:error, term()}
+  def subscribe(user_id), do: Phoenix.PubSub.subscribe(Tymeslot.PubSub, topic(user_id))
+
+  @doc "Tells every subscribed process but the calling one of the profile's new timezone."
+  @spec announce(ProfileSchema.t()) :: :ok
+  def announce(%ProfileSchema{user_id: user_id, timezone: timezone}) do
+    message = {:timezone_changed, user_id, timezone}
+
+    # A write that succeeded must not fail because nobody could be told.
+    with {:error, reason} <-
+           Phoenix.PubSub.broadcast_from(Tymeslot.PubSub, self(), topic(user_id), message) do
+      Logger.warning("Timezone broadcast failed",
+        user_id: user_id,
+        reason: LogFormat.reason(reason)
+      )
+
+      :ok
+    end
+  end
+
+  defp topic(user_id), do: "profile_timezone:#{user_id}"
 
   @doc """
   The timezone for a user, or the default if no profile exists.

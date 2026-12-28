@@ -114,7 +114,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceData do
   @doc """
   Brings the socket in line with the parent's assigns: the first connected
   update loads everything; later ones reload the window only when the URL
-  names a different period, and push it to the hook.
+  names a different period or the organiser's time zone changed, and push it
+  to the hook. A "New event" form open meanwhile keeps the zone it was typed
+  in (see `PanelNew`).
   """
   @spec sync(socket()) :: socket()
   def sync(socket) do
@@ -135,7 +137,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceData do
         |> assign(:ready?, true)
 
       true ->
-        socket |> adopt_if_revived() |> follow()
+        shown_in = socket.assigns.timezone
+        socket = socket |> adopt_if_revived() |> follow()
+        if socket.assigns.timezone == shown_in, do: socket, else: reload(socket)
     end
   end
 

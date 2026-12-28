@@ -56,7 +56,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.EventPanel do
            panel.form,
            panel.draft,
            provider(assigns.integrations, panel.draft),
-           assigns.timezone,
+           form_zone(assigns),
            assigns.group_allowed
          ),
        event_id: nil,
@@ -333,7 +333,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.EventPanel do
           venues={Map.get(@panel, :venues, [])}
           reminder_picker={Map.get(@panel, :reminder_picker)}
           locales={@panel.locales}
-          timezone={@timezone}
+          timezone={form_zone(assigns)}
+          calendar_timezone={@timezone}
           repeat={@new_repeat}
           provider={provider(@integrations, @panel.draft)}
           guest_error={@panel.errors["guest"]}
@@ -342,6 +343,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.EventPanel do
     </aside>
     """
   end
+
+  # The zone the New event form's times were typed in (see `PanelNew`).
+  defp form_zone(%{panel: panel, timezone: timezone}), do: panel.form["timezone"] || timezone
 
   defp status_text(%{mode: :new, status: :idle}),
     do: dgettext("dashboard_calendar_editing", "Nothing is saved until you create it")

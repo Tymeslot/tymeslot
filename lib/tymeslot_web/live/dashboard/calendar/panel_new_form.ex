@@ -32,6 +32,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNewForm do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Timezones
   alias Tymeslot.Venues
   alias TymeslotWeb.Components.Calendar.RecurrenceEditor
   alias TymeslotWeb.Dashboard.Calendar.PanelCalendarField
@@ -55,7 +56,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNewForm do
   attr :venues, :list, default: []
   attr :reminder_picker, :map, default: nil, doc: "the meeting's `ReminderPickerState`"
   attr :locales, :list, required: true, doc: "the languages a meeting's emails may be written in"
-  attr :timezone, :string, default: "Etc/UTC"
+  attr :timezone, :string, default: "Etc/UTC", doc: "the zone the form's times are in"
+
+  attr :calendar_timezone, :string,
+    default: nil,
+    doc: "the zone the calendar shows times in; the form names its own when they differ"
+
   attr :has_accounts, :boolean, default: false, doc: "whether any calendar account is connected"
   attr :guest_error, :string, default: nil, doc: "why the last guest address was not added"
   attr :provider, :string, default: nil, doc: "the provider of the draft's calendar"
@@ -137,6 +143,18 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNewForm do
           label={dgettext("dashboard_calendar_editing", "Ends")}
         />
       </div>
+      <p
+        :if={@calendar_timezone not in [nil, @timezone] and !@values["all_day"]}
+        id="calendar-panel-new-timezone"
+        role="status"
+        class="text-token-xs text-tymeslot-600"
+      >
+        {dgettext(
+          "dashboard_calendar_editing",
+          "Times in this form are in %{timezone}, your time zone when you opened it.",
+          timezone: Timezones.format(@timezone)
+        )}
+      </p>
       <%!-- Only a plain event repeats, and without a calendar to write to
             there is none to make. --%>
       <div

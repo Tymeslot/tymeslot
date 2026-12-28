@@ -358,11 +358,25 @@ defmodule Tymeslot.Profiles do
   defdelegate get_default_timezone, to: Timezone, as: :default
 
   @doc """
-  Updates the timezone for a profile.
+  Updates the timezone for a profile, and tells the user's other open pages
+  (`subscribe_to_timezone/1`).
   """
   @spec update_timezone(profile, timezone) :: result(profile)
-  def update_timezone(%ProfileSchema{} = profile, timezone),
-    do: profile |> ProfileQueries.update_basic(%{timezone: timezone}) |> changed()
+  def update_timezone(%ProfileSchema{} = profile, timezone) do
+    with {:ok, updated} <-
+           profile |> ProfileQueries.update_basic(%{timezone: timezone}) |> changed() do
+      :ok = Timezone.announce(updated)
+      {:ok, updated}
+    end
+  end
+
+  @doc """
+  Subscribes the calling process to changes of `user_id`'s timezone made by
+  another process: it receives `{:timezone_changed, user_id, timezone}`. The
+  process that makes the change has its result already and is not sent one.
+  """
+  @spec subscribe_to_timezone(user_id) :: :ok | {:error, term()}
+  defdelegate subscribe_to_timezone(user_id), to: Timezone, as: :subscribe
 
   # --- Username Management ---
 
