@@ -104,16 +104,10 @@ defmodule TymeslotWeb.AuthLive do
   # Login's form posts directly to SessionController, so only validation runs
   # through this process.
   def handle_event("validate_login_email", %{"value" => email}, socket) do
-    errors = login_errors(email, "")
-
     {:noreply,
      socket
-     |> assign(:errors, Map.take(errors, [:email]))
+     |> assign(:errors, login_email_errors(email))
      |> assign(:form_data, Map.put(socket.assigns[:form_data] || %{}, :email, email))}
-  end
-
-  def handle_event("validate_login", %{"email" => email, "password" => password}, socket) do
-    {:noreply, assign(socket, :errors, login_errors(email, password))}
   end
 
   def handle_event("validate_signup", params, socket),
@@ -191,11 +185,12 @@ defmodule TymeslotWeb.AuthLive do
   end
 
   # The domain's own sign-in rules, so the instant feedback cannot drift from
-  # what the submit enforces.
-  defp login_errors(email, password) do
-    case Auth.validate_login(email, password) do
+  # what the submit enforces. The password never reaches this process, so only
+  # the address's own error is kept.
+  defp login_email_errors(email) do
+    case Auth.validate_login(email, "") do
       :ok -> %{}
-      {:error, errors} -> errors
+      {:error, errors} -> Map.take(errors, [:email])
     end
   end
 
