@@ -185,7 +185,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsRefusalTest do
       view |> element("[phx-click='duplicate_type'][phx-value-id='#{paid.id}']") |> render_click()
       html = render(view)
 
-      assert html =~ unquote(shown)
+      assert has_element?(view, "#app-flash-group-error", unquote(shown))
 
       for other <- [@switched_off, @plan_copy, @try_again] -- [unquote(shown)],
           do: refute(html =~ other)

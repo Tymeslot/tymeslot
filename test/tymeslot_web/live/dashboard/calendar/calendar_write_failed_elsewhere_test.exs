@@ -252,5 +252,29 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarWriteFailedElsewhereTest do
         assert told?(page, "a change you made while it was saving was not applied")
       end)
     end
+
+    test "are told on another section of the dashboard, once the calendar is left", %{
+      conn: conn,
+      user: user,
+      lv: lv,
+      standup: standup
+    } do
+      kill(lv)
+      {queue, _effects} = WriteQueue.update(WriteQueue.new(), standup, %{}, [], nil)
+      :ok = WriteGuardian.mirror(queue, user.id)
+      lender = WriteGuardian.whereis(self())
+
+      lv = open_event(conn, standup)
+      rename(lv, "Kept back")
+      render_patch(lv, ~p"/dashboard/overview")
+      refute told?(lv, "was not applied")
+
+      release = {lender, WriteQueue.key(standup), :series_changed}
+      send(WriteGuardian.whereis(lv.pid), {:event_writes_released, release})
+
+      eventually(fn ->
+        assert told?(lv, "a change you made while it was saving was not applied")
+      end)
+    end
   end
 end
