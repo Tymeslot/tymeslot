@@ -103,6 +103,25 @@ describe('DashboardTour layout cache', () => {
   });
 });
 
+describe('DashboardTour missing anchor', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+    vi.useRealTimers();
+  });
+
+  test('an anchor that never appears is reported by name', async () => {
+    vi.useFakeTimers();
+    const hook = makeHook(buildOverlay('quick-actions', 'bottom'));
+
+    hook.position();
+    await vi.advanceTimersByTimeAsync(1500);
+
+    expect(hook.pushEvent).toHaveBeenCalledExactlyOnceWith('tour:skip-step', {
+      anchor: 'quick-actions',
+    });
+  });
+});
+
 describe('DashboardTour tooltip placement', () => {
   const VIEWPORT_WIDTH = 1280;
   const VIEWPORT_HEIGHT = 800;
@@ -224,20 +243,33 @@ describe('DashboardTour per-step fade', () => {
 
   test('a step change fades the card in', () => {
     const el = buildOverlay(null, null);
-    el.dataset.stepIndex = '1';
+    el.dataset.step = 'sidebar_nav';
     const hook = makeHook(el);
-    hook.lastStepIndex = '0';
+    hook.lastStep = 'welcome';
 
     const beginSpy = vi.spyOn(hook, 'beginStepEnter');
     hook.updated();
 
     // The step changed, so the fade was kicked off and the cache advanced.
     expect(beginSpy).toHaveBeenCalled();
-    expect(hook.lastStepIndex).toBe('1');
+    expect(hook.lastStep).toBe('sidebar_nav');
     // With rAF running synchronously, the card has already been released back
     // to fully visible after positioning.
     const tooltip = el.querySelector('.dashboard-tour__tooltip');
     expect(tooltip.classList.contains('is-entering')).toBe(false);
+  });
+
+  test('a step taking the place of a dropped one, at the same index, fades in', () => {
+    const el = buildOverlay(null, null);
+    el.dataset.step = 'user_menu';
+    el.dataset.stepIndex = '2';
+    const hook = makeHook(el);
+    hook.lastStep = 'quick_actions';
+
+    const beginSpy = vi.spyOn(hook, 'beginStepEnter');
+    hook.updated();
+
+    expect(beginSpy).toHaveBeenCalled();
   });
 
   test('beginStepEnter hides the card until the next frame releases it', () => {
@@ -258,14 +290,14 @@ describe('DashboardTour per-step fade', () => {
 
   test('an unrelated patch with no step change does not re-fade', async () => {
     const el = buildOverlay('meetings', 'right');
-    el.dataset.stepIndex = '2';
+    el.dataset.step = 'quick_actions';
     const target = document.createElement('div');
     target.dataset.tour = 'meetings';
     document.body.appendChild(target);
 
     const hook = makeHook(el);
     await hook.position({ scroll: false });
-    hook.lastStepIndex = '2';
+    hook.lastStep = 'quick_actions';
 
     const beginSpy = vi.spyOn(hook, 'beginStepEnter');
     const positionSpy = vi.spyOn(hook, 'position');

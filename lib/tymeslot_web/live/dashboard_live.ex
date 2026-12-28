@@ -266,6 +266,7 @@ defmodule TymeslotWeb.DashboardLive do
         ComponentDispatch.should_render_feature?(assigns.live_action, assigns)
       )
       |> assign(:calendar_focus_active, CalendarFocus.active?(assigns))
+      |> assign(:tour_position, TourEventHandlers.position(assigns))
 
     ~H"""
     <DashboardLayout.dashboard_layout
@@ -284,12 +285,12 @@ defmodule TymeslotWeb.DashboardLive do
       unseen_announcements={@unseen_announcements}
     >
       <.live_component
-        :if={@tour_active}
+        :if={@tour_position}
         module={TourOverlay}
         id="dashboard-tour-overlay"
-        step={Enum.at(@tour_steps, @tour_step_index)}
-        step_index={@tour_step_index}
-        total_steps={@tour_total_steps}
+        step={@tour_position.step}
+        step_index={@tour_position.index}
+        total_steps={@tour_position.total}
       />
       <%!-- Notices an overlay adds to the overview (`:dashboard_notice_components`).
            No wrapper: a notice with nothing to say must leave no gap, so each

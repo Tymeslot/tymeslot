@@ -30,7 +30,7 @@ export const DashboardTour = {
 
     // Seed the step cache so the first real step change (not the initial paint,
     // which the overlay's CSS fade-in already covers) triggers a per-step fade.
-    this.lastStepIndex = this.el.dataset.stepIndex;
+    this.lastStep = this.el.dataset.step;
 
     this.onResize = () => {
       if (this.viewportTooSmall()) {
@@ -49,16 +49,18 @@ export const DashboardTour = {
   updated() {
     const anchor = this.el.dataset.anchor;
     const placement = this.el.dataset.placement || "bottom";
-    const stepIndex = this.el.dataset.stepIndex;
+    // The step's id, not its index: when a step is dropped while it shows, the
+    // next one takes its place at the same index.
+    const step = this.el.dataset.step;
 
-    const stepChanged = stepIndex !== this.lastStepIndex;
+    const stepChanged = step !== this.lastStep;
     const layoutUnchanged = anchor === this.lastAnchor && placement === this.lastPlacement;
 
     // Ignore unrelated LiveView patches: neither the step nor its anchor moved.
     if (!stepChanged && layoutUnchanged) return;
 
     if (stepChanged) {
-      this.lastStepIndex = stepIndex;
+      this.lastStep = step;
       this.beginStepEnter();
     }
 
@@ -121,7 +123,7 @@ export const DashboardTour = {
 
     return this.findAnchor(anchor)
       .then((target) => this.applySpotlightLayout(target, placement, scroll))
-      .catch(() => this.pushEvent("tour:skip-step", {}));
+      .catch(() => this.pushEvent("tour:skip-step", { anchor }));
   },
 
   findAnchor(anchorName) {

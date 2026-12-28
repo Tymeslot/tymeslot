@@ -4,8 +4,8 @@ defmodule TymeslotWeb.Components.TourOverlay do
   post-onboarding dashboard tour.
 
   Step content is driven from `Tymeslot.Onboarding.DashboardTour`. Positioning
-  is handled by the `DashboardTour` JS hook. The server owns step-index state
-  and dispatches `tour:*` events to the parent LiveView.
+  is handled by the `DashboardTour` JS hook. The parent LiveView owns the step
+  and handles the `tour:*` events.
   """
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
@@ -23,6 +23,7 @@ defmodule TymeslotWeb.Components.TourOverlay do
       phx-remove={JS.transition("dashboard-tour--leaving", time: 700)}
       data-anchor={@step.anchor}
       data-placement={Atom.to_string(@step.placement)}
+      data-step={@step.id}
       data-step-index={@step_index}
       data-total-steps={@total_steps}
     >
