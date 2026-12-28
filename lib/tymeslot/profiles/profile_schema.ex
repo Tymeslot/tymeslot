@@ -11,6 +11,7 @@ defmodule Tymeslot.Profiles.ProfileSchema do
   import Ecto.Changeset
   import Tymeslot.ChangesetValidators.BookingLimits, only: [validate_booking_limits: 2]
 
+  alias Tymeslot.AppSettings.Choices
   alias Tymeslot.ChangesetValidators.URL, as: URLValidator
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Locales
@@ -52,6 +53,7 @@ defmodule Tymeslot.Profiles.ProfileSchema do
           content_locale: String.t() | nil,
           translation_locales: [String.t()],
           offer_all_locales: boolean(),
+          guest_address_form: String.t() | nil,
           translations: map(),
           freebusy_token: String.t() | nil,
           freebusy_token_hash: String.t() | nil,
@@ -101,6 +103,9 @@ defmodule Tymeslot.Profiles.ProfileSchema do
     field(:content_locale, :string)
     field(:translation_locales, {:array, :string}, default: [])
     field(:offer_all_locales, :boolean, default: true)
+    # How guests are addressed (`Tymeslot.Profiles.GuestAddress`); nil follows
+    # the instance default.
+    field(:guest_address_form, :string)
     # Translations of the booking texts and the intro
     # (`Tymeslot.ContentTranslations`). No changeset here casts it, so a form
     # save can never wipe it.
@@ -375,7 +380,10 @@ defmodule Tymeslot.Profiles.ProfileSchema do
   Focused changeset for the booking languages: `content_locale` (the
   language the organiser's texts are written in; when it is left unset, the
   language the texts are currently read as, `Languages.original/1`, is
-  saved), `translation_locales` and `offer_all_locales`.
+  saved), `translation_locales`, `offer_all_locales` and
+  `guest_address_form` (`Tymeslot.Profiles.GuestAddress`), which unlike
+  `content_locale` stays unset until the host chooses, so that they keep
+  following the instance default.
 
   Every code must be a supported locale, and none may be listed twice. The
   list may hold the original, which is then not translated into
@@ -385,15 +393,19 @@ defmodule Tymeslot.Profiles.ProfileSchema do
   @spec booking_languages_changeset(t(), map()) :: Ecto.Changeset.t()
   def booking_languages_changeset(profile, attrs) do
     supported = Locales.supported_codes(:booking)
+    fields = [:content_locale, :translation_locales, :offer_all_locales, :guest_address_form]
 
     profile
-    |> cast(attrs, [:content_locale, :translation_locales, :offer_all_locales])
+    |> cast(attrs, fields)
     |> pin_original(profile)
     |> validate_inclusion(:content_locale, supported,
       message: dgettext_noop("errors", "is not a supported language")
     )
     |> validate_required([:content_locale, :offer_all_locales])
     |> validate_translation_locales(supported)
+    |> validate_inclusion(:guest_address_form, Choices.address_forms(),
+      message: dgettext_noop("errors", "is invalid")
+    )
   end
 
   # An unset original is the booking pages' fallback, which an admin can

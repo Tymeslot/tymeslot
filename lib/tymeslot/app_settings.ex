@@ -80,6 +80,7 @@ defmodule Tymeslot.AppSettings do
           | :email_logo_path
           | :admin_default_locale
           | :booking_default_locale
+          | :booking_address_form
 
   @type effective_source :: :env | :db | :config | :default
   @type effective_value :: %{

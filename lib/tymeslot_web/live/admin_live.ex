@@ -328,7 +328,7 @@ defmodule TymeslotWeb.AdminLive do
       :text -> parse_text(raw)
       :locale -> parse_locale(key, raw)
       :choice -> parse_choice(key, raw)
-      kind when kind in [:boolean, :logo] -> :invalid
+      kind when kind in [:boolean, :logo, :none] -> :invalid
     end
   end
 

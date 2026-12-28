@@ -454,8 +454,10 @@ defmodule TymeslotWeb.AdminLive.Formatters do
       meaning "no override".
     * `:choice` — one of a short list of strings (`choices/1`), as a
       segmented control.
+    * `:none` — a setting with no control on the admin page.
   """
-  @spec kind(atom()) :: :boolean | :score | :email | :colour | :text | :logo | :locale | :choice
+  @spec kind(atom()) ::
+          :boolean | :score | :email | :colour | :text | :logo | :locale | :choice | :none
   def kind(:recaptcha_signup_min_score), do: :score
   def kind(:recaptcha_booking_min_score), do: :score
   def kind(:admin_alert_email), do: :email
@@ -466,11 +468,13 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def kind(:altcha_difficulty), do: :choice
   def kind(:admin_default_locale), do: :locale
   def kind(:booking_default_locale), do: :locale
+  def kind(:booking_address_form), do: :none
   def kind(_other), do: :boolean
 
   @doc """
   Section heading a setting row belongs under. Used to group the settings
-  page into Authentication / Bot protection / Admin alerts blocks.
+  page into Authentication / Bot protection / Admin alerts blocks. A setting
+  in `:none` is on no tab (`TymeslotWeb.AdminLive.Tabs`), so has no row.
   """
   @spec section(atom()) ::
           :authentication
@@ -481,6 +485,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
           | :email_branding
           | :custom_sender
           | :localisation
+          | :none
   def section(:registration_enabled), do: :authentication
   def section(:password_auth_enabled), do: :authentication
   def section(:google_auth_enabled), do: :authentication
@@ -504,6 +509,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def section(:custom_sender_microsoft_enabled), do: :custom_sender
   def section(:admin_default_locale), do: :localisation
   def section(:booking_default_locale), do: :localisation
+  def section(:booking_address_form), do: :none
 
   @doc "Human-readable label for a section."
   @spec section_label(atom()) :: String.t()

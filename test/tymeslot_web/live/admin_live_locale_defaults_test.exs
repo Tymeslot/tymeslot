@@ -132,6 +132,18 @@ defmodule TymeslotWeb.AdminLiveLocaleDefaultsTest do
     end
   end
 
+  describe "the booking form of address" do
+    test "has no control on the page, and a forced save stores nothing", %{conn: conn} do
+      {:ok, lv, html} = live(conn, ~p"/admin/general")
+
+      refute html =~ "booking_address_form"
+
+      render_click(lv, "save_setting", %{"key" => "booking_address_form", "value" => "formal"})
+
+      assert %{booking_address_form: nil} = AppSettings.get!()
+    end
+  end
+
   describe "with a booking-only locale" do
     setup :with_booking_only_dutch
 

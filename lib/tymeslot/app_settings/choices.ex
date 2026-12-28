@@ -10,6 +10,7 @@ defmodule Tymeslot.AppSettings.Choices do
 
   @captcha_providers ~w(none recaptcha altcha)
   @altcha_difficulties ~w(low standard high)
+  @address_forms ~w(usual informal formal)
 
   @doc "The values `captcha_provider` accepts."
   @spec captcha_providers() :: [String.t()]
@@ -18,4 +19,11 @@ defmodule Tymeslot.AppSettings.Choices do
   @doc "The values `altcha_difficulty` accepts."
   @spec altcha_difficulties() :: [String.t()]
   def altcha_difficulties, do: @altcha_difficulties
+
+  @doc """
+  The values `booking_address_form` accepts, and a profile's
+  `guest_address_form` with it (`Tymeslot.Profiles.GuestAddress`).
+  """
+  @spec address_forms() :: [String.t()]
+  def address_forms, do: @address_forms
 end

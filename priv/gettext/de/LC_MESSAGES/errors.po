@@ -44,6 +44,8 @@ msgstr "enthält einen ungültigen Eintrag"
 msgid "has invalid format"
 msgstr "hat ein ungültiges Format"
 
+#: lib/tymeslot/app_settings/app_settings_schema.ex
+#: lib/tymeslot/profiles/profile_schema.ex
 #: lib/tymeslot/slack/input_validation.ex
 #: lib/tymeslot/telegram/input_validation.ex
 #: lib/tymeslot_web/gettext/ecto_error_msgids.ex

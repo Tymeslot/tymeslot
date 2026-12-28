@@ -42,6 +42,7 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
           email_logo_path: String.t() | nil,
           admin_default_locale: String.t() | nil,
           booking_default_locale: String.t() | nil,
+          booking_address_form: String.t() | nil,
           admin_bootstrapped_at: DateTime.t() | nil,
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
@@ -71,7 +72,8 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
     :email_brand_name,
     :email_logo_path,
     :admin_default_locale,
-    :booking_default_locale
+    :booking_default_locale,
+    :booking_address_form
   ]
 
   @locale_fields [:admin_default_locale, :booking_default_locale]
@@ -80,6 +82,7 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
   # CAPTCHA_PROVIDER / ALTCHA_DIFFICULTY environment variables carry.
   @captcha_providers Choices.captcha_providers()
   @altcha_difficulties Choices.altcha_difficulties()
+  @address_forms Choices.address_forms()
 
   @score_fields [:recaptcha_signup_min_score, :recaptcha_booking_min_score]
 
@@ -92,7 +95,8 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
     :email_brand_name,
     :email_logo_path,
     :admin_default_locale,
-    :booking_default_locale
+    :booking_default_locale,
+    :booking_address_form
   ]
 
   # Pragmatic email pattern — same shape as the user-facing validation in
@@ -129,6 +133,7 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
     field(:email_logo_path, :string)
     field(:admin_default_locale, :string)
     field(:booking_default_locale, :string)
+    field(:booking_address_form, :string)
 
     # Not admin-editable: set once, by `Tymeslot.Auth.AdminBootstrap`, when the
     # first-user-becomes-admin bootstrap closes. Never cast from params.
@@ -160,6 +165,9 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
     |> validate_brand_name()
     |> validate_logo_path()
     |> validate_locales()
+    |> validate_inclusion(:booking_address_form, @address_forms,
+      message: dgettext_noop("errors", "is invalid")
+    )
   end
 
   # Trim every free-text override, treating a blank result as "clear the
