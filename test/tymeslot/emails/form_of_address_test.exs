@@ -38,6 +38,7 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Notifications.Email.CalendarEventDetails
   alias Tymeslot.Notifications.GuestNotifications
+  alias Tymeslot.Polls
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
@@ -533,6 +534,19 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
     assert english =~ "Will you be there?"
     refute english =~ @informal
     refute marked?(english)
+  end
+
+  test "a cancelled poll is announced in the host's form" do
+    user = german_host("informal").user
+    {poll, _invitee, _slot} = poll(user)
+
+    assert {:ok, _cancelled} = Polls.cancel_poll(poll.id, user.id)
+    Oban.drain_queue(queue: :emails, with_recursion: true)
+
+    announcement = sent_emails() |> to(@guest_email) |> words()
+    assert announcement =~ @informal
+    assert formal_words(announcement) == []
+    refute marked?(announcement)
   end
 
   test "the host's form is read once however many recipients a payload has" do
