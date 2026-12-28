@@ -18,6 +18,30 @@ defmodule TymeslotWeb.E2E.LoginTest do
     |> assert_path("/dashboard")
   end
 
+  # Leaving the address field has the server check it and patch the form. The
+  # server never knows the password, so that patch must leave the field alone.
+  test "correcting the address keeps the password already typed", %{conn: conn} do
+    user = create_onboarded_user()
+
+    conn =
+      conn
+      |> visit("/auth/login")
+      |> wait_for_live()
+      |> fill_field("input[name='email']", "")
+      |> assert_has("#email-error", text: "Email is required")
+      |> fill_field("#password-input", default_password())
+      |> fill_field("input[name='email']", user.email)
+      |> refute_attached("#email-error")
+
+    assert evaluate_script(conn, "return document.querySelector('#password-input').value") ==
+             default_password()
+
+    conn
+    |> click("button[type='submit']")
+    |> wait_for_dashboard()
+    |> assert_path("/dashboard")
+  end
+
   # The session controller refuses the password and redirects back with the
   # generic message, which names neither the email nor the password as wrong,
   # in the app layout flash group's error toast (`#app-flash-group-error`).

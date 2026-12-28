@@ -64,9 +64,12 @@ defmodule TymeslotWeb.Session.LoginComponent do
                 required
                 autofocus
               />
+              <%!-- Never patched: a patch writes the server's value into every field
+                    without focus, and the server never has the password. --%>
               <div
                 id="login-password-toggle-container"
                 phx-hook="PasswordToggle"
+                phx-update="ignore"
                 data-password-container
               >
                 <.input
@@ -76,8 +79,6 @@ defmodule TymeslotWeb.Session.LoginComponent do
                   label={dgettext("auth", "Password")}
                   placeholder={dgettext("auth", "Enter your password")}
                   required
-                  value={Map.get(@form_data, :password, "")}
-                  errors={FormValidationHelpers.field_errors(@errors, :password)}
                   icon="hero-lock-closed"
                 >
                   <:trailing_icon>
