@@ -25,6 +25,8 @@ defmodule TymeslotWeb.DashboardLive do
   configuration keys, the component requirements and the routing pattern.
   """
 
+  @behaviour TymeslotWeb.Hooks.HostUpdatesHook
+
   use TymeslotWeb, :live_view
   use Gettext, backend: TymeslotWeb.Gettext
 
@@ -59,6 +61,7 @@ defmodule TymeslotWeb.DashboardLive do
   alias TymeslotWeb.Helpers.FeaturePlaceholders
   alias TymeslotWeb.Helpers.PageTitles
   alias TymeslotWeb.Helpers.PaymentsAccessMessage
+  alias TymeslotWeb.Hooks.HostUpdatesHook
 
   require Logger
 
@@ -575,6 +578,12 @@ defmodule TymeslotWeb.DashboardLive do
       :unhandled -> {:noreply, socket}
       reply -> reply
     end
+  end
+
+  @impl HostUpdatesHook
+  def timezone_changed(socket) do
+    reload_meeting_settings(socket)
+    socket
   end
 
   @impl Phoenix.LiveView

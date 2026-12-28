@@ -17,7 +17,10 @@ defmodule TymeslotWeb.Dashboard.TimezoneOtherTabsTest do
   import Tymeslot.Factory, only: [insert: 2]
   import TymeslotWeb.CalendarSurfaceHelpers
 
+  alias Ecto.Changeset
+  alias Tymeslot.Analytics.EventQueries
   alias Tymeslot.Availability.AvailabilityOverrideQueries
+  alias Tymeslot.Invitations
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Profiles.ProfileSchema
@@ -97,14 +100,56 @@ defmodule TymeslotWeb.Dashboard.TimezoneOtherTabsTest do
     refute has_element?(lv, "main", in_london)
   end
 
-  test "the pages with a LiveView of their own take it without a clause for it", %{conn: conn} do
-    {:ok, analytics, _html} = live(conn, ~p"/dashboard/analytics")
+  test "a page with a LiveView of its own takes it without a clause for it", %{conn: conn} do
     {:ok, account, _html} = live(conn, ~p"/dashboard/account")
 
     move_to_new_york(conn)
 
-    assert has_element?(analytics, "h1", "Analytics")
     assert has_element?(account, "h1", "Account")
+  end
+
+  test "Analytics counts its visits by the new zone's days", %{conn: conn, user: user} do
+    # Half past one at night in London, the evening before in New York.
+
+    {:ok, visit} =
+      EventQueries.insert(%{
+        event_type: "booking_page_view",
+        path: "/u/#{user.id}",
+        user_id: user.id,
+        visitor_hash: "hash-a",
+        tracking_params: %{}
+      })
+
+    visit
+    |> Changeset.change(inserted_at: ~U[2026-10-11 00:30:00.000000Z])
+    |> Repo.update!()
+
+    {:ok, lv, _html} = live(conn, ~p"/dashboard/analytics")
+    assert has_element?(lv, "#visits-readout-2026-10-11[aria-label='2026-10-11: 1 visit']")
+
+    move_to_new_york(conn)
+
+    assert has_element?(lv, "#visits-readout-2026-10-10[aria-label='2026-10-10: 1 visit']")
+  end
+
+  test "an invitation made in meeting settings expires at the end of the new zone's day", %{
+    conn: conn,
+    user: user
+  } do
+    type = insert(:meeting_type, user: user, invitation_only: true)
+    {:ok, lv, _html} = live(conn, ~p"/dashboard/meeting-settings")
+    lv |> element("[phx-click='edit_type'][phx-value-id='#{type.id}']") |> render_click()
+
+    move_to_new_york(conn)
+    render(lv)
+
+    lv
+    |> form("#invitations-#{type.id}-form", %{})
+    |> render_submit(invitation: %{expires_on: "2030-06-15"})
+
+    # 23:59:59 on 15 June in New York (UTC-4).
+    assert [%{invitation: %{expires_at: ~U[2030-06-16 03:59:59Z]}}] =
+             Invitations.list(user.id, type)
   end
 
   test "a New event form keeps its times as typed, and says which zone they are in", %{
