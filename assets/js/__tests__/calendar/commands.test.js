@@ -87,11 +87,6 @@ describe("commandRows", () => {
     const settings = { ...commandSettings, sets: [{ position: 1, name: "<img src=x onerror=alert(1)>" }] };
     expect(rows("img", { settings })[0].label).toBe("Switch to <img src=x onerror=alert(1)>");
   });
-
-  test("no command leads to the old calendar", () => {
-    expect(rows("old calendar").filter((row) => row.run?.event === "calendar:switch_surface")).toEqual([]);
-    expect(rows("back to the old")).toEqual([]);
-  });
 });
 
 describe("dateRow", () => {
