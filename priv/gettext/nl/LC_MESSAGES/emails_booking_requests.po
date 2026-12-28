@@ -403,3 +403,15 @@ msgstr "Verzoek om te verplaatsen vervallen: %{title} - %{date}"
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold your place until then."
 msgstr "Je boeking is nog niet bevestigd. Klik uiterlijk %{by_deadline} op de knop hieronder om hem te bevestigen. Tot dan houden we je plek voor je gereserveerd."
+
+#: lib/tymeslot/emails/templates/booking_email_verification.ex
+#, elixir-autogen, elixir-format
+msgctxt "after greeting"
+msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold the time for you until then."
+msgstr "Je boeking is nog niet bevestigd. Klik uiterlijk %{by_deadline} op de knop hieronder om hem te bevestigen. Tot dan houden we de tijd voor je gereserveerd."
+
+#: lib/tymeslot/emails/templates/booking_email_verification.ex
+#, elixir-autogen, elixir-format
+msgctxt "after greeting"
+msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold your place until then."
+msgstr "Je boeking is nog niet bevestigd. Klik uiterlijk %{by_deadline} op de knop hieronder om hem te bevestigen. Tot dan houden we je plek voor je gereserveerd."

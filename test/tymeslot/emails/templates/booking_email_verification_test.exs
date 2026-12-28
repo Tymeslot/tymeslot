@@ -8,6 +8,8 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerificationTest do
 
   @moduletag :emails
 
+  import Tymeslot.ConfigTestHelpers
+
   alias Ecto.UUID
   alias Tymeslot.Emails.Templates.BookingEmailVerification
   alias Tymeslot.Meetings.EmailVerification
@@ -55,6 +57,36 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerificationTest do
 
     assert email.subject == "Confirm your booking with Sam Host"
     assert email.to == [{"Alex Guest", "alex@example.com"}]
+  end
+
+  # German goes on in lowercase after "Hallo Alex,", bar the formal pronoun.
+  test "the German sentence after the greeting is in lowercase, on its own it is not" do
+    with_scoped_config(:tymeslot, :booking_address_form, "informal")
+    held = meeting(%{attendee_locale: "de"})
+
+    seat = %ParticipantSchema{
+      name: "Alex Guest",
+      email: "alex@example.com",
+      timezone: "Europe/Ljubljana",
+      locale: "de",
+      verification_deadline_at: held.verification_deadline_at
+    }
+
+    for email <- [
+          BookingEmailVerification.render(held, @verify_url),
+          BookingEmailVerification.render_seat(held, seat, @verify_url)
+        ] do
+      assert email.text_body =~
+               "Hallo Alex Guest,\n\ndeine Buchung ist noch nicht bestätigt. Klicke"
+
+      assert email.html_body =~ "Deine Buchung ist noch nicht bestätigt. Klicke"
+      refute email.html_body =~ "deine Buchung ist noch nicht bestätigt. Klicke"
+    end
+
+    with_scoped_config(:tymeslot, :booking_address_form, "usual")
+
+    assert BookingEmailVerification.render(held, @verify_url).text_body =~
+             "Hallo Alex Guest,\n\nIhre Buchung ist noch nicht bestätigt. Klicken Sie"
   end
 
   # The hold is capped at the meeting's start, so a booking made ten minutes

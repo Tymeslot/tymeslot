@@ -403,3 +403,15 @@ msgstr "Запит на перенесення втратив чинність: 
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold your place until then."
 msgstr "Ваше бронювання ще не підтверджено. Натисніть кнопку нижче до %{by_deadline}, щоб підтвердити його. Доти ми зберігатимемо за вами місце."
+
+#: lib/tymeslot/emails/templates/booking_email_verification.ex
+#, elixir-autogen, elixir-format
+msgctxt "after greeting"
+msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold the time for you until then."
+msgstr "Ваше бронювання ще не підтверджено. Натисніть кнопку нижче до %{by_deadline}, щоб підтвердити його. Доти ми зберігатимемо цей час за вами."
+
+#: lib/tymeslot/emails/templates/booking_email_verification.ex
+#, elixir-autogen, elixir-format
+msgctxt "after greeting"
+msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold your place until then."
+msgstr "Ваше бронювання ще не підтверджено. Натисніть кнопку нижче до %{by_deadline}, щоб підтвердити його. Доти ми зберігатимемо за вами місце."
