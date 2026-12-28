@@ -191,8 +191,8 @@ defmodule TymeslotWeb.Live.Scheduling.FormOfAddressTest do
     |> assert_addressed(@noscript_du, @noscript_sie)
   end
 
-  # A keep-alive connection's requests share one process, as the requests a
-  # test dispatches do.
+  # The requests a test dispatches share one process, as a keep-alive
+  # connection's do.
   test "a dashboard request after a booking request on one connection is formal", %{
     conn: conn,
     profile: profile

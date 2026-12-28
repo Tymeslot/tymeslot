@@ -25,7 +25,6 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Clock
-  alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Features
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
@@ -49,7 +48,6 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
   alias Tymeslot.Profiles
-  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Repo
   alias Tymeslot.SignedToken
   alias Tymeslot.Themes.Catalog, as: ThemeCatalog
@@ -478,15 +476,13 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
 
   # A series names how many sessions the one line item is for, and a package
   # how many dates, in the attendee's language, as the checkout is shown in
-  # it, and in the host's form of address. A group seat's quantity is its
-  # seats, which the checkout shows beside the name.
+  # it. A group seat's quantity is its seats, which the checkout shows beside
+  # the name.
   defp product_name(meeting_type, :one, _attendee), do: meeting_type.name
   defp product_name(meeting_type, {:sessions, 1}, _attendee), do: meeting_type.name
 
   defp product_name(meeting_type, {unit, count}, attendee) do
-    form = GuestAddress.for_host(meeting_type.user_id)
-
-    RecipientLocale.with_guest(attendee.locale || "en", form, fn ->
+    Gettext.with_locale(TymeslotWeb.Gettext, attendee.locale || "en", fn ->
       name_with_count(unit, meeting_type.name, count)
     end)
   end

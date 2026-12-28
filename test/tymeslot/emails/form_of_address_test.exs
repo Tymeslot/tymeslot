@@ -483,7 +483,7 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
     end
 
     # The entry's own lines address nobody today; this holds any that comes to.
-    test "a guest's calendar file is in the host's form", %{user: user, meeting: meeting} do
+    test "a guest's calendar file addresses nobody formally", %{user: user, meeting: meeting} do
       guest = invite_guest(meeting)
 
       assert {:ok, file} = CalendarExport.meeting(meeting.uid, user.id)
@@ -498,7 +498,7 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
       end
     end
 
-    test "the host's calendar event is not", %{meeting: meeting} do
+    test "the host's calendar event does not depend on the guests' form", %{meeting: meeting} do
       usual = CalendarEventBuilder.build_event_data(meeting)
       assert usual.description =~ "Teilnehmer"
 

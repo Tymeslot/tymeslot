@@ -55,10 +55,10 @@ defmodule Tymeslot.AbuseReports do
       AdminAlerts.enabled?() and AdminAlerts.valid_email?(AdminAlerts.recipient())
   end
 
-  @doc "Whether reports are on and `username` is a profile's, so its page can be reported."
-  @spec reportable?(String.t()) :: boolean()
-  def reportable?(username) when is_binary(username),
-    do: enabled?() and Profiles.get_profile_by_username(username) != nil
+  @doc "The profile whose page at `username` can be reported, nil while reports are off."
+  @spec reportable_profile(String.t()) :: ProfileSchema.t() | nil
+  def reportable_profile(username) when is_binary(username),
+    do: if(enabled?(), do: Profiles.get_profile_by_username(username))
 
   @doc "The reasons a report can give, in the order the form offers them."
   @spec reasons() :: [AbuseReportSchema.reason()]

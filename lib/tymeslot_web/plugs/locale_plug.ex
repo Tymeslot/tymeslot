@@ -89,8 +89,8 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
   The plug also sets the form of address (`Tymeslot.AddressForm`) the surface
   starts in (`Tymeslot.Profiles.GuestAddress.default_for/1`); a booking page
   puts its host's own once it knows the host. It is set on every request,
-  "none" included: a keep-alive connection's requests share one process, which
-  would otherwise carry one host's form into the next page.
+  "none" included, so that no page depends on the server clearing the process
+  between a keep-alive connection's requests.
 
   ## Input handling
 

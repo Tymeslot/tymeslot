@@ -20,7 +20,6 @@ defmodule TymeslotWeb.AbuseReportLive do
 
   alias Tymeslot.AbuseReports
   alias Tymeslot.AddressForm
-  alias Tymeslot.Profiles
   alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Utils.UrlBuilder
   alias TymeslotWeb.Components.CoreComponents.Forms
@@ -45,14 +44,10 @@ defmodule TymeslotWeb.AbuseReportLive do
 
   @impl Phoenix.LiveView
   def handle_params(params, _uri, socket) do
-    username = socket.assigns.username
-    unless AbuseReports.reportable?(username), do: raise(NotFoundError)
+    profile = AbuseReports.reportable_profile(socket.assigns.username) || raise NotFoundError
 
     # The page speaks as the reported page did.
-    username
-    |> Profiles.get_profile_by_username()
-    |> GuestAddress.of_profile()
-    |> AddressForm.put()
+    AddressForm.put(GuestAddress.of_profile(profile))
 
     {:noreply,
      assign(socket,
