@@ -847,12 +847,14 @@ config :tymeslot, :oauth_provider,
 if oauth_enabled do
   # The provider's base URL is only needed to resolve an endpoint given as a
   # relative path; with absolute endpoints it may be left unset.
+  relative_url? = fn url ->
+    is_binary(url) and String.trim(url) != "" and URI.parse(url).scheme == nil
+  end
+
   relative_oauth_endpoint? =
     Enum.any?(
       [oauth_authorize_url, oauth_token_url, oauth_userinfo_url, oauth_logout_url],
-      fn url ->
-        is_binary(url) and String.trim(url) != "" and URI.parse(url).scheme == nil
-      end
+      relative_url?
     )
 
   required_oauth_vars =
@@ -893,7 +895,9 @@ if oauth_enabled do
     "OAUTH_AUTHORIZE_URL / CLOUDRON_OIDC_AUTH_ENDPOINT" => oauth_authorize_url,
     "OAUTH_TOKEN_URL / CLOUDRON_OIDC_TOKEN_ENDPOINT" => oauth_token_url,
     "OAUTH_USERINFO_URL / CLOUDRON_OIDC_PROFILE_ENDPOINT" => oauth_userinfo_url,
-    "OAUTH_LOGOUT_URL" => oauth_logout_url
+    "OAUTH_LOGOUT_URL" => oauth_logout_url,
+    "OAUTH_PROVIDER_URL / CLOUDRON_OIDC_ISSUER (OAUTH_LOGOUT_URL is relative to it)" =>
+      if(relative_url?.(oauth_logout_url), do: oauth_provider_url)
   }
 
   non_https =

@@ -71,6 +71,17 @@ defmodule Tymeslot.Config.RuntimeOAuthConfigTest do
 
       assert config[:logout_url] == "/logout"
     end
+
+    test "as a relative path stops the boot when the base URL is plain HTTP" do
+      base = %{"OAUTH_PROVIDER_URL" => "http://idp.example.com"}
+
+      assert_raise RuntimeError, ~r/must use HTTPS.*OAUTH_PROVIDER_URL/s, fn ->
+        base |> Map.put("OAUTH_LOGOUT_URL", "/logout") |> sso_config()
+      end
+
+      # Nothing is resolved against the base URL here.
+      assert sso_config(base)[:site] == "http://idp.example.com"
+    end
   end
 
   describe "OAUTH_PROMPT" do
