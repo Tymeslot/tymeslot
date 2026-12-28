@@ -487,8 +487,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
     * `:choice` — one of a short list of strings (`choices/1`), as a
       segmented control.
   """
-  @spec kind(atom()) ::
-          :boolean | :score | :email | :colour | :text | :logo | :locale | :choice
+  @spec kind(atom()) :: :boolean | :score | :email | :colour | :text | :logo | :locale | :choice
   def kind(:recaptcha_signup_min_score), do: :score
   def kind(:recaptcha_booking_min_score), do: :score
   def kind(:admin_alert_email), do: :email

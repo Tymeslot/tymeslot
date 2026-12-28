@@ -390,10 +390,9 @@ defmodule Tymeslot.Profiles.ProfileSchema do
   @spec booking_languages_changeset(t(), map()) :: Ecto.Changeset.t()
   def booking_languages_changeset(profile, attrs) do
     supported = Locales.supported_codes(:booking)
-    fields = [:content_locale, :translation_locales, :offer_all_locales]
 
     profile
-    |> cast(attrs, fields)
+    |> cast(attrs, [:content_locale, :translation_locales, :offer_all_locales])
     |> pin_original(profile)
     |> validate_inclusion(:content_locale, supported,
       message: dgettext_noop("errors", "is not a supported language")
