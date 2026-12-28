@@ -164,7 +164,7 @@ test("a press on an editable event still drags it and drops no draft", () => {
   pointer("pointerup", el, 350, 634);
   click(el, 350, 634);
 
-  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-15T12:00", end: "2026-10-15T13:00" }]);
+  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-15T12:00", end: "2026-10-15T13:00", timezone: "Europe/London" }]);
   expect(hook.draft).toBeNull();
 });
 

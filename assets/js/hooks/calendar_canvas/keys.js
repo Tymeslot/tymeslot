@@ -278,11 +278,10 @@ export const KeysMixin = {
   cancelMove({ announce = true, redraw = true } = {}) {
     if (!this.moving) return false;
     clearTimeout(this.announceTimer);
-    const { id, original } = this.moving;
-    const event = this.cache.events.get(id);
+    const event = this.cache.events.get(this.moving.id);
     this.moving = null;
     if (redraw) this.render();
-    if (announce && event) this.announce(cancelledText(event.title ?? "", original, this.strings, this.settings.time_format));
+    if (announce && event) this.announce(cancelledText(event.title ?? "", event, this.strings, this.settings.time_format));
     return true;
   },
 

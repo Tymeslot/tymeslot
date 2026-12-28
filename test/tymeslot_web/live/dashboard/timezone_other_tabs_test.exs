@@ -276,6 +276,45 @@ defmodule TymeslotWeb.Dashboard.TimezoneOtherTabsTest do
     end
   end
 
+  # The grid keeps its old times until the new ones reach the browser.
+  describe "a time read off the grid before the change" do
+    test "is blocked at the hours it was labelled with", %{conn: conn, integration: integration} do
+      forward_creates(self())
+      assert integration.id
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      move_to_new_york(conn)
+
+      canvas_push(lv, "calendar:block", %{
+        "start" => "2026-10-15T14:00",
+        "end" => "2026-10-15T17:00",
+        "timezone" => "Europe/London"
+      })
+
+      assert_reply(lv, %{accepted: true})
+      assert_receive {:provider_call, _task, payload}, @task_timeout
+      assert DateTime.compare(payload.start_time, ~U[2026-10-15 13:00:00Z]) == :eq
+      assert DateTime.compare(payload.end_time, ~U[2026-10-15 16:00:00Z]) == :eq
+    end
+
+    test "is where a dragged event goes", %{conn: conn, integration: integration} do
+      standup = event(integration, "work", "Team Standup", ~U[2026-10-14 13:00:00Z])
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      move_to_new_york(conn)
+      render(lv)
+
+      canvas_push(lv, "calendar:move", %{
+        "id" => "event-#{standup.id}",
+        "start" => "2026-10-14T15:00",
+        "end" => "2026-10-14T16:00",
+        "timezone" => "Europe/London"
+      })
+
+      # 15:00 in London is 10:00 in New York.
+      assert %{start: "2026-10-14T10:00"} =
+               Enum.find(last_events(lv), &(&1.id == "event-#{standup.id}"))
+    end
+  end
+
   test "a group event's registration closes in the zone it was typed in", %{
     conn: conn,
     user: user,

@@ -64,13 +64,14 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
   @remembered 50
 
   @doc """
-  The zone the times of the hook's draft `params` are in: the calendar's when
-  the draft was started, which the hook sends along and which stays the
-  draft's should the organiser change theirs in another tab. Without one the
-  database knows, the calendar's zone now.
+  The zone the wall-clock times the hook sent in `params` are in: the one its
+  grid showed when they were read off it, which the hook sends along, since the
+  organiser may have changed theirs in another tab meanwhile. A draft keeps the
+  zone it was started in. Without one the database knows, the calendar's zone
+  now.
   """
-  @spec draft_zone(socket(), map()) :: String.t()
-  def draft_zone(socket, params) do
+  @spec sent_zone(socket(), map()) :: String.t()
+  def sent_zone(socket, params) do
     if Timezones.valid?(params["timezone"]),
       do: params["timezone"],
       else: socket.assigns.timezone
@@ -111,7 +112,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
 
   defp cast_and_start(socket, draft, params) do
     %{current_user: user, integrations: integrations} = socket.assigns
-    timezone = draft_zone(socket, params)
+    timezone = sent_zone(socket, params)
 
     with {:ok, create} <- CreateParams.cast(user.id, integrations, titled(params), timezone),
          {:ok, socket} <- start(socket, draft, create) do

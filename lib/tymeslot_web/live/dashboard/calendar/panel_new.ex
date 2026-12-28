@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
   payload draws on the grid under `draft_id`. A change the domain refuses
   (an end before its start) leaves `draft` as it was and puts the reason in
   the header. `form` also holds the `"timezone"` its times were typed in:
-  the draft's own (`Creation.draft_zone/2`), which stays the form's should the
+  the draft's own (`Creation.sent_zone/2`), which stays the form's should the
   organiser change theirs in another tab, so a typed time never changes its
   meaning.
 
@@ -83,7 +83,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelNew do
         "all_day" => truthy?(params["all_day"]),
         "free" => truthy?(params["free"]),
         "guests" => guests,
-        "timezone" => Creation.draft_zone(socket, params)
+        "timezone" => Creation.sent_zone(socket, params)
       })
       |> Map.merge(PanelMeeting.defaults(socket.assigns.current_user, socket.assigns[:profile]))
       |> Map.merge(PanelGroupEvent.defaults())

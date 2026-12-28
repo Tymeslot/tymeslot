@@ -304,7 +304,7 @@ test("Block this time sends the labelled window and closes once accepted", () =>
 
   block.click();
 
-  expect(pushes(hook, "calendar:block")).toEqual([{ start: "2026-10-15T09:00", end: "2026-10-15T17:00" }]);
+  expect(pushes(hook, "calendar:block")).toEqual([{ start: "2026-10-15T09:00", end: "2026-10-15T17:00", timezone: "Europe/London" }]);
   expect(status().textContent).toBe("Blocking…");
   expect(block.disabled).toBe(true);
 
