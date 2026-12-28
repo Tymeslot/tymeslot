@@ -10,11 +10,11 @@ defmodule TymeslotWeb.SessionController do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Security.RedirectPath
+  alias TymeslotWeb.AuthControllerHelpers
   alias TymeslotWeb.EmailLinkConfirmHTML
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Plugs.ReturnTo
   alias TymeslotWeb.Plugs.SignupBrowser
-  alias TymeslotWeb.SignOutHTML
   alias TymeslotWeb.UserAuth
 
   require Logger
@@ -86,17 +86,12 @@ defmodule TymeslotWeb.SessionController do
       else: signed_out(conn, params)
   end
 
-  # Signing out is a form post, and Chrome checks every redirect after one
-  # against the CSP `form-action`; a refresh is a new navigation it does not
-  # govern (see `TymeslotWeb.InvitationController.social/2`). It is in the page
-  # rather than a header because the URL carries an ID token, and a reverse
-  # proxy may refuse response headers that long.
   defp leave_for_provider(conn, url) do
-    conn
-    |> put_resp_header("cache-control", "no-store")
-    |> put_layout(html: false)
-    |> put_view(html: SignOutHTML)
-    |> render(:leaving, page_title: dgettext("auth", "Sign out"), url: url, refresh_to: url)
+    AuthControllerHelpers.leave_for(conn, url,
+      icon: "hero-arrow-right-on-rectangle",
+      title: dgettext("auth", "Sign out"),
+      button: dgettext("auth", "Sign out")
+    )
   end
 
   @doc """

@@ -297,14 +297,15 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
   # provider's authorise URL, and a link to it for a browser that ignores the
   # refresh. Returns the URL.
   defp provider_url(start) do
-    page = html_response(start, 200)
-    assert ["0;url=" <> url] = get_resp_header(start, "refresh")
+    page = start |> html_response(200) |> LazyHTML.from_document()
+
+    assert ["0;url=" <> url] =
+             page
+             |> LazyHTML.query(~s|meta[http-equiv="refresh"]|)
+             |> LazyHTML.attribute("content")
 
     link =
-      page
-      |> LazyHTML.from_document()
-      |> LazyHTML.query(~s|[data-testid="invitation-continue-to-provider"]|)
-      |> LazyHTML.attribute("href")
+      page |> LazyHTML.query(~s|[data-testid="continue-link"]|) |> LazyHTML.attribute("href")
 
     assert link == [url]
     url

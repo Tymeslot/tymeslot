@@ -192,7 +192,7 @@ defmodule TymeslotWeb.ProviderLogoutJourneyTest do
              |> LazyHTML.attribute("content")
 
     assert page
-           |> LazyHTML.query(~s|[data-testid="sign-out-continue-to-provider"]|)
+           |> LazyHTML.query(~s|[data-testid="continue-link"]|)
            |> LazyHTML.attribute("href") == [url]
 
     uri = URI.parse(url)
