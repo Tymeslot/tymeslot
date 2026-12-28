@@ -4,13 +4,13 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
 
   Provides specialized validation for video integration forms including
   MiroTalk, kMeet, Jitsi, Nextcloud Talk, Whereby and Custom Video configuration
-  forms.
+  forms, and the rename of a provider connected by signing in.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Integrations.Shared.InputValidators
-  alias Tymeslot.Integrations.Video.{TemplateConfig, TemplateSyntax}
+  alias Tymeslot.Integrations.Video.{ProviderConfig, TemplateConfig, TemplateSyntax}
   alias Tymeslot.Security.SecurityLogger
   alias Tymeslot.Security.{SsrfGuard, UniversalSanitizer, UrlValidation, ValidationLog}
 
@@ -22,7 +22,9 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
   ## Parameters
   - `params` - Map containing video integration form parameters
   - `opts` - `:metadata` for logging, and `editing: true` when the form edits a
-    saved integration, where a blank Whereby API key keeps the stored one
+    saved integration, where a blank Whereby API key keeps the stored one and
+    a provider connected by signing in (OAuth) takes a new name. Without it
+    those providers are refused, since no form connects them.
 
   ## Returns
   - `{:ok, sanitized_params}` | `{:error, validation_errors}`
@@ -35,6 +37,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
   def validate_video_integration_form(params, opts \\ []) do
     metadata = Keyword.get(opts, :metadata, %{})
     provider = params["provider"]
+    editing? = Keyword.get(opts, :editing, false)
 
     case provider do
       "mirotalk" ->
@@ -44,7 +47,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
         validate_custom_video_form(params, metadata)
 
       "kmeet" ->
-        validate_kmeet_form(params, metadata)
+        validate_name_only_form(params, metadata, :kmeet_form)
 
       "jitsi" ->
         validate_jitsi_form(params, metadata)
@@ -53,17 +56,12 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
         validate_nextcloud_talk_form(params, metadata)
 
       "whereby" ->
-        validate_whereby_form(params, metadata, Keyword.get(opts, :editing, false))
+        validate_whereby_form(params, metadata, editing?)
 
-      _unknown_provider ->
-        SecurityLogger.log_security_event("video_integration_unknown_provider", %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id],
-          provider: provider
-        })
-
-        {:error, %{provider: dgettext("integrations_video", "Unknown video provider")}}
+      _other ->
+        if editing? and ProviderConfig.oauth_provider?(provider),
+          do: validate_name_only_form(params, metadata, :oauth_form),
+          else: refuse_unknown_provider(provider, metadata)
     end
   end
 
@@ -156,15 +154,27 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
     end
   end
 
-  # kMeet always runs on Infomaniak's fixed host, so the name is the only
-  # thing the organiser supplies.
-  defp validate_kmeet_form(params, metadata) do
+  defp refuse_unknown_provider(provider, metadata) do
+    SecurityLogger.log_security_event("video_integration_unknown_provider", %{
+      ip_address: metadata[:ip],
+      user_agent: metadata[:user_agent],
+      user_id: metadata[:user_id],
+      provider: provider
+    })
+
+    {:error, %{provider: dgettext("integrations_video", "Unknown video provider")}}
+  end
+
+  # The name is the only thing the organiser supplies: kMeet always runs on
+  # Infomaniak's fixed host, and a provider connected by signing in holds
+  # nothing else they can type.
+  defp validate_name_only_form(params, metadata, form) do
     case InputValidators.validate_integration_name(params["name"], metadata) do
       {:ok, sanitized_name} ->
         {:ok, %{"name" => sanitized_name}}
 
       {:error, errors} ->
-        ValidationLog.failed(:kmeet_form, errors)
+        ValidationLog.failed(form, errors)
         {:error, errors}
     end
   end
