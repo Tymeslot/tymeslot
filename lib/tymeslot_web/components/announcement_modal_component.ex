@@ -108,30 +108,24 @@ defmodule TymeslotWeb.Components.AnnouncementModalComponent do
             <span :if={@total <= 1}></span>
 
             <div class="flex items-center gap-2">
-              <%= cond do %>
-                <% @on_last? and @has_cta? -> %>
-                  <.action_button variant={:secondary} phx-click="cta" phx-target={@myself}>
-                    {@current.cta_label}
-                  </.action_button>
-                  <.action_button variant={:primary} phx-click="next" phx-target={@myself}>
-                    {dgettext("onboarding", "Got it")}
-                  </.action_button>
-                <% @on_last? -> %>
-                  <.action_button variant={:primary} phx-click="next" phx-target={@myself}>
-                    {dgettext("onboarding", "Got it")}
-                  </.action_button>
-                <% @has_cta? -> %>
-                  <.action_button variant={:secondary} phx-click="cta" phx-target={@myself}>
-                    {@current.cta_label}
-                  </.action_button>
-                  <.action_button variant={:primary} phx-click="next" phx-target={@myself}>
-                    {dgettext("onboarding", "Next")}
-                  </.action_button>
-                <% true -> %>
-                  <.action_button variant={:primary} phx-click="next" phx-target={@myself}>
-                    {dgettext("onboarding", "Next")}
-                  </.action_button>
-              <% end %>
+              <.action_button
+                :if={@has_cta?}
+                variant={:secondary}
+                phx-click="cta"
+                phx-target={@myself}
+              >
+                {@current.cta_label}
+              </.action_button>
+              <.action_button
+                id={"#{@id}-next"}
+                variant={:primary}
+                phx-click="next"
+                phx-target={@myself}
+              >
+                {if @on_last?,
+                  do: dgettext("onboarding", "Got it"),
+                  else: dgettext("onboarding", "Next")}
+              </.action_button>
             </div>
           </div>
         </:footer>
@@ -157,14 +151,18 @@ defmodule TymeslotWeb.Components.AnnouncementModalComponent do
           # Persist progress for the item we are leaving so a mid-stack reload
           # resumes where the user was rather than restarting the carousel.
           maybe_mark_seen(socket, current)
-          {:noreply, assign(socket, current_index: new_index)}
+          {:noreply, socket |> assign(current_index: new_index) |> focus_next()}
         end
     end
   end
 
+  # Reaching the first item disables the Back button just pressed, so focus goes
+  # to Next. Before that it stays on Back, for a user going back several items.
   def handle_event("back", _params, socket) do
     new_index = max(socket.assigns.current_index - 1, 0)
-    {:noreply, assign(socket, current_index: new_index)}
+    socket = assign(socket, current_index: new_index)
+
+    {:noreply, if(new_index == 0, do: focus_next(socket), else: socket)}
   end
 
   def handle_event("close", _params, socket) do
@@ -183,6 +181,11 @@ defmodule TymeslotWeb.Components.AnnouncementModalComponent do
         {:noreply, assign(socket, closed?: true)}
     end
   end
+
+  # A step with a CTA has one more button than a step without, and the browser
+  # drops focus from the buttons a patch moves.
+  defp focus_next(socket),
+    do: push_event(socket, "focus", %{id: "#{socket.assigns.id}-next"})
 
   defp maybe_send_cta_navigation(%{cta_docs_slug: slug}) when is_binary(slug) do
     send(self(), {:external_redirect, Announcements.docs_url(slug)})
