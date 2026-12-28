@@ -24,17 +24,17 @@ msgstr "Ні"
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "One of the selected times is no longer available. Please refresh and try again."
-msgstr "Один із вибраних варіантів часу більше недоступний. Оновіть сторінку та спробуйте ще раз."
+msgstr "Один із вибраних варіантів часу більше недоступний. <<Оновіть|Онови>> сторінку та <<спробуйте|спробуй>> ще раз."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "One of your responses wasn't recognised. Please refresh and try again."
-msgstr "Одну з ваших відповідей не розпізнано. Оновіть сторінку та спробуйте ще раз."
+msgstr "Одну з <<ваших|твоїх>> відповідей не розпізнано. <<Оновіть|Онови>> сторінку та <<спробуйте|спробуй>> ще раз."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Please check your name and email, then try again."
-msgstr "Перевірте своє ім'я та електронну пошту й спробуйте ще раз."
+msgstr "<<Перевірте|Перевір>> своє ім'я та електронну пошту й <<спробуйте|спробуй>> ще раз."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -49,12 +49,12 @@ msgstr "Заплановано на %{time}"
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Security verification failed. Please try again."
-msgstr "Не вдалося пройти перевірку безпеки. Спробуйте ще раз."
+msgstr "Не вдалося пройти перевірку безпеки. <<Спробуйте|Спробуй>> ще раз."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Security verification is currently unavailable. This may be caused by JavaScript being disabled, browser privacy extensions (Privacy Badger, uBlock Origin, etc.), or network security policies. Please adjust your settings or contact support if the problem persists."
-msgstr "Перевірка безпеки наразі недоступна. Це може бути пов'язано з вимкненим JavaScript, розширеннями конфіденційності в браузері (Privacy Badger, uBlock Origin тощо) або політиками мережевої безпеки. Змініть налаштування або зверніться до служби підтримки, якщо проблема не зникне."
+msgstr "Перевірка безпеки наразі недоступна. Це може бути пов'язано з вимкненим JavaScript, розширеннями конфіденційності в браузері (Privacy Badger, uBlock Origin тощо) або політиками мережевої безпеки. <<Змініть|Зміни>> налаштування або <<зверніться|звернися>> до служби підтримки, якщо проблема не зникне."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -79,12 +79,12 @@ msgstr "Час указано в часовому поясі %{timezone}"
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Too many attempts. Please wait a moment and try again."
-msgstr "Забагато спроб. Зачекайте трохи та спробуйте ще раз."
+msgstr "Забагато спроб. <<Зачекайте|Зачекай>> трохи та <<спробуйте|спробуй>> ще раз."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Voting as %{name}"
-msgstr "Ви голосуєте як %{name}"
+msgstr "<<Ви голосуєте|Ти голосуєш>> як %{name}"
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -109,17 +109,17 @@ msgstr "Так"
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your email"
-msgstr "Ваша електронна пошта"
+msgstr "<<Ваша|Твоя>> електронна пошта"
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your name"
-msgstr "Ваше ім'я"
+msgstr "<<Ваше|Твоє>> ім'я"
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Your responses have been saved."
-msgstr "Ваші відповіді збережено."
+msgstr "<<Ваші|Твої>> відповіді збережено."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -129,47 +129,47 @@ msgstr "Надіслати посилання для голосування"
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Enter your name and email and we'll send you a personal link to vote with. Voted before? Enter the same email to get your link again."
-msgstr "Введіть своє ім'я та електронну пошту, і ми надішлемо вам особисте посилання для голосування. Уже голосували? Введіть ту саму адресу, щоб отримати посилання ще раз."
+msgstr "<<Введіть|Введи>> своє ім'я та електронну пошту, і ми надішлемо <<вам|тобі>> особисте посилання для голосування. <<Уже голосували|Голосуєш не вперше>>? <<Введіть|Введи>> ту саму адресу, щоб отримати посилання ще раз."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Nothing there after a few minutes? Check your spam folder."
-msgstr "Через кілька хвилин нічого немає? Перевірте папку «Спам»."
+msgstr "Через кілька хвилин нічого немає? <<Перевірте|Перевір>> папку «Спам»."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Please open the personal voting link we emailed you to vote."
-msgstr "Щоб проголосувати, відкрийте особисте посилання, яке ми надіслали вам електронною поштою."
+msgstr "Щоб проголосувати, <<відкрийте|відкрий>> особисте посилання, яке ми надіслали <<вам|тобі>> електронною поштою."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Save your responses to confirm your email address. They count from then on."
-msgstr "Збережіть відповіді, щоб підтвердити свою електронну адресу. Відтоді вони враховуватимуться."
+msgstr "<<Збережіть|Збережи>> відповіді, щоб підтвердити свою електронну адресу. Відтоді вони враховуватимуться."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Thanks, your responses count now. We've emailed you a copy with your personal link."
-msgstr "Дякуємо, ваші відповіді тепер враховано. Ми надіслали вам електронною поштою копію з особистим посиланням."
+msgstr "Дякуємо, <<ваші|твої>> відповіді тепер враховано. Ми надіслали <<вам|тобі>> електронною поштою копію з особистим посиланням."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "This is your personal link. Please don't share it: anyone who has it can change your responses."
-msgstr "Це ваше особисте посилання. Не діліться ним: будь-хто, хто його має, може змінити ваші відповіді."
+msgstr "Це <<ваше|твоє>> особисте посилання. Не <<діліться|ділися>> ним: будь-хто, хто його має, може змінити <<ваші|твої>> відповіді."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "This poll is receiving a lot of requests right now. Please try again later."
-msgstr "Зараз це опитування отримує дуже багато запитів. Спробуйте пізніше."
+msgstr "Зараз це опитування отримує дуже багато запитів. <<Спробуйте|Спробуй>> пізніше."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "This voting link is no longer valid. Please ask for a new one on the poll's page."
-msgstr "Це посилання для голосування більше недійсне. Попросіть нове на сторінці опитування."
+msgstr "Це посилання для голосування більше недійсне. <<Попросіть|Попроси>> нове на сторінці опитування."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Please enter your name, then save your responses again."
-msgstr "Введіть своє ім'я, а потім збережіть відповіді ще раз."
+msgstr "<<Введіть|Введи>> своє ім'я, а потім <<збережіть|збережи>> відповіді ще раз."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -179,7 +179,7 @@ msgstr "Нове"
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "This address is already on the poll, and its voting link was sent a few minutes ago. Please check that inbox, including the spam folder."
-msgstr "Ця адреса вже додана до опитування, а посилання для голосування надіслали на неї кілька хвилин тому. Перевірте цю поштову скриньку, зокрема папку зі спамом."
+msgstr "Ця адреса вже додана до опитування, а посилання для голосування надіслали на неї кілька хвилин тому. <<Перевірте|Перевір>> цю поштову скриньку, зокрема папку зі спамом."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -189,32 +189,32 @@ msgstr "Ця адреса вже додана до опитування; ми п
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "We've sent a personal voting link to the address you entered. Open it to vote; your responses count once you save them there."
-msgstr "Ми надіслали особисте посилання для голосування на вказану адресу. Відкрийте його, щоб проголосувати; ваші відповіді буде враховано, щойно ви збережете їх там."
+msgstr "Ми надіслали особисте посилання для голосування на вказану адресу. <<Відкрийте його, щоб проголосувати; ваші відповіді буде враховано, щойно ви збережете їх там|Відкрий його, щоб проголосувати; твої відповіді буде враховано, щойно ти збережеш їх там>>."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "You're voting with your personal link."
-msgstr "Ви голосуєте через своє особисте посилання."
+msgstr "<<Ви голосуєте|Ти голосуєш>> через своє особисте посилання."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Please enter your email address."
-msgstr "Введіть свою адресу електронної пошти."
+msgstr "<<Введіть|Введи>> свою адресу електронної пошти."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Please enter your name."
-msgstr "Введіть своє ім'я."
+msgstr "<<Введіть|Введи>> своє ім'я."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "This poll is by invitation only. Use the personal link from your email to vote."
-msgstr "Це опитування лише за запрошеннями. Щоб проголосувати, скористайтеся особистим посиланням із листа."
+msgstr "Це опитування лише за запрошеннями. Щоб проголосувати, <<скористайтеся|скористайся>> особистим посиланням із листа."
 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Too many emails to this address recently; try again later."
-msgstr "На цю адресу нещодавно надіслано забагато листів. Спробуйте пізніше."
+msgstr "На цю адресу нещодавно надіслано забагато листів. <<Спробуйте|Спробуй>> пізніше."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -229,7 +229,7 @@ msgstr "Це особисте посилання для голосування �
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Choose an answer for at least one time, then save."
-msgstr "Виберіть відповідь хоча б для одного варіанта часу, а потім збережіть."
+msgstr "<<Виберіть|Вибери>> відповідь хоча б для одного варіанта часу, а потім <<збережіть|збережи>>."
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
@@ -244,4 +244,4 @@ msgstr "Відеозустріч. Посилання надійде, щойно 
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
-msgstr "Для перевірки безпеки потрібне захищене з'єднання (HTTPS), але цю сторінку завантажено без нього, тому форму не можна надіслати. Повідомте про це власника сайту."
+msgstr "Для перевірки безпеки потрібне захищене з'єднання (HTTPS), але цю сторінку завантажено без нього, тому форму не можна надіслати. <<Повідомте|Повідом>> про це власника сайту."

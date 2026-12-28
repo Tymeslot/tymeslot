@@ -449,7 +449,8 @@ config :tymeslot, :locales,
 config :tymeslot, :address_forms, %{
   "cs" => :informal,
   "de" => :informal,
-  "fr" => :informal
+  "fr" => :informal,
+  "uk" => :informal
 }
 
 # Pseudo-localisation ("pseudo" locale) is a dev coverage tool that rewrites
