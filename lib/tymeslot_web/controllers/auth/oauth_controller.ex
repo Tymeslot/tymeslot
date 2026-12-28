@@ -22,6 +22,7 @@ defmodule TymeslotWeb.OAuthController do
   alias TymeslotWeb.Plugs.LocalePlug
   alias TymeslotWeb.Plugs.ReturnTo
   alias TymeslotWeb.Plugs.SignupBrowser
+  alias TymeslotWeb.UserAuth
 
   @type provider :: Providers.provider()
 
@@ -226,6 +227,10 @@ defmodule TymeslotWeb.OAuthController do
       {:ok, provider, :check_email, delivery} ->
         conn
         |> delete_session(:pending_oauth_registration)
+        |> UserAuth.put_emailed_signup(
+          pending[:provider],
+          Auth.normalise_email(params["auth"]["email"])
+        )
         |> check_your_email(provider, delivery)
 
       {:ok, provider, user, :created} ->

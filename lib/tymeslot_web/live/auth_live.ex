@@ -63,6 +63,7 @@ defmodule TymeslotWeb.AuthLive do
         client_ip: ClientIP.get_from_mount(socket),
         user_agent: ClientIP.get_user_agent_from_mount(socket),
         unverified_user: UserAuth.unverified_user_from_session(session),
+        emailed_signup: UserAuth.emailed_signup_from_session(session),
         pending_oauth_registration: session["pending_oauth_registration"],
         signup_browser: SignupBrowser.id(session)
       )
@@ -157,9 +158,15 @@ defmodule TymeslotWeb.AuthLive do
   defp check_navigation("reset_password"), do: Auth.check_password_flow(:reset)
   defp check_navigation(_state), do: :ok
 
-  # The verify-email screen shows the address its resend would go to.
+  # The verify-email screen shows the address its resend would go to, or the one
+  # a social sign-up's link was sent to.
   defp prefill_verification_email(
          %{assigns: %{current_state: :verify_email, unverified_user: %{email: email}}} = socket
+       ),
+       do: assign(socket, :form_data, %{email: email})
+
+  defp prefill_verification_email(
+         %{assigns: %{current_state: :verify_email, emailed_signup: %{email: email}}} = socket
        ),
        do: assign(socket, :form_data, %{email: email})
 

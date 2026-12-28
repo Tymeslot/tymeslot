@@ -4,6 +4,10 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
 
   Provides the UI for email verification prompts and
   resend functionality during the registration process.
+
+  A social sign-up with a typed address has no account to resend for: the
+  link is what creates it. It is offered its provider's sign-in again
+  instead, which leads back to the form and sends a new link.
   """
 
   use TymeslotWeb, :html
@@ -11,16 +15,20 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
   import TymeslotWeb.Shared.Auth.LayoutComponents
 
   alias Tymeslot.Auth
+  alias Tymeslot.Auth.OAuth.Providers
 
   @doc """
   Renders the verify email page using shared auth components.
 
   "Start again" shows whatever brought the visitor here, a real sign-up, a
   decoyed one or a sign-in: a link only the decoy had would tell a bot it was
-  caught. It is left out only where sign-up is closed.
+  caught. It is left out only where sign-up is closed, and for a social
+  sign-up, which starts again with its provider.
   """
   @spec verify_email_page(map()) :: Phoenix.LiveView.Rendered.t()
   def verify_email_page(assigns) do
+    assigns = assign(assigns, :start_again_with, start_again_with(assigns[:emailed_signup]))
+
     ~H"""
     <.auth_card_layout title={dgettext("auth", "Verify Your Email")}>
       <:heading>
@@ -33,7 +41,10 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
         <.email_verification_message email={
           get_in(assigns, [:form_data, :email]) || get_in(assigns, [:unverified_user, :email])
         } />
-        <div :if={Auth.check_password_flow(:signup) == :ok} class="text-center">
+        <div
+          :if={!@start_again_with && Auth.check_password_flow(:signup) == :ok}
+          class="text-center"
+        >
           <button
             type="button"
             phx-click="navigate_to"
@@ -45,7 +56,17 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
           </button>
         </div>
         <div class="mt-6 sm:mt-8 space-y-4">
+          <a
+            :if={@start_again_with}
+            href={~p"/auth/#{@start_again_with.slug}"}
+            class="btn-primary block w-full text-center py-3.5 text-base"
+            data-testid="start-social-signup-again"
+            data-tymeslot-suppress-lv-disconnect="oauth"
+          >
+            {dgettext("auth", "Start again with %{provider}", provider: @start_again_with.name)}
+          </a>
           <.resend_verification_button
+            :if={!@start_again_with}
             loading={assigns[:loading] || false}
             cooldown={assigns[:resend_cooldown] || 0}
           />
@@ -70,6 +91,12 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
     </.auth_card_layout>
     """
   end
+
+  # `nil` too when the provider has been switched off since.
+  defp start_again_with(nil), do: nil
+
+  defp start_again_with(%{provider: slug}),
+    do: Enum.find(Providers.enabled(), &(&1.slug == slug))
 
   attr :email, :string, default: nil
 

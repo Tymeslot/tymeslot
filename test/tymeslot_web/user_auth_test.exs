@@ -9,7 +9,7 @@ defmodule TymeslotWeb.UserAuthTest do
   alias TymeslotWeb.Endpoint
   alias TymeslotWeb.UserAuth
 
-  import Plug.Conn, only: [get_session: 2]
+  import Plug.Conn, only: [get_session: 1, get_session: 2]
   import Tymeslot.Factory
   import Phoenix.ConnTest
 
@@ -65,6 +65,40 @@ defmodule TymeslotWeb.UserAuthTest do
       {:ok, _conn, _token} = UserAuth.create_session(init_test_session(build_conn(), %{}), user)
 
       assert UserSessionQueries.get_user_by_session_token(other_token)
+    end
+  end
+
+  describe "what the verify-email screen remembers" do
+    setup do
+      %{conn: init_test_session(build_conn(), %{})}
+    end
+
+    test "is the latest of an unverified account and an emailed sign-up", %{conn: conn} do
+      user = insert(:unverified_user)
+
+      conn = UserAuth.put_unverified_user(conn, user)
+      conn = UserAuth.put_emailed_signup(conn, "github", "typed@example.com")
+
+      assert %{provider: "github", email: "typed@example.com"} =
+               UserAuth.emailed_signup_from_session(get_session(conn))
+
+      assert UserAuth.unverified_user_from_session(get_session(conn)) == nil
+
+      conn = UserAuth.put_unverified_user(conn, user)
+
+      assert UserAuth.emailed_signup_from_session(get_session(conn)) == nil
+      assert %{id: _id} = UserAuth.unverified_user_from_session(get_session(conn))
+    end
+
+    test "loses an emailed sign-up after thirty minutes, and on signing in", %{conn: conn} do
+      conn = UserAuth.put_emailed_signup(conn, "github", "typed@example.com")
+      session = get_session(conn)
+
+      stale = update_in(session["emailed_signup"].timestamp, &(&1 - 30 * 60))
+      assert UserAuth.emailed_signup_from_session(stale) == nil
+
+      {:ok, conn, _token} = UserAuth.create_session(conn, insert(:user))
+      assert UserAuth.emailed_signup_from_session(get_session(conn)) == nil
     end
   end
 

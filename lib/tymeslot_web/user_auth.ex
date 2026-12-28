@@ -1,7 +1,8 @@
 defmodule TymeslotWeb.UserAuth do
   @moduledoc """
   The browser's half of signing in: carrying the session token in the Plug
-  session, and remembering an unverified account for the verify-email screen.
+  session, and remembering an unverified account, or a social sign-up awaiting
+  its emailed link, for the verify-email screen.
 
   The token itself, its row and its revocation belong to the domain
   (`Tymeslot.Auth.Session`); this module only moves them in and out of the
@@ -15,13 +16,18 @@ defmodule TymeslotWeb.UserAuth do
 
   @user_token_key :user_token
 
-  # How long the verify-email screen may offer a resend for an account
-  # remembered by `put_unverified_user/2`.
+  # How long the verify-email screen remembers what `put_unverified_user/2` or
+  # `put_emailed_signup/3` stored for it.
   @unverified_ttl_seconds 30 * 60
 
   @type user_minimal :: %{required(:id) => pos_integer(), optional(atom()) => term()}
   @type unverified_user :: %{
           required(:id) => pos_integer(),
+          required(:email) => String.t(),
+          required(:timestamp) => integer()
+        }
+  @type emailed_signup :: %{
+          required(:provider) => String.t(),
           required(:email) => String.t(),
           required(:timestamp) => integer()
         }
@@ -59,6 +65,7 @@ defmodule TymeslotWeb.UserAuth do
     conn
     |> put_session(@user_token_key, token)
     |> put_session(:live_socket_id, Session.live_socket_id(token))
+    |> delete_session(:emailed_signup)
     |> configure_session(renew: true)
   end
 
@@ -98,7 +105,8 @@ defmodule TymeslotWeb.UserAuth do
 
   Only call this once the user has proved who they are: whoever holds this
   session can have the verification email resent, which rotates the pending
-  link. `unverified_user_from_session/1` reads it back.
+  link. `unverified_user_from_session/1` reads it back. It replaces a sign-up
+  stored by `put_emailed_signup/3`.
   """
   @spec put_unverified_user(Plug.Conn.t(), %{
           required(:id) => pos_integer(),
@@ -110,6 +118,7 @@ defmodule TymeslotWeb.UserAuth do
     |> put_session(:unverified_user_id, id)
     |> put_session(:unverified_user_email, email)
     |> put_session(:unverified_session_timestamp, DateTime.to_unix(DateTime.utc_now()))
+    |> delete_session(:emailed_signup)
   end
 
   @doc """
@@ -132,13 +141,44 @@ defmodule TymeslotWeb.UserAuth do
     with user_id when is_integer(user_id) <- session["unverified_user_id"],
          email when is_binary(email) <- session["unverified_user_email"],
          timestamp when is_integer(timestamp) <- session["unverified_session_timestamp"],
-         true <- unverified_fresh?(timestamp) do
+         true <- fresh?(timestamp) do
       %{id: user_id, email: email, timestamp: timestamp}
     else
       _other -> nil
     end
   end
 
-  defp unverified_fresh?(timestamp),
+  @doc """
+  Remembers a social sign-up whose address was typed and sent a link, so the
+  verify-email page can show that address and offer to start again with the
+  `provider` (its URL segment). Replaces an unverified user stored by
+  `put_unverified_user/2`, whose address and resend are another account's.
+
+  No account exists for the address, unless it was already taken, and nothing
+  here may depend on which: the session cookie is readable by its holder, and
+  the page is drawn from this alone.
+  """
+  @spec put_emailed_signup(Plug.Conn.t(), String.t(), String.t()) :: Plug.Conn.t()
+  def put_emailed_signup(conn, provider, email) do
+    conn
+    |> clear_unverified_user()
+    |> put_session(:emailed_signup, %{
+      provider: provider,
+      email: email,
+      timestamp: DateTime.to_unix(DateTime.utc_now())
+    })
+  end
+
+  @doc """
+  The sign-up stored by `put_emailed_signup/3`, read from a session map, or
+  `nil` when there is none or it is older than thirty minutes.
+  """
+  @spec emailed_signup_from_session(map()) :: emailed_signup() | nil
+  def emailed_signup_from_session(%{"emailed_signup" => %{timestamp: timestamp} = signup}),
+    do: if(fresh?(timestamp), do: signup)
+
+  def emailed_signup_from_session(_session), do: nil
+
+  defp fresh?(timestamp),
     do: DateTime.to_unix(DateTime.utc_now()) - timestamp < @unverified_ttl_seconds
 end

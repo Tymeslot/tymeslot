@@ -28,7 +28,9 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
   A reload or a direct visit binds no account and follows no sign-up. The
   resend then sends the visitor to sign in, which binds their account again
   once the password is proved. A sign-up answered in this process (see below)
-  keeps the "sent" reply instead, since it has to match a genuine one.
+  keeps the "sent" reply instead, since it has to match a genuine one. A social
+  sign-up waiting for its emailed link has no resend button at all (see
+  `TymeslotWeb.Registration.VerifyEmailComponent`).
 
   ## Decoyed and duplicate signups have nothing to resend
 
