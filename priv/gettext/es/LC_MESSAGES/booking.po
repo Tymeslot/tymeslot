@@ -872,12 +872,12 @@ msgstr "Mostrar más"
 #: lib/tymeslot_web/themes/quill/scheduling/components/booking_component.ex
 #, elixir-autogen, elixir-format
 msgid "You're booking %{meeting} (%{duration})"
-msgstr "<<Vas|Va>> a reservar: %{meeting} (%{duration})"
+msgstr "<<Vas|Usted va>> a reservar: %{meeting} (%{duration})"
 
 #: lib/tymeslot_web/themes/quill/scheduling/components/booking_component.ex
 #, elixir-autogen, elixir-format
 msgid "You're booking %{meeting} (%{duration}) with %{name}"
-msgstr "<<Vas|Va>> a reservar: %{meeting} (%{duration}) con %{name}"
+msgstr "<<Vas|Usted va>> a reservar: %{meeting} (%{duration}) con %{name}"
 
 #: lib/tymeslot_web/live/scheduling/entry_refusal.ex
 #, elixir-autogen, elixir-format
@@ -928,7 +928,7 @@ msgstr "Comprobando… <<espera|espere>> un momento."
 #: lib/tymeslot_web/themes/shared/components/group_session.ex
 #, elixir-autogen, elixir-format
 msgid "Moving your spot on %{on_datetime}. Pick a new time below."
-msgstr "<<Vas a cambiar tu|Va a cambiar su>> lugar del %{on_datetime}. <<Elige|Elija>> otro horario abajo."
+msgstr "<<Vas a cambiar tu|Usted va a cambiar su>> lugar del %{on_datetime}. <<Elige|Elija>> otro horario abajo."
 
 #: lib/tymeslot_web/themes/shared/booking_text.ex
 #, elixir-autogen, elixir-format

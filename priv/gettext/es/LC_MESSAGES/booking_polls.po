@@ -84,7 +84,7 @@ msgstr "Demasiados intentos. <<Espera|Espere>> un momento e <<inténtalo|intént
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format
 msgid "Voting as %{name}"
-msgstr "<<Votas|Está votando>> como %{name}"
+msgstr "<<Votas|Usted vota>> como %{name}"
 
 #: lib/tymeslot_web/themes/shared/poll_voting_components.ex
 #, elixir-autogen, elixir-format

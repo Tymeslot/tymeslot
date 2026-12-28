@@ -512,12 +512,12 @@ msgstr "<<Te|Le>> enviamos todos los detalles por correo."
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "You already have this session"
-msgstr "Ya <<tienes|tiene>> esta sesión"
+msgstr "<<Ya tienes|Usted ya tiene>> esta sesión"
 
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "You're booking just this session:"
-msgstr "<<Vas|Va>> a reservar solo esta sesión:"
+msgstr "<<Vas|Usted va>> a reservar solo esta sesión:"
 
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
