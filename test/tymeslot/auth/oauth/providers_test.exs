@@ -174,6 +174,13 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
 
       assert plain_http_warnings() == []
     end
+
+    test "leaves out a relative logout path that no base URL can complete" do
+      for site <- [nil, "", "idp.example.com"] do
+        put_sso_config([site: site, logout_url: "/logout"] ++ @absolute)
+        assert {site, plain_http_warnings()} == {site, []}
+      end
+    end
   end
 
   describe "name/1" do

@@ -281,6 +281,7 @@ defmodule Tymeslot.Auth.OAuth.Providers do
 
     for {key, var} <- @url_vars,
         url = config[key],
+        resolvable?(url, config[:site]),
         plain_http?(absolute_url(url, config[:site])),
         uniq: true do
       if URI.parse(url).scheme, do: var, else: "OAUTH_PROVIDER_URL"
