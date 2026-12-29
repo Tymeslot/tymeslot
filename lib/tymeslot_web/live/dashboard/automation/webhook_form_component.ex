@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookFormComponent do
   alias Phoenix.LiveView.JS
   alias Tymeslot.Webhooks
   alias TymeslotWeb.Dashboard.Automation.EventSubscriptions
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
@@ -65,6 +66,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookFormComponent do
     <div class="space-y-8">
       <%!-- Toolbar --%>
       <.section_header
+        id={FormFocus.title_id(:webhook)}
         icon="hero-link"
         title={
           if @mode == :create,

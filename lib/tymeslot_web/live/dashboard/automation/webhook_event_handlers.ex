@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
   alias Tymeslot.Webhooks
   alias Tymeslot.Webhooks.InputValidation, as: WebhookInputValidation
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Helpers.FormErrors
   alias TymeslotWeb.Hooks.ModalHook
@@ -417,6 +418,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
     |> assign(:webhook_form_timestamp, System.system_time())
     |> assign(:form_errors, %{})
     |> assign(:form_values, %{"name" => "", "url" => "", "events" => []})
+    |> FormFocus.opened(:webhook)
   end
 
   defp open_webhook_form(socket, :edit, webhook) do
@@ -431,6 +433,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
       "url" => webhook.url,
       "events" => webhook.events
     })
+    |> FormFocus.opened(:webhook)
   end
 
   defp close_webhook_form(socket) do
@@ -439,6 +442,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
     |> assign(:webhook_form_data, nil)
     |> assign(:form_errors, %{})
     |> assign(:form_values, %{})
+    |> FormFocus.closed(:webhook, socket.assigns.webhook_form_data)
   end
 
   defp maybe_refresh_form_data(

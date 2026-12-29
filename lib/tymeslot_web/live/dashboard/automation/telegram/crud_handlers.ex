@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
   alias Tymeslot.Telegram
   alias Tymeslot.Telegram.InputValidation, as: TelegramInputValidation
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Helpers.FormErrors
   alias TymeslotWeb.Live.Shared.Flash
@@ -55,7 +56,8 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
                |> assign(:telegram_form_data, nil)
                |> assign(:telegram_form_errors, %{})
                |> assign(:telegram_form_values, %{})
-               |> AutomationHelpers.maybe_load_telegram()}
+               |> AutomationHelpers.maybe_load_telegram()
+               |> FormFocus.closed(:telegram, integration)}
 
             {:error, %Ecto.Changeset{} = changeset} ->
               errors = FormErrors.first_per_field(changeset)
@@ -89,7 +91,8 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
            "name" => integration.name,
            "events" => integration.events,
            "chat_id" => if(integration.bot_mode == :own, do: integration.chat_id || "", else: "")
-         })}
+         })
+         |> FormFocus.opened(:telegram)}
 
       {:error, _reason} ->
         Flash.error(dgettext("dashboard_automation_chat", "Integration not found"))
@@ -136,7 +139,8 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
          |> assign(:telegram_form_data, nil)
          |> assign(:telegram_form_errors, %{})
          |> assign(:telegram_form_values, %{})
-         |> AutomationHelpers.maybe_load_telegram()}
+         |> AutomationHelpers.maybe_load_telegram()
+         |> FormFocus.closed(:telegram, nil)}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         errors = FormErrors.first_per_field(changeset)
@@ -194,7 +198,8 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.CrudHandlers do
              |> assign(:telegram_deep_link, nil)
              |> assign(:telegram_link_expired, false)
              |> assign(:telegram_form_is_stub, false)
-             |> AutomationHelpers.maybe_load_telegram()}
+             |> AutomationHelpers.maybe_load_telegram()
+             |> FormFocus.closed(:telegram, integration)}
 
           {:error, %Ecto.Changeset{} = changeset} ->
             errors = FormErrors.first_per_field(changeset)

@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackTab do
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.SlackCard
 
   attr :integrations, :list, required: true
@@ -32,6 +33,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackTab do
           <:actions>
             <.add_to_slack :if={@oauth_mode_available?} paused={@paused} myself={@myself} />
             <.action_button
+              id={FormFocus.add_button_id(:slack)}
               variant={:secondary}
               disabled={@paused}
               phx-click={!@paused && "slack_show_webhook_form"}
@@ -99,6 +101,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackTab do
         <:action :if={@oauth_mode_available?}>
           <.add_to_slack paused={@paused} myself={@myself} icon />
           <.action_button
+            id={FormFocus.add_button_id(:slack)}
             variant={:secondary}
             disabled={@paused}
             phx-click={!@paused && "slack_show_webhook_form"}
@@ -109,6 +112,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackTab do
         </:action>
         <:action :if={!@oauth_mode_available?}>
           <.action_button
+            id={FormFocus.add_button_id(:slack)}
             disabled={@paused}
             phx-click={!@paused && "slack_show_webhook_form"}
             phx-target={@myself}

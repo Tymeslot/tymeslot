@@ -15,12 +15,17 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Components do
   alias TymeslotWeb.Live.Scheduling.PreviewMode
   alias TymeslotWeb.Themes.Core.ThemeInfo
 
+  @doc "The id of the toolbar's heading."
+  @spec title_id() :: String.t()
+  def title_id, do: "theme-customisation-title"
+
   @spec toolbar(map()) :: Phoenix.LiveView.Rendered.t()
   def toolbar(assigns) do
     ~H"""
     <div class="mb-10 space-y-6">
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
         <.section_header
+          id={title_id()}
           icon="hero-paint-brush"
           title={
             dgettext("dashboard_appearance", "Customise %{theme_name}",

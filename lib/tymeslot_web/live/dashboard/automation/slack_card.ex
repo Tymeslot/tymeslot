@@ -6,6 +6,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCard do
   alias Tymeslot.Slack.DisableReason
   alias Tymeslot.Slack.SlackIntegrationSchema
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.IntegrationCard
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
 
   attr :integration, :map, required: true
@@ -61,6 +62,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCard do
       <:actions>
         <.action_button
           :if={@status == :pending_oauth && @on_pick_channel}
+          id={FormFocus.edit_button_id(:slack, @integration.id)}
           size={:sm}
           disabled={@paused}
           phx-click={!@paused && @on_pick_channel}
@@ -111,6 +113,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCard do
       <:end_actions>
         <.icon_button
           :if={@status != :pending_oauth}
+          id={FormFocus.edit_button_id(:slack, @integration.id)}
           icon="hero-pencil-square"
           label={dgettext("dashboard_automation_chat", "Edit")}
           disabled={@paused}

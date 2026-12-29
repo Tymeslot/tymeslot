@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookTab do
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.WebhookCard
   alias TymeslotWeb.Dashboard.Automation.WebhookDocumentation
 
@@ -31,6 +32,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookTab do
         >
           <:actions>
             <.action_button
+              id={FormFocus.add_button_id(:webhook)}
               disabled={@paused}
               phx-click={!@paused && "show_webhook_form"}
               phx-target={@myself}
@@ -77,6 +79,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookTab do
         <:graphic><.icon name="hero-link" class="w-10 h-10" /></:graphic>
         <:action>
           <.action_button
+            id={FormFocus.add_button_id(:webhook)}
             disabled={@paused}
             phx-click={!@paused && "show_webhook_form"}
             phx-target={@myself}

@@ -174,6 +174,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeCreateJourneyTest do
     test "validation errors stay on Details and nothing is created", %{conn: conn, user: user} do
       before = length(MeetingTypes.get_all_meeting_types(user.id))
       view = open_add_form(conn)
+      assert_push_event(view, "focus", %{id: "meeting-type-editor-title"})
 
       view
       |> form("form[phx-submit='create_meeting_type']", %{

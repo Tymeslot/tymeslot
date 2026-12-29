@@ -22,6 +22,10 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
   alias TymeslotWeb.Dashboard.MeetingSettings.SchedulingSettingsComponent
   alias TymeslotWeb.Endpoint
 
+  @doc "The id of the add and edit form's heading."
+  @spec editor_title_id() :: String.t()
+  def editor_title_id, do: "meeting-type-editor-title"
+
   @spec settings(map()) :: Phoenix.LiveView.Rendered.t()
   def settings(assigns) do
     assigns = assign(assigns, :unbookable_reason, unbookable_reason(assigns))
@@ -48,6 +52,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
           >
             <.card class="space-y-4">
               <.section_header
+                id={editor_title_id()}
                 icon="hero-squares-2x2"
                 title={
                   if @editing_type,

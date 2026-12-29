@@ -21,6 +21,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Card do
   alias TymeslotWeb.Dashboard.MeetingSettings.NotTakingBookings
   alias TymeslotWeb.Themes.Shared.PackageParts
 
+  @doc "The id of a card's edit button."
+  @spec edit_button_id(integer()) :: String.t()
+  def edit_button_id(type_id), do: "meeting-type-card-edit-#{type_id}"
+
   @doc """
   Renders a meeting type card with status toggle and action buttons.
   """
@@ -236,7 +240,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Card do
               screen reader's list of buttons tells the cards apart. --%>
         <div class="flex items-center gap-2 shrink-0">
           <Buttons.icon_button
-            id={"meeting-type-card-edit-#{@type.id}"}
+            id={edit_button_id(@type.id)}
             icon="hero-pencil-square"
             size={:sm}
             label={dgettext("dashboard_meeting_types", "Edit %{name}", name: @type.name)}

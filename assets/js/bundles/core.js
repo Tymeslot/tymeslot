@@ -28,6 +28,7 @@ import { installAnalytics, installEventBridge, installClickTracking, AnalyticsVi
 import { installImageFallback } from "../image_fallback"
 import { installClipboardCopy } from "../clipboard_copy"
 import { installCopyToast } from "../copy_toast"
+import { installMoveFocus } from "../move_focus"
 import { installTooltips } from "../tooltip"
 import { liveSocketPath } from "../live_socket_path"
 import { takeAttendeePrefill } from "../attendee_prefill"
@@ -164,13 +165,7 @@ window.addEventListener("phx:reset-form", (e) => {
   if (form) form.reset();
 });
 
-// Move focus to an element by id, for when the server replaces the control
-// that held it (`push_event(socket, "focus", %{id: ...})`). Events dispatch
-// after the patch, so the target is already in the DOM.
-window.addEventListener("phx:focus", (e) => {
-  const el = document.getElementById(e.detail.id);
-  if (el) el.focus();
-});
+installMoveFocus();
 
 // Bring the first error inside a container into view after a rejected
 // submit (`push_event(socket, "scroll-to-error", %{id: ...})`): a field error

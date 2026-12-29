@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackFormComponent do
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Slack
   alias TymeslotWeb.Dashboard.Automation.EventSubscriptions
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Live.Shared.DocsUrl
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
@@ -142,7 +143,12 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackFormComponent do
     ~H"""
     <div class="space-y-8">
       <%!-- Toolbar --%>
-      <.section_header icon="hero-bolt" title={form_title(@mode)} class="mb-10">
+      <.section_header
+        id={FormFocus.title_id(:slack)}
+        icon="hero-bolt"
+        title={form_title(@mode)}
+        class="mb-10"
+      >
         <:actions>
           <.icon_button
             icon="hero-x-mark"
