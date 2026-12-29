@@ -126,12 +126,12 @@ msgstr "Uzávěrka registrace"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Registration closes (optional)"
-msgstr "Konec registrace (volitelné)"
+msgstr "Uzávěrka registrace (volitelné)"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Registration has to close in the future, and no later than the session starts."
-msgstr "Konec registrace musí být v budoucnosti a nejpozději v čase začátku setkání."
+msgstr "Uzávěrka registrace musí být v budoucnosti a nejpozději v čase začátku setkání."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
