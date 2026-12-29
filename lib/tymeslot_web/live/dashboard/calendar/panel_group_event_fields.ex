@@ -15,7 +15,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGroupEventFields do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Validation.Constraints
-  alias TymeslotWeb.Dashboard.Calendar.PanelMeetingFields
 
   attr :values, :map, required: true, doc: "the typed values (`panel.form`)"
   attr :on, :boolean, required: true, doc: "`PanelGroupEvent.on?/2`"
@@ -34,7 +33,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGroupEventFields do
         id="calendar-panel-group-event-row"
         class="flex min-h-11 items-center sm:min-h-0 [&_label]:flex [&_label]:min-h-11 [&_label]:items-center sm:[&_label]:min-h-0"
       >
-        <PanelMeetingFields.checkbox_beside_label
+        <.input
+          type="checkbox"
+          class="grow"
           id="calendar-panel-group-event-toggle"
           name="group_event"
           value={@values["group_event"]}
