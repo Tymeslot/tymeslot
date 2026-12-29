@@ -124,7 +124,7 @@ msgstr "Вітаю, %{guest}! Зустріч з %{organizer}, на яку <<ва
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to is coming up."
-msgstr "Вітаю, %{guest}! Наближається зустріч із %{organizer}, на яку <<вас|тебе>> запросив %{booker}."
+msgstr "Вітаю, %{guest}! Наближається зустріч із %{organizer}, на яку <<вас|тебе>> запрошує %{booker}."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
@@ -425,7 +425,7 @@ msgstr "Зустріч з %{organizer}, на яку <<вас|тебе>> запр
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to is coming up."
-msgstr "Наближається зустріч із %{organizer}, на яку <<вас|тебе>> запросив %{booker}."
+msgstr "Наближається зустріч із %{organizer}, на яку <<вас|тебе>> запрошує %{booker}."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format

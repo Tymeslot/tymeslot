@@ -24,7 +24,7 @@ msgstr "%{organizer} potvrzuje každou změnu osobně, takže nový termín zat�
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} didn't get to your request in time, so the time has been released. You are welcome to pick another slot."
-msgstr "%{organizer} nestihl(a) na <<váš|tvůj>> požadavek odpovědět včas, proto byl termín uvolněn. <<Můžete|Můžeš>> si vybrat jiný termín."
+msgstr "<<Vaše|Tvoje>> žádost nebyla hostitelem %{organizer} včas zodpovězena, proto byl termín uvolněn. <<Můžete|Můžeš>> si vybrat jiný termín."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -39,7 +39,7 @@ msgstr "%{organizer} nemůže nový termín přijmout. <<Váš|Tvůj>> předchoz
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} wasn't able to take this booking, so the time is no longer held for you."
-msgstr "%{organizer} nemohl(a) tuto rezervaci přijmout, proto pro <<vás|tebe>> termín již není rezervován."
+msgstr "%{organizer} nemůže tuto rezervaci přijmout, proto pro <<vás|tebe>> termín již není rezervován."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -313,7 +313,7 @@ msgstr "Nový termín je pro <<vás|tebe>> mezitím rezervován, takže ho nikdo
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "They added:"
-msgstr "Doplnil(a):"
+msgstr "Připojená zpráva:"
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format

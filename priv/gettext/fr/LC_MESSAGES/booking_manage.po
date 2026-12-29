@@ -33,7 +33,7 @@ msgstr "Accepter l’invitation"
 #: lib/tymeslot_web/themes/shared/components/meeting_page_bodies.ex
 #, elixir-autogen, elixir-format
 msgid "Are you sure you want to cancel this appointment?"
-msgstr "<<Êtes-vous sûr de vouloir|Veux-tu vraiment>> annuler ce rendez-vous ?"
+msgstr "<<Voulez-vous|Veux-tu>> vraiment annuler ce rendez-vous ?"
 
 #: lib/tymeslot_web/themes/quill/meeting/cancel.ex
 #: lib/tymeslot_web/themes/rhythm/meeting/cancel.ex
@@ -461,7 +461,7 @@ msgstr "Cette réunion est désormais complète"
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "Your seat was given to someone else after you declined. Your answer stays as it was; please contact the person who invited you or the meeting host."
-msgstr "<<Votre|Ta>> place a été attribuée à quelqu’un d’autre après <<votre|ton>> refus. <<Votre|Ta>> réponse reste inchangée ; <<veuillez contacter la personne qui vous a invité|contacte la personne qui t’a envoyé l’invitation>> ou l’organisateur."
+msgstr "<<Votre|Ta>> place a été attribuée à quelqu’un d’autre après <<votre|ton>> refus. <<Votre|Ta>> réponse reste inchangée ; <<veuillez contacter la personne qui vous a envoyé l’invitation|contacte la personne qui t’a envoyé l’invitation>> ou l’organisateur."
 
 #: lib/tymeslot_web/themes/core/meeting_management.ex
 #, elixir-autogen, elixir-format

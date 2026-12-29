@@ -260,7 +260,7 @@ msgstr "Tyto termíny jsou opět k dispozici pro rezervaci."
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "They added:"
-msgstr "Doplnil(a):"
+msgstr "Připojená zpráva:"
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format

@@ -120,7 +120,7 @@ msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka, na kterou <<vás|tě>> zve %{or
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to has been cancelled."
-msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s %{organizer}, na kterou <<vás|tě>> pozval(a) %{booker}, byla zrušena."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla zrušena."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -140,7 +140,7 @@ msgstr "<<Dobrý den|Ahoj>>, %{name}, naše schůzka byla zrušena. Omlouvám se
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - you've given up your spot in %{meeting} on %{on_date}."
-msgstr "<<Dobrý den, %{name}, vzdali jste se svého místa na %{meeting} dne %{on_date}|Ahoj, %{name}, tvoje místo na %{meeting} dne %{on_date} jsme podle tvého přání zrušili>>."
+msgstr "<<Dobrý den, %{name}, vaše místo na %{meeting} dne %{on_date} jsme podle vašeho|Ahoj, %{name}, tvoje místo na %{meeting} dne %{on_date} jsme podle tvého>> přání zrušili."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
@@ -185,7 +185,7 @@ msgstr "<<Dobrý den, vaše platba %{amount} vám|Ahoj, tvoje platba %{amount} t
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "If you added the meeting to your calendar, the attached file removes it there."
-msgstr "Pokud <<jste si schůzku přidali do kalendáře|máš schůzku v kalendáři>>, přiložený soubor ji z něj odstraní."
+msgstr "Pokud <<máte|máš>> schůzku v kalendáři, přiložený soubor ji z něj odstraní."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -325,7 +325,7 @@ msgstr "Pro ostatní schůzka proběhne podle plánu."
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to has been cancelled."
-msgstr "Schůzka s %{organizer}, na kterou <<vás|tě>> pozval(a) %{booker}, byla zrušena."
+msgstr "Schůzka s %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla zrušena."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -385,7 +385,7 @@ msgstr "<<Chcete|Chceš>> si naplánovat novou schůzku?"
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "You don't need to do anything. If you added the meeting to your calendar, the attached file marks it as cancelled there."
-msgstr "<<Nemusíte|Nemusíš>> nic dělat. Pokud <<jste si schůzku přidali do kalendáře|máš schůzku v kalendáři>>, přiložený soubor ji tam označí jako zrušenou."
+msgstr "<<Nemusíte|Nemusíš>> nic dělat. Pokud <<máte|máš>> schůzku v kalendáři, přiložený soubor ji tam označí jako zrušenou."
 
 # host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex

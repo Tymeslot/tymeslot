@@ -14,7 +14,7 @@ msgstr ""
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} invited you to help pick a time for %{title}. Your vote is still outstanding."
-msgstr "%{host} <<vous a invité à aider|t’a proposé d’aider>> à choisir un horaire pour %{title}. <<Votre|Ton>> vote est toujours attendu."
+msgstr "%{host} <<vous a|t’a>> proposé d’aider à choisir un horaire pour %{title}. <<Votre|Ton>> vote est toujours attendu."
 
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format

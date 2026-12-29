@@ -19,13 +19,13 @@ msgstr "Zaplaceno %{amount}"
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "%{booker} has invited you as a guest to this meeting with %{organizer}."
-msgstr "Jako hosta <<vás|tě>> na tuto schůzku s uživatelem %{organizer} pozval uživatel %{booker}."
+msgstr "Jako hosta <<vás|tě>> na tuto schůzku s uživatelem %{organizer} zve %{booker}."
 
 # host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has moved your meeting."
-msgstr "%{name} přesunul(a) vaši schůzku."
+msgstr "Účastník %{name} přesunul vaši schůzku."
 
 # host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
@@ -114,17 +114,17 @@ msgstr "Peníze dorazí podle vašeho obvyklého výplatního plánu Stripe."
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - %{booker} has invited you as a guest to this meeting with %{organizer}."
-msgstr "<<Dobrý den|Ahoj>>, %{guest}, jako hosta <<vás|tě>> na tuto schůzku s uživatelem %{organizer} pozval uživatel %{booker}."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, jako hosta <<vás|tě>> na tuto schůzku s uživatelem %{organizer} zve %{booker}."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to has been moved to a new time."
-msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s %{organizer}, na kterou <<vás|tě>> pozval(a) %{booker}, byla přesunuta na nový čas."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla přesunuta na nový čas."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to is coming up."
-msgstr "<<Dobrý den|Ahoj>>, %{guest}, blíží se schůzka s %{organizer}, na kterou <<vás|tě>> pozval %{booker}."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, blíží se schůzka s %{organizer}, na kterou <<vás|tě>> zve %{booker}."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
@@ -420,12 +420,12 @@ msgstr "Schůzka se blíží"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to has been moved to a new time."
-msgstr "Schůzka s %{organizer}, na kterou <<vás|tě>> pozval(a) %{booker}, byla přesunuta na nový čas."
+msgstr "Schůzka s %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla přesunuta na nový čas."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to is coming up."
-msgstr "Blíží se schůzka s %{organizer}, na kterou <<vás|tě>> pozval %{booker}."
+msgstr "Blíží se schůzka s %{organizer}, na kterou <<vás|tě>> zve %{booker}."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
@@ -639,7 +639,7 @@ msgstr "Schůzka nyní končí v %{time}."
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
 msgid "You received: %{amount} (before Stripe processing fees)"
-msgstr "Obdrželi jste: %{amount} (před odečtením poplatků Stripe za zpracování plateb)"
+msgstr "Náleží vám: %{amount} (před odečtením poplatků Stripe za zpracování plateb)"
 
 # host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
@@ -661,7 +661,7 @@ msgstr "Anketa potvrzena: %{title} – %{date}"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "You moved this meeting."
-msgstr "Tuto schůzku jste přesunuli."
+msgstr "Tato schůzka byla přesunuta z vaší strany."
 
 # host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex

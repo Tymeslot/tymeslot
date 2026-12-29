@@ -60,7 +60,7 @@ A host can have their guests addressed as *tu* instead of *vous*. In the guest c
 - *Te* elides before a vowel, with U+2019: *t’envoyer*, *t’appeler*, *nous t’avons envoyé*. *Tu* never elides: *tu as*, not *t’as*.
 - *Ton / ta / tes* agree with the noun, and *ton* stands before a feminine noun starting with a vowel: *ton adresse*, *ton invitation*, *ton absence*, but *ta propre adresse*, *ta dernière action*.
 - Questions keep the inversion of the *vous* text (*Souhaites-tu*, *Peux-tu*, *Quand es-tu disponible ?*).
-- **The guest's gender is unknown.** A participle or adjective that would agree with *tu* is rephrased in the second text, with no *(e)*, slash or middle dot, even where the *vous* text shows a masculine or a *(e)*. Epicene words (*disponible*) are fine, and so is a participle with *avoir* and nothing to agree with (*tu as reçu*).
+- **The guest's gender is unknown.** A participle or adjective that would agree with *vous* or *tu* is rephrased in both texts, with no masculine, *(e)*, slash or middle dot. Epicene words (*disponible*) are fine, and so is a participle with *avoir* and nothing to agree with (*tu as reçu*).
 
 **Worked examples**
 
@@ -81,12 +81,12 @@ Rephrased so that the guest's gender does not show:
 
 | *vous* text | *tu* text |
 |---|---|
-| Êtes-vous sûr de vouloir annuler ce rendez-vous ? | Veux-tu vraiment annuler ce rendez-vous ? |
-| SEREZ-VOUS PRÉSENT(E) ? | SERAS-TU LÀ ? |
-| … vous êtes intégralement remboursé. | … ton paiement t’est intégralement remboursé. |
-| … la personne qui vous a invité ou l’organisateur. | … la personne qui t’a envoyé l’invitation ou l’organisateur. |
-| %{host} vous a invité à aider à choisir un horaire … | %{host} t’a proposé d’aider à choisir un horaire … |
-| … ajouter votre propre adresse e-mail comme invité. | … ajouter ta propre adresse e-mail à la liste des invités. |
+| Voulez-vous vraiment annuler ce rendez-vous ? | Veux-tu vraiment annuler ce rendez-vous ? |
+| SEREZ-VOUS LÀ ? | SERAS-TU LÀ ? |
+| … votre paiement vous est intégralement remboursé. | … ton paiement t’est intégralement remboursé. |
+| … la personne qui vous a envoyé l’invitation ou l’organisateur. | … la personne qui t’a envoyé l’invitation ou l’organisateur. |
+| %{host} vous a proposé d’aider à choisir un horaire … | %{host} t’a proposé d’aider à choisir un horaire … |
+| … ajouter votre propre adresse e-mail à la liste des invités. | … ajouter ta propre adresse e-mail à la liste des invités. |
 
 And three whose *vous* wording has no direct counterpart: *Veuillez excuser ce désagrément.* → *Je te présente mes excuses pour ce désagrément.* (the house apology, §6; *Excuse-moi* is too casual for a cancelled appointment); *Vérification... veuillez patienter.* → *Vérification... un instant.* (*patiente* there reads as an adjective); *Si vous souhaitez toujours vous rencontrer* → *Si tu souhaites toujours que la réunion ait lieu*.
 

@@ -441,12 +441,12 @@ msgstr "Voir le reçu : %{url}"
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "WILL YOU BE THERE AT THE NEW TIME?"
-msgstr "<<SEREZ-VOUS PRÉSENT(E)|SERAS-TU LÀ>> AU NOUVEL HORAIRE ?"
+msgstr "<<SEREZ-VOUS|SERAS-TU>> LÀ AU NOUVEL HORAIRE ?"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "WILL YOU BE THERE?"
-msgstr "<<SEREZ-VOUS PRÉSENT(E)|SERAS-TU LÀ>> ?"
+msgstr "<<SEREZ-VOUS|SERAS-TU>> LÀ ?"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex

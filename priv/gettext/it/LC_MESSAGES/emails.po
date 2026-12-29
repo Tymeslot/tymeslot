@@ -228,7 +228,7 @@ msgstr "Venerdì"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "Invited"
-msgstr "<<Invitato|Invito>>"
+msgstr "Invito"
 
 #: lib/tymeslot/emails/shared/meeting/hero.ex
 #, elixir-autogen, elixir-format
@@ -527,17 +527,17 @@ msgstr "Se l’evento è ancora nel <<tuo calendario, puoi|suo calendario, può>
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "Removed"
-msgstr "<<Rimosso|Rimozione>>"
+msgstr "Rimozione"
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "Removed from %{title} on %{on_date}"
-msgstr "<<Rimosso|Rimozione dall’evento>> - %{title} %{on_date}"
+msgstr "Rimozione dall’evento - %{title} %{on_date}"
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "Removed from Event"
-msgstr "<<Rimosso|Rimozione>> dall’evento"
+msgstr "Rimozione dall’evento"
 
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #, elixir-autogen, elixir-format

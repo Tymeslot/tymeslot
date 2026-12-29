@@ -58,8 +58,8 @@ In the table the backslash before `|` is Markdown's; the catalogue has a bare `|
 | conditional | `<<Chcete-li\|Pokud chceš>> tuto rezervaci změnit, <<kontaktujte\|kontaktuj>> prosím hostitele.` |
 | more than two changes | `<<Zrušte ho a zarezervujte si nový čas, nebo kontaktujte\|Zruš ho a zarezervuj si nový čas, nebo kontaktuj>> hostitele.` |
 | *abyste* + past | `<<Vyberte\|Vyber>> prosím datum, <<abyste viděli\|aby se zobrazily>> volné termíny` |
-| past tense → present | `Pokud <<jste si schůzku přidali do kalendáře\|máš schůzku v kalendáři>>, přiložený soubor ji z něj odstraní.` |
-| past tense → passive | `Pokud <<jste ho přesunuli\|bylo přesunuto>>, e-mail s potvrzením nového času obsahuje odkazy pro jeho správu.` |
+| past tense → present | `Pokud <<máte\|máš>> schůzku v kalendáři, přiložený soubor ji tam označí jako zrušenou.` |
+| past tense → passive | `<<Zkontrolujte prosím, že jste z e-mailu zkopírovali celý odkaz, nebo se obraťte\|Zkontroluj prosím, že je odkaz z e-mailu zkopírovaný celý, nebo se obrať>> na pořadatele schůzky.` |
 | participle → noun | `Uživatel %{name} zrušil událost, na kterou <<jste byli pozváni\|máš pozvánku>>.` |
 
 ### Imperatives vs infinitives

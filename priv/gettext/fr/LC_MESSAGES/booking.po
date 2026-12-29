@@ -371,7 +371,7 @@ msgstr "Supprimer l’invité %{email}"
 #: lib/tymeslot_web/themes/shared/guest_booking.ex
 #, elixir-autogen, elixir-format
 msgid "You don't need to add your own email as a guest."
-msgstr "<<Vous n’avez|Tu n’as>> pas besoin d’ajouter <<votre propre adresse e-mail comme invité|ta propre adresse e-mail à la liste des invités>>."
+msgstr "<<Vous n’avez|Tu n’as>> pas besoin d’ajouter <<votre|ta>> propre adresse e-mail à la liste des invités."
 
 #: lib/tymeslot_web/themes/shared/components/guest_field.ex
 #, elixir-autogen, elixir-format
@@ -530,7 +530,7 @@ msgstr "Cette réservation doit être validée"
 #: lib/tymeslot_web/themes/shared/components/approval_notice.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} confirms each booking personally, so submitting this sends a request rather than booking the time outright. You'll pay now to hold the slot; if %{organizer} declines or doesn't answer in time, you're refunded in full."
-msgstr "%{organizer} valide chaque réservation personnellement : en envoyant ce formulaire, <<vous faites|tu fais>> une demande plutôt que de réserver directement. <<Vous payez|Tu paies>> maintenant pour réserver le créneau ; si %{organizer} refuse ou ne répond pas à temps, <<vous êtes intégralement remboursé|ton paiement t’est intégralement remboursé>>."
+msgstr "%{organizer} valide chaque réservation personnellement : en envoyant ce formulaire, <<vous faites|tu fais>> une demande plutôt que de réserver directement. <<Vous payez|Tu paies>> maintenant pour réserver le créneau ; si %{organizer} refuse ou ne répond pas à temps, <<votre paiement vous est|ton paiement t’est>> intégralement remboursé."
 
 #: lib/tymeslot_web/themes/shared/booking_labels.ex
 #, elixir-autogen, elixir-format

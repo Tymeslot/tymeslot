@@ -362,10 +362,11 @@ msgstr "<<Vaše|Tvoje>> místo bylo zrušeno"
 msgid "Cancel my spot"
 msgstr "Zrušit moje místo"
 
+# one form
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "It was cancelled or moved to another time, so there is nothing left to do here. If you moved it, the email confirming your new time has links to manage it."
-msgstr "Bylo zrušeno nebo přesunuto na jiný čas, takže tu už není co dělat. Pokud <<jste ho přesunuli|bylo přesunuto>>, e-mail s potvrzením nového času obsahuje odkazy pro jeho správu."
+msgstr "Bylo zrušeno nebo přesunuto na jiný čas, takže tu už není co dělat. Pokud bylo přesunuto, e-mail s potvrzením nového času obsahuje odkazy pro jeho správu."
 
 #: lib/tymeslot_web/controllers/seat_controller.ex
 #, elixir-autogen, elixir-format

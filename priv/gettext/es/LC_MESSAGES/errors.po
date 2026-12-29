@@ -718,7 +718,7 @@ msgstr "<<Selecciona|Seleccione>> al menos un evento"
 #: lib/tymeslot_web/themes/shared/components/error_component.ex
 #, elixir-autogen, elixir-format
 msgid "If you are the organiser, please connect a calendar in your dashboard."
-msgstr "Si <<eres el organizador, conecta|es usted quien organiza, conecte>> un calendario en <<tu|su>> panel."
+msgstr "Si <<eres quien organiza, conecta|es usted quien organiza, conecte>> un calendario en <<tu|su>> panel."
 
 #: lib/tymeslot/theme_customizations/options/background.ex
 #, elixir-autogen, elixir-format
