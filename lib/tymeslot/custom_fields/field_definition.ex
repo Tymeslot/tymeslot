@@ -40,12 +40,18 @@ defmodule Tymeslot.CustomFields.FieldDefinition do
     embeds_many :options, FieldOption, on_replace: :delete
   end
 
-  @doc "Build a changeset. Auto-fills `id` when absent."
+  @doc """
+  Build a changeset. Auto-fills `id` when absent.
+
+  A form listing the options sends `options_drop` beside them: with every option
+  removed no `options` field is left to send, and an absent key alone would keep
+  the stored ones.
+  """
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(definition, attrs) do
     definition
     |> cast(attrs, [:id, :type, :label, :help_text, :required, :position, :body, :min, :max])
-    |> cast_embed(:options, with: &FieldOption.changeset/2)
+    |> cast_embed(:options, with: &FieldOption.changeset/2, drop_param: :options_drop)
     |> maybe_set_id()
     |> validate_required([:type, :label])
     |> validate_inclusion(:type, @types)
