@@ -149,6 +149,18 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.MiroTalkEditTest do
                Video.get_integration(user.id, integration.id)
     end
 
+    test "does not keep the connection from being switched off and on", %{
+      user: user,
+      integration: integration
+    } do
+      for active? <- [false, true] do
+        assert {:ok, %{is_active: ^active?}} =
+                 Video.set_integration_active(user.id, integration.id, active?)
+
+        assert %{is_active: ^active?, needs_reauth: true} = Repo.reload!(integration)
+      end
+    end
+
     test "stays in place, still to be reconnected, when the server refuses the new one", %{
       conn: conn,
       user: user,
