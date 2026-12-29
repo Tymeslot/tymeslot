@@ -69,7 +69,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
     user_id = socket.assigns.current_user.id
 
     with {:ok, int_id} <- parse_int(id),
-         {:ok, integration} <- Calendar.get_integration(int_id, user_id),
+         {:ok, integration} <- Calendar.get_stored_integration(int_id, user_id),
          true <-
            ConfirmIdentityComponent.recent_or_request(socket) do
       {:noreply, socket |> cancel_async(:check_credentials) |> open_with_integration(integration)}

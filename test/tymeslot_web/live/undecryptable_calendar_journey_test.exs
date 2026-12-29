@@ -92,5 +92,24 @@ defmodule TymeslotWeb.UndecryptableCalendarJourneyTest do
       assert html =~ "Healthy calendar"
       assert html =~ "Stale calendar"
     end
+
+    test "Disconnect removes the calendar that cannot be read", %{conn: conn, user: user} do
+      stale = insert_undecryptable(user, "Stale calendar")
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+      view
+      |> element(
+        "button[phx-click='show'][phx-value-id='#{stale.id}'][phx-target='#delete-calendar-modal']"
+      )
+      |> render_click()
+
+      view
+      |> element("#delete-calendar-modal button", "Delete Integration")
+      |> render_click()
+
+      assert render(view) =~ "Integration deleted successfully"
+      assert Repo.get(CalendarIntegrationSchema, stale.id) == nil
+    end
   end
 end

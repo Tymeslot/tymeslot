@@ -13,20 +13,29 @@ defmodule Tymeslot.Integrations.Calendar.UndecryptableCredentialsTest do
   @moduletag :integration
 
   use Oban.Testing, repo: Tymeslot.Repo
+  import Mox
   import Tymeslot.Factory
 
   alias Tymeslot.Dashboard.DashboardContext
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.CallbackPersistence
+  alias Tymeslot.Integrations.Calendar.Deletion
   alias Tymeslot.Integrations.Calendar.Management
+  alias Tymeslot.Integrations.Calendar.OAuth
+  alias Tymeslot.Integrations.Calendar.Reconnection
   alias Tymeslot.Integrations.Calendar.Runtime.EventFetcher
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.FallbackSyncSweepWorker
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
 
   @moduletag :capture_log
+
+  setup :verify_on_exit!
 
   # Random bytes stand in for ciphertext whose key is genuinely gone.
   defp insert_undecryptable(attrs) do
@@ -201,6 +210,169 @@ defmodule Tymeslot.Integrations.Calendar.UndecryptableCredentialsTest do
 
       assert {:ok, %{id: ^id}} =
                CalendarIntegrationQueries.get_by_user_and_provider(user.id, "google")
+    end
+
+    test "a CalDAV calendar takes new credentials and is readable again" do
+      user = insert(:user)
+
+      stale =
+        insert_undecryptable(
+          user: user,
+          needs_reauth: true,
+          calendar_paths: ["/cal/a/"],
+          calendar_list: [%{id: "/cal/a/", path: "/cal/a/", selected: true}]
+        )
+
+      discover = fn "caldav", url, "alice", "newpass" ->
+        {:ok,
+         %{
+           calendars: [%{"id" => "/cal/a/", "path" => "/cal/a/", "name" => "A"}],
+           discovery_credentials: %{url: url, username: "alice", password: "newpass"}
+         }}
+      end
+
+      params = %{"url" => stale.base_url, "username" => "alice", "password" => "newpass"}
+      opts = [discover: discover] ++ recent_auth(user)
+
+      assert {:ok, _reconnected} =
+               Reconnection.reconnect_and_resume_for_user(user.id, stale.id, params, opts)
+
+      assert {:ok, %{username: "alice", password: "newpass", needs_reauth: false} = read} =
+               Management.get_calendar_integration(stale.id, user.id)
+
+      assert read.calendar_paths == ["/cal/a/"]
+    end
+
+    test "Google and Outlook calendars start the provider's consent" do
+      user = insert(:user)
+      google = insert_undecryptable(user: user, provider: "google")
+      outlook = insert_undecryptable(user: user, provider: "outlook")
+      outlook_id = outlook.id
+
+      expect(Tymeslot.GoogleOAuthHelperMock, :authorization_url, fn _user_id, _uri, _opts ->
+        "https://accounts.google.com/reconnect"
+      end)
+
+      expect(Tymeslot.OutlookOAuthHelperMock, :authorization_url, 2, fn _user_id, _uri, opts ->
+        assert opts[:integration_id] == outlook_id
+        "https://login.microsoftonline.com/reconnect"
+      end)
+
+      assert {:ok, "https://accounts.google.com/reconnect"} =
+               OAuth.initiate_reconnect(user.id, google.id, recent_auth(user))
+
+      assert {:ok, "https://login.microsoftonline.com/reconnect"} =
+               OAuth.initiate_reconnect(user.id, outlook.id, recent_auth(user))
+
+      assert {:ok, "https://login.microsoftonline.com/reconnect"} =
+               OAuth.initiate_scope_upgrade(user.id, outlook.id, recent_auth(user))
+    end
+
+    test "the consent's new tokens are saved on the calendar it was started for" do
+      user = insert(:user)
+
+      stale =
+        insert_undecryptable(
+          user: user,
+          provider: "outlook",
+          provider_account_id: "oid-1",
+          username_encrypted: nil,
+          password_encrypted: nil,
+          access_token_encrypted: :crypto.strong_rand_bytes(40),
+          refresh_token_encrypted: :crypto.strong_rand_bytes(40),
+          oauth_scope: "calendar",
+          needs_reauth: true,
+          calendar_list: [%{id: "cal1", name: "Primary", selected: true}]
+        )
+
+      tokens = %{
+        access_token: "new-access",
+        refresh_token: "new-refresh",
+        expires_at: DateTime.add(DateTime.utc_now(:second), 3600, :second),
+        scope: "calendar",
+        provider_account_id: "oid-1",
+        provider_account_email: "owner@example.com"
+      }
+
+      assert {:ok, _reconnected} =
+               CallbackPersistence.upsert("outlook", user.id, stale.id, tokens)
+
+      assert {:ok, %{access_token: "new-access", refresh_token: "new-refresh"} = read} =
+               Management.get_calendar_integration(stale.id, user.id)
+
+      refute read.needs_reauth
+    end
+
+    test "is refused for another user's calendar" do
+      stale = insert_undecryptable(provider: "outlook")
+      stranger = insert(:user)
+
+      assert {:error, :not_found} =
+               OAuth.initiate_reconnect(stranger.id, stale.id, recent_auth(stranger))
+
+      assert {:error, :not_found} = Calendar.get_stored_integration(stale.id, stranger.id)
+
+      assert {:error, :not_found} =
+               Deletion.delete_with_primary_reassignment(stranger.id, stale.id)
+
+      assert reload(stale)
+    end
+  end
+
+  describe "disconnecting an unreadable integration" do
+    test "removes it and hands the primary role on" do
+      user = insert(:user)
+      insert(:profile, user: user)
+      stale = insert_undecryptable(user: user)
+      healthy = insert(:calendar_integration, user: user)
+      {:ok, _profile} = ProfileQueries.set_primary_calendar_integration(user.id, stale.id)
+
+      assert {:ok, {:deleted_promoted, promoted_id}} =
+               Deletion.delete_with_primary_reassignment(user.id, stale.id)
+
+      assert promoted_id == healthy.id
+      assert Repo.get(CalendarIntegrationSchema, stale.id) == nil
+    end
+
+    # The provider is never asked (no request is expected of any mock), and
+    # the owner is not told to reconnect the calendar they are removing.
+    for {provider, push} <- [
+          {"google", [google_channel_id: "chan-1", google_channel_resource_id: "res-1"]},
+          {"outlook", [graph_subscription_id: "sub-1"]}
+        ],
+        {token, seconds} <- [{"valid", 3600}, {"expired", -3600}] do
+      test "removes a #{provider} calendar with push notifications and a #{token} token" do
+        user = insert(:user)
+
+        stale =
+          insert_undecryptable(
+            [
+              user: user,
+              provider: unquote(provider),
+              access_token_encrypted: :crypto.strong_rand_bytes(40),
+              refresh_token_encrypted: :crypto.strong_rand_bytes(40),
+              token_expires_at: DateTime.add(DateTime.utc_now(:second), unquote(seconds), :second)
+            ] ++ unquote(push)
+          )
+
+        assert {:ok, :deleted} = Deletion.delete_with_primary_reassignment(user.id, stale.id)
+        assert Repo.get(CalendarIntegrationSchema, stale.id) == nil
+        refute_enqueued(worker: EmailWorker)
+      end
+    end
+  end
+
+  describe "testing an unreadable integration" do
+    test "says it needs reconnecting, without asking the server, and flags it" do
+      user = insert(:user)
+      stale = insert_undecryptable(user: user)
+
+      assert {:ok, stored} = Calendar.get_stored_integration(stale.id, user.id)
+
+      assert Calendar.test_connection(stored) ==
+               {:error, ReauthHandling.reauth_error_message(:credentials_undecryptable)}
+
+      assert reload(stale).needs_reauth
     end
   end
 end

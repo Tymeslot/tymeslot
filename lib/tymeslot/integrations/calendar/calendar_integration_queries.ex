@@ -278,6 +278,21 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   end
 
   @doc """
+  As `get_for_user/2`, but an integration whose credentials no longer decrypt
+  is `{:ok, integration}` too, as stored: its virtual credential fields are
+  nil. For what repairs or removes the integration, which must not depend on
+  reading it.
+  """
+  @spec get_stored_for_user(integer(), integer()) ::
+          {:ok, CalendarIntegrationSchema.t()} | {:error, :not_found}
+  def get_stored_for_user(id, user_id) do
+    CalendarIntegrationSchema
+    |> where([c], c.id == ^id and c.user_id == ^user_id)
+    |> Repo.one()
+    |> fetch_readable()
+  end
+
+  @doc """
   Gets a calendar integration by user ID and provider.
   Returns {:ok, integration} if found, {:error, :not_found} otherwise.
 

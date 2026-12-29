@@ -5,8 +5,9 @@ defmodule Tymeslot.Integrations.Calendar.Deletion do
   """
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Google.PushChannel
-  alias Tymeslot.Integrations.Calendar.Management
+  alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Outlook.GraphSubscription
   alias Tymeslot.Integrations.Calendar.Outlook.LastReads
   alias Tymeslot.Integrations.Calendar.PrimaryElection
@@ -32,7 +33,7 @@ defmodule Tymeslot.Integrations.Calendar.Deletion do
   def delete_with_primary_reassignment(user_id, integration_id)
       when is_integer(user_id) and is_integer(integration_id) do
     with {:ok, integration} <-
-           Management.get_calendar_integration(integration_id, user_id),
+           IntegrationLookup.fetch_stored_integration_for_user(integration_id, user_id),
          :ok <- stop_push_notifications(integration),
          {:ok, promoted_result} <- delete_and_reassign(integration) do
       LastReads.forget(integration.id)
@@ -51,14 +52,23 @@ defmodule Tymeslot.Integrations.Calendar.Deletion do
 
   # Before the delete, while the row still holds the tokens a refresh would
   # write back. Best-effort: a channel or subscription left running expires
-  # on its own.
-  defp stop_push_notifications(%{provider: "google"} = integration),
+  # on its own, as it has to when the tokens that would stop it cannot be read.
+  # Trying with those would raise, or email the owner to reconnect the calendar
+  # they are removing.
+  defp stop_push_notifications(integration) do
+    case CalendarIntegrationSchema.decryption_status(integration) do
+      :ok -> stop_provider_push(integration)
+      :requires_reencryption -> :ok
+    end
+  end
+
+  defp stop_provider_push(%{provider: "google"} = integration),
     do: PushChannel.stop_push_channel(integration)
 
-  defp stop_push_notifications(%{provider: "outlook"} = integration),
+  defp stop_provider_push(%{provider: "outlook"} = integration),
     do: GraphSubscription.unregister(integration)
 
-  defp stop_push_notifications(_integration), do: :ok
+  defp stop_provider_push(_integration), do: :ok
 
   # The promotion and the delete commit together, under the lock a toggle or
   # an automatic pause takes too, so a failed delete leaves the primary where

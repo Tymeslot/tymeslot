@@ -222,7 +222,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.DeleteIntegration
   # `is_integer/1` for each, so a swap would compile and silently look up the
   # wrong row. They are spelled out here rather than piped for that reason.
   defp authorise(:calendar, user_id, integration_id) do
-    case Calendar.get_integration(integration_id, user_id) do
+    case Calendar.get_stored_integration(integration_id, user_id) do
       {:ok, _integration} -> :ok
       {:error, :not_found} -> {:error, :not_found}
     end

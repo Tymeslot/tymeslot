@@ -14,7 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Google.OAuthHelper, as: GoogleOAuthHelper
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
-  alias Tymeslot.Integrations.Calendar.Management
+  alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper, as: OutlookOAuthHelper
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
   alias Tymeslot.Integrations.Shared.MicrosoftConfig
@@ -129,7 +129,8 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
           | {:error, :not_found | :invalid_provider | :reauthentication_required | String.t()}
   def initiate_reconnect(user_id, integration_id, opts \\ [])
       when is_integer(user_id) and is_integer(integration_id) do
-    with {:ok, integration} <- Management.get_calendar_integration(integration_id, user_id) do
+    with {:ok, integration} <-
+           IntegrationLookup.fetch_stored_integration_for_user(integration_id, user_id) do
       reconnect(integration, user_id, Keyword.take(opts, [:session_token]))
     end
   end
@@ -163,7 +164,8 @@ defmodule Tymeslot.Integrations.Calendar.OAuth do
           | {:error, :not_found | :invalid_provider | :reauthentication_required | String.t()}
   def initiate_scope_upgrade(user_id, integration_id, opts \\ [])
       when is_integer(user_id) and is_integer(integration_id) do
-    with {:ok, integration} <- Management.get_calendar_integration(integration_id, user_id) do
+    with {:ok, integration} <-
+           IntegrationLookup.fetch_stored_integration_for_user(integration_id, user_id) do
       upgrade(integration, user_id, Keyword.take(opts, [:session_token]))
     end
   end

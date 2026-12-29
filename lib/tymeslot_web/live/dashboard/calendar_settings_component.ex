@@ -400,7 +400,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
     # OAuth included, now draws from a real bucket, so no compensating guard
     # belongs here.
     with {:ok, int_id} <- parse_int(id),
-         {:ok, integration} <- Calendar.get_integration(int_id, user_id) do
+         {:ok, integration} <- Calendar.get_stored_integration(int_id, user_id) do
       integration
       |> Calendar.test_connection()
       |> Helpers.flash_connection_test(integration.provider)

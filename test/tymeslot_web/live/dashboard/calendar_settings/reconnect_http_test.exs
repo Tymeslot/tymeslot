@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Phoenix.Component
   alias Phoenix.LiveView.Socket
   alias Plug.Conn
@@ -125,6 +126,44 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
       assert reloaded.needs_reauth == false
       assert Encryption.decrypt(reloaded.password_encrypted) == "newpass"
       assert reloaded.calendar_paths == ["/calendars/alice/default/"]
+    end
+
+    test "a calendar whose stored credentials cannot be read opens with them empty and is repaired",
+         %{conn: conn, integration: integration} do
+      integration
+      |> Changeset.change(
+        username_encrypted: :crypto.strong_rand_bytes(40),
+        password_encrypted: :crypto.strong_rand_bytes(40)
+      )
+      |> Repo.update!()
+
+      stub_caldav_discovery_server(
+        accept: "alice:newpass",
+        principal_path: "/principals/alice/",
+        home_set_path: "/calendars/alice/",
+        calendar_href: "/calendars/alice/default/",
+        calendar_name: "Default"
+      )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+      open_reconnect(view, integration)
+
+      assert has_element?(view, "input[name='reconnect[url]'][value='#{integration.base_url}']")
+      assert has_element?(view, "input[name='reconnect[username]']")
+      refute has_element?(view, "input[name='reconnect[username]'][value]:not([value=''])")
+
+      check_credentials(view, integration, "alice", "newpass")
+
+      view
+      |> form("form[phx-submit='reconnect_caldav_submit']", %{
+        "selected_paths" => ["/calendars/alice/default/"]
+      })
+      |> render_submit()
+
+      reloaded = Repo.get!(CalendarIntegrationSchema, integration.id)
+      refute reloaded.needs_reauth
+      assert Encryption.decrypt(reloaded.username_encrypted) == "alice"
+      assert Encryption.decrypt(reloaded.password_encrypted) == "newpass"
     end
 
     test "user can tick a previously-unselected calendar to add it",
