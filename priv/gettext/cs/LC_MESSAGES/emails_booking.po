@@ -21,15 +21,17 @@ msgstr "Zaplaceno %{amount}"
 msgid "%{booker} has invited you as a guest to this meeting with %{organizer}."
 msgstr "Jako hosta <<vás|tě>> na tuto schůzku s uživatelem %{organizer} pozval uživatel %{booker}."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has moved your meeting."
-msgstr "%{name} přesunul(a) <<vaši|tvou>> schůzku."
+msgstr "%{name} přesunul(a) vaši schůzku."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has scheduled a meeting with you."
-msgstr "<<Máte|Máš>> novou schůzku s uživatelem %{name}."
+msgstr "Máte novou schůzku s uživatelem %{name}."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
@@ -242,6 +244,7 @@ msgstr "<<Potřebujete|Potřebuješ>> změnit plány?"
 msgid "Need to make changes?"
 msgstr "<<Potřebujete|Potřebuješ>> něco změnit?"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "New Appointment Booked!"
