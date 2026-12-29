@@ -506,3 +506,8 @@ msgstr "Conexión con Microsoft Teams comprobada: %{message}"
 #, elixir-autogen, elixir-format
 msgid "MiroTalk connection verified: %{message}"
 msgstr "Conexión con MiroTalk comprobada: %{message}"
+
+#: lib/tymeslot/integrations/shared/reauth_handling.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot cannot use this connection at the moment because of a problem on the Tymeslot server. You do not need to reconnect it. Please try again later."
+msgstr "Tymeslot no puede usar esta conexión en este momento por un problema en el servidor de Tymeslot. No hace falta que la vuelvas a conectar. Inténtalo más tarde."

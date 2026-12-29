@@ -23,11 +23,13 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
   alias Tymeslot.CredentialReencryption
   alias Tymeslot.CredentialReencryption.KeyReport
   alias Tymeslot.EmailSending.Tokens, as: SendingTokens
+  alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Tokens
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Integrations.Video
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Release.Encryption, as: ReleaseEncryption
   alias Tymeslot.Security.Encryption
@@ -225,6 +227,34 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
                        %{kind: :video, provider: provider}}
 
       assert provider == :mirotalk
+    end
+
+    test "testing or retrying it does not ask its owner to reconnect" do
+      user = insert(:user)
+
+      calendar =
+        insert(:calendar_integration,
+          user: user,
+          username_encrypted: Encryption.encrypt("cal-user"),
+          password_encrypted: Encryption.encrypt("cal-pass")
+        )
+
+      video =
+        insert(:video_integration, user: user, api_key_encrypted: Encryption.encrypt("video-key"))
+
+      put_keys("2:#{@key_2}")
+
+      answers = [
+        Calendar.test_connection(calendar),
+        Calendar.retry_stuck_changes(user.id, calendar.id),
+        Video.test_connection(user.id, video.id)
+      ]
+
+      assert [{:error, message}] = Enum.uniq(answers)
+      assert message =~ "You do not need to reconnect it."
+
+      refute Repo.reload!(calendar).needs_reauth
+      refute Repo.reload!(video).needs_reauth
     end
 
     test "credentials that are corrupt rather than under a dropped key are still flagged" do

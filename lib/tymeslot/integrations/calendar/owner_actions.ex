@@ -21,9 +21,11 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   An integration whose stored credentials no longer decrypt takes every
   change that is only Tymeslot's own: its owner can still switch it off, so
   that it stops blocking their availability. Only the calendar bookings go to
-  cannot be chosen on it, as on any awaiting reconnection. What needs the credentials, a
-  retry or a change of an Exchange login's mailboxes, flags it for
-  reconnection and answers `{:error, message}`, which says so.
+  cannot be chosen on it, as on any awaiting reconnection. What needs the
+  credentials, a retry or a change of an Exchange login's mailboxes, answers
+  `{:error, message}` with what the owner should do, and flags it for
+  reconnection unless only a missing encryption key keeps them from being
+  read (`ReauthHandling.flag_unreadable/2`).
 
   Each kind of change has its own budget, so that setting one kind up cannot
   lock the owner out of another: the integration write budget, shared with

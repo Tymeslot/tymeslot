@@ -259,12 +259,22 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   @doc """
   Flags an integration of `kind` whose credentials do not decrypt, as
   `flag/3` does, for a caller answering its owner: returns the sentence that
-  says so and asks them to reconnect, in the current locale.
+  says so and asks them to reconnect, in the current locale. When the key is
+  missing from the keyring, only the operator can put that right, so nothing
+  is flagged and the sentence says there is no need to reconnect.
   """
   @spec flag_unreadable(IntegrationTypes.kind(), struct()) :: String.t()
   def flag_unreadable(kind, integration) do
-    flag(kind, integration, :credentials_undecryptable)
-    StoredReason.translate(reauth_error_message(:credentials_undecryptable))
+    case flag(kind, integration, :credentials_undecryptable) do
+      {:error, :encryption_key_missing} ->
+        dgettext(
+          "dashboard_integrations",
+          "Tymeslot cannot use this connection at the moment because of a problem on the Tymeslot server. You do not need to reconnect it. Please try again later."
+        )
+
+      _flagged ->
+        StoredReason.translate(reauth_error_message(:credentials_undecryptable))
+    end
   end
 
   @doc """

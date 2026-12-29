@@ -38,7 +38,9 @@ defmodule Tymeslot.Integrations.Calendar.Connection do
   probes never advances `consecutive_hard_failures`.
 
   An integration whose credentials no longer decrypt has nothing to test with:
-  it is flagged for reconnection and the answer says so, without a request.
+  the answer says so, without a request, and it is flagged for reconnection
+  unless only a missing encryption key keeps them from being read
+  (`ReauthHandling.flag_unreadable/2`).
   """
   @type scope :: ConnectionProbe.scope()
 
