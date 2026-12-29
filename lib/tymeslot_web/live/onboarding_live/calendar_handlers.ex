@@ -503,6 +503,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
   defp reconnect_error(:not_found),
     do: dgettext("dashboard_calendar_providers", "Integration not found")
 
+  defp reconnect_error({category, message}) when category in [:network, :timeout], do: message
   defp reconnect_error(message) when is_binary(message), do: message
   defp reconnect_error(reason), do: DisplayHelpers.connection_error_message(reason)
 

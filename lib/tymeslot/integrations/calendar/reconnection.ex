@@ -57,6 +57,7 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
 
   @type reconnect_error ::
           {:error, :invalid_credentials}
+          | {:error, {:network | :timeout, String.t()}}
           | {:error, {:changeset, Ecto.Changeset.t()}}
           | {:error, term()}
 
@@ -66,7 +67,10 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
   Always runs discovery against the supplied credentials and returns the
   full list of calendars so the caller can prompt the user to confirm or
   adjust their selection. Discovery implicitly validates credentials —
-  an auth failure surfaces as `{:error, :invalid_credentials}`.
+  an auth failure surfaces as `{:error, :invalid_credentials}`. A server that
+  could not be reached is `{:error, {:network | :timeout, message}}`, so the
+  caller can show the message on the address; any other refusal with a
+  message is `{:error, message}`.
 
   Options (keyword):
     * `:discover` — `(provider, url, username, password -> {:ok, %{calendars: …, discovery_credentials: …}} | {:error, term()})`.
@@ -332,6 +336,10 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
       # carries no English keywords left to match on.
       {:error, {:auth, _message}} ->
         {:error, :invalid_credentials}
+
+      {:error, {category, message}}
+      when category in [:network, :timeout] and is_binary(message) ->
+        {:error, {category, message}}
 
       {:error, {_category, message}} when is_binary(message) ->
         {:error, message}
