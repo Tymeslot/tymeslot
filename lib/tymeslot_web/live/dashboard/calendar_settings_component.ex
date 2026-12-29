@@ -273,6 +273,12 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
 
         {:noreply, load_integrations(socket)}
 
+      # The credentials cannot be read, and the message says what to do. The
+      # reload shows the calendar as awaiting reconnection when it now is.
+      {:error, message} when is_binary(message) ->
+        Flash.error(message)
+        {:noreply, load_integrations(socket)}
+
       {:error, _reason} ->
         Flash.error(
           dgettext(
