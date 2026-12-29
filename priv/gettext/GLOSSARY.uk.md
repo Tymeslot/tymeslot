@@ -42,7 +42,7 @@ A host can choose to have their guests addressed as **ти**. Both forms sit in 
 - **ти, тебе, тобі, тобою, твій** are lowercase inside a sentence. Say **ти** where the first form says **ви**, and leave it out where the first form does.
 - **свій** stays where it refers to the subject: `<<Введіть|Введи>> свої дані`.
 - Prompts take the singular imperative: `Вибери`, `Обери`, `Введи`, `Підтвердь`, `Спробуй`, `Звернися`, `Зв'яжися`, `Скористайся`, `Відклич`. Infinitive buttons and `Знайдімо…` read the same in both forms.
-- **Never show the reader's gender.** The singular past tense (`ти забронював`), the conditional (`ти б отримав`) and short predicates such as `готовий`, `впевнений`, `присутній`, `записаний` all do. Rephrase with a form in **-но / -то**, a noun, or the present tense. No `(-ла)`, no slashes. A past tense about somebody else (`%{name} запросив(-ла) тебе`) stays as it is.
+- **Never show the reader's gender.** The singular past tense (`ти забронював`), the conditional (`ти б отримав`) and short predicates such as `готовий`, `впевнений`, `присутній`, `записаний` all do. Rephrase with a form in **-но / -то**, a noun, or the present tense. No `(-ла)`, no slashes. The same goes for anybody else a text names, in every catalogue (below).
 - **Greetings do not change.** `Вітаю, %{name}!` and `Вітаємо, %{name}!` open both forms; **Привіт** is banned in the second form too.
 - **у / в.** `у вас` is fixed by the «в» that follows it, but `тебе` is not: after a vowel write **в тебе** (`Якщо в тебе виникнуть запитання`), and keep **у тебе** at the start of a sentence, after a consonant or after a colon. `у твоєму` stays **у** everywhere, because of the cluster «тв». Likewise `<<Заповніть усі|Заповни всі>>`, `<<вам усі|тобі всі>>`, `<<вас уже|тебе вже>>`, `<<вас у|тебе в>> призначений час` and `<<вас із|тебе з>> події`: when a word next to the marker changes its first letter, it goes inside.
 - No chummier than the first form: same terms, same length, no added particles or exclamation marks.
@@ -69,6 +69,26 @@ A host can choose to have their guests addressed as **ти**. Both forms sit in 
 | … and you have reached that. | `… і <<ви досягли цього ліміту\|цього ліміту вже досягнуто>>.` |
 
 (The backslash before `|` belongs to the table, not to the msgstr.)
+
+### Never show a person's gender
+
+No text shows the gender of a person, whether the reader or somebody it names. A name in a placeholder tells us nothing about gender, so no past tense agrees with it: neither the bare masculine (`%{name} скасував`), nor brackets (`скасував(-ла)`), nor slashes. A past tense that agrees with a noun of its own (`Учасник скасував своє місце`, `Організатор ще не підключив календар`) is fine while no name stands beside it. This covers every catalogue, the dashboard and the host's mail included.
+
+Names cannot be declined. Keep `%{name}` in the nominative where the sentence allows; otherwise put `учасник` in front of it and decline that (`учасника %{name}`, `учаснику %{name}`), or use `від %{name}`. Still say who acted, and never put something already done into the present (`скасовує`).
+
+| What happened | Wording |
+|---|---|
+| X invited you | `%{name} запрошує вас …`, `зустріч, на яку вас запрошує %{name}` |
+| The organiser cancelled an event or removed you | `%{name} повідомляє, що подію … скасовано`, `… що вас вилучено з події` |
+| The organiser updated an event | `%{name} повідомляє про зміни в події …` |
+| A participant moved or cancelled a booking | `… перенесено за рішенням учасника %{name}`, `… скасовано за рішенням учасника %{name}` |
+| A participant took a spot / cancelled it | `%{name} тепер серед учасників …` / `%{name} більше не бере участі, місце скасовано` |
+| Subject: X booked or cancelled N sessions | `Заброньовано %{count} сесії: %{attendee}`, `Скасовано %{count} сесії: %{attendee}` |
+| The series or package X booked | `серія учасника %{name}`, `пакет учасника %{name}` |
+| X did not answer / could not accept | `Відповідь від %{name} … не надійшла` / `%{name} не може прийняти …` |
+| X asked for something | `Запит від %{name} на …` |
+| X has been told | `Учаснику %{name} надіслано сповіщення` |
+| The host in the first person | `час у моєму календарі вже зарезервовано`, `до розмови все буде готово` |
 
 ---
 

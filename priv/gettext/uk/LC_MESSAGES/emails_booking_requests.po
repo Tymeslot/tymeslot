@@ -24,7 +24,7 @@ msgstr "%{organizer} підтверджує кожну зміну особист
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} didn't get to your request in time, so the time has been released. You are welcome to pick another slot."
-msgstr "%{organizer} не відповів(ла) на <<ваш|твій>> запит вчасно, тому час звільнено. <<Ви можете|Ти можеш>> обрати інший час."
+msgstr "Відповідь від %{organizer} на <<ваш|твій>> запит вчасно не надійшла, тому час звільнено. <<Ви можете|Ти можеш>> обрати інший час."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -39,7 +39,7 @@ msgstr "%{organizer} не може прийняти новий час. <<Ваш|
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} wasn't able to take this booking, so the time is no longer held for you."
-msgstr "%{organizer} не зміг(ла) прийняти це бронювання, тому час більше не зарезервовано за <<вами|тобою>>."
+msgstr "%{organizer} не може прийняти це бронювання, тому час більше не зарезервовано за <<вами|тобою>>."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -370,7 +370,7 @@ msgstr "<<Ваше|Твоє>> бронювання ще не підтвердж�
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} asked you to pick a new time for this meeting, and that request has now lapsed. The original time had already been cancelled, so nothing is booked. If you'd still like to meet, you can book a new time from the booking page."
-msgstr "%{organizer} попросив(-ла) <<вас|тебе>> обрати новий час для цієї зустрічі, але цей запит утратив чинність. Початковий час уже було скасовано, тож нічого не заброньовано. Якщо <<ви все ж хочете|ти все ж хочеш>> зустрітися, <<забронюйте|забронюй>> новий час на сторінці бронювання."
+msgstr "Запит від %{organizer} на вибір нового часу для цієї зустрічі втратив чинність. Початковий час уже було скасовано, тож нічого не заброньовано. Якщо <<ви все ж хочете|ти все ж хочеш>> зустрітися, <<забронюйте|забронюй>> новий час на сторінці бронювання."
 
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format

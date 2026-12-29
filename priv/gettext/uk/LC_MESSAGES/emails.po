@@ -191,7 +191,7 @@ msgstr "Телефонний дзвінок"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has invited you to an event."
-msgstr "%{name} запросив(-ла) <<вас|тебе>> на подію."
+msgstr "%{name} запрошує <<вас|тебе>> на подію."
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
@@ -405,12 +405,12 @@ msgstr "Опис:"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has cancelled a recurring event you were invited to. Every occurrence is cancelled."
-msgstr "%{name} скасував(-ла) повторювану подію, на яку <<вас|тебе>> запросили. Усі її повторення скасовано."
+msgstr "%{name} повідомляє, що повторювану подію, на яку <<вас|тебе>> запросили, скасовано разом з усіма її повтореннями."
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has cancelled an event you were invited to."
-msgstr "%{name} скасував(-ла) подію, на яку <<вас|тебе>> запросили."
+msgstr "%{name} повідомляє, що подію, на яку <<вас|тебе>> запросили, скасовано."
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
@@ -511,7 +511,7 @@ msgstr "Гості"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has removed you from an event."
-msgstr "%{name} вилучив(-ла) <<вас із|тебе з>> події."
+msgstr "%{name} повідомляє, що <<вас|тебе>> вилучено з події."
 
 #: lib/tymeslot/emails/shared/calendar_event_content.ex
 #: lib/tymeslot/emails/shared/meeting/description.ex

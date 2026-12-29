@@ -25,13 +25,13 @@ msgstr "%{booker} запрошує <<вас|тебе>> як гостя на цю
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has moved your meeting."
-msgstr "%{name} переніс(ла) вашу зустріч."
+msgstr "Вашу зустріч перенесено за рішенням учасника %{name}."
 
 # host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has scheduled a meeting with you."
-msgstr "%{name} запланував(-ла) зустріч з вами."
+msgstr "У вас нова зустріч. Учасник: %{name}."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
@@ -119,7 +119,7 @@ msgstr "Вітаю, %{guest} – %{booker} запрошує <<вас|тебе>> 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to has been moved to a new time."
-msgstr "Вітаю, %{guest}! Зустріч з %{organizer}, на яку <<вас|тебе>> запросив(ла) %{booker}, перенесено на новий час."
+msgstr "Вітаю, %{guest}! Зустріч з %{organizer}, на яку <<вас|тебе>> запрошує %{booker}, перенесено на новий час."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
@@ -136,7 +136,7 @@ msgstr "Вітаю, %{guest}!"
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - I've blocked the time on my calendar and I'm looking forward to our meeting."
-msgstr "Вітаю, %{name} – я заблокував(-ла) час у своєму календарі й з нетерпінням чекаю на нашу зустріч."
+msgstr "Вітаю, %{name} – час у моєму календарі вже зарезервовано, і я з нетерпінням чекаю на нашу зустріч."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
@@ -166,7 +166,7 @@ msgstr "З нетерпінням чекаю на нашу розмову!"
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "I'm looking forward to our meeting. I've blocked the time on my calendar and will be ready for you."
-msgstr "З нетерпінням чекаю на нашу зустріч. Я вже зарезервував(-ла) час у календарі та буду готовий(-а) до розмови."
+msgstr "З нетерпінням чекаю на нашу зустріч. Час у моєму календарі вже зарезервовано, і до розмови все буде готово."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
@@ -420,7 +420,7 @@ msgstr "Наближається зустріч"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to has been moved to a new time."
-msgstr "Зустріч з %{organizer}, на яку <<вас|тебе>> запросив(ла) %{booker}, перенесено на новий час."
+msgstr "Зустріч з %{organizer}, на яку <<вас|тебе>> запрошує %{booker}, перенесено на новий час."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
@@ -555,12 +555,12 @@ msgstr "Вітаю, %{guest} – %{organizer} запрошує <<вас|тебе
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting %{organizer} invited you to has been moved to a new time."
-msgstr "Вітаю, %{guest}! Зустріч, на яку <<вас|тебе>> запросив(ла) %{organizer}, перенесено на новий час."
+msgstr "Вітаю, %{guest}! Зустріч, на яку <<вас|тебе>> запрошує %{organizer}, перенесено на новий час."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting %{organizer} invited you to has been moved to a new time."
-msgstr "Зустріч, на яку <<вас|тебе>> запросив(ла) %{organizer}, перенесено на новий час."
+msgstr "Зустріч, на яку <<вас|тебе>> запрошує %{organizer}, перенесено на новий час."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
@@ -682,12 +682,12 @@ msgstr "⏰ %{title} через %{time_until}"
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting %{organizer} invited you to is coming up."
-msgstr "Вітаю, %{guest}! Наближається зустріч, на яку <<вас|тебе>> запросив(ла) %{organizer}."
+msgstr "Вітаю, %{guest}! Наближається зустріч, на яку <<вас|тебе>> запрошує %{organizer}."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting %{organizer} invited you to is coming up."
-msgstr "Наближається зустріч, на яку <<вас|тебе>> запросив(ла) %{organizer}."
+msgstr "Наближається зустріч, на яку <<вас|тебе>> запрошує %{organizer}."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format

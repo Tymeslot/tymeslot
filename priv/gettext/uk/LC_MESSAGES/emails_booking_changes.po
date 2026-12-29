@@ -24,17 +24,17 @@ msgstr "%{amount} повернуто на <<вашу|твою>> картку"
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has updated an event you're attending."
-msgstr "%{name} оновив(-ла) подію, на яку <<ви записані|тебе записано>>."
+msgstr "%{name} повідомляє про зміни в події, на яку <<ви записані|тебе записано>>."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has updated every occurrence of a repeating event you're attending."
-msgstr "%{name} оновив(-ла) повторювану подію, на яку <<ви записані|тебе записано>>: зміни стосуються всіх її повторень."
+msgstr "%{name} повідомляє про зміни в повторюваній події, на яку <<ви записані|тебе записано>>: вони стосуються всіх її повторень."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has updated this and every following occurrence of a repeating event you're attending."
-msgstr "%{name} оновив(-ла) повторювану подію, на яку <<ви записані|тебе записано>>: зміни стосуються цього та всіх наступних її повторень."
+msgstr "%{name} повідомляє про зміни в повторюваній події, на яку <<ви записані|тебе записано>>: вони стосуються цього та всіх наступних її повторень."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
@@ -115,12 +115,12 @@ msgstr "Поле"
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting %{organizer} invited you to has been cancelled."
-msgstr "Вітаю, %{guest}! Зустріч, на яку <<вас|тебе>> запросив(ла) %{organizer}, скасовано."
+msgstr "Вітаю, %{guest}! Зустріч, на яку <<вас|тебе>> запрошує %{organizer}, скасовано."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to has been cancelled."
-msgstr "Вітаю, %{guest}! Зустріч з %{organizer}, на яку <<вас|тебе>> запросив(ла) %{booker}, скасовано."
+msgstr "Вітаю, %{guest}! Зустріч з %{organizer}, на яку <<вас|тебе>> запрошує %{booker}, скасовано."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -315,7 +315,7 @@ msgstr "Учасника було повідомлено про скасуван
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting %{organizer} invited you to has been cancelled."
-msgstr "Зустріч, на яку <<вас|тебе>> запросив(ла) %{organizer}, скасовано."
+msgstr "Зустріч, на яку <<вас|тебе>> запрошує %{organizer}, скасовано."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -325,7 +325,7 @@ msgstr "Для інших зустріч відбудеться за плано�
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to has been cancelled."
-msgstr "Зустріч з %{organizer}, на яку <<вас|тебе>> запросив(ла) %{booker}, скасовано."
+msgstr "Зустріч з %{organizer}, на яку <<вас|тебе>> запрошує %{booker}, скасовано."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format

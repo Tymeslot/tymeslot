@@ -587,7 +587,7 @@ msgstr "Усі місця було звільнено"
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
 #, elixir-autogen, elixir-format
 msgid "Left this slot"
-msgstr "Залишив(-ла) цей слот"
+msgstr "Місце звільнено"
 
 #: lib/tymeslot_web/components/dashboard/meetings/host_move_modal.ex
 #, elixir-autogen, elixir-format
