@@ -20,7 +20,8 @@ defmodule Tymeslot.Meetings.CalendarWriteTimingTest do
 
   setup do
     integration = insert(:calendar_integration, provider: "google")
-    start_time = DateTime.add(DateTime.utc_now(:second), 3, :day)
+    # Midday, so that it is the same day in the host's timezone as in UTC.
+    start_time = DateTime.new!(Date.add(Date.utc_today(), 3), ~T[12:00:00])
     end_time = DateTime.add(start_time, 30, :minute)
 
     # In step with its calendar.
