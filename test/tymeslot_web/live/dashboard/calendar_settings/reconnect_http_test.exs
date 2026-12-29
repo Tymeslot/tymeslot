@@ -275,6 +275,29 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
       assert_push_event(view, "focus", %{id: "reconnect_url"})
     end
 
+    # It answered, so its address is right.
+    for status <- [500, 503] do
+      test "a server answering #{status}: reported under the form, not as a wrong address", %{
+        conn: conn,
+        integration: integration
+      } do
+        ReqTest.stub(:tymeslot_http, &Conn.resp(&1, unquote(status), ""))
+
+        {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+        open_reconnect(view, integration)
+        check_credentials(view, integration, "alice", "newpass")
+
+        assert has_element?(
+                 view,
+                 "#caldav-reconnect-credentials-form .brand-card p.text-red-600",
+                 "The calendar service encountered an error. Please try again later."
+               )
+
+        refute has_element?(view, "#reconnect_url[aria-invalid='true']")
+        refute_push_event(view, "focus", %{id: "reconnect_url"})
+      end
+    end
+
     # Its address is fixed, so there is no field to correct.
     test "an iCloud server that cannot be reached is reported under the form", %{
       conn: conn,

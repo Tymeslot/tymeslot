@@ -27,6 +27,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
   @type error_category ::
           :auth
           | :network
+          | :server
           | :config
           | :permission
           | :rate_limit
@@ -95,7 +96,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
   def categorize_error(403), do: :permission
   def categorize_error(404), do: :config
   def categorize_error(429), do: :rate_limit
-  def categorize_error(status) when is_integer(status) and status >= 500, do: :network
+  def categorize_error(status) when is_integer(status) and status >= 500, do: :server
 
   # The CalDAV-family `t:Tymeslot.Integrations.Calendar.CalDAV.Base.error_reason/0`
   # atoms, reached directly because `validate_config/1` runs no network probe
@@ -111,12 +112,16 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
   def categorize_error({:rate_limited, seconds}) when is_integer(seconds), do: :rate_limit
   def categorize_error(:timeout), do: :timeout
 
+  # The server answered, or is known to be there, and failed: its address is
+  # right, so this is not `:network`, whose message asks for the URL to be
+  # checked.
+  def categorize_error(reason)
+      when reason in [:server_error, :service_unavailable, :server_unresponsive],
+      do: :server
+
   def categorize_error(reason)
       when reason in [
              :network_error,
-             :server_error,
-             :service_unavailable,
-             :server_unresponsive,
              :circuit_open,
              :oauth_client_rejected,
              :token_refresh_refused
@@ -351,6 +356,12 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
           "integrations_calendar",
           "Unable to connect to %{provider}. Please check your network connection and server URL",
           provider: provider_name
+        )
+
+      :server ->
+        dgettext(
+          "integrations_calendar",
+          "The calendar service encountered an error. Please try again later."
         )
 
       :config ->
