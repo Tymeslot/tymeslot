@@ -302,7 +302,7 @@ msgstr "Ihren Platz stornieren?"
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "Confirm to give up your spot in this meeting with %{name}."
-msgstr "Bestätigen Sie, um Ihren Platz in diesem Meeting mit %{name} aufzugeben."
+msgstr "Bestätigen Sie, um Ihren Platz bei diesem Termin mit %{name} aufzugeben."
 
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
