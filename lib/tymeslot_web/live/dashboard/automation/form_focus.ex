@@ -31,7 +31,8 @@ defmodule TymeslotWeb.Dashboard.Automation.FormFocus do
   integration given up before it was saved has no card, so the focus goes to
   the button that adds one.
   """
-  @spec closed(Socket.t(), channel(), %{id: integer()} | nil) :: Socket.t()
+  @spec closed(Socket.t(), channel(), %{:id => integer(), optional(atom()) => term()} | nil) ::
+          Socket.t()
   def closed(socket, channel, nil), do: ViewFocus.closed(socket, [add_button_id(channel)])
 
   def closed(socket, channel, %{id: id}),
