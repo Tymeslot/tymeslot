@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Dashboard.CalendarMessages do
   alias TymeslotWeb.Dashboard.AgendaRefresh
   alias TymeslotWeb.Dashboard.BookingsManagement.CalendarMove
   alias TymeslotWeb.Dashboard.Calendar.Creation
+  alias TymeslotWeb.Dashboard.Calendar.Deletion
   alias TymeslotWeb.Dashboard.CalendarEventHandlers
   alias TymeslotWeb.Dashboard.CalendarRouting
   alias TymeslotWeb.Dashboard.IcsImportRunner
@@ -60,7 +61,8 @@ defmodule TymeslotWeb.Dashboard.CalendarMessages do
   end
 
   # A scheduled delete ran (`Tymeslot.CalendarGrid.ScheduledDelete`), having
-  # removed the cached row first, so the agenda can drop the event now.
+  # removed the cached row first, so the agenda can drop the event now. Off the
+  # calendar, an outcome to tell arrives as a report (`report_messages/1`).
   def handle_info({:calendar_delete_result, _user_id, token, outcome}, socket),
     do:
       socket
@@ -169,6 +171,9 @@ defmodule TymeslotWeb.Dashboard.CalendarMessages do
 
   def report_messages({:event_move_result, {:ok, moved}}),
     do: [CalendarEventHandlers.moved_message(moved)]
+
+  def report_messages({:calendar_delete_outcome, outcome, notify?}),
+    do: [Deletion.outcome_message(outcome, notify?)]
 
   def report_messages({tag, _request, {:error, reason}}),
     do: [CalendarEventHandlers.failure_message(tag, reason)]

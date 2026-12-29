@@ -97,6 +97,14 @@ defmodule TymeslotWeb.Dashboard.CalendarMessagesTest do
              "This time is no longer available."},
             {{:event_move_result, {:ok, [source: :left_behind]}}, :warning,
              "the original could not be removed"},
+            {{:calendar_delete_outcome, {:failed, :forbidden}, false}, :error,
+             "Failed to delete event"},
+            {{:calendar_delete_outcome, {:queued, :forbidden}, true}, :warning,
+             "Attendees have not been notified."},
+            {{:calendar_delete_outcome, {:deleted, :cancel_failed}, false}, :error,
+             "Event deleted, but meeting cancellation failed."},
+            {{:calendar_delete_outcome, {:deleted, :attendees_not_notified}, true}, :warning,
+             "Event deleted, but the attendees could not be notified."},
             {{:event_move_result, {:ok, [source: :left_behind, series_to: "Work"]}}, :warning,
              "The series was copied to Work"}
           ] do

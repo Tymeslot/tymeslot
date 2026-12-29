@@ -12,6 +12,11 @@ defmodule Tymeslot.CalendarGrid.WriteReports do
   removed, or reconnect a calendar. Such a result goes to another of their
   pages instead, as `{:calendar_write_report, message}`.
 
+  A delete runs in a job, which has no LiveView to answer
+  (`Tymeslot.CalendarGrid.ScheduledDelete`). The LiveView that scheduled it
+  claims it with `claim/2`, and `report/3` tells that one while it is there,
+  whichever page it shows by then.
+
   Every dashboard LiveView announces itself with `listen/1`. The result goes
   to one of them, the one opened last: that is the page the organiser went
   on to, and with several tabs open it is still told once.
@@ -29,6 +34,8 @@ defmodule Tymeslot.CalendarGrid.WriteReports do
   """
 
   require Logger
+
+  alias Tymeslot.Infrastructure.Tasks
 
   @registry Tymeslot.CalendarGrid.WriteReportsRegistry
 
@@ -54,6 +61,42 @@ defmodule Tymeslot.CalendarGrid.WriteReports do
       Registry.register(@registry, user_id, System.unique_integer([:monotonic]))
 
     :ok
+  end
+
+  @doc """
+  Makes the calling LiveView the one that `user_id`'s write `ref` is told on
+  while it is there (see `report/3`).
+  """
+  @spec claim(pos_integer(), term()) :: :ok
+  def claim(user_id, ref) do
+    {:ok, _registry} = Registry.register(@registry, {user_id, ref}, nil)
+    :ok
+  end
+
+  @doc """
+  Tells how `user_id`'s write `ref` ended, for a write made outside any
+  LiveView: a `message` that needs telling goes, as a report, to the LiveView
+  that claimed `ref`, or else to the page opened last. Returns at once; the
+  wait for a page to open is a task of its own.
+  """
+  @spec report(pos_integer(), term(), message()) :: :ok
+  def report(user_id, ref, message) do
+    if needs_telling?(message) do
+      case last_opened({user_id, ref}) || last_opened(user_id) do
+        nil ->
+          _started =
+            Tasks.start_child(Tymeslot.TaskSupervisor, fn ->
+              tell_open_page(user_id, message, @wait_ms)
+            end)
+
+          :ok
+
+        page ->
+          tell(page, message)
+      end
+    else
+      :ok
+    end
   end
 
   @doc """
@@ -88,6 +131,8 @@ defmodule Tymeslot.CalendarGrid.WriteReports do
   defp needs_telling?({:calendar_create_result, _ref, {:ok, %{} = created}}),
     do: is_binary(created[:warning]) or created[:reauth_required] == true
 
+  defp needs_telling?({:calendar_delete_outcome, outcome, _notify?}), do: outcome != :deleted
+
   defp needs_telling?(_message), do: false
 
   defp tell_open_page(user_id, message, wait_ms) do
@@ -103,15 +148,19 @@ defmodule Tymeslot.CalendarGrid.WriteReports do
         )
 
       page ->
-        send(page, {:calendar_write_report, message})
-        :ok
+        tell(page, message)
     end
   end
 
+  defp tell(page, message) do
+    send(page, {:calendar_write_report, message})
+    :ok
+  end
+
   # The Registry drops a page shortly after it has gone, not at once.
-  defp last_opened(user_id) do
+  defp last_opened(key) do
     @registry
-    |> Registry.lookup(user_id)
+    |> Registry.lookup(key)
     |> Enum.filter(fn {pid, _opened} -> Process.alive?(pid) end)
     |> Enum.max_by(fn {_pid, opened} -> opened end, fn -> {nil, nil} end)
     |> elem(0)
