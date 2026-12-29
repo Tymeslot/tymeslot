@@ -116,6 +116,24 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormRedirectTest do
     assert has_element?(view, "#redirect-url-help")
   end
 
+  test "keeps the refusal shown when a save of another field is refused",
+       %{conn: conn, meeting_type: meeting_type} do
+    view = open_form(conn, meeting_type)
+    type_url(view, "javascript:alert(1)")
+
+    view
+    |> element("#meeting-type-scheduling-rules-buffer_before_minutes")
+    |> render_change(%{"meeting_type" => %{"buffer_before_minutes" => "99999"}})
+
+    assert has_element?(view, "#meeting-type-scheduling-rules-buffer_before_minutes-error")
+    assert has_element?(view, "#redirect-url-error", "must be a full web address")
+
+    type_url(view, "https://example.com/fixed")
+
+    refute has_element?(view, "#redirect-url-error")
+    assert has_element?(view, "#meeting-type-scheduling-rules-buffer_before_minutes-error")
+  end
+
   test "clearing the address turns the redirect off", %{conn: conn, meeting_type: meeting_type} do
     {:ok, _type} =
       MeetingTypes.update_meeting_type(meeting_type, %{redirect_url: "https://example.com/ok"})
