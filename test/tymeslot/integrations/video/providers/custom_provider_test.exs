@@ -347,46 +347,39 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProviderTest do
   end
 
   describe "URL length validation" do
-    test "accepts URLs within length limit" do
-      # URL that will be exactly at the limit after processing
-      base_url = "https://jitsi.example.org/"
-      # 16-char hash + base URL should be under 255
-      template_url = base_url <> "{{meeting_id}}"
+    @prefix "https://example.org/"
 
-      config = %{
-        custom_meeting_url: template_url,
-        meeting_id: "test-123"
-      }
+    test "accepts a link of the maximum length" do
+      url = @prefix <> String.duplicate("a", 1000 - String.length(@prefix))
 
-      assert {:ok, room_data} = CustomProvider.create_meeting_room(config)
-      assert String.length(room_data.meeting_url) <= 255
+      assert :ok = CustomProvider.validate_config(%{custom_meeting_url: url})
+
+      assert {:ok, %{meeting_url: ^url}} =
+               CustomProvider.create_meeting_room(%{custom_meeting_url: url})
     end
 
-    test "rejects URLs that exceed length limit after template processing" do
-      # Create a very long URL that will exceed 255 chars after processing
-      long_path = String.duplicate("very-long-subdomain-name.", 10)
+    test "refuses a longer one, both as a configuration and as a room" do
+      url = @prefix <> String.duplicate("a", 1001 - String.length(@prefix))
+      config = %{custom_meeting_url: url}
 
-      template_url =
-        "https://#{long_path}example.org/department/team/project/{{meeting_id}}/session?key=value&foo=bar"
-
-      config = %{
-        custom_meeting_url: template_url,
-        meeting_id: "test-123"
-      }
-
-      assert {:error, message} = CustomProvider.create_meeting_room(config)
-      assert String.contains?(message, "exceeds maximum length")
-      assert String.contains?(message, "255")
+      assert {:error, message} = CustomProvider.validate_config(config)
+      assert message =~ "exceeds maximum length of 1000 characters (got 1001)"
+      assert {:error, ^message} = CustomProvider.create_meeting_room(config)
     end
 
-    test "validates static URLs that are too long" do
-      # Static URL (no template) that's too long
-      long_static_url = "https://example.org/" <> String.duplicate("a", 300)
+    test "refuses a template that is too long only once the meeting ID is filled in" do
+      placeholder = "{{meeting_id}}"
 
-      config = %{custom_meeting_url: long_static_url}
+      url =
+        @prefix <>
+          String.duplicate("a", 999 - String.length(@prefix <> placeholder)) <> placeholder
 
-      assert {:error, message} = CustomProvider.create_meeting_room(config)
-      assert String.contains?(message, "exceeds maximum length")
+      config = %{custom_meeting_url: url, meeting_id: "test-123"}
+
+      assert String.length(url) == 999
+      assert {:error, message} = CustomProvider.validate_config(config)
+      assert message =~ "(got 1001)"
+      assert {:error, ^message} = CustomProvider.create_meeting_room(config)
     end
   end
 

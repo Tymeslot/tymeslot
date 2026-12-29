@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
 
   alias Tymeslot.Integrations.Shared.InputValidators
   alias Tymeslot.Integrations.Video.{ProviderConfig, TemplateConfig, TemplateSyntax}
+  alias Tymeslot.Integrations.Video.Providers.CustomProvider
   alias Tymeslot.Security.SecurityLogger
   alias Tymeslot.Security.{SsrfGuard, UniversalSanitizer, UrlValidation, ValidationLog}
 
@@ -356,7 +357,8 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
              error_message: invalid_meeting_url_error(trimmed_url),
              validate_url_fn: &validate_video_url/1
            ),
-         :ok <- validate_meeting_url_template(validated_url) do
+         :ok <- validate_meeting_url_template(validated_url),
+         :ok <- CustomProvider.validate_config(%{custom_meeting_url: validated_url}) do
       {:ok, validated_url}
     else
       {:error, error} -> {:error, %{custom_meeting_url: error}}
