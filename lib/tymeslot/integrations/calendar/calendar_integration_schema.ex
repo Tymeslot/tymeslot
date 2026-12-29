@@ -381,6 +381,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # tighter `InputValidators.validate_integration_name/2` range at the form
     # boundary; this is the floor under every path.
     |> validate_length(:name, max: 255)
+    # The same floor for the server address, which the forms do not limit.
+    |> validate_length(:base_url, max: 255, count: :codepoints)
+    |> validate_account_id_length()
     |> validate_base_url_for_caldav()
     |> validate_delegated_mailboxes()
     |> validate_inclusion(
@@ -624,6 +627,34 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
       changeset
     end
   end
+
+  # A connection made with a login is keyed on its address and username joined
+  # together, in a varchar(255) of its own that two values within their limits
+  # can still overflow. The longer of the two is the one to shorten, and the
+  # limit named is what the other leaves room for.
+  defp validate_account_id_length(%{errors: errors} = changeset) do
+    validate_change(changeset, :provider_account_id, fn :provider_account_id, account_id ->
+      excess = codepoint_count(account_id) - 255
+
+      if excess > 0 and not Keyword.has_key?(errors, :base_url),
+        do: [too_long_part(changeset, excess)],
+        else: []
+    end)
+  end
+
+  defp too_long_part(changeset, excess) do
+    {field, length} =
+      [:base_url, :username]
+      |> Enum.map(&{&1, codepoint_count(get_field(changeset, &1) || "")})
+      |> Enum.max_by(&elem(&1, 1))
+
+    # Worded as `validate_length/3` words it, so it shares that translation.
+    {field,
+     {"should be at most %{count} character(s)",
+      count: length - excess, validation: :length, kind: :max, type: :string}}
+  end
+
+  defp codepoint_count(text), do: text |> String.codepoints() |> length()
 
   @doc """
   Decrypts the username and password fields.
