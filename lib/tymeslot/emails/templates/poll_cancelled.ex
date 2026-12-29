@@ -9,6 +9,7 @@ defmodule Tymeslot.Emails.Templates.PollCancelled do
 
   import Swoosh.Email
 
+  alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Shared.{MjmlEmail, PollHost, ReportLine, TemplateHelper, Text}
   alias Tymeslot.Locales
   alias Tymeslot.Polls.{PollParticipantSchema, PollSchema}
@@ -24,7 +25,7 @@ defmodule Tymeslot.Emails.Templates.PollCancelled do
     locale = Locales.acceptable(participant.locale, :booking) || Locales.booking_default_locale()
     host_name = PollHost.display_name(poll)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, PollHost.address_form(poll), fn ->
       headline = dgettext("emails_polls", "%{title} has been cancelled", title: poll.title)
       body = Enum.join([body(poll, participant, host_name) | reply_note(poll, host_name)], " ")
 

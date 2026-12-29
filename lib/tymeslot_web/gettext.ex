@@ -15,6 +15,13 @@ defmodule TymeslotWeb.Gettext do
 
   See the [Gettext Docs](https://hexdocs.pm/gettext) for detailed usage.
 
+  ## Forms of address
+
+  A guest's msgstr may hold two forms of address, written `<<usual|other>>`:
+  the host chooses which one their guests read (`Tymeslot.AddressForm`), and
+  `TymeslotWeb.Gettext.AddressFormInterpolation` picks it. `TRANSLATING.md`
+  in `priv/gettext` has the rules for writing them.
+
   ## Pseudo-localisation
 
   The dev-only `"pseudo"` locale has no `.po` files, so every lookup falls
@@ -25,6 +32,10 @@ defmodule TymeslotWeb.Gettext do
   to accent/bracket/pad. Every other locale delegates to `super/…`, so real
   translations are unaffected.
   """
-  use Gettext.Backend, otp_app: :tymeslot, split_module_by: [:locale, :domain]
+  use Gettext.Backend,
+    otp_app: :tymeslot,
+    split_module_by: [:locale, :domain],
+    interpolation: TymeslotWeb.Gettext.AddressFormInterpolation
+
   use TymeslotWeb.Gettext.PseudoFallback
 end

@@ -1,7 +1,8 @@
 defmodule TymeslotWeb.Hooks.LocaleHookSurfaceTest do
   @moduledoc """
   The two `LocaleHook` variants: `:default` on the booking surface, `:admin`
-  on the admin surface, each with its own acceptance and fallback.
+  on the admin surface, each with its own acceptance, fallback and form of
+  address.
   """
 
   use ExUnit.Case, async: true
@@ -11,6 +12,7 @@ defmodule TymeslotWeb.Hooks.LocaleHookSurfaceTest do
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.LocaleTestHelpers
 
+  alias Tymeslot.AddressForm
   alias TymeslotWeb.Hooks.LocaleHook
 
   defp socket do
@@ -43,6 +45,16 @@ defmodule TymeslotWeb.Hooks.LocaleHookSurfaceTest do
 
     assert socket.assigns.locale == "nl"
     assert socket.assigns.locale_param == "nl"
+  end
+
+  test "the booking variant starts in the instance's form of address, the admin one in none" do
+    with_scoped_config(:tymeslot, :booking_address_form, "informal")
+
+    LocaleHook.on_mount(:default, %{}, %{}, socket())
+    assert AddressForm.current() == :informal
+
+    LocaleHook.on_mount(:admin, %{}, %{}, socket())
+    assert AddressForm.current() == nil
   end
 
   test "the booking variant falls back to the booking default" do

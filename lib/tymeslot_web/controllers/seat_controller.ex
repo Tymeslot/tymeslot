@@ -18,7 +18,8 @@ defmodule TymeslotWeb.SeatController do
 
   A page about a seat is written in the language the participant booked in
   (`participant.locale`), since the link is theirs and arrives from an email
-  written in it; a token that resolves to no seat keeps the request's.
+  written in it; a token that resolves to no seat keeps the request's. It
+  addresses them in the organiser's form (`TokenPageHost`).
   """
 
   use TymeslotWeb, :controller
@@ -33,6 +34,7 @@ defmodule TymeslotWeb.SeatController do
   alias Tymeslot.Profiles
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
+  alias TymeslotWeb.Helpers.TokenPageHost
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
 
   # ---------------------------------------------------------------------------
@@ -46,7 +48,7 @@ defmodule TymeslotWeb.SeatController do
            Meetings.fetch_cancellable_seat(token) do
       conn
       |> put_participant_locale(participant)
-      |> assign_legal_links(meeting)
+      |> TokenPageHost.put(meeting.organizer_user_id)
       |> seat_page(dgettext("booking_manage", "Cancel your spot"))
       |> render(:cancel_confirm,
         participant: participant,
@@ -71,7 +73,7 @@ defmodule TymeslotWeb.SeatController do
          {:ok, _outcome} <- Meetings.cancel_seat(token) do
       conn
       |> put_participant_locale(participant)
-      |> assign_legal_links(meeting)
+      |> TokenPageHost.put(meeting.organizer_user_id)
       |> seat_page(dgettext("booking_manage", "Spot cancelled"))
       |> render(:cancelled,
         participant: participant,
@@ -106,7 +108,7 @@ defmodule TymeslotWeb.SeatController do
           # still works.
           conn
           |> put_participant_locale(participant)
-          |> assign_legal_links(meeting)
+          |> TokenPageHost.put(meeting.organizer_user_id)
           |> seat_page(dgettext("booking_manage", "Spot cannot be moved"))
           |> render(:not_movable, token: token)
 
@@ -203,10 +205,11 @@ defmodule TymeslotWeb.SeatController do
 
   # A link that can no longer be used still offers the host's booking page,
   # so the visitor can pick a new time rather than close the tab.
-  defp render_error(conn, {:error, :part_of_package}, token) do
+  defp render_error(conn, {:error, :part_of_package} = error, token) do
     case Meetings.seat_package_path(token) do
       {:ok, path} ->
         conn
+        |> put_error_host(error, token)
         |> put_flash(:error, BookingErrorMessage.message(:part_of_package))
         |> redirect(to: path)
 
@@ -218,31 +221,22 @@ defmodule TymeslotWeb.SeatController do
   defp render_error(conn, error, token) do
     conn
     |> assign(:booking_path, spent_link_booking_path(error, token))
-    |> assign_error_legal_links(error, token)
+    |> put_error_host(error, token)
     |> render_error(error)
   end
 
-  # The organiser's legal links for a page about their meeting.
-  defp assign_legal_links(conn, %{organizer_user_id: user_id}),
-    do: assign(conn, :legal_links, organiser_legal_links(user_id))
-
   # An error page knows its organiser only while the token still resolves to
   # a seat; otherwise (and for a rate-limited visitor, whose token is not
-  # looked at) it shows the instance defaults.
-  defp assign_error_legal_links(conn, {:error, :rate_limited, _message}, _token),
-    do: assign(conn, :legal_links, Profiles.public_legal_links(nil))
+  # looked at) it follows the instance defaults.
+  defp put_error_host(conn, {:error, :rate_limited, _message}, _token),
+    do: TokenPageHost.put(conn, nil)
 
-  defp assign_error_legal_links(conn, _error, token) do
+  defp put_error_host(conn, _error, token) do
     case Meetings.seat_organizer_user_id(token) do
-      {:ok, user_id} -> assign(conn, :legal_links, organiser_legal_links(user_id))
-      {:error, :not_found} -> assign(conn, :legal_links, Profiles.public_legal_links(nil))
+      {:ok, user_id} -> TokenPageHost.put(conn, user_id)
+      {:error, :not_found} -> TokenPageHost.put(conn, nil)
     end
   end
-
-  defp organiser_legal_links(user_id) when is_integer(user_id),
-    do: user_id |> Profiles.get_profile() |> Profiles.public_legal_links()
-
-  defp organiser_legal_links(_no_organiser), do: Profiles.public_legal_links(nil)
 
   defp spent_link_booking_path({:error, reason}, token)
        when reason in [:already_cancelled, :meeting_cancelled, :meeting_past] do

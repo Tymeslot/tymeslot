@@ -69,7 +69,7 @@ defmodule Tymeslot.Emails.Templates.EventUpdateNotification do
     report_url = ReportLine.for_host(Map.get(details, :organizer_user_id))
     locale = RecipientLocale.attendee_locale(details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(details), fn ->
       meeting_details = CalendarEventContent.hero_details(details)
       video_link = CalendarEventContent.join_link(details)
 

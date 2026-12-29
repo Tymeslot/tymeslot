@@ -36,6 +36,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
 
   alias Phoenix.Component
   alias Phoenix.LiveView
+  alias Tymeslot.AddressForm
   alias Tymeslot.Bookings.DemoOrchestrator
   alias Tymeslot.CustomFields
   alias Tymeslot.Demo
@@ -443,7 +444,10 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       |> BookingGuards.release_submission()
       |> Flash.put_flash(
         :error,
-        dgettext("booking", "Preview session expired. Reload the page to continue.")
+        # Said to the owner, who is addressed in the usual form, as in the dashboard.
+        AddressForm.with_form(nil, fn ->
+          dgettext("booking", "Preview session expired. Reload the page to continue.")
+        end)
       )
 
     {:error, socket}

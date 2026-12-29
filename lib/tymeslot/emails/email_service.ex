@@ -44,6 +44,7 @@ defmodule Tymeslot.Emails.EmailService do
           optional(:organizer_user_id) => pos_integer() | nil,
           optional(:email_sender) => Tymeslot.EmailSending.Sender.t(),
           optional(:attendee_locale) => String.t(),
+          optional(:address_form) => Tymeslot.AddressForm.form() | nil,
           optional(:organizer_locale) => String.t(),
           optional(:booking_page_name) => String.t() | nil,
           optional(:organizer_note) => String.t() | nil,

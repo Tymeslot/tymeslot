@@ -5,6 +5,7 @@ defmodule TymeslotWeb.Plugs.LocalePlugSurfaceTest do
 
   import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.AddressForm
   alias TymeslotWeb.Plugs.LocalePlug
 
   setup do
@@ -35,6 +36,34 @@ defmodule TymeslotWeb.Plugs.LocalePlugSurfaceTest do
       # public pipelines too, so an omitted option must not hand a visitor the
       # language the dashboard was configured for.
       assert resolve([]).assigns.locale == "fr"
+    end
+  end
+
+  describe "the form of address a page starts in" do
+    setup do
+      with_scoped_config(:tymeslot, :booking_address_form, "informal")
+    end
+
+    test "is the instance's on the booking surface, over an earlier request's" do
+      AddressForm.put(:formal)
+      resolve(surface: :booking)
+
+      assert AddressForm.current() == :informal
+    end
+
+    test "is none on the admin surface, over an earlier request's" do
+      AddressForm.put(:informal)
+      resolve(surface: :admin)
+
+      assert AddressForm.current() == nil
+    end
+
+    test "is none on the booking surface of an instance that chose none" do
+      with_scoped_config(:tymeslot, :booking_address_form, nil)
+      AddressForm.put(:informal)
+      resolve(surface: :booking)
+
+      assert AddressForm.current() == nil
     end
   end
 

@@ -11,7 +11,7 @@ msgstr ""
 "Language: de\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: lib/tymeslot_web/live/admin_live.ex
+#: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} updated."
 msgstr "%{name} aktualisiert."
@@ -787,3 +787,33 @@ msgstr "Nutzer können nicht mehr über ein Google-Konto senden."
 #, elixir-autogen, elixir-format
 msgid "Users can now connect a Google account for sending."
 msgstr "Nutzer können jetzt ein Google-Konto für den Versand verbinden."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Formal"
+msgstr "Formell"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "How guests are addressed"
+msgstr "Anrede der Gäste"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "How guests are addressed on booking pages and in booking emails, in languages with a formal and an informal form. Hosts can choose their own."
+msgstr "Wie Gäste auf Buchungsseiten und in Buchungs-E-Mails angesprochen werden, in Sprachen mit formeller und informeller Anrede. Gastgeber können die Anrede für ihre Gäste selbst wählen."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Informal"
+msgstr "Informell"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Usual for each language"
+msgstr "Wie in der Sprache üblich"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Form of address updated."
+msgstr "Anrede aktualisiert."

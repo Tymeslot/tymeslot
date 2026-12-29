@@ -21,6 +21,9 @@ defmodule TymeslotWeb.Themes.Shared.Components.PreviewNotice do
   making the preview link harder to copy in the first place
   (`embed_preview.js`'s Link style).
 
+  Its reader is taken to be the organiser, so it keeps the usual form of
+  address (`Tymeslot.AddressForm`) on a page that uses the other for guests.
+
   Neutral class names here; the styling is shared by every theme, in
   `assets/css/scheduling/shared/components/preview-notice.css`, and reads the
   `--notice-warning` role each theme defines under the token contract
@@ -32,6 +35,8 @@ defmodule TymeslotWeb.Themes.Shared.Components.PreviewNotice do
 
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]
 
+  alias Tymeslot.AddressForm
+
   attr :owner_preview, :boolean, default: false
 
   @doc "Renders nothing unless `owner_preview` is true."
@@ -41,12 +46,16 @@ defmodule TymeslotWeb.Themes.Shared.Components.PreviewNotice do
     <div :if={@owner_preview} class="preview-notice" data-testid="preview-notice">
       <.icon name="hero-eye" class="preview-notice-icon" />
       <span class="preview-notice-text">
-        {dgettext(
-          "booking",
-          "Preview mode: bookings made here are simulated. Nothing is saved or sent."
-        )}
+        {AddressForm.with_form(nil, &text/0)}
       </span>
     </div>
     """
+  end
+
+  defp text do
+    dgettext(
+      "booking",
+      "Preview mode: bookings made here are simulated. Nothing is saved or sent."
+    )
   end
 end

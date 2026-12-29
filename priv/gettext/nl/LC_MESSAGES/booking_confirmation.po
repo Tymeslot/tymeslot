@@ -19,28 +19,28 @@ msgstr "%{minutes} min"
 #: lib/tymeslot_web/themes/quill/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}, your meeting %{organizer} has been rescheduled."
-msgstr "%{name}, je afspraak %{organizer} is verplaatst."
+msgstr "%{name}, <<je|uw>> afspraak %{organizer} is verplaatst."
 
 #: lib/tymeslot_web/themes/quill/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}, your meeting %{organizer} is all set."
-msgstr "%{name}, je afspraak %{organizer} staat vast."
+msgstr "%{name}, <<je|uw>> afspraak %{organizer} staat vast."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}, your meeting %{organizer} is confirmed"
-msgstr "%{name}, je afspraak %{organizer} is bevestigd"
+msgstr "%{name}, <<je|uw>> afspraak %{organizer} is bevestigd"
 
 #: lib/tymeslot_web/themes/shared/confirmation_text.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}, your request has been sent."
-msgstr "%{name}, je aanvraag is verstuurd."
+msgstr "%{name}, <<je|uw>> aanvraag is verstuurd."
 
 #: lib/tymeslot_web/themes/shared/confirmation_text.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}, your request to %{organizer_name} has been sent."
-msgstr "%{name}, je aanvraag aan %{organizer_name} is verstuurd."
+msgstr "%{name}, <<je|uw>> aanvraag aan %{organizer_name} is verstuurd."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
@@ -75,7 +75,7 @@ msgstr "Boeking bevestigd"
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "Changed your mind? Your request email has a link to withdraw it."
-msgstr "Van gedachten veranderd? In de e-mail over je aanvraag staat een link om die in te trekken."
+msgstr "Van gedachten veranderd? In de e-mail over <<je|uw>> aanvraag staat een link om die in te trekken."
 
 #: lib/tymeslot_web/themes/quill/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
@@ -128,12 +128,12 @@ msgstr "Afspraak verplaatst!"
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "Need to make changes? Check your email for reschedule options"
-msgstr "Wil je iets wijzigen? In je e-mail vind je de opties om je afspraak te verplaatsen"
+msgstr "<<Wil je|Wilt u>> iets wijzigen? In <<je e-mail vind je|uw e-mail vindt u>> de opties om <<je|uw>> afspraak te verplaatsen"
 
 #: lib/tymeslot_web/themes/quill/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "Need to reschedule? Check your confirmation email."
-msgstr "Moet je de afspraak verplaatsen? Kijk in je bevestigingsmail."
+msgstr "Moet <<je|u>> de afspraak verplaatsen? Kijk in <<je|uw>> bevestigingsmail."
 
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
@@ -182,6 +182,7 @@ msgstr "Tijd"
 msgid "Timezone"
 msgstr "Tijdzone"
 
+# one form
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "You're All Set!"
@@ -196,7 +197,7 @@ msgstr "met %{name}"
 #: lib/tymeslot_web/themes/shared/confirmation_text.ex
 #, elixir-autogen, elixir-format
 msgid "Check your inbox"
-msgstr "Controleer je inbox"
+msgstr "Controleer <<je|uw>> inbox"
 
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
@@ -218,6 +219,7 @@ msgstr "Verstuurd"
 msgid "Sent again. It can take a minute to arrive."
 msgstr "Opnieuw verstuurd. Het kan even duren voordat de e-mail binnen is."
 
+# one form
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "The email could not be sent. Please try again."
@@ -226,12 +228,12 @@ msgstr "De e-mail kon niet worden verstuurd. Probeer het opnieuw."
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "The time was released because the booking was not confirmed in time. Please book again."
-msgstr "De tijd is vrijgegeven omdat de boeking niet op tijd is bevestigd. Je kunt opnieuw boeken."
+msgstr "De tijd is vrijgegeven omdat de boeking niet op tijd is bevestigd. <<Je|U>> kunt opnieuw boeken."
 
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "This booking is no longer waiting for your confirmation, so there is nothing to resend."
-msgstr "Deze boeking wacht niet meer op je bevestiging, dus er valt niets opnieuw te versturen."
+msgstr "Deze boeking wacht niet meer op <<je|uw>> bevestiging, dus er valt niets opnieuw te versturen."
 
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
@@ -241,27 +243,27 @@ msgstr "Te veel pogingen. Probeer het zo opnieuw."
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "We cannot send the email again. If it has not arrived, check your spam folder."
-msgstr "We kunnen de e-mail niet nog een keer versturen. Is hij niet aangekomen? Kijk dan in je spammap."
+msgstr "We kunnen de e-mail niet nog een keer versturen. Is hij niet aangekomen? Kijk dan in <<je|uw>> spammap."
 
 #: lib/tymeslot_web/themes/shared/confirmation_text.ex
 #, elixir-autogen, elixir-format
 msgid "We have sent a link to %{email}. Click it by %{by_deadline} to confirm your booking. Until then the time is held for you."
-msgstr "We hebben een link gestuurd naar %{email}. Klik er uiterlijk %{by_deadline} op om je boeking te bevestigen. Tot dan blijft de tijd voor je gereserveerd."
+msgstr "We hebben een link gestuurd naar %{email}. Klik er uiterlijk %{by_deadline} op om <<je|uw>> boeking te bevestigen. Tot dan blijft de tijd voor <<je|u>> gereserveerd."
 
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "The organiser is changing this meeting's time, so the email cannot be sent again for now. You can try again while your place is held."
-msgstr "De organisator verplaatst deze afspraak naar een andere tijd, dus de e-mail kan nu even niet opnieuw worden verstuurd. Je kunt het opnieuw proberen zolang je plek voor je gereserveerd blijft."
+msgstr "De organisator verplaatst deze afspraak naar een andere tijd, dus de e-mail kan nu even niet opnieuw worden verstuurd. <<Je|U>> kunt het opnieuw proberen zolang <<je plek voor je|uw plek voor u>> gereserveerd blijft."
 
 #: lib/tymeslot_web/themes/shared/confirmation_text.ex
 #, elixir-autogen, elixir-format
 msgid "We have sent a link to %{email}. Click it by %{by_deadline} to confirm your booking. Until then your place is held for you."
-msgstr "We hebben een link gestuurd naar %{email}. Klik er uiterlijk %{by_deadline} op om je boeking te bevestigen. Tot dan blijft je plek voor je gereserveerd."
+msgstr "We hebben een link gestuurd naar %{email}. Klik er uiterlijk %{by_deadline} op om <<je|uw>> boeking te bevestigen. Tot dan blijft <<je|uw>> plek voor <<je|u>> gereserveerd."
 
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Your place was released because the booking was not confirmed in time. Please book again."
-msgstr "Je plek is vrijgegeven omdat de boeking niet op tijd is bevestigd. Je kunt opnieuw boeken."
+msgstr "<<Je|Uw>> plek is vrijgegeven omdat de boeking niet op tijd is bevestigd. <<Je|U>> kunt opnieuw boeken."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex

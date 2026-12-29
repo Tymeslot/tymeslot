@@ -3,6 +3,7 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
   @moduletag :meetings
   @moduletag :controllers
 
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Factory
@@ -279,6 +280,67 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
     end
   end
 
+  describe "the host's form of address" do
+    setup %{conn: conn} do
+      user = Factory.insert(:user)
+      Factory.insert(:profile, user: user, guest_address_form: "informal")
+
+      %{user: user, conn: put_req_header(conn, "accept-language", "de")}
+    end
+
+    test "the reply pages are in it", %{conn: conn, user: user} do
+      guest = guest_for(organizer_user_id: user.id)
+
+      conn
+      |> get(~p"/guest/#{guest.rsvp_token}/accept")
+      |> html_response(200)
+      |> assert_addressed("Du bist dabei, zuzusagen", "Sie sind dabei")
+
+      conn
+      |> recycle()
+      |> put_req_header("accept-language", "de")
+      |> post(~p"/guest/#{guest.rsvp_token}/accept")
+      |> html_response(200)
+      |> assert_addressed("Deine Antwort wurde an", "Ihre Antwort")
+    end
+
+    test "so is the page of a meeting that has filled up", %{conn: conn, user: user} do
+      meeting = Factory.insert(:meeting, organizer_user_id: user.id, capacity: 2)
+      participant = Factory.insert(:participant, meeting: meeting)
+
+      {:ok, [guest]} =
+        Guests.create_for_participant(meeting.id, participant.id, ["g@example.com"])
+
+      {:ok, _declined} = Guests.record_rsvp(guest.rsvp_token, :declined)
+      Factory.insert(:participant, meeting: meeting)
+
+      conn
+      |> get(~p"/guest/#{guest.rsvp_token}/accept")
+      |> html_response(409)
+      |> assert_addressed("Dein Platz wurde nach deiner Absage", "Ihr Platz")
+    end
+
+    test "so is the page of a meeting that has closed", %{conn: conn, user: user} do
+      guest = guest_for(organizer_user_id: user.id, status: :cancelled)
+
+      for method <- [&get/2, &post/2] do
+        conn
+        |> method.(~p"/guest/#{guest.rsvp_token}/accept")
+        |> html_response(410)
+        |> assert_addressed("Bitte wende dich an den Gastgeber", "wenden Sie sich")
+      end
+    end
+
+    test "a link naming no meeting is in the instance's", %{conn: conn} do
+      with_scoped_config(:tymeslot, :booking_address_form, "informal")
+
+      conn
+      |> get(~p"/guest/nope-not-a-token/accept")
+      |> html_response(404)
+      |> assert_addressed("Bitte prüfe, ob du den vollständigen Link", "Bitte prüfen Sie")
+    end
+  end
+
   describe "legal links" do
     test "guest RSVP page shows the organiser's legal links", %{conn: conn} do
       user = Factory.insert(:user)
@@ -329,6 +391,33 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
         assert html =~ "fully booked"
         assert html =~ ~s(href="https://organiser.example/impressum")
         assert html =~ ~s(href="https://organiser.example/privacy")
+      end
+    end
+
+    test "the closed page shows the organiser's legal links, not the defaults", %{conn: conn} do
+      with_scoped_config(
+        :tymeslot,
+        :booking_privacy_policy_url,
+        "https://instance.example/privacy"
+      )
+
+      user = Factory.insert(:user)
+      profile = Factory.insert(:profile, user: user)
+
+      {:ok, _profile} =
+        Profiles.update_legal_links(profile, %{
+          legal_notice_url: "https://organiser.example/impressum",
+          privacy_policy_url: "https://organiser.example/privacy"
+        })
+
+      guest = guest_for([organizer_user_id: user.id] ++ past_meeting_attrs())
+
+      for method <- [&get/2, &post/2] do
+        html = conn |> method.(~p"/guest/#{guest.rsvp_token}/accept") |> html_response(410)
+
+        assert html =~ ~s(href="https://organiser.example/impressum")
+        assert html =~ ~s(href="https://organiser.example/privacy")
+        refute html =~ "https://instance.example/privacy"
       end
     end
 

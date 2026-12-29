@@ -1,0 +1,26 @@
+msgid ""
+msgstr ""
+"Language: \n"
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Choose a time"
+msgstr ""
+
+msgid "Please wait"
+msgstr ""
+
+msgid "Thank you, %{name}"
+msgstr ""
+
+msgid "Your booking, %{name}"
+msgstr ""
+
+msgid "Your time zone"
+msgstr ""
+
+msgid "You have one booking"
+msgid_plural "You have %{count} bookings"
+msgstr[0] ""
+msgstr[1] ""

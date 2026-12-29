@@ -24,9 +24,9 @@ defmodule TymeslotWeb.BookingVerificationLive.View do
   attr :seat, :map, default: nil
   attr :rebook_path, :string, default: nil
 
-  # The booking's language, set once the token is read. The token read waits
-  # for the connected render, by which time the root layout's `<html lang>`
-  # is already fixed, so the page declares its own language here.
+  # The booking's language, set once the token is read. The root layout's
+  # `<html lang>` is fixed at the first render, so the page declares its own
+  # language here too.
   attr :locale, :string, default: nil
 
   @spec page(map()) :: Phoenix.LiveView.Rendered.t()

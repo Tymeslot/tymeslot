@@ -54,7 +54,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
     appointment_details = Formatting.without_location_note(appointment_details)
     locale = RecipientLocale.attendee_locale(appointment_details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(appointment_details), fn ->
       meeting_details = TemplateHelper.attendee_meeting_details(appointment_details, :attendee)
 
       mjml_content = """
@@ -105,7 +105,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
 
     locale = RecipientLocale.attendee_locale(appointment_details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(appointment_details), fn ->
       meeting_details = TemplateHelper.attendee_meeting_details(appointment_details, :attendee)
 
       mjml_content = """
@@ -161,7 +161,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
     # Guests inherit the booker's locale, as their invitation does.
     locale = RecipientLocale.attendee_locale(appointment_details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(appointment_details), fn ->
       guest_name = Map.get(appointment_details, :guest_name) || guest_email
 
       meeting_details = TemplateHelper.attendee_meeting_details(appointment_details, :guest)
@@ -211,7 +211,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
   def render(:organizer, organizer_email, appointment_details) do
     appointment_details = Formatting.without_location_note(appointment_details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, organizer_locale(appointment_details), fn ->
+    RecipientLocale.with_host(organizer_locale(appointment_details), fn ->
       refund_notice = RefundNotice.build(appointment_details)
       meeting_details = TemplateHelper.organizer_meeting_details(appointment_details)
 

@@ -66,6 +66,7 @@ msgstr "Pagina vernieuwen"
 msgid "Schedule a Meeting"
 msgstr "Plan een afspraak"
 
+# one form
 #: lib/tymeslot_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "This %{context} requires a modern browser with ES module support. Please upgrade to the latest version of Chrome, Firefox, Safari, or Edge."
@@ -74,7 +75,7 @@ msgstr "Deze %{context} werkt alleen in een moderne browser met ondersteuning vo
 #: lib/tymeslot_web/components/layouts/root.html.heex
 #, elixir-autogen, elixir-format
 msgid "This app requires JavaScript to function. Please enable it in your browser settings."
-msgstr "Deze app heeft JavaScript nodig om te werken. Schakel het in via de instellingen van je browser."
+msgstr "Deze app heeft JavaScript nodig om te werken. Schakel het in via de instellingen van <<je|uw>> browser."
 
 #: lib/tymeslot_web/components/core_components/brand.ex
 #, elixir-autogen, elixir-format
@@ -114,7 +115,7 @@ msgstr "✓ Gelezen"
 #: lib/tymeslot_web/plugs/forgery_protection.ex
 #, elixir-autogen, elixir-format
 msgid "Your session has changed since this page was opened. Please try again."
-msgstr "Je sessie is gewijzigd sinds je deze pagina hebt geopend. Probeer het opnieuw."
+msgstr "<<Je|Uw>> sessie is gewijzigd sinds <<je|u>> deze pagina hebt geopend. Probeer het opnieuw."
 
 #. Spoken name of the language menu button. Keep %{language} first: speech input users say the language name they see on the button.
 #: lib/tymeslot_web/components/language_switcher.ex
@@ -170,18 +171,19 @@ msgstr "Vul een tijd in"
 #: lib/tymeslot_web/components/core_components/flash.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't copy. Your browser blocked the clipboard."
-msgstr "Kopiëren is niet gelukt. Je browser blokkeert het klembord."
+msgstr "Kopiëren is niet gelukt. <<Je|Uw>> browser blokkeert het klembord."
 
 #: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
 #, elixir-autogen, elixir-format
 msgid "Access from your network is paused"
-msgstr "De toegang vanaf je netwerk is gepauzeerd"
+msgstr "De toegang vanaf <<je|uw>> netwerk is gepauzeerd"
 
 #: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
 #, elixir-autogen, elixir-format
 msgid "Access paused for a while"
 msgstr "Toegang tijdelijk gepauzeerd"
 
+# one form
 #: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
 #, elixir-autogen, elixir-format
 msgid "The pause ends by itself in about %{count} minute. Please try again then."
@@ -192,4 +194,4 @@ msgstr[1] "De pauze eindigt vanzelf over ongeveer %{count} minuten. Probeer het 
 #: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
 #, elixir-autogen, elixir-format
 msgid "We noticed unusual traffic from your network, so we have paused access from it for a while. Someone else may have caused it: offices, universities and mobile providers often share one connection between many people."
-msgstr "We hebben ongewoon verkeer vanaf je netwerk opgemerkt en daarom de toegang vanaf dat netwerk tijdelijk gepauzeerd. Mogelijk heeft iemand anders dit veroorzaakt: in kantoren, op universiteiten en bij mobiele providers delen vaak veel mensen dezelfde verbinding."
+msgstr "We hebben ongewoon verkeer vanaf <<je|uw>> netwerk opgemerkt en daarom de toegang vanaf dat netwerk tijdelijk gepauzeerd. Mogelijk heeft iemand anders dit veroorzaakt: in kantoren, op universiteiten en bij mobiele providers delen vaak veel mensen dezelfde verbinding."

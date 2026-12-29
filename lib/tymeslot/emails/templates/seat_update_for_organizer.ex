@@ -54,7 +54,7 @@ defmodule Tymeslot.Emails.Templates.SeatUpdateForOrganizer do
     details = Formatting.without_location_note(details)
     locale = RecipientLocale.organizer_locale(details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_host(locale, fn ->
       intent = intent(variant)
       copy = copy(variant, details)
       meeting_details = TemplateHelper.organizer_meeting_details(details)

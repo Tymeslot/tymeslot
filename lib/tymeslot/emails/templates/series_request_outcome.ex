@@ -39,7 +39,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequestOutcome do
     report_url = ReportLine.url(details)
     locale = RecipientLocale.attendee_locale(details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(details), fn ->
       mjml_content = """
       #{Text.centered_text(intro(variant, details), padding: "8px 0 16px 0")}
 

@@ -300,10 +300,7 @@ defmodule TymeslotWeb.AdminLive do
          socket
          |> update(:setting_errors, &Map.delete(&1, Atom.to_string(key)))
          |> update(:setting_drafts, &Map.delete(&1, Atom.to_string(key)))
-         |> put_flash(
-           :info,
-           dgettext("dashboard_admin", "%{name} updated.", name: Formatters.humanise(key))
-         )
+         |> put_flash(:info, Formatters.updated(key))
          |> push_event("ts:setting-saved", %{key: Atom.to_string(key)})
          |> load_data()}
 

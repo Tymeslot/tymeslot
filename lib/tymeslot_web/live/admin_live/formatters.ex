@@ -57,6 +57,9 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def humanise(:booking_default_locale),
     do: dgettext("dashboard_admin", "Booking page fallback language")
 
+  def humanise(:booking_address_form),
+    do: dgettext("dashboard_admin", "How guests are addressed")
+
   def humanise(key),
     do: key |> Atom.to_string() |> String.replace("_", " ") |> String.capitalize()
 
@@ -155,6 +158,17 @@ defmodule TymeslotWeb.AdminLive.Formatters do
 
   def toggled(:booking_analytics_enabled, false),
     do: dgettext("dashboard_admin", "Booking analytics turned off.")
+
+  @doc """
+  Confirmation shown after an admin saves a setting that is not a boolean:
+  its label in an "updated" frame, or a sentence of its own where the label is
+  not a noun phrase that fits one.
+  """
+  @spec updated(atom()) :: String.t()
+  def updated(:booking_address_form),
+    do: dgettext("dashboard_admin", "Form of address updated.")
+
+  def updated(key), do: dgettext("dashboard_admin", "%{name} updated.", name: humanise(key))
 
   @doc """
   Short, human-readable description of what a setting controls. Shown
@@ -327,6 +341,13 @@ defmodule TymeslotWeb.AdminLive.Formatters do
     )
   end
 
+  def describe(:booking_address_form) do
+    dgettext(
+      "dashboard_admin",
+      "How guests are addressed on booking pages and in booking emails, in languages with a formal and an informal form. Hosts can choose their own."
+    )
+  end
+
   def describe(_other), do: ""
 
   @doc """
@@ -396,12 +417,23 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def choices(:altcha_difficulty),
     do: Enum.map(Choices.altcha_difficulties(), &{&1, choice_label(:altcha_difficulty, &1)})
 
+  def choices(:booking_address_form),
+    do: Enum.map(Choices.address_forms(), &{&1, choice_label(:booking_address_form, &1)})
+
   defp choice_label(:captcha_provider, "none"), do: dgettext("dashboard_admin", "Off")
   defp choice_label(:captcha_provider, "recaptcha"), do: "reCAPTCHA"
   defp choice_label(:captcha_provider, "altcha"), do: "ALTCHA"
   defp choice_label(:altcha_difficulty, "low"), do: dgettext("dashboard_admin", "Low")
   defp choice_label(:altcha_difficulty, "standard"), do: dgettext("dashboard_admin", "Standard")
   defp choice_label(:altcha_difficulty, "high"), do: dgettext("dashboard_admin", "High")
+
+  defp choice_label(:booking_address_form, "usual"),
+    do: dgettext("dashboard_admin", "Usual for each language")
+
+  defp choice_label(:booking_address_form, "informal"),
+    do: dgettext("dashboard_admin", "Informal")
+
+  defp choice_label(:booking_address_form, "formal"), do: dgettext("dashboard_admin", "Formal")
 
   @doc """
   The recommended value for a setting, or `nil` if there is no recommendation.
@@ -466,6 +498,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def kind(:altcha_difficulty), do: :choice
   def kind(:admin_default_locale), do: :locale
   def kind(:booking_default_locale), do: :locale
+  def kind(:booking_address_form), do: :choice
   def kind(_other), do: :boolean
 
   @doc """
@@ -504,6 +537,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def section(:custom_sender_microsoft_enabled), do: :custom_sender
   def section(:admin_default_locale), do: :localisation
   def section(:booking_default_locale), do: :localisation
+  def section(:booking_address_form), do: :localisation
 
   @doc "Human-readable label for a section."
   @spec section_label(atom()) :: String.t()

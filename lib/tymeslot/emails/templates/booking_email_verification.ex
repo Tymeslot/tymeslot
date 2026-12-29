@@ -71,18 +71,18 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
     report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.id)
     locale = RecipientLocale.attendee_locale(meeting)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(meeting), fn ->
       meeting = %{meeting | title: BookingTitle.localise(meeting)}
       attendee_time = TimezoneHelper.convert_to_attendee_timezone(meeting)
       details = meeting_details(meeting, attendee_time)
 
-      intro = intro(meeting, held, locale)
+      by_deadline = by_deadline(meeting, locale)
 
       mjml_content = """
       #{MeetingComponents.meeting_details_table(details, locale)}
 
       <mj-text font-size="16px" color="#{Styles.ink_soft()}" line-height="24px" padding="16px 0 0 0">
-        #{Sanitise.sanitize_for_email(intro)}
+        #{Sanitise.sanitize_for_email(intro(held, by_deadline))}
       </mj-text>
 
       #{Buttons.action_button(@intent, dgettext("emails_booking_requests", "Confirm booking"), verify_url, size: :large)}
@@ -123,7 +123,9 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
         )
       )
       |> html_body(html_body)
-      |> text_body(text_body_for(meeting, details, intro, verify_url, locale))
+      |> text_body(
+        text_body_for(meeting, details, text_intro(held, by_deadline), verify_url, locale)
+      )
       |> ReportLine.put_text(report_url)
     end)
   end
@@ -134,21 +136,17 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
   # the hold is capped at the meeting's start, and a resend never moves it.
   # Always with its date: the email may be read the next day, and a hold
   # running past midnight would otherwise read as a time already gone.
-  #
-  # A seat holds a place on a slot whose time other attendees may share, so
-  # it is the place, not the time, that is held.
-  defp intro(%Meeting{verification_deadline_at: %DateTime{} = deadline} = meeting, held, locale) do
+  defp by_deadline(%Meeting{verification_deadline_at: %DateTime{} = deadline} = meeting, locale) do
     {local, _zone} = DateTimeUtils.shift_or_utc(deadline, meeting.attendee_timezone)
 
-    by_deadline =
-      %{start_time: local}
-      |> Formatting.format_meeting_datetime(locale)
-      |> LocaleFormat.with_article(:none, locale)
-
-    intro_text(held, by_deadline)
+    %{start_time: local}
+    |> Formatting.format_meeting_datetime(locale)
+    |> LocaleFormat.with_article(:none, locale)
   end
 
-  defp intro_text(:booking, by_deadline) do
+  # A seat holds a place on a slot whose time other attendees may share, so
+  # it is the place, not the time, that is held.
+  defp intro(:booking, by_deadline) do
     dgettext(
       "emails_booking_requests",
       "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold the time for you until then.",
@@ -156,9 +154,29 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
     )
   end
 
-  defp intro_text(:seat, by_deadline) do
+  defp intro(:seat, by_deadline) do
     dgettext(
       "emails_booking_requests",
+      "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold your place until then.",
+      by_deadline: by_deadline
+    )
+  end
+
+  # `intro/2` straight after "Hi Ada,", where some languages go on in
+  # lowercase.
+  defp text_intro(:booking, by_deadline) do
+    dpgettext(
+      "emails_booking_requests",
+      "after greeting",
+      "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold the time for you until then.",
+      by_deadline: by_deadline
+    )
+  end
+
+  defp text_intro(:seat, by_deadline) do
+    dpgettext(
+      "emails_booking_requests",
+      "after greeting",
       "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold your place until then.",
       by_deadline: by_deadline
     )

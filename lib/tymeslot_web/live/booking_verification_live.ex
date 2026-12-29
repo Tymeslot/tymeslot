@@ -30,6 +30,7 @@ defmodule TymeslotWeb.BookingVerificationLive do
 
   require Logger
 
+  alias Tymeslot.AddressForm
   alias Tymeslot.Clock
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -38,6 +39,7 @@ defmodule TymeslotWeb.BookingVerificationLive do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Profiles
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.BookingVerificationLive.View
   alias TymeslotWeb.Helpers.ClientIP
@@ -61,15 +63,15 @@ defmodule TymeslotWeb.BookingVerificationLive do
      )}
   end
 
-  # The token read is a database read, so it waits for the connected render
-  # rather than running on the static one a plain GET triggers. Until then
-  # the page says only that it is checking the link (`:loading`), so neither
-  # a scanner's GET nor the first paint calls a good link invalid.
+  # The static render, which any plain GET triggers, reads the booking only to
+  # say in its language and its host's form of address that the link is being
+  # checked (`:loading`), so neither a scanner's GET nor the first paint calls
+  # a good link invalid.
   @impl Phoenix.LiveView
   def handle_params(%{"token" => token}, _uri, socket) do
     socket = assign(socket, :token, token)
 
-    {:noreply, if(connected?(socket), do: load(socket), else: socket)}
+    {:noreply, if(connected?(socket), do: load(socket), else: put_first_wording(socket, token))}
   end
 
   def handle_params(_params, _uri, socket), do: {:noreply, socket}
@@ -96,7 +98,7 @@ defmodule TymeslotWeb.BookingVerificationLive do
     rebook_path = if state == :expired, do: rebook_path(meeting)
 
     socket
-    |> put_attendee_locale(seat || meeting)
+    |> put_wording(meeting, seat)
     |> assign(meeting: meeting, seat: seat, state: state, rebook_path: rebook_path)
   end
 
@@ -139,15 +141,27 @@ defmodule TymeslotWeb.BookingVerificationLive do
     end
   end
 
+  defp put_first_wording(socket, token) do
+    case EmailVerificationToken.verify(token) do
+      {:ok, held} ->
+        {meeting, seat} = split(held)
+        put_wording(socket, meeting, seat)
+
+      {:error, _reason} ->
+        socket
+    end
+  end
+
   # The page speaks the language the booking was made in, as the email that
   # linked here does, rather than whatever the app surface would resolve:
   # the booking pages keep their language choice apart from it. A seat
-  # carries its own booker's language.
-  defp put_attendee_locale(socket, nil), do: socket
+  # carries its own booker's language. The form of address is the host's.
+  defp put_wording(socket, nil, _seat), do: socket
 
-  defp put_attendee_locale(socket, held) do
-    locale = RecipientLocale.attendee_locale(locale_source(held))
+  defp put_wording(socket, meeting, seat) do
+    locale = RecipientLocale.attendee_locale(locale_source(seat || meeting))
     Gettext.put_locale(locale)
+    AddressForm.put(GuestAddress.for_host(meeting.organizer_user_id))
 
     assign(socket,
       locale: locale,

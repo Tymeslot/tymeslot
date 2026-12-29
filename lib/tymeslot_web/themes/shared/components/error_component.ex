@@ -5,7 +5,9 @@ defmodule TymeslotWeb.Themes.Shared.Components.ErrorComponent do
 
   It faces the public, so it carries the explanation and nothing else: no reason
   code, no retry affordance, since nothing a booker can do changes the
-  organiser's setup.
+  organiser's setup. Its last line speaks to the organiser, so it keeps the
+  usual form of address (`Tymeslot.AddressForm`) on a page that uses the other
+  for guests.
 
   Styled with its own `readiness-notice-*` classes from
   `assets/css/scheduling/shared/layout.css`, the way `AwaitingPayment` is. The
@@ -16,6 +18,8 @@ defmodule TymeslotWeb.Themes.Shared.Components.ErrorComponent do
   """
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
+
+  alias Tymeslot.AddressForm
 
   @impl Phoenix.LiveComponent
   def update(assigns, socket) do
@@ -35,13 +39,17 @@ defmodule TymeslotWeb.Themes.Shared.Components.ErrorComponent do
         </h1>
         <p class="readiness-notice-message">{@message}</p>
         <p class="readiness-notice-hint">
-          {dgettext(
-            "errors",
-            "If you are the organiser, please connect a calendar in your dashboard."
-          )}
+          {AddressForm.with_form(nil, &organiser_hint/0)}
         </p>
       </div>
     </div>
     """
+  end
+
+  defp organiser_hint do
+    dgettext(
+      "errors",
+      "If you are the organiser, please connect a calendar in your dashboard."
+    )
   end
 end

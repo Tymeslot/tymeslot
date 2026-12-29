@@ -77,6 +77,10 @@ defmodule Tymeslot.AppSettings.Env do
   def default_for(:admin_default_locale), do: nil
   def default_for(:booking_default_locale), do: nil
 
+  # How guests are addressed when their host never chose: in each language's
+  # usual form (`Tymeslot.Profiles.GuestAddress`).
+  def default_for(:booking_address_form), do: "usual"
+
   @doc """
   Reads the effective config-layer value for `key`, handling both top-level
   and nested keys and falling back to the built-in default.

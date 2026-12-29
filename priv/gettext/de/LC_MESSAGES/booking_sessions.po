@@ -91,7 +91,7 @@ msgstr "Bereits vorbei"
 #: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Check the dates"
-msgstr "Prüfen Sie die Termine"
+msgstr "<<Prüfen Sie|Prüfe>> die Termine"
 
 #: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format

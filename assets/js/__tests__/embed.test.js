@@ -1550,7 +1550,7 @@ describe('chrome text in the embed\'s language', () => {
     vi.advanceTimersByTime(45000)
 
     expect(container.textContent).toContain('Das Buchungs-Widget lädt zu lange.')
-    expect(container.textContent).toContain('Bitte prüfen Sie Ihre Verbindung')
+    expect(container.textContent).toContain('Bitte die Verbindung prüfen')
   })
 
   test('showError reads the container\'s data-locale', () => {

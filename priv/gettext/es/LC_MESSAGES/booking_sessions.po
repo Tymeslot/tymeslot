@@ -91,7 +91,7 @@ msgstr "Ya pasó"
 #: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Check the dates"
-msgstr "Revisa las fechas"
+msgstr "<<Revisa|Revise>> las fechas"
 
 #: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format

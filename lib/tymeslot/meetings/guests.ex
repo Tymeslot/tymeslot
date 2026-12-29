@@ -299,6 +299,24 @@ defmodule Tymeslot.Meetings.Guests do
     end
   end
 
+  @doc """
+  The organiser of the meeting the invitation behind `token` is to, open or
+  closed. A link that can no longer be answered still says whose meeting it was
+  for; one naming no invitation, or a meeting whose host is pending deletion,
+  says nothing.
+  """
+  @spec organizer_user_id(String.t()) :: {:ok, integer()} | {:error, :not_found}
+  def organizer_user_id(token) do
+    with {:ok, guest} <- GuestQueries.get_by_token(token),
+         %{meeting: %{organizer_user_id: user_id} = meeting} when is_integer(user_id) <-
+           Repo.preload(guest, :meeting),
+         :ok <- ensure_host_active(meeting) do
+      {:ok, user_id}
+    else
+      _unknown -> {:error, :not_found}
+    end
+  end
+
   # The meetings of a host pending deletion are about to go; their RSVP links
   # answer as unknown, like every other public page of that host.
   defp ensure_host_active(%{organizer_user_id: user_id}) when is_integer(user_id) do

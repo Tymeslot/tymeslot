@@ -25,6 +25,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   alias Tymeslot.MeetingTypes.Reminders
   alias Tymeslot.Polls.PollQueries
   alias Tymeslot.Profiles
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.UrlBuilder
 
@@ -132,7 +133,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
     people = Seats.seats_taken(meeting.id)
 
     label =
-      Gettext.with_locale(TymeslotWeb.Gettext, details.organizer_locale, fn ->
+      RecipientLocale.with_host(details.organizer_locale, fn ->
         dngettext("emails", "%{count} participant", "%{count} participants", people)
       end)
 
@@ -214,12 +215,13 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
 
   defp build(meeting, reminder_interval) do
     attendee_locale = RecipientLocale.attendee_locale(meeting)
+    organizer_profile = organizer_profile(meeting)
+    address_form = GuestAddress.of_profile(organizer_profile)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, attendee_locale, fn ->
+    RecipientLocale.with_guest(attendee_locale, address_form, fn ->
       owner_timezone = owner_timezone(meeting)
       attendee_timezone = attendee_timezone(meeting, owner_timezone)
 
-      organizer_profile = organizer_profile(meeting)
       organizer_locale = RecipientLocale.locale_for_user_id(Map.get(meeting, :organizer_user_id))
 
       base_details = base_details(meeting, attendee_locale)
@@ -234,6 +236,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       |> Map.merge(url_details)
       |> Map.merge(reminder_details)
       |> Map.put(:attendee_locale, attendee_locale)
+      |> Map.put(:address_form, address_form)
       |> Map.put(:organizer_locale, organizer_locale)
       |> Map.put(:organizer_time_format, organizer_time_format(meeting, organizer_locale))
       |> Map.put(:booking_payment, booking_payment_for(meeting))

@@ -91,7 +91,7 @@ msgstr "Già passata"
 #: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Check the dates"
-msgstr "Controlla le date"
+msgstr "<<Controlla|Controlli>> le date"
 
 #: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format

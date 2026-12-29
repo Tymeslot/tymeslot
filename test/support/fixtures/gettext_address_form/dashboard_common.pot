@@ -1,0 +1,6 @@
+msgid ""
+msgstr ""
+"Language: \n"
+
+msgid "Your dashboard"
+msgstr ""

@@ -12,6 +12,7 @@ defmodule Tymeslot.Notifications.ContentBuilder do
   alias Tymeslot.Meetings.MeetingLocation
   alias Tymeslot.Notifications.Recipients
   alias Tymeslot.Profiles
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Utils.DateTimeUtils
 
@@ -24,6 +25,7 @@ defmodule Tymeslot.Notifications.ContentBuilder do
     # Get attendee timezone - should always be present
     attendee_timezone = Recipients.get_attendee_timezone(meeting)
     links = MeetingLinks.for_meeting(meeting)
+    organizer_profile = get_organizer_profile(meeting)
 
     details = %{
       # The calendar event's UID, as in `AppointmentBuilder`: never the
@@ -35,6 +37,7 @@ defmodule Tymeslot.Notifications.ContentBuilder do
       attendee_name: meeting.attendee_name,
       attendee_email: meeting.attendee_email,
       attendee_locale: RecipientLocale.attendee_locale(meeting),
+      address_form: GuestAddress.of_profile(organizer_profile),
       attendee_message: meeting.attendee_message || "",
       attendee_timezone: attendee_timezone,
 
@@ -45,7 +48,9 @@ defmodule Tymeslot.Notifications.ContentBuilder do
       organizer_email: meeting.organizer_email,
       organizer_title: meeting.organizer_title,
       organizer_timezone: organizer_timezone,
-      organizer_avatar_url: get_organizer_avatar_url(meeting),
+      # Never the initials data URI `Profiles.avatar_url/2` falls back to: Gmail
+      # refuses to render data URI images in email.
+      organizer_avatar_url: Profiles.uploaded_avatar_url(organizer_profile),
 
       # Meeting timing
       date: meeting.start_time,
@@ -111,12 +116,6 @@ defmodule Tymeslot.Notifications.ContentBuilder do
     else
       meeting.organizer_name
     end
-  end
-
-  # Never the initials data URI `Profiles.avatar_url/2` falls back to: Gmail
-  # refuses to render data URI images in email.
-  defp get_organizer_avatar_url(meeting) do
-    meeting |> get_organizer_profile() |> Profiles.uploaded_avatar_url()
   end
 
   defp get_organizer_profile(meeting) do

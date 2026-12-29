@@ -140,7 +140,7 @@ the commands above.
 
 ## What you can change from the admin UI
 
-The settings page at `/admin` controls sign-up, sign-in methods, bot protection, admin alerts, meeting payments, booking analytics, email branding and default languages. Fourteen of these settings also have an environment variable, and a variable that is set wins over the admin page:
+The settings page at `/admin` controls sign-up, sign-in methods, bot protection, admin alerts, meeting payments, booking analytics, email branding, default languages and how guests are addressed. Fourteen of these settings also have an environment variable, and a variable that is set wins over the admin page:
 
 | Setting | Environment variable | What it controls |
 |---|---|---|

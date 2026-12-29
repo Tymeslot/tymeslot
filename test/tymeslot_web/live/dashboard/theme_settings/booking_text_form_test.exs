@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextFormTest do
   @moduletag :live
 
   import Ecto.Changeset, only: [change: 2]
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.DashboardTestHelpers
 
   alias Tymeslot.Factory
@@ -72,6 +73,26 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextFormTest do
       assert saved.booking_heading == "Arrange a meeting"
       assert saved.booking_greeting == "Hi! I'm Sarah."
       assert saved.booking_instruction == "Pick an option to get started."
+    end
+
+    test "seeds and suggests the lines in the host's form of address for guests", %{
+      conn: conn,
+      profile: profile,
+      user: user
+    } do
+      user |> change(%{locale: "de"}) |> Repo.update!()
+      profile |> change(%{guest_address_form: "informal"}) |> Repo.update!()
+      {:ok, view, html} = live(conn, ~p"/dashboard/pages")
+
+      assert_addressed(
+        html,
+        ~s(placeholder="Wähle eine Option, um zu beginnen."),
+        "Wählen Sie eine"
+      )
+
+      toggle(view)
+
+      assert Repo.reload!(profile).booking_instruction == "Wähle eine Option, um zu beginnen."
     end
 
     test "seeds the current theme's own voice where it has one", %{

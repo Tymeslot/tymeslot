@@ -6,14 +6,17 @@ defmodule TymeslotWeb.Plugs.RejectBannedSourcePlug.Page do
   security headers, and to hostile traffic at volume. So it is a complete
   document with inline styles that loads nothing (the app's own assets would be
   refused to the same visitor), reads neither the session nor the database, and
-  takes its language from the `Accept-Language` header alone.
+  takes its language from the `Accept-Language` header alone and its form of
+  address from the instance's setting.
   """
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest
 
   alias Phoenix.HTML.Safe
+  alias Tymeslot.AddressForm
   alias Tymeslot.Locales
+  alias Tymeslot.Profiles.GuestAddress
   alias TymeslotWeb.Helpers.AcceptLanguage
 
   @minute_ms :timer.minutes(1)
@@ -24,11 +27,13 @@ defmodule TymeslotWeb.Plugs.RejectBannedSourcePlug.Page do
     locale = locale(conn)
 
     # Scoped, because a keep-alive connection's later requests run in this
-    # same process. Rendered to iodata inside it, while the locale is set.
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
-      %{lang: Locales.bcp47(locale), minutes: ceil(retry_after_ms / @minute_ms)}
-      |> page()
-      |> Safe.to_iodata()
+    # same process. Rendered to iodata inside it, while both are set.
+    AddressForm.with_form(GuestAddress.instance_default(), fn ->
+      Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+        %{lang: Locales.bcp47(locale), minutes: ceil(retry_after_ms / @minute_ms)}
+        |> page()
+        |> Safe.to_iodata()
+      end)
     end)
   end
 

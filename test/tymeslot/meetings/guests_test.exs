@@ -576,6 +576,25 @@ defmodule Tymeslot.Meetings.GuestsTest do
     end
   end
 
+  describe "organizer_user_id/1" do
+    test "names the host of an open and of a closed meeting" do
+      user = insert(:user)
+
+      for status <- [:confirmed, :cancelled] do
+        guest = guest_for(organizer_user_id: user.id, status: status)
+
+        assert Guests.organizer_user_id(guest.rsvp_token) == {:ok, user.id}
+      end
+    end
+
+    test "says nothing for an unknown token or a meeting without a host" do
+      guest = guest_for(organizer_user_id: nil)
+
+      assert Guests.organizer_user_id("nope") == {:error, :not_found}
+      assert Guests.organizer_user_id(guest.rsvp_token) == {:error, :not_found}
+    end
+  end
+
   defp guest_for(meeting_attrs) do
     meeting = insert(:meeting, meeting_attrs)
     {:ok, [guest]} = Guests.create_for_meeting(meeting.id, ["guest@example.com"])

@@ -14,14 +14,17 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.Invitations
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Profiles
+  alias Tymeslot.Repo
   alias Tymeslot.SignedToken
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
@@ -41,6 +44,29 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
       live(conn, ~p"/themes/quill/payment-cancelled/#{meeting.id}")
 
     assert html =~ "Payment cancelled"
+  end
+
+  test "addresses the guest in the host's form from the first render", %{conn: conn, user: user} do
+    user.id
+    |> Profiles.get_profile()
+    |> Changeset.change(guest_address_form: "informal")
+    |> Repo.update!()
+
+    meeting =
+      insert(:meeting,
+        organizer_user_id: user.id,
+        status: :awaiting_payment,
+        attendee_locale: "de"
+      )
+
+    path = ~p"/themes/quill/payment-cancelled/#{meeting.id}"
+
+    static = conn |> get(path) |> html_response(200)
+    assert_addressed(static, "Bitte aktiviere es, um fortzufahren.", "Bitte aktivieren Sie")
+    assert static =~ ~s(<html lang="de")
+
+    {:ok, view, _html} = live(conn, path)
+    view |> render() |> assert_addressed("Deine Buchung wurde nicht bestätigt", "Ihre Buchung")
   end
 
   test "offers a rebook link to the meeting type's booking page", %{conn: conn, user: user} do

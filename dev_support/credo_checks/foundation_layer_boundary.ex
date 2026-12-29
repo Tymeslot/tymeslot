@@ -49,6 +49,7 @@ defmodule CredoChecks.FoundationLayerBoundary do
         Tymeslot.Timezones,
         Tymeslot.Features,
         Tymeslot.Mailer,
+        Tymeslot.AddressForm,
         Tymeslot.AppEnv,
         Tymeslot.Clock,
         Tymeslot.ProcessScope,

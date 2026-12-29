@@ -60,7 +60,7 @@ defmodule Tymeslot.Emails.Templates.CalendarInvitation do
     report_url = ReportLine.for_host(Map.get(invitation_details, :organizer_user_id))
     locale = RecipientLocale.attendee_locale(invitation_details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(invitation_details), fn ->
       meeting_details = CalendarEventContent.hero_details(invitation_details)
       video_link = CalendarEventContent.join_link(invitation_details)
       copy = copy(invitation_details, locale)

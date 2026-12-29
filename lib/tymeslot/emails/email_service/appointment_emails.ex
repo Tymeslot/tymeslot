@@ -186,12 +186,14 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
         })
 
       cancel_attachment =
-        IcsGenerator.generate_ics_cancel_attachment(
-          old_event_details,
-          old_event.ical_sequence + 1,
-          locale,
-          "appointment-#{old_event.uid}.ics"
-        )
+        RecipientLocale.with_guest(locale, RecipientLocale.guest_form(old_event_details), fn ->
+          IcsGenerator.generate_ics_cancel_attachment(
+            old_event_details,
+            old_event.ical_sequence + 1,
+            locale,
+            "appointment-#{old_event.uid}.ics"
+          )
+        end)
 
       moved_details =
         Map.merge(appointment_details, %{

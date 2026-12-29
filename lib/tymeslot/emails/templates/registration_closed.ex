@@ -53,7 +53,7 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
     details = Formatting.without_location_note(details)
     locale = RecipientLocale.organizer_locale(details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_host(locale, fn ->
       # The host's own day, not the start's UTC one, names the session in the
       # subject and the CSV file.
       meeting_details = TemplateHelper.organizer_meeting_details(details)

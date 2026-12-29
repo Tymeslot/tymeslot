@@ -4,13 +4,47 @@ Scope: guest-facing text only, that is the public booking pages and the email gu
 
 ## Register and voice
 
-- **Informal throughout: *je/jij/jouw*, never *u/uw*.** Unstressed *je* for both subject and possessive (*je afspraak*, *je plek*); *jij/jouw* only for emphasis or contrast. Lowercase mid-sentence, always.
+- **Informal is the usual form: *je/jij/jouw*, never *u/uw* in a msgstr's usual text.** The one place for *u/uw* is the second text of a marker, `<<je|u>>`, see *Second form for guests* below. Unstressed *je* for both subject and possessive (*je afspraak*, *je plek*); *jij/jouw* only for emphasis or contrast. Lowercase mid-sentence, always.
 - Warm and plain, as a Dutch service writes to a customer: short sentences, no officialese, no exclamation marks the source does not have.
 - Inversion with *je*: *Kun je…*, *Wil je…* (not *Kan je*); the imperative drops the *je*: *Kies een tijd*, *Controleer je inbox*.
 - **The guest** is addressed directly as *je*. **The host** is referred to by name (`%{name}`, `%{organizer}`, `%{host}`) or as *de organisator*, in the third person. The host's gender is unknown: do not write *hij/zij*, and never render singular English *they* as *zij*. Repeat the name or restructure (*terwijl %{organizer} een besluit neemt*).
 - Emails written in the host's voice (*I've blocked the time on my calendar*) stay first person: *ik* to *je*.
 - *We* is the service (Tymeslot sending email, holding a time): *we*, not *wij* unless stressed.
-- Salutation and sign-off: *Hoi %{name},* and *Groeten,*. Not *Beste* (cooler), never *Geachte* or *Met vriendelijke groet*.
+- Salutation and sign-off: *Hoi %{name},* and *Groeten,*. Not *Beste* (cooler), never *Geachte* or *Met vriendelijke groet*. In the second form *Hoi* becomes *Hallo*; *Groeten,* serves both.
+
+### Second form for guests
+
+A host can choose to have guests addressed as *u*. Both forms sit in one msgstr, in a marker around the words that differ, always in the order usual, second: `<<je|u>>`. A guest whose host chose *u* reads the second text, everyone else the first. Write the *je* text first, by the rules above; the second text only changes the form of address.
+
+**Marker rules**
+
+- Whole words, the smallest run that differs; neighbouring words that both change share one marker (`<<kun je|kunt u>>`), and an email address counts as one word (`<<jouw.naam@example.com|uw.naam@example.com>>`). At most two markers in a sentence: beyond that, widen one to cover the words in between.
+- Exactly one `|`, no nesting; the same placeholders, tags and spacing on both sides. A plural is marked in every `msgstr[n]` or in none; a form that addresses nobody then gets `<<x|x>>` around any word.
+- An entry whose English has *you*, *your* or *please*, but whose Dutch reads the same in both forms, gets the translator comment `# one form` above its `#:` lines instead of a marker. A text only the host reads (*Je gasten zijn op de hoogte gebracht…*) keeps *je* and gets `# host only`. `errors` and `errors_input` are read by guests and hosts alike and are always marked.
+
+**Wording of the second text**
+
+- *u* (subject and object, stressed and unstressed) and *uw* are lowercase inside a sentence. *jezelf* becomes *uzelf*, *je eigen* becomes *uw eigen*.
+- One verb form throughout, that of *je* in normal word order: *u hebt*, *u bent*, *u kunt*, *u wilt*, *u zult*; never *u heeft*, *u is*, *u kan*, *u wil*, *u zal*. In that order the verb does not change, so only the pronoun is marked (`<<Je|U>> hebt`).
+- After inversion the verb gets its *-t* back and belongs in the marker: *heb je / hebt u*, *kun je / kunt u*, *wil je / wilt u*, *ben je / bent u*, *krijg je / krijgt u*, *vind je / vindt u*, *zie je / ziet u*. *Moet je*, *weet je* and *zou je* already look the same: `Moet <<je|u>>`.
+- The bare imperative serves both forms: *Kies een tijd*, *Probeer het opnieuw*. Never *Kiest u* or *Kiest u alstublieft*. It needs a marker only through its *je*: `Controleer <<je|uw>> inbox`.
+- With a reflexive verb use *zich* (*u kunt zich afmelden*), which avoids *u … u*; after an imperative it is *u* (*Meld u af*). No guest string has one yet.
+- Generic *je* (one, people) never becomes *u*: reword the second text without a pronoun. No guest string has one yet.
+- *Hoi* clashes with *u*, so greetings read `<<Hoi|Hallo>>`; not *Beste* or *Geachte*. *Bedankt*, *Groeten,* and *Excuses voor het ongemak* stay as they are, as do all terms, punctuation and length. Never add *alstublieft* or *gelieve*.
+
+| English | msgstr | Point |
+|---|---|---|
+| You can add up to %{count} guests. | `<<Je\|U>> kunt maximaal %{count} gasten toevoegen.` | Normal order: pronoun only. |
+| Can you still make it? | `<<Kun je\|Kunt u>> er nog bij zijn?` | Inversion: verb in the marker. |
+| Check your inbox | `Controleer <<je\|uw>> inbox` | Imperative unchanged. |
+| Need to reschedule? Check your confirmation email. | `Moet <<je\|u>> de afspraak verplaatsen? Kijk in <<je\|uw>> bevestigingsmail.` | *Moet* has its *-t* already. |
+| You don't need to add your own email as a guest. | `<<Je hoeft je\|U hoeft uw>> eigen e-mailadres niet als gast toe te voegen.` | Neighbouring words share a marker. |
+| Including you | `Inclusief <<jezelf\|uzelf>>` | *jezelf*. |
+| A little about you | `Iets over <<jou\|u>>` | Stressed *jou* is *u* too. |
+| You can try again while your place is held. | `<<Je\|U>> kunt het opnieuw proberen zolang <<je plek voor je\|uw plek voor u>> gereserveerd blijft.` | Second marker widened, so the sentence keeps to two. |
+| Hi %{name} - your spot has moved to %{to}. | `<<Hoi\|Hallo>> %{name}, <<je\|uw>> plek is verplaatst naar %{to}.` | Greeting. |
+| ADD IT TO YOUR CALENDAR: | `ZET DE AFSPRAAK IN <<JE\|UW>> AGENDA:` | Capitals follow the line. |
+| Please select a time | `Kies een tijd` with `# one form` | Nothing differs. |
 
 ## Names kept as written
 
@@ -108,7 +142,7 @@ Tymeslot, Google, Google Meet, Zoom, Microsoft Teams, Outlook, MiroTalk, Stripe,
 
 ## Avoid
 
-- *u*, *uw*, *Geachte*, *Met vriendelijke groet*, *gelieve*, *Hartelijk dank* (use *Bedankt*).
+- *u*, *uw* outside the second text of a marker; in either form *Geachte*, *Met vriendelijke groet*, *gelieve*, *Hartelijk dank* (use *Bedankt*).
 - Anglicisms: *meeting* (as the general noun), *cancellen*, *reschedulen*, *host*, *slot* on its own, *event*, *checken*, *updaten* (use *bijwerken*), *email* without the hyphen.
 - *kalender* for the guest's own calendar; *gastheer/gastvrouw* for the host.
 - Calques: *succesvol geannuleerd* (drop *succesvol*: *Je afspraak is geannuleerd*), *in 30 minuten* for future time (*over 30 minuten*), *Ben je zeker?* (*Weet je het zeker?*), *in een moment* (*zo meteen*, *Probeer het zo opnieuw*).

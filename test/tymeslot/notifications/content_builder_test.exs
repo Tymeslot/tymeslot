@@ -27,6 +27,14 @@ defmodule Tymeslot.Notifications.ContentBuilderTest do
       assert details.attendee_locale == "en"
     end
 
+    test "carries how the host addresses their guests" do
+      user = insert(:user)
+      insert(:profile, user: user, guest_address_form: "informal")
+      meeting = build(:meeting, organizer_user_id: user.id)
+
+      assert ContentBuilder.build_appointment_details(meeting).address_form == :informal
+    end
+
     test "custom SMTP preserves the named place, video room and real calendar organizer" do
       owner = insert(:user)
 

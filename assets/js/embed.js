@@ -45,6 +45,10 @@
    * host page's `<html lang>`, then English. A regional form resolves to its
    * language (`pt-BR` to `pt`) unless the pair is a locale of its own
    * (`pt-PT`, keyed `pt-pt`), as on the server.
+   * The script cannot know which form of address the host chose for guests
+   * (`config :tymeslot, :address_forms`), so in a language with two forms every
+   * sentence is worded to suit both, addressing nobody. The button labels
+   * (`book`, `close`) are commands, which read the same in either form.
    * The iframe's own `title` stays "Booking Widget" in every language: the
    * resize listener finds its iframes by it.
    */
@@ -63,7 +67,7 @@
       unavailable: 'Rezervační systém není dostupný.',
       loading: 'Načítání rezervační stránky...',
       slow: 'Rezervační widget se načítá příliš dlouho.',
-      retry: 'Zkontrolujte připojení nebo stránku obnovte.',
+      retry: 'Může pomoci zkontrolovat připojení nebo obnovit stránku.',
       close: 'Zavřít rezervační widget',
       dialog: 'Rezervační widget'
     },
@@ -72,7 +76,7 @@
       unavailable: 'Buchungssystem nicht verfügbar.',
       loading: 'Buchungsseite wird geladen...',
       slow: 'Das Buchungs-Widget lädt zu lange.',
-      retry: 'Bitte prüfen Sie Ihre Verbindung oder laden Sie die Seite neu.',
+      retry: 'Bitte die Verbindung prüfen oder die Seite neu laden.',
       close: 'Buchungs-Widget schließen',
       dialog: 'Buchungs-Widget'
     },
@@ -81,7 +85,7 @@
       unavailable: 'Sistema de reservas no disponible.',
       loading: 'Cargando la página de reservas...',
       slow: 'El widget de reservas tarda demasiado en cargarse.',
-      retry: 'Comprueba tu conexión o recarga la página.',
+      retry: 'Conviene comprobar la conexión o recargar la página.',
       close: 'Cerrar el widget de reservas',
       dialog: 'Widget de reservas'
     },
@@ -90,7 +94,7 @@
       unavailable: 'Système de réservation indisponible.',
       loading: 'Chargement de la page de réservation...',
       slow: 'Le widget de réservation met trop de temps à se charger.',
-      retry: 'Vérifiez votre connexion ou actualisez la page.',
+      retry: 'Merci de vérifier la connexion ou d’actualiser la page.',
       close: 'Fermer le widget de réservation',
       dialog: 'Widget de réservation'
     },
@@ -99,7 +103,7 @@
       unavailable: 'Sistema di prenotazione non disponibile.',
       loading: 'Caricamento della pagina di prenotazione...',
       slow: 'Il widget di prenotazione impiega troppo a caricarsi.',
-      retry: 'Controlla la connessione o ricarica la pagina.',
+      retry: 'Conviene controllare la connessione o ricaricare la pagina.',
       close: 'Chiudi il widget di prenotazione',
       dialog: 'Widget di prenotazione'
     },
@@ -108,7 +112,7 @@
       unavailable: 'Boekingssysteem niet beschikbaar.',
       loading: 'Boekingspagina wordt geladen...',
       slow: 'Het laden van de boekingswidget duurt te lang.',
-      retry: 'Controleer je verbinding of vernieuw de pagina.',
+      retry: 'Controleer de verbinding of vernieuw de pagina.',
       close: 'Boekingswidget sluiten',
       dialog: 'Boekingswidget'
     },
@@ -117,7 +121,7 @@
       unavailable: 'System rezerwacji jest niedostępny.',
       loading: 'Wczytywanie strony rezerwacji...',
       slow: 'Widżet rezerwacji wczytuje się zbyt długo.',
-      retry: 'Sprawdź połączenie lub odśwież stronę.',
+      retry: 'Warto sprawdzić połączenie lub odświeżyć stronę.',
       close: 'Zamknij widżet rezerwacji',
       dialog: 'Widżet rezerwacji'
     },
@@ -144,7 +148,7 @@
       unavailable: 'Система бронювання недоступна.',
       loading: 'Завантаження сторінки бронювання...',
       slow: 'Віджет бронювання завантажується надто довго.',
-      retry: 'Перевірте з’єднання або оновіть сторінку.',
+      retry: 'Варто перевірити з’єднання або оновити сторінку.',
       close: 'Закрити віджет бронювання',
       dialog: 'Віджет бронювання'
     }
