@@ -318,8 +318,10 @@ defmodule Tymeslot.Webhooks do
   def test_webhook(user_id, id) do
     with_webhook(user_id, id, fn webhook ->
       with :ok <- Features.check_access(user_id, :automations_allowed),
-           :ok <- ensure_active(webhook),
-           do: test_webhook_connection(webhook.url, webhook.webhook_token)
+           :ok <- ensure_active(webhook) do
+        webhook = WebhookSchema.decrypt_token(webhook)
+        test_webhook_connection(webhook.url, webhook.webhook_token)
+      end
     end)
   end
 
