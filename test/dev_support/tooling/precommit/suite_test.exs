@@ -16,7 +16,7 @@ defmodule Tymeslot.Precommit.SuiteTest do
   # alone, its CPU quota sampled.
 
   defp stub(exit_codes) do
-    fn args, _env -> Map.fetch!(exit_codes, args) end
+    fn args, _env -> {"", Map.fetch!(exit_codes, args)} end
   end
 
   defp capture_plain(fun), do: fun |> capture_io() |> String.replace(@ansi, "")
