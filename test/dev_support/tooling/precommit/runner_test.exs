@@ -119,6 +119,22 @@ defmodule Tymeslot.Precommit.RunnerTest do
       assert output =~ ~r/ok      credo\n  not run  sobelow \(no web code changed\)/
     end
 
+    test "lists the steps left out for the same reason on one line" do
+      output =
+        capture_plain(fn ->
+          assert Runner.run([], false,
+                   skipped: [
+                     {"xref", "left out by --only"},
+                     {"sobelow", "no web code changed"},
+                     {"js", "left out by --only"}
+                   ]
+                 ) == :ok
+        end)
+
+      assert output =~
+               "  not run  xref, js (left out by --only)\n  not run  sobelow (no web code changed)\n"
+    end
+
     test "says beside a step's result what it was narrowed to" do
       steps = [{"credo", ["credo"], :dev}, {"xref", ["xref"], :dev}]
 

@@ -709,11 +709,19 @@ defmodule Tymeslot.Precommit.Runner do
         Mix.shell().info(["  ", :faint, "skipped remaining steps: the build is broken", :reset])
     end)
 
-    Enum.each(skipped, fn {name, reason} ->
-      Mix.shell().info(["  ", :faint, "not run  ", :reset, name, :faint, " (#{reason})", :reset])
-    end)
-
+    report_not_run(skipped)
     report_warnings(warnings)
+  end
+
+  # One line per reason: a narrowed run leaves most steps out, usually for the
+  # same few reasons, and a line for each would bury the steps that ran.
+  defp report_not_run(skipped) do
+    names = Enum.group_by(skipped, &elem(&1, 1), &elem(&1, 0))
+
+    for reason <- skipped |> Enum.map(&elem(&1, 1)) |> Enum.uniq() do
+      steps = Enum.join(names[reason], ", ")
+      Mix.shell().info(["  ", :faint, "not run  ", :reset, steps, :faint, " (#{reason})", :reset])
+    end
   end
 
   defp detailed(name, details) do
