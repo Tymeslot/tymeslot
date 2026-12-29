@@ -17,7 +17,7 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.NoteTest do
 
     assert html =~ "Please read carefully."
     assert html =~ ~s(type="checkbox")
-    assert html =~ ~s(phx-value-value="acknowledge")
+    assert html =~ ~s(phx-value-choice="acknowledge")
     assert html =~ "I acknowledge the above"
   end
 

@@ -1,9 +1,10 @@
 defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.Note do
   @moduledoc """
   Acknowledgement note — renders the body text plus a single branded
-  option card the booker ticks to proceed. The wire-level value is the
-  token `"acknowledge"`, which `AnswerNormaliser` converts to a
-  `{confirmed, confirmed_at}` map. The card's label is the `:acknowledge`
+  option card the booker ticks to proceed. Clicking it fires the parent
+  `multi_toggle` event with the token `"acknowledge"`, which
+  `AnswerNormaliser` converts to a `{confirmed, confirmed_at}` map; a second
+  click takes the acknowledgement back. The card's label is the `:acknowledge`
   voice line, worded by the theme `theme_key` names.
 
   Every theme shows the question's label as its heading above this input,
@@ -39,7 +40,7 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.Note do
           input_type="checkbox"
           value="acknowledge"
           selected?={@confirmed?}
-          event="answer"
+          event="multi_toggle"
           question={@definition["id"]}
           myself={@myself}
         >

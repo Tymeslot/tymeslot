@@ -74,7 +74,7 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.RendererTest do
 
   test "dispatches note to the acknowledgement layout" do
     d = %{"type" => "note", "label" => "x", "body" => "Please read."}
-    assert render_input(d) =~ ~s(phx-value-value="acknowledge")
+    assert render_input(d) =~ ~s(phx-value-choice="acknowledge")
   end
 
   describe "the inputs' own lines" do

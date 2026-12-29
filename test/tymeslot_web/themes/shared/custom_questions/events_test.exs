@@ -79,8 +79,14 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.EventsTest do
     ]
   end
 
-  defp asking,
-    do: %Socket{assigns: %{__changed__: %{}, moment: :pick, engine: Engine.init(definitions())}}
+  defp note do
+    %{"id" => "n", "type" => "note", "label" => "N", "required" => false, "position" => 3}
+  end
+
+  defp asking(answers \\ %{}) do
+    engine = %{Engine.init(definitions() ++ [note()]) | answers: answers}
+    %Socket{assigns: %{__changed__: %{}, moment: :pick, engine: engine}}
+  end
 
   describe "the question an answer is for" do
     test "is the one the event names, on a screen that shows them all" do
@@ -102,7 +108,7 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.EventsTest do
       assert {:noreply, _socket} =
                Events.handle_event(
                  "multi_toggle",
-                 %{"question" => "zz", "value" => "y"},
+                 %{"question" => "zz", "choice" => "y"},
                  asking()
                )
 
@@ -110,8 +116,32 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.EventsTest do
     end
 
     test "is the one a choice toggled names" do
-      Events.handle_event("multi_toggle", %{"question" => "m", "value" => "y"}, asking())
+      Events.handle_event("multi_toggle", %{"question" => "m", "choice" => "y"}, asking())
       assert_received {:step_event, :pick, :answer, {"m", ["y"]}}
+    end
+  end
+
+  # A browser sends no `value` for a checkbox being unticked.
+  describe "a checkbox unticked" do
+    test "takes its option off the answer and leaves the others" do
+      Events.handle_event(
+        "multi_toggle",
+        %{"question" => "m", "choice" => "y"},
+        asking(%{"m" => ["y", "x"]})
+      )
+
+      assert_received {:step_event, :pick, :answer, {"m", ["x"]}}
+    end
+
+    test "leaves a note unanswered, which a further click acknowledges again" do
+      params = %{"question" => "n", "choice" => "acknowledge"}
+      confirmed = %{"confirmed" => true, "confirmed_at" => "2024-01-01T00:00:00Z"}
+
+      Events.handle_event("multi_toggle", params, asking(%{"n" => confirmed}))
+      assert_received {:step_event, :pick, :answer, {"n", nil}}
+
+      Events.handle_event("multi_toggle", params, asking(%{"n" => nil}))
+      assert_received {:step_event, :pick, :answer, {"n", %{"confirmed" => true}}}
     end
   end
 
