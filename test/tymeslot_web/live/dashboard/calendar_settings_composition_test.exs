@@ -614,6 +614,10 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
       {:ok, profile} = ProfileQueries.get_by_user_id(user.id)
       assert is_binary(profile.freebusy_token) and profile.freebusy_token != ""
       assert rendered =~ profile.freebusy_token
+
+      # The pressed button is gone, so focus moves to the link in its place.
+      assert has_element?(view, "#freebusy-url[tabindex='-1']", profile.freebusy_token)
+      assert_push_event(view, "focus", %{id: "freebusy-url"})
     end
 
     test "regenerate_freebusy replaces the token and renders the new URL", %{
@@ -660,7 +664,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
 
       rendered = render(view)
       refute rendered =~ "/free-busy/"
-      assert has_element?(view, "button[phx-click='enable_freebusy']")
+      assert has_element?(view, "#freebusy-enable[phx-click='enable_freebusy']")
+      assert_push_event(view, "focus", %{id: "freebusy-enable"})
 
       {:ok, profile} = ProfileQueries.get_by_user_id(user.id)
       assert is_nil(profile.freebusy_token)

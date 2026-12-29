@@ -113,7 +113,11 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Components do
 
       <.card padding={:sm} class="space-y-3">
         <%= if @enabled do %>
-          <code class="block w-full overflow-x-auto rounded-token-md bg-tymeslot-50 px-3 py-2 text-token-sm text-tymeslot-700 select-all">
+          <code
+            id="freebusy-url"
+            tabindex="-1"
+            class="block w-full overflow-x-auto rounded-token-md bg-tymeslot-50 px-3 py-2 text-token-sm text-tymeslot-700 select-all"
+          >
             {@url}
           </code>
           <div class="flex flex-wrap gap-2">
@@ -129,7 +133,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Components do
             </.action_button>
           </div>
         <% else %>
-          <.action_button phx-click="enable_freebusy" phx-target={@myself}>
+          <.action_button id="freebusy-enable" phx-click="enable_freebusy" phx-target={@myself}>
             {dgettext("dashboard_calendar_settings", "Enable free/busy feed")}
           </.action_button>
         <% end %>

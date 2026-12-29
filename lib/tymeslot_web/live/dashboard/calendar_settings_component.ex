@@ -98,30 +98,35 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
     end
   end
 
-  defp update_freebusy(%{assigns: %{freebusy_profile: %{} = profile}} = socket, fun) do
+  # Enabling and disabling replace the button that was pressed, which would
+  # drop focus to the top of the page: `focus_id` is what takes its place.
+  defp update_freebusy(%{assigns: %{freebusy_profile: %{} = profile}} = socket, fun, focus_id) do
     case fun.(profile) do
-      {:ok, _updated} -> load_freebusy(socket)
+      {:ok, _updated} -> socket |> load_freebusy() |> focus_element(focus_id)
       {:error, _changeset} -> socket
     end
   end
 
-  defp update_freebusy(socket, _fun), do: socket
+  defp update_freebusy(socket, _fun, _focus_id), do: socket
+
+  defp focus_element(socket, nil), do: socket
+  defp focus_element(socket, id), do: push_event(socket, "focus", %{id: id})
 
   # --- Event Handlers ---
 
   @impl Phoenix.LiveComponent
   def handle_event("enable_freebusy", _params, socket) do
-    {:noreply, update_freebusy(socket, &FreeBusy.enable_feed/1)}
+    {:noreply, update_freebusy(socket, &FreeBusy.enable_feed/1, "freebusy-url")}
   end
 
   @impl Phoenix.LiveComponent
   def handle_event("regenerate_freebusy", _params, socket) do
-    {:noreply, update_freebusy(socket, &FreeBusy.regenerate_token/1)}
+    {:noreply, update_freebusy(socket, &FreeBusy.regenerate_token/1, nil)}
   end
 
   @impl Phoenix.LiveComponent
   def handle_event("disable_freebusy", _params, socket) do
-    {:noreply, update_freebusy(socket, &FreeBusy.disable_feed/1)}
+    {:noreply, update_freebusy(socket, &FreeBusy.disable_feed/1, "freebusy-enable")}
   end
 
   @impl Phoenix.LiveComponent
