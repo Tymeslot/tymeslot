@@ -9,18 +9,22 @@ defmodule Tymeslot.Integrations.Video.Connection do
   """
 
   alias Tymeslot.Integrations.Shared.ConnectionProbe
-  alias Tymeslot.Integrations.Video.IntegrationLookup
+  alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Video.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Video.RoomCreationError
+  alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
 
   @spec test_connection(pos_integer(), pos_integer()) :: {:ok, String.t()} | {:error, any()}
   def test_connection(user_id, id) when is_integer(user_id) and is_integer(id) do
-    case IntegrationLookup.fetch_live_integration_for_user(id, user_id) do
+    case VideoIntegrationQueries.get_live_for_user(id, user_id) do
       {:ok, integration} ->
         run_connection_test(integration)
+
+      {:error, :requires_reencryption, integration} ->
+        {:error, ReauthHandling.flag_unreadable(:video, integration)}
 
       {:error, :not_found} = error ->
         error

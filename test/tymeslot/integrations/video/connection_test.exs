@@ -44,6 +44,17 @@ defmodule Tymeslot.Integrations.Video.ConnectionTest do
                Connection.test_connection(user.id, integration.id)
     end
 
+    test "asks for a reconnect, without a request, when the credentials cannot be read" do
+      user = insert(:user)
+
+      integration =
+        insert(:video_integration, user: user, api_key_encrypted: :crypto.strong_rand_bytes(40))
+
+      assert {:error, message} = Connection.test_connection(user.id, integration.id)
+      assert message =~ "Please reconnect the integration."
+      assert Repo.reload!(integration).needs_reauth
+    end
+
     test "returns error for unauthorized user" do
       user1 = insert(:user)
       user2 = insert(:user)
