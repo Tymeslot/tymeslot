@@ -718,7 +718,7 @@ msgstr "sesja %{position}, %{when}"
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each session now stands."
-msgstr "Gospodarz w międzyczasie odpowiedział na twoją prośbę, więc nic nie zostało wycofane. Lista pokazuje aktualny stan każdej sesji."
+msgstr "Organizator w międzyczasie odpowiedział na twoją prośbę, więc nic nie zostało wycofane. Lista pokazuje aktualny stan każdej sesji."
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
