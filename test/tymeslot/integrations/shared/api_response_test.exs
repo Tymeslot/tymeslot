@@ -85,6 +85,14 @@ defmodule Tymeslot.Integrations.Shared.ApiResponseTest do
     end
   end
 
+  test "a token endpoint's 429 is a rate limit that keeps the wait it asks for" do
+    assert ApiResponse.token_refresh({:error, {:rate_limited, 120}}) ==
+             {:error, :rate_limited, "retry_after:120"}
+
+    assert ApiResponse.token_refresh({:error, {:rate_limited, nil}}) ==
+             {:error, :rate_limited, "Too many requests"}
+  end
+
   test "an error body that will not decode is a refusal" do
     assert {:error, :refused, _msg} =
              ApiResponse.with_error_object("<html>", fn _msg, _decoded -> :unreachable end)
