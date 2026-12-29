@@ -204,7 +204,7 @@ defmodule TymeslotWeb.Gettext.CompletenessAddressFormTest do
         {"es", ["Usted asistirá"], ["Su reserva", "Gusto"]},
         {"fr", ["Tu as réservé", "Tes réservations"], ["Votre total", "Tous les tests"]},
         {"it", [], ["La sua prenotazione", "Le date con Lei"]},
-        {"nl", ["Voor u", "Uw boeking"], ["Een uur", "Uitnodiging"]},
+        {"nl", ["Voor u", "Uw boeking", "De plek is de uwe"], ["Een uur", "Uitnodiging"]},
         {"pl", ["Państwa rezerwacja"], ["W tym państwie", "Trzy państwa"]},
         {"uk", ["Твоя зустріч", "Для тебе"], ["Творити", "Тижні"]}
       ] do
@@ -369,7 +369,7 @@ defmodule TymeslotWeb.Gettext.CompletenessAddressFormTest do
            "Les places sont vôtres"
          ], ["Vouloir n'est pas pouvoir", "Annuler le rendez-vous", "Rendez-vous confirmé"]},
         {"it", ["Il tuo orario", "Contando anche te"], ["Titolo e turno", "Un tè caldo"]},
-        {"nl", ["Kies je tijd", "Doe het jezelf"], ["Jeugd en jouwe"]},
+        {"nl", ["Kies je tijd", "Doe het jezelf", "De plek is de jouwe"], ["Jeugd en journaal"]},
         {"pl",
          [
            "Wybrano dla ciebie",
@@ -400,7 +400,7 @@ defmodule TymeslotWeb.Gettext.CompletenessAddressFormTest do
     end
   end
 
-  test "a listed language with no pattern for its usual form is refused", %{path: path} do
+  test "a listed language with no pattern for one of its forms is refused", %{path: path} do
     write(path, "xx", """
     msgid "Addressed"
     msgstr "Xx"
@@ -408,7 +408,13 @@ defmodule TymeslotWeb.Gettext.CompletenessAddressFormTest do
 
     catalogues = load(path, admin_locales: ["en", "xx"], address_form_locales: ["xx"])
 
-    assert_raise ArgumentError, ~r/pattern for "xx"/, fn -> AddressForms.unmarked(catalogues) end
+    assert_raise ArgumentError, ~r/pattern for "xx"'s usual form/, fn ->
+      AddressForms.unmarked(catalogues)
+    end
+
+    assert_raise ArgumentError, ~r/pattern for "xx"'s second form/, fn ->
+      AddressForms.in_first_text(catalogues)
+    end
   end
 
   test "the shared case needs the backend of a caller that names guest domains" do

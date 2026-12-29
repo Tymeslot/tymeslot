@@ -28,7 +28,7 @@ defmodule Tymeslot.GettextCompletenessCase.AddressForms do
     # The `vous` of a rendez-vous addresses nobody.
     "fr" => ~r/\b(?:(?<!rendez-)vous|votre|vos|vôtre|vôtres|veuillez)\b/iu,
     "it" => ~r/\b(?:tu|tuo|tua|tuoi|tue|te|ti)\b/iu,
-    "nl" => ~r/\b(?:je|jij|jou|jouw|jezelf)\b/iu,
+    "nl" => ~r/\b(?:je|jij|jou|jouw|jouwe|jezelf|jijzelf|jouzelf)\b/iu,
     "pl" => ~r/\b(?:ty|twój|twoj\w*|twoi\w*|cię|ci|ciebie|tobą|tobie)\b/iu,
     "uk" => ~r/\b(?:ви|вас|вам|вами|ваш\w*)\b/iu
   }
@@ -36,13 +36,14 @@ defmodule Tymeslot.GettextCompletenessCase.AddressForms do
   # The words of each language's second form that mean nothing else, so that one
   # every guest would read is found. Left out are words that do: Italian's
   # capitalised *La* and *Le*, Spanish *su*, Czech *ti* ("those"). Italian has
-  # none left, so it is not checked.
+  # none left, so it is `nil` and not checked.
   @second_form %{
     "cs" => ~r/\b(?:ty|tě|tebe|tobě|tebou|tvůj|tvoj\w*|tvé\w*|tvou|tvým\w*|tvých)\b/iu,
     "de" => ~r/\b(?:du|dich|dir|dein(?:e[nmrs]?)?)\b/iu,
     "es" => ~r/\b(?:usted|ustedes)\b/iu,
     "fr" => ~r/\b(?:tu|toi|ta|tes)\b/iu,
-    "nl" => ~r/\b(?:u|uw|uzelf)\b/iu,
+    "it" => nil,
+    "nl" => ~r/\b(?:u|uw|uwe|uzelf)\b/iu,
     "pl" => ~r/\bPaństw(?:o|a|u|em)\b/u,
     "uk" => ~r/\b(?:ти|тебе|тобі|тобою|твій|тво(?:я|є|ї|ю|го|єї|єму|єю|їй|їм|їх|їми))\b/iu
   }
@@ -68,14 +69,14 @@ defmodule Tymeslot.GettextCompletenessCase.AddressForms do
   @spec in_first_text(Catalogue.t()) :: [String.t()]
   def in_first_text(catalogues) do
     check_second_form(catalogues, fn locale, message ->
-      case @second_form do
-        %{^locale => pattern} ->
+      case second_form!(locale) do
+        nil ->
+          false
+
+        pattern ->
           message
           |> Catalogue.raw_msgstrs()
           |> Enum.any?(&(&1 |> AddressFormInterpolation.split!() |> elem(0) =~ pattern))
-
-        _unchecked ->
-          false
       end
     end)
   end
@@ -215,5 +216,18 @@ defmodule Tymeslot.GettextCompletenessCase.AddressForms do
             "no pattern for #{inspect(locale)}'s usual form of address: it is listed in " <>
               "`config :tymeslot, :address_forms`, so add its words to @usual_form in " <>
               inspect(__MODULE__)
+  end
+
+  defp second_form!(locale) do
+    case @second_form do
+      %{^locale => pattern} ->
+        pattern
+
+      _unlisted ->
+        raise ArgumentError,
+              "no pattern for #{inspect(locale)}'s second form of address: it is listed in " <>
+                "`config :tymeslot, :address_forms`, so add its words to @second_form in " <>
+                "#{inspect(__MODULE__)}, or nil when none of them means only that"
+    end
   end
 end
