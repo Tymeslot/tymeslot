@@ -368,7 +368,7 @@ msgstr "<<Ihre|Deine>> Buchung ist noch nicht bestätigt. <<Klicken Sie|Klicke>>
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} asked you to pick a new time for this meeting, and that request has now lapsed. The original time had already been cancelled, so nothing is booked. If you'd still like to meet, you can book a new time from the booking page."
-msgstr "%{organizer} hat <<Sie|dich>> gebeten, eine neue Zeit für diesen Termin zu wählen, und diese Anfrage ist inzwischen verfallen. Die ursprüngliche Zeit war bereits abgesagt, daher ist nichts gebucht. <<Wenn Sie sich weiterhin treffen möchten, können Sie auf der Buchungsseite eine neue Zeit buchen.|Wenn du dich weiterhin treffen möchtest, kannst du auf der Buchungsseite eine neue Zeit buchen.>>"
+msgstr "%{organizer} hat <<Sie|dich>> gebeten, eine neue Zeit für diesen Termin zu wählen, und diese Anfrage ist inzwischen verfallen. Die ursprüngliche Zeit war bereits abgesagt, daher ist nichts gebucht. <<Wenn Sie weiterhin einen Termin möchten, können Sie auf der Buchungsseite eine neue Zeit buchen.|Wenn du weiterhin einen Termin möchtest, kannst du auf der Buchungsseite eine neue Zeit buchen.>>"
 
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
