@@ -53,6 +53,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedSweep do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.FeedHoldings
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarSweepQueries
   alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
   alias Tymeslot.Integrations.Calendar.Sync
@@ -186,8 +187,26 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedSweep do
       DateTime.add(window_end, -@edge_inset_days, :day),
       read_at
     )
+    |> leave_event_written_since(integration, read_at)
     |> with_booking(integration)
     |> Enum.reject(fn {_event, meeting} -> meeting && not CalendarEventMapping.seen?(meeting) end)
+  end
+
+  # A removal by id reaches every row of the event. When another of them has been
+  # written since, the event stands, and only this row goes, by its uid.
+  defp leave_event_written_since(candidates, integration, read_at) do
+    event_ids = for %{provider_event_id: id} when is_binary(id) <- candidates, do: id
+
+    written =
+      integration.id
+      |> ProviderCalendarLabelQueries.written_since(event_ids, read_at)
+      |> MapSet.new(fn {event_id, _calendar} -> event_id end)
+
+    Enum.map(candidates, fn candidate ->
+      if candidate.provider_event_id in written,
+        do: %{candidate | provider_event_id: nil},
+        else: candidate
+    end)
   end
 
   defp booked(gone), do: for({event, %MeetingSchema{}} <- gone, do: event)

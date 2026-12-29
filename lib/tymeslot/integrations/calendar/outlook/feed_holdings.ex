@@ -54,6 +54,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
+  alias Tymeslot.Integrations.Calendar.Outlook.CachedUids
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.EventAddress
   alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
@@ -87,6 +88,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   before is forgotten: the read lists every copy it still holds. Answers the
   events written.
 
+  An event has one row, whichever uid it was cached under before
+  (`Outlook.CachedUids`): that is settled first, for the copies `writer`
+  yields as well.
+
   Deciding, writing and filing run as one, under the integration cache lock
   (`IntegrationCacheQueries.under_lock/2`): two writers deciding on the same
   uid at once would both take its row, and one's copy would end filed under
@@ -100,16 +105,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
 
   def write(%CalendarIntegrationSchema{} = integration, writer, events, opts) do
     IntegrationCacheQueries.under_lock(integration.id, fn ->
-      {written, filed_uids} = claim(integration, writer, events, opts)
-
       # Through `Sync.upsert_cache/2` for the ownership flagging it adds.
-      case Sync.upsert_cache(integration, written) do
-        {:ok, _count} ->
-          CalendarFeed.relabel(integration, feed_of(writer), filed_uids)
-          written
-
-        {:error, reason} ->
-          Repo.rollback(reason)
+      with {:ok, events} <- CachedUids.settle(integration.id, events),
+           {written, filed_uids} = claim(integration, writer, events, opts),
+           {:ok, _count} <- Sync.upsert_cache(integration, written) do
+        CalendarFeed.relabel(integration, feed_of(writer), filed_uids)
+        written
+      else
+        {:error, reason} -> Repo.rollback(reason)
       end
     end)
   end

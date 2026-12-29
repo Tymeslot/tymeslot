@@ -77,6 +77,23 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries do
   end
 
   @doc """
+  The uids the integration `calendar_integration_id` has the events
+  `event_ids` cached under, by event id, in the order their rows were made.
+  """
+  @spec uids_by_event(pos_integer(), [String.t()]) :: %{String.t() => [String.t()]}
+  def uids_by_event(_calendar_integration_id, []), do: %{}
+
+  def uids_by_event(calendar_integration_id, event_ids) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where([e], e.provider_event_id in ^event_ids)
+    |> order_by([e], e.id)
+    |> select([e], {e.provider_event_id, e.uid})
+    |> Repo.all()
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
+  @doc """
   Where the rows of the integration `calendar_integration_id` with `uids`
   are filed, by uid: the calendar each is filed under and when the row was
   last written.
