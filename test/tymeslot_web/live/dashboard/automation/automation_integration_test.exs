@@ -109,6 +109,20 @@ defmodule TymeslotWeb.Dashboard.Automation.AutomationIntegrationTest do
       assert webhook.url == "https://example.com/webhook"
       assert webhook.is_active
 
+      # The new webhook opens with its signing token, ready to copy
+      assert has_element?(view, "#webhook_token_display[value='#{webhook.webhook_token}']")
+      assert has_element?(view, "#copy-webhook-token[data-copy-text='#{webhook.webhook_token}']")
+      refute has_element?(view, "#automation-view[data-action='tabs']")
+
+      # Not the button that was just pressed, which would take the focus with it
+      refute has_element?(view, "#webhook-create-submit")
+      assert has_element?(view, "#webhook-edit-submit", "Update Webhook")
+
+      view |> element("#webhook-form button", "Cancel") |> render_click()
+
+      # The page returns to the top when this changes
+      assert has_element?(view, "#automation-view[phx-hook='ScrollReset'][data-action='tabs']")
+
       # 4. Toggle status
       view
       |> element("button[role='switch']")
@@ -140,6 +154,7 @@ defmodule TymeslotWeb.Dashboard.Automation.AutomationIntegrationTest do
 
       assert render(view) =~ "Webhook updated successfully"
       assert render(view) =~ "Updated Webhook Name"
+      refute has_element?(view, "#webhook-form")
 
       [webhook] = Webhooks.list_webhooks(user.id)
       assert webhook.name == "Updated Webhook Name"

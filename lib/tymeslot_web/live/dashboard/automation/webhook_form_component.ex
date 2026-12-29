@@ -237,7 +237,11 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookFormComponent do
           >
             {dgettext("dashboard_automation", "Cancel")}
           </.action_button>
+          <%!-- An id per mode: after a creation the edit form replaces this one,
+                and a shared button would keep the focus, scrolling the page back
+                down to itself, where a second Enter would save again. --%>
           <.loading_button
+            id={"webhook-#{@mode}-submit"}
             type="submit"
             variant={:primary}
             disabled={!@can_submit}
