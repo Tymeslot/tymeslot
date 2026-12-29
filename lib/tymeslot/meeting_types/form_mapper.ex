@@ -99,16 +99,17 @@ defmodule Tymeslot.MeetingTypes.FormMapper do
 
   defp maybe_put_allow_booker_changes(attrs, _params), do: attrs
 
-  # The booking page's spots display, how a booking brings guests, and
-  # where the booker goes after booking with whether the booking's details go
-  # with them. Only keys the form posted are set, so a caller that does not
-  # render these controls cannot reset them by omission. The threshold and
-  # the guest limit are posted blank when their option is off; the changeset
-  # validates their range. The redirect address is passed through as typed:
-  # the changeset normalises it, stores a blank one as nil and refuses an
-  # invalid one (`Tymeslot.MeetingTypes.RedirectUrl`).
+  # The booking page's spots display, how a booking brings guests, where the
+  # booker goes after booking with whether the booking's details go with them,
+  # and whether bookings are marked as free time on the calendar. Only keys
+  # the form posted are set, so a caller that does not render these controls
+  # cannot reset them by omission. The threshold and the guest limit are
+  # posted blank when their option is off; the changeset validates their
+  # range. The redirect address is passed through as typed: the changeset
+  # normalises it, stores a blank one as nil and refuses an invalid one
+  # (`Tymeslot.MeetingTypes.RedirectUrl`).
   @posted_settings ~w(show_seat_availability last_spots_threshold guest_mode max_guests_per_booking
-                      redirect_url redirect_pass_details)
+                      redirect_url redirect_pass_details show_as_free)
 
   defp posted_settings(params) do
     params
@@ -131,6 +132,8 @@ defmodule Tymeslot.MeetingTypes.FormMapper do
 
   defp posted_setting_attr({"redirect_pass_details", value}),
     do: {:redirect_pass_details, value == "true"}
+
+  defp posted_setting_attr({"show_as_free", value}), do: {:show_as_free, value == "true"}
 
   defp parse_threshold(value) when is_binary(value) do
     case Integer.parse(value) do

@@ -33,4 +33,11 @@ defmodule Tymeslot.MeetingTypes.FormMapperTest do
     refute Map.has_key?(attrs, :payment_required)
     refute Map.has_key?(attrs, :price_cents)
   end
+
+  test "a form without the show-as-free toggle leaves the stored setting alone" do
+    params = %{"name" => "Call", "duration" => "30"}
+
+    assert {:ok, attrs} = FormMapper.build_attrs(params, @ui_state, "USD")
+    refute Map.has_key?(attrs, :show_as_free)
+  end
 end
