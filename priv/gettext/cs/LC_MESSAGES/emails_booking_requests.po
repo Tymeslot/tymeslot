@@ -123,12 +123,12 @@ msgstr "<<Dobrý den|Ahoj>>, %{name}, %{organizer} nemá v tomto termínu čas."
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{organizer} confirms each booking personally, so this isn't final yet."
-msgstr "<<Dobrý den|Ahoj,>> %{name}, %{organizer} potvrzuje každou rezervaci osobně, takže zatím není definitivní."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, %{organizer} potvrzuje každou rezervaci osobně, takže zatím není definitivní."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{organizer} confirms each change personally, so the new time isn't final yet."
-msgstr "<<Dobrý den|Ahoj,>> %{name}, %{organizer} potvrzuje každou změnu osobně, takže nový termín zatím není definitivní."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, %{organizer} potvrzuje každou změnu osobně, takže nový termín zatím není definitivní."
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
@@ -148,7 +148,7 @@ msgstr "<<Dobrý den|Ahoj>>, %{name}, na tuto žádost nikdo včas neodpověděl
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, we've passed your request to %{organizer}. It isn't confirmed yet."
-msgstr "<<Dobrý den|Ahoj,>> %{name}, předali jsme <<vaši|tvou>> žádost uživateli %{organizer}. Zatím není potvrzena."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, předali jsme <<vaši|tvou>> žádost uživateli %{organizer}. Zatím není potvrzena."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format

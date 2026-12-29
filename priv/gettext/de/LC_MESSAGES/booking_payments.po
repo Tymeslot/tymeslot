@@ -138,7 +138,7 @@ msgstr[1] "%{name}, %{count} Termine"
 #, elixir-autogen, elixir-format
 msgid "Thank you, your %{count} session is confirmed, the first on %{on_date}."
 msgid_plural "Thank you, your %{count} sessions are confirmed, the first on %{on_date}."
-msgstr[0] "Vielen Dank, <<Ihr|dein>> %{count} Termin ist bestätigt, der erste am %{on_date}."
+msgstr[0] "Vielen Dank, <<Ihr|dein>> Termin am %{on_date} ist bestätigt."
 msgstr[1] "Vielen Dank, <<Ihre|deine>> %{count} Termine sind bestätigt, der erste am %{on_date}."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex

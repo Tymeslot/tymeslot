@@ -467,7 +467,7 @@ msgstr "To spotkanie jest już pełne"
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "Your seat was given to someone else after you declined. Your answer stays as it was; please contact the person who invited you or the meeting host."
-msgstr "Po odmowie miejsce zostało przekazane komuś innemu. Odpowiedź pozostaje bez zmian; <<skontaktuj się|prosimy skontaktować się>> z osobą, która zaprosiła, lub z organizatorem."
+msgstr "Po odmowie miejsce zostało przekazane komuś innemu. Odpowiedź pozostaje bez zmian; <<skontaktuj się|prosimy skontaktować się>> z osobą, która <<cię|Państwa>> zaprosiła, lub z organizatorem."
 
 #: lib/tymeslot_web/themes/core/meeting_management.ex
 #, elixir-autogen, elixir-format

@@ -801,7 +801,7 @@ msgstr "Tento typ souboru není podporován. <<Nahrajte|Nahraj>> prosím obráze
 #: lib/tymeslot/meeting_types/payment_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Prices cannot be set in your Stripe account's currency"
-msgstr "Ve měně <<vašeho|tvého>> účtu Stripe nelze nastavovat ceny"
+msgstr "V měně <<vašeho|tvého>> účtu Stripe nelze nastavovat ceny"
 
 #: lib/tymeslot/custom_fields/custom_fields.ex
 #: lib/tymeslot/custom_fields/validator.ex

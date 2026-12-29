@@ -312,7 +312,7 @@ msgstr "Garder ma place"
 #: lib/tymeslot_web/controllers/seat_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Link no longer valid"
-msgstr "Lien plus valide"
+msgstr "Ce lien n’est plus valide"
 
 #: lib/tymeslot_web/controllers/seat_controller.ex
 #, elixir-autogen, elixir-format

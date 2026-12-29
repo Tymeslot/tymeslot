@@ -573,17 +573,17 @@ msgstr "Otwórz w panelu"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - your spot has moved from %{from} to %{to}."
-msgstr "<<Cześć|Dzień dobry>> %{name}, <<twoje|Państwa>> miejsce zostało przeniesione z %{from} na %{to}."
+msgstr "<<Cześć|Dzień dobry>>, %{name}, <<twoje|Państwa>> miejsce zostało przeniesione z %{from} na %{to}."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - your spot has moved to %{to}."
-msgstr "<<Cześć|Dzień dobry>> %{name}, <<twoje|Państwa>> miejsce zostało przeniesione na %{to}."
+msgstr "<<Cześć|Dzień dobry>>, %{name}, <<twoje|Państwa>> miejsce zostało przeniesione na %{to}."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Spot moved - %{date} with %{name}"
-msgstr "Miejsce przeniesione - %{date} z %{name}"
+msgstr "Miejsce przeniesione – %{date}, %{name}"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
@@ -603,7 +603,7 @@ msgstr "<<Twoje|Państwa>> miejsce zostało przeniesione."
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} now ends at %{to} instead of %{from}. It still starts at the same time, so your answer stands."
-msgstr "<<Cześć|Dzień dobry>>, %{guest} – spotkanie z %{organizer} kończy się teraz o %{to} zamiast o %{from}. Zaczyna się o tej samej porze, więc <<twoja|Państwa>> odpowiedź pozostaje aktualna."
+msgstr "<<Cześć|Dzień dobry>>, %{guest} – spotkanie (organizator: %{organizer}) kończy się teraz o %{to} zamiast o %{from}. Zaczyna się o tej samej porze, więc <<twoja|Państwa>> odpowiedź pozostaje aktualna."
 
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
@@ -811,4 +811,4 @@ msgstr "Link do spotkania wideo się zmienił."
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} now ends at %{to} instead of %{from}. It still starts at the same time."
-msgstr "<<Cześć|Dzień dobry>>, %{guest} – spotkanie z %{organizer} kończy się teraz o %{to} zamiast o %{from}. Zaczyna się o tej samej porze."
+msgstr "<<Cześć|Dzień dobry>>, %{guest} – spotkanie (organizator: %{organizer}) kończy się teraz o %{to} zamiast o %{from}. Zaczyna się o tej samej porze."

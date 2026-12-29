@@ -99,7 +99,7 @@ msgstr "Nie było prośby o ten link? <<Możesz|Można>> zignorować tę wiadomo
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Here is your link to vote on %{title} for %{host}. Your responses count once you save them through it."
-msgstr "Oto osobisty link do głosowania w ankiecie %{title} od %{host}. Odpowiedzi będą liczone po zapisaniu ich przez ten link."
+msgstr "Oto osobisty link do głosowania w ankiecie %{title} (organizator: %{host}). Odpowiedzi będą liczone po zapisaniu ich przez ten link."
 
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
@@ -299,7 +299,7 @@ msgstr "Nie było prośby o ten link? <<Możesz|Można>> zignorować tę wiadomo
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Here is your link to vote on %{title} for %{host} again. The responses you saved already count, and you can change them through it at any time."
-msgstr "Oto ponownie osobisty link do głosowania w ankiecie %{title} od %{host}. Zapisane już odpowiedzi są liczone, a przez ten link można je w każdej chwili zmienić."
+msgstr "Oto ponownie osobisty link do głosowania w ankiecie %{title} (organizator: %{host}). Zapisane już odpowiedzi są liczone, a przez ten link można je w każdej chwili zmienić."
 
 #: lib/tymeslot/emails/templates/poll_cancelled.ex
 #, elixir-autogen, elixir-format

@@ -141,7 +141,7 @@ msgstr "<<Cześć|Dzień dobry>>, %{name} – nasze spotkanie zostało odwołane
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - you've given up your spot in %{meeting} on %{on_date}."
-msgstr "<<Cześć|Dzień dobry>> %{name}, rezygnacja z <<twojego miejsca|miejsca>> na %{meeting} w dniu %{on_date} została zapisana."
+msgstr "<<Cześć|Dzień dobry>>, %{name}, rezygnacja z <<twojego miejsca|miejsca>> na %{meeting} w dniu %{on_date} została zapisana."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
@@ -303,7 +303,7 @@ msgstr "Miejsce odwołane"
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Spot cancelled - %{date} with %{name}"
-msgstr "Miejsce odwołane - %{date} z %{name}"
+msgstr "Miejsce odwołane – %{date}, %{name}"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format

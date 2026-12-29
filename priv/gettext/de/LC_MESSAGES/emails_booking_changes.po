@@ -314,7 +314,7 @@ msgstr "Der Teilnehmer wurde über die Absage informiert."
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting %{organizer} invited you to has been cancelled."
-msgstr "Der Termin, zu dem %{organizer} <<Sie|dich>> eingeladen hat, wurde abgesagt."
+msgstr "der Termin, zu dem %{organizer} <<Sie|dich>> eingeladen hat, wurde abgesagt."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -324,7 +324,7 @@ msgstr "Für die anderen findet der Termin wie geplant statt."
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to has been cancelled."
-msgstr "Der Termin mit %{organizer}, zu dem %{booker} <<Sie|dich>> eingeladen hat, wurde abgesagt."
+msgstr "der Termin mit %{organizer}, zu dem %{booker} <<Sie|dich>> eingeladen hat, wurde abgesagt."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -364,12 +364,12 @@ msgstr "hiermit bestätigen wir, dass <<Ihr|dein>> Termin abgesagt wurde."
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "What Changed"
-msgstr "Was hat sich geändert"
+msgstr "Was sich geändert hat"
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "What changed"
-msgstr "Was hat sich geändert"
+msgstr "Was sich geändert hat"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format

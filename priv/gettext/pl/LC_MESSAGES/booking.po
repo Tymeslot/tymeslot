@@ -896,7 +896,7 @@ msgstr "Ten typ spotkania nie ma teraz wolnych terminów do rezerwacji."
 #: lib/tymeslot_web/themes/shared/booking_text.ex
 #, elixir-autogen, elixir-format
 msgid "%{page} with %{name}"
-msgstr "%{page} z %{name}"
+msgstr "%{page} – %{name}"
 
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format

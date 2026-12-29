@@ -1039,8 +1039,8 @@ msgstr[1] "Een account kan maximaal %{count} soorten afspraken hebben, en dat aa
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} poll open or in draft, and you have reached that. Cancel or delete some to start another."
 msgid_plural "An account can have at most %{count} polls open or in draft, and you have reached that. Cancel or delete some to start another."
-msgstr[0] "Een account kan maximaal %{count} peiling hebben die open staat of nog in concept is, en dat aantal <<heb je|hebt u>> bereikt. Annuleer of verwijder er een of meer om een nieuwe te starten."
-msgstr[1] "Een account kan maximaal %{count} peilingen hebben die open staan of nog in concept zijn, en dat aantal <<heb je|hebt u>> bereikt. Annuleer of verwijder er een of meer om een nieuwe te starten."
+msgstr[0] "Een account kan maximaal %{count} peiling hebben die openstaat of nog in concept is, en dat aantal <<heb je|hebt u>> bereikt. Annuleer of verwijder er een of meer om een nieuwe te starten."
+msgstr[1] "Een account kan maximaal %{count} peilingen hebben die openstaan of nog in concept zijn, en dat aantal <<heb je|hebt u>> bereikt. Annuleer of verwijder er een of meer om een nieuwe te starten."
 
 #: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
