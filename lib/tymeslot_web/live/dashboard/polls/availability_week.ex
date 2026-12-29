@@ -12,6 +12,9 @@ defmodule TymeslotWeb.Dashboard.Polls.AvailabilityWeek do
   Busy and outside-hours times stay clickable: like the warnings under the
   rows, this is a hint. Confirmation refuses a clash with a Tymeslot meeting or
   time off, not with an event on a connected calendar.
+
+  The times are one Tab stop between them, the first that can be picked until
+  the `WeekGridKeys` hook moves it with the arrow keys.
   """
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
@@ -140,6 +143,8 @@ defmodule TymeslotWeb.Dashboard.Polls.AvailabilityWeek do
 
       <div class="overflow-x-auto rounded-token-lg border border-tymeslot-200">
         <div
+          id={"#{@id}-times"}
+          phx-hook="WeekGridKeys"
           class="grid min-w-[36rem] grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] bg-tymeslot-200 gap-px"
           role="group"
           aria-label={dgettext("dashboard_polls", "Your week")}
@@ -158,13 +163,14 @@ defmodule TymeslotWeb.Dashboard.Polls.AvailabilityWeek do
               {if time.label, do: time.label}
             </div>
             <%!-- native-title: repeats the cell's aria-label; the row and column
-                 headings and the legend carry the same, and a 20px cell has no
+                 headings and the legend carry the same, and a 24px cell has no
                  room for a bubble. --%>
             <button
               :for={cell <- Enum.map(@grid.days, &Map.fetch!(&1.cells, time.time))}
               :key={cell.value}
               type="button"
-              class={["relative h-5", cell_class(cell)]}
+              class={["relative h-6 focus-visible:z-10", cell_class(cell)]}
+              tabindex={if cell.value == @grid.tab_stop, do: "0", else: "-1"}
               disabled={cell.past?}
               aria-pressed={to_string(cell.candidate == :start)}
               aria-label={cell.label}
@@ -244,17 +250,28 @@ defmodule TymeslotWeb.Dashboard.Polls.AvailabilityWeek do
       deadline: deadline
     }
 
+    days =
+      Enum.map(dates, fn date ->
+        %{
+          label: DashboardFormat.short_date(date),
+          cells: Map.new(times, &{&1, cell(date, &1, context)})
+        }
+      end)
+
     %{
       times: Enum.map(times, &time_row(&1, assigns.time_format)),
-      days:
-        Enum.map(dates, fn date ->
-          %{
-            label: DashboardFormat.short_date(date),
-            cells: Map.new(times, &{&1, cell(date, &1, context)})
-          }
-        end),
+      days: days,
+      tab_stop: tab_stop(days, times),
       deadline_label: deadline && deadline_label(deadline, assigns.time_format)
     }
+  end
+
+  # The first time that can be picked, in the order the cells are drawn: a
+  # past one is disabled, so the grid could not be tabbed into through it.
+  defp tab_stop(days, times) do
+    cells = for time <- times, day <- days, do: Map.fetch!(day.cells, time)
+
+    with %{value: value} <- Enum.find(cells, &(not &1.past?)), do: value
   end
 
   # A length still being typed (blank, 0, negative) is judged as one step,

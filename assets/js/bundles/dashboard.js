@@ -18,6 +18,7 @@ import { DesktopReminders } from "../hooks/desktop_reminders"
 import { DesktopReminderPermission } from "../hooks/desktop_reminder_permission"
 import { DashboardTour } from "../hooks/dashboard_tour"
 import { AgendaCountdown } from "../hooks/agenda_countdown"
+import { WeekGridKeys } from "../hooks/week_grid_keys"
 
 // Define dashboard-specific hooks
 // (CustomColourPicker is already registered in CoreHooks and inherited via initializeBundle)
@@ -33,7 +34,8 @@ const DashboardHooks = {
   DesktopReminders,
   DesktopReminderPermission,
   DashboardTour,
-  AgendaCountdown
+  AgendaCountdown,
+  WeekGridKeys
 };
 
 // Enter and Space on agenda rows and cards that act as buttons.
