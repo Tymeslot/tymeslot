@@ -16,6 +16,11 @@ defmodule TymeslotWeb.BookingDriver.Page do
 
   @wait_ms 5_000
 
+  # How long a read of the LiveView's state waits for it to finish what it is
+  # doing: a submit can create dozens of bookings, far slower on a loaded
+  # machine than `:sys.get_state/1` allows by default.
+  @state_timeout_ms 30_000
+
   @selectors %{
     meeting_type: "[data-fact='meeting_type']:not([data-alternate])",
     length: "[data-fact='length']:not([data-alternate])",
@@ -56,7 +61,7 @@ defmodule TymeslotWeb.BookingDriver.Page do
 
   @doc "The LiveView's assigns."
   @spec assigns(View.t()) :: map()
-  def assigns(view), do: :sys.get_state(view.pid).socket.assigns
+  def assigns(view), do: :sys.get_state(view.pid, @state_timeout_ms).socket.assigns
 
   @doc "Waits until `fun` returns truthy, failing with `message` after `timeout` ms."
   @spec wait((-> term()), String.t(), pos_integer()) :: term()
@@ -70,7 +75,7 @@ defmodule TymeslotWeb.BookingDriver.Page do
   """
   @spec sync(View.t()) :: :ok
   def sync(view) do
-    _state = :sys.get_state(view.pid)
+    _state = :sys.get_state(view.pid, @state_timeout_ms)
     :ok
   end
 
