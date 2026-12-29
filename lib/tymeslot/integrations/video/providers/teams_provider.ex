@@ -205,12 +205,13 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
 
   def create_join_url(room_data, participant_name, _participant_email, _role, _meeting_time) do
     base_url = room_data.meeting_url
+    encoded_name = URI.encode(participant_name, &URI.char_unreserved?/1)
 
     url =
       if String.contains?(base_url, "?") do
-        "#{base_url}&displayName=#{URI.encode(participant_name)}"
+        "#{base_url}&displayName=#{encoded_name}"
       else
-        "#{base_url}?displayName=#{URI.encode(participant_name)}"
+        "#{base_url}?displayName=#{encoded_name}"
       end
 
     {:ok, url}
