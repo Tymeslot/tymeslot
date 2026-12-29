@@ -34,6 +34,7 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
+  alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
   setup :verify_on_exit!
 
@@ -148,6 +149,25 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
       replay_queue(meeting)
 
       assert [@projects <> "moved.ics"] = CalDAVServer.hrefs(ctx.server)
+      document = CalDAVServer.document(ctx.server, @projects <> "moved.ics")
+      assert starts_at?(document, meeting.start_time)
+    end
+
+    # Once a sync has read the event, its cached copy holds an ETag, which a
+    # moved event's old address refuses as it refuses that of a changed one.
+    test "has its one event changed by the sync that follows, when an earlier sync had read it",
+         ctx do
+      store_other_event(ctx.server, DateTime.add(ctx.meeting.start_time, 1, :day))
+      assert :ok = sync(ctx.meeting)
+      CalDAVServer.move(ctx.server, ctx.href, @projects <> "moved.ics")
+      meeting = reschedule(ctx.meeting)
+      serve(ctx.server, failing: %{@projects => 503})
+      refute run(meeting, "update") == :ok
+
+      serve(ctx.server)
+      assert :ok = sync(meeting)
+
+      assert [@projects <> "moved.ics", @work <> "dentist.ics"] == CalDAVServer.hrefs(ctx.server)
       document = CalDAVServer.document(ctx.server, @projects <> "moved.ics")
       assert starts_at?(document, meeting.start_time)
     end
@@ -365,6 +385,38 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
   defp replay_queue(meeting) do
     {:ok, integration} = CalendarIntegrationQueries.get(meeting.calendar_integration_id)
     OfflineQueue.flush(integration, CaldavCommon.client_for_integration(integration))
+  end
+
+  # A calendar that lists nothing at all is taken for a failed read, so the
+  # host has something else in it.
+  defp store_other_event(server, start_time) do
+    CalDAVServer.store(
+      server,
+      @work <> "dentist.ics",
+      Enum.join(
+        [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "BEGIN:VEVENT",
+          "UID:dentist",
+          "DTSTAMP:20260101T090000Z",
+          "DTSTART:#{Calendar.strftime(start_time, "%Y%m%dT%H%M%SZ")}",
+          "DURATION:PT30M",
+          "SUMMARY:Dentist",
+          "END:VEVENT",
+          "END:VCALENDAR",
+          ""
+        ],
+        "\r\n"
+      )
+    )
+  end
+
+  defp sync(meeting) do
+    perform_job(SyncCalDavCalendarWorker, %{
+      "calendar_integration_id" => meeting.calendar_integration_id,
+      "force_full_fetch" => true
+    })
   end
 
   defp edit(server, href, line) do

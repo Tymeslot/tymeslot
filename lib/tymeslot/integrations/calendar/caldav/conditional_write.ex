@@ -10,6 +10,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ConditionalWrite do
   when only `If-Match: *` was sent the write is simply replayed
   unconditionally, since that condition guarded nothing.
 
+  A write is not meant to create the resource it changes. A server refuses
+  `If-Match` alike for a resource that has changed and for one that is gone,
+  and an unconditional PUT to one that is gone stores it anew, so a refused
+  condition is only overridden once a read has found the resource there.
+  Absence is `{:error, :not_found}`, and the caller decides what follows. The
+  read and the PUT are two requests: a deletion that lands between them goes
+  unseen.
+
   An update can take several requests: a probe for the ETag, a refused
   conditional PUT, a re-read and a second PUT. `with_deadline/1` gives them
   one shared deadline, so the whole chain ends inside the calendar worker's
@@ -178,11 +186,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ConditionalWrite do
       # The server rejected the conditional PUT with a 409. When all we sent
       # was `If-Match: *` there was no ETag and therefore no lost-update
       # protection to preserve — the condition asserted only that the event
-      # exists — so replaying it unconditionally loses nothing and gets the
-      # write through on servers that mishandle the conditional form.
+      # exists, which a read establishes instead, so replaying it
+      # unconditionally loses nothing and gets the write through on servers
+      # that mishandle the conditional form.
       {:error, :conditional_not_supported} when is_nil(etag) ->
         Logger.warning("CalDAV server rejected If-Match: *, retrying unconditionally")
-        force_put(client, url, ical_data, opts)
+        overwrite(client, url, ical_data, opts)
 
       # With a real ETag the condition did carry a guarantee, so treat the 409
       # as the precondition failure the server meant it to be and let the
@@ -196,13 +205,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ConditionalWrite do
   end
 
   # Absence is reported as `:not_found`, which is what lets `CalendarEventSync`
-  # recreate an event that never landed or was deleted in the organiser's
-  # client; none of the conflict policies can, since each assumes a server
-  # copy to reconcile against. An event that is there after all is written
-  # under the ETag the read returned, and so stays a conditional write. One
-  # that comes back with no ETag has nothing to condition on, and the refused
-  # `If-Match: *` guarded nothing, so it is replayed unconditionally as a 409
-  # against the same header is.
+  # and `CalDAV.OfflineQueue` recreate an event that never landed or was
+  # deleted in the organiser's client; none of the conflict policies can, since
+  # each assumes a server copy to reconcile against. An event that is there
+  # after all is written under the ETag the read returned, and so stays a
+  # conditional write. One that comes back with no ETag has nothing to condition
+  # on, and the refused `If-Match: *` guarded nothing, so it is replayed
+  # unconditionally as a 409 against the same header is.
   defp put_after_refused_wildcard(client, url, ical_data, policy, opts) do
     case fetch_document(client, url, opts) do
       {:ok, _document, etag} when is_binary(etag) and etag != "" ->
@@ -219,14 +228,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ConditionalWrite do
 
         force_put(client, url, ical_data, opts)
 
-      {:error, reason} when reason in [:not_found, :gone] ->
-        Logger.info("CalDAV event absent on conditional update, reporting as not found")
-        {:error, :not_found}
-
       {:error, reason} ->
-        {:error, reason}
+        unread(reason)
     end
   end
+
+  defp unread(reason) when reason in [:not_found, :gone] do
+    Logger.info("CalDAV event absent on conditional update, reporting as not found")
+    {:error, :not_found}
+  end
+
+  defp unread(reason), do: {:error, reason}
 
   # :fail — surface the conflict to the caller.
   defp handle_precondition_failed(_client, _url, _ical, :fail, _opts),
@@ -239,7 +251,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ConditionalWrite do
 
   # :keep_local — force-overwrite by repeating the PUT unconditionally.
   defp handle_precondition_failed(client, url, ical_data, :keep_local, opts),
-    do: force_put(client, url, ical_data, opts)
+    do: overwrite(client, url, ical_data, opts)
+
+  # An unconditional PUT creates what it does not find, so the server is asked
+  # first whether it holds something to overwrite.
+  defp overwrite(client, url, ical_data, opts) do
+    case fetch_document(client, url, opts) do
+      {:ok, _document, _etag} -> force_put(client, url, ical_data, opts)
+      {:error, reason} -> unread(reason)
+    end
+  end
 
   # An overwrite carrying no conditional header at all. `If-Match: *` is not a
   # substitute: it still asserts the resource exists, so a server is entitled
