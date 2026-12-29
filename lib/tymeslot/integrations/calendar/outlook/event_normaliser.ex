@@ -77,7 +77,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventNormaliser do
         provider_metadata: Map.put(raw, "seriesMasterId", raw["seriesMasterId"]),
         created_by_tymeslot: tymeslot_origin?(raw)
       }
-      |> Map.merge(parse_timing(raw))
+      |> Map.merge(timing(raw))
       |> maybe_put_timezone(raw)
 
     CalendarEvent.new(attrs)
@@ -149,11 +149,19 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventNormaliser do
 
   defp map_recurrence_rule(recurrence), do: RecurrenceConverter.outlook_to_rrule(recurrence)
 
-  defp parse_timing(%{
-         "isAllDay" => true,
-         "start" => %{"dateTime" => start_dt},
-         "end" => %{"dateTime" => end_dt}
-       }) do
+  @doc """
+  When `raw`, an event as Graph gives it, takes place: `:start_date` and
+  `:end_date` for an all-day event, `:start_at` and `:end_at` in UTC for any
+  other, each nil when Graph gave none that can be read.
+  """
+  @spec timing(map()) :: map()
+  def timing(raw)
+
+  def timing(%{
+        "isAllDay" => true,
+        "start" => %{"dateTime" => start_dt},
+        "end" => %{"dateTime" => end_dt}
+      }) do
     with {:ok, sd} <- Date.from_iso8601(String.slice(start_dt, 0, 10)),
          {:ok, ed} <- Date.from_iso8601(String.slice(end_dt, 0, 10)) do
       %{all_day: true, start_date: sd, end_date: ed}
@@ -162,7 +170,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventNormaliser do
     end
   end
 
-  defp parse_timing(%{"start" => %{"dateTime" => start_dt}, "end" => %{"dateTime" => end_dt}}) do
+  def timing(%{"start" => %{"dateTime" => start_dt}, "end" => %{"dateTime" => end_dt}}) do
     with {:ok, s, _offset} <- parse_iso8601_to_utc(start_dt),
          {:ok, e, _offset} <- parse_iso8601_to_utc(end_dt) do
       %{all_day: false, start_at: s, end_at: e}
@@ -171,7 +179,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventNormaliser do
     end
   end
 
-  defp parse_timing(_other), do: %{all_day: false, start_at: nil, end_at: nil}
+  def timing(_other), do: %{all_day: false, start_at: nil, end_at: nil}
 
   defp parse_iso8601_to_utc(datetime_str) do
     case DateTime.from_iso8601(datetime_str) do

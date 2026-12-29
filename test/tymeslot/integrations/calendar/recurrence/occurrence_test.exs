@@ -60,6 +60,37 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.OccurrenceTest do
       assert Occurrence.original_start(row) == {:ok, ~U[2026-11-02 08:00:00Z]}
     end
 
+    # A change made in the grid is on the row at once, and what Graph listed
+    # stays beside it until the next sync.
+    test "takes the start Graph listed for an occurrence moved since it was read" do
+      row = %{
+        provider: "outlook",
+        all_day: false,
+        start_at: ~U[2026-11-02 08:30:00Z],
+        provider_metadata: %{
+          "type" => "occurrence",
+          "start" => %{"dateTime" => "2026-11-02T08:00:00.0000000", "timeZone" => "UTC"},
+          "end" => %{"dateTime" => "2026-11-02T09:00:00.0000000", "timeZone" => "UTC"}
+        }
+      }
+
+      assert Occurrence.original_start(row) == {:ok, ~U[2026-11-02 08:00:00Z]}
+
+      all_day = %{
+        provider: "outlook",
+        all_day: false,
+        start_at: ~U[2026-11-03 08:30:00Z],
+        provider_metadata: %{
+          "type" => "occurrence",
+          "isAllDay" => true,
+          "start" => %{"dateTime" => "2026-11-02T00:00:00.0000000", "timeZone" => "UTC"},
+          "end" => %{"dateTime" => "2026-11-03T00:00:00.0000000", "timeZone" => "UTC"}
+        }
+      }
+
+      assert Occurrence.original_start(all_day) == {:ok, ~D[2026-11-02]}
+    end
+
     test "is unaddressable for an exception whose original start is not known" do
       row = %{
         provider: "outlook",
