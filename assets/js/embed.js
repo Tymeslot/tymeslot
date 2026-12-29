@@ -45,6 +45,10 @@
    * host page's `<html lang>`, then English. A regional form resolves to its
    * language (`pt-BR` to `pt`) unless the pair is a locale of its own
    * (`pt-PT`, keyed `pt-pt`), as on the server.
+   * The script cannot know which form of address the host chose for guests
+   * (`config :tymeslot, :address_forms`), so in a language with two forms every
+   * sentence is worded to suit both, addressing nobody. The button labels
+   * (`book`, `close`) are commands, which read the same in either form.
    * The iframe's own `title` stays "Booking Widget" in every language: the
    * resize listener finds its iframes by it.
    */

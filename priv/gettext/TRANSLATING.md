@@ -118,7 +118,7 @@ A guest of a host who chose the other form reads the second text; everyone else,
 - **A string in a guest catalogue that only the host reads** (a line of the host's own copy of an email) may stay unmarked, in the usual form, with the comment `# host only`.
 - **The test does not see everything.** It asks for a marker where the English says *you*, *your* or *please*, or the translation holds one of the usual form's pronouns, and it finds a pronoun of the other form in the first text (except in Italian, whose *La* and *Le* are also articles). Where only the verb shows the form (Spanish *elige*, Czech *vyberte*), it is the translator who has to notice.
 
-To give another language a second form: mark every guest string, write the glossary section, add both forms' words to `test/support/gettext_completeness_case/address_forms.ex` and both pronouns to `Tymeslot.AddressForm`, then list the language in `:address_forms`.
+To give another language a second form: mark every guest string, write the glossary section, add both forms' words to `test/support/gettext_completeness_case/address_forms.ex` and both pronouns to `Tymeslot.AddressForm`, reword its sentences in `assets/js/embed.js` so that they suit both forms (the script cannot know which one the host chose), then list the language in `:address_forms`.
 
 ## Domains
 
