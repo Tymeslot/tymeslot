@@ -91,8 +91,7 @@ defmodule TymeslotWeb.Live.Themes.QuillMeetingTest do
       profile: profile,
       meeting: meeting
     } do
-      {:ok, view, _html} =
-        live(conn, ~p"/#{profile.username}/meeting/#{meeting.uid}/cancel-confirmed")
+      %{view: view} = ThemeMeetingTestCases.setup_cancel_confirmed_view(conn, profile, meeting)
 
       assert has_element?(view, ".meeting-page-title")
       refute has_element?(view, ".glass-morphism-card [style]:not([style=\"\"])")

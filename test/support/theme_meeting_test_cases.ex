@@ -9,6 +9,8 @@ defmodule TymeslotWeb.ThemeMeetingTestCases do
   import ExUnit.Assertions
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
+  alias Tymeslot.Repo
   alias Tymeslot.TestMocks
 
   @doc """
@@ -52,14 +54,22 @@ defmodule TymeslotWeb.ThemeMeetingTestCases do
   end
 
   @doc """
-  Sets up the view for the cancel confirmed page.
+  Cancels the meeting and sets up the view for its cancel confirmed page.
   """
   @spec setup_cancel_confirmed_view(Plug.Conn.t(), term(), term()) :: map()
   def setup_cancel_confirmed_view(conn, profile, meeting) do
+    mark_cancelled(meeting)
+
     {:ok, view, _html} =
       live(conn, ~p"/#{profile.username}/meeting/#{meeting.uid}/cancel-confirmed")
 
     %{view: view}
+  end
+
+  defp mark_cancelled(meeting) do
+    meeting
+    |> Changeset.change(status: :cancelled, cancelled_at: DateTime.utc_now(:second))
+    |> Repo.update!()
   end
 
   @doc """
@@ -158,10 +168,13 @@ defmodule TymeslotWeb.ThemeMeetingTestCases do
   # --- Locale-switched helpers ---
 
   @doc """
-  Sets up the cancel confirmed view with a specific locale query param.
+  Cancels the meeting and sets up its cancel confirmed view with a specific
+  locale query param.
   """
   @spec setup_cancel_confirmed_view(Plug.Conn.t(), term(), term(), String.t()) :: map()
   def setup_cancel_confirmed_view(conn, profile, meeting, locale) do
+    mark_cancelled(meeting)
+
     {:ok, view, _html} =
       live(
         conn,
@@ -286,11 +299,12 @@ defmodule TymeslotWeb.ThemeMeetingTestCases do
     %{view: cancel_kept_view} = setup_cancel_view(conn, profile, meeting, locale)
     test_cancel_kept_translations(cancel_kept_view, locale)
 
-    %{view: confirmed_view} = setup_cancel_confirmed_view(conn, profile, meeting, locale)
-    test_cancel_confirmed_translations(confirmed_view, locale)
-
     %{view: reschedule_view} = setup_reschedule_view(conn, profile, meeting, locale)
     test_reschedule_translations(reschedule_view, locale)
+
+    # Last: it cancels the meeting, which closes the other two pages.
+    %{view: confirmed_view} = setup_cancel_confirmed_view(conn, profile, meeting, locale)
+    test_cancel_confirmed_translations(confirmed_view, locale)
   end
 
   # German translations for each page — German is the test locale because
