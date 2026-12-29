@@ -94,7 +94,7 @@ defmodule Tymeslot.Integrations.VideoTest do
 
       # Mock connection failure
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 401, body: "Unauthorized"}}
+        {:ok, %Req.Response{status: 403, body: ~s({"error":"Unauthorized!"})}}
       end)
 
       assert {:error, {:invalid_api_key, "Invalid API key - Authentication failed"}} =

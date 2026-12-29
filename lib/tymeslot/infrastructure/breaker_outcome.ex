@@ -85,7 +85,7 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
   def permanent_credential_error?({:exception, message}) when is_binary(message),
     do: permanent_credential_error?(message)
 
-  # MiroTalk's and Whereby's connection tests: the server answered 401.
+  # MiroTalk's and Whereby's connection tests: the server refused the key.
   def permanent_credential_error?({:invalid_api_key, _message}), do: true
 
   def permanent_credential_error?(_reason), do: false

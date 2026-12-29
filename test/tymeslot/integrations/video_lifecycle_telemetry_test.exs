@@ -65,7 +65,7 @@ defmodule Tymeslot.Integrations.VideoLifecycleTelemetryTest do
                        %{type: "video", provider: "mirotalk", success: true}}
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 401, body: "Unauthorized"}}
+        {:ok, %Req.Response{status: 403, body: ~s({"error":"Unauthorized!"})}}
       end)
 
       assert {:error, _reason} = Video.test_connection(user.id, integration.id)
@@ -77,7 +77,7 @@ defmodule Tymeslot.Integrations.VideoLifecycleTelemetryTest do
     test "a refused connection is not a connected provider",
          %{user: user, ref: ref} do
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 401, body: "Unauthorized"}}
+        {:ok, %Req.Response{status: 403, body: ~s({"error":"Unauthorized!"})}}
       end)
 
       attrs = %{
