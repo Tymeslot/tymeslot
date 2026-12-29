@@ -106,6 +106,24 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.WherebyFormTest do
                Video.get_integration(user.id, integration.id)
     end
 
+    test "takes a new API key when the stored one can no longer be read", %{
+      conn: conn,
+      user: user
+    } do
+      integration =
+        insert(:whereby_video_integration,
+          user: user,
+          api_key_encrypted: :crypto.strong_rand_bytes(40),
+          needs_reauth: true
+        )
+
+      whereby_answers({:ok, %Req.Response{status: 200, body: %{"results" => []}}})
+      edit(conn, integration, %{api_key: "whereby-key-new-1"})
+
+      assert {:ok, %{api_key: "whereby-key-new-1", needs_reauth: false}} =
+               Video.get_integration(user.id, integration.id)
+    end
+
     test "reconnects when the stored API key is entered again and works", %{
       conn: conn,
       user: user

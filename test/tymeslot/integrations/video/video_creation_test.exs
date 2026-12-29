@@ -159,6 +159,52 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
     end
   end
 
+  describe "update_integration/3 for a jitsi server whose credentials cannot be read" do
+    setup %{user: user} do
+      {:ok, integration} = create_jitsi(user, client_id: @app_id, client_secret: @secret)
+
+      integration =
+        integration
+        |> Changeset.change(
+          client_id_encrypted: :crypto.strong_rand_bytes(40),
+          client_secret_encrypted: :crypto.strong_rand_bytes(40),
+          needs_reauth: true
+        )
+        |> Repo.update!()
+
+      %{integration: integration}
+    end
+
+    test "takes a new App ID and secret", %{user: user, integration: integration} do
+      assert {:ok, %{needs_reauth: false}} =
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{client_id: "new-app", client_secret: @secret},
+                 recent_auth(user.id)
+               )
+
+      assert {:ok, %{client_id: "new-app", client_secret: @secret}} =
+               Video.get_integration(user.id, integration.id)
+    end
+
+    test "drops them when token authentication is removed", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:ok, %{needs_reauth: false}} =
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{remove_token_authentication: true},
+                 recent_auth(user.id)
+               )
+
+      assert %{client_id_encrypted: nil, client_secret_encrypted: nil} =
+               Repo.reload!(integration)
+    end
+  end
+
   describe "update_integration/3 for jitsi" do
     setup %{user: user} do
       {:ok, integration} = create_jitsi(user, client_id: @app_id, client_secret: @secret)
