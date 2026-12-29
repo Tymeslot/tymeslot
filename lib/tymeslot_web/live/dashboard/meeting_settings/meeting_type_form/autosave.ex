@@ -171,7 +171,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
     )
 
     socket
-    |> assign(:form_errors, ContextErrors.format_context_error(reason))
+    |> assign(
+      :form_errors,
+      reason |> ContextErrors.format_context_error() |> with_pending_errors(socket)
+    )
     |> assign(:save_status, :error)
   end
 

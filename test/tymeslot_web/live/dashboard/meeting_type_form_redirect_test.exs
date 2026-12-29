@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormRedirectTest do
   import Tymeslot.Factory
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Integrations.Video
   alias Tymeslot.MeetingTypes
 
   setup :setup_dashboard_user
@@ -132,6 +133,22 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormRedirectTest do
 
     refute has_element?(view, "#redirect-url-error")
     assert has_element?(view, "#meeting-type-scheduling-rules-buffer_before_minutes-error")
+  end
+
+  test "keeps the refusal shown when the save fails on a video account switched off elsewhere",
+       %{conn: conn, user: user} do
+    video = insert(:video_integration, user: user)
+    meeting_type = insert(:meeting_type, user: user, locations: [video_location(video)])
+
+    view = open_form(conn, meeting_type)
+    type_url(view, "javascript:alert(1)")
+    {:ok, _video} = Video.set_integration_active(user.id, video.id, false)
+
+    view |> element("[data-testid='redirect-pass-details-toggle']") |> render_click()
+
+    assert has_element?(view, "span.text-red-500", "Couldn't save changes")
+    refute saved(meeting_type).redirect_pass_details
+    assert has_element?(view, "#redirect-url-error", "must be a full web address")
   end
 
   test "clearing the address turns the redirect off", %{conn: conn, meeting_type: meeting_type} do
