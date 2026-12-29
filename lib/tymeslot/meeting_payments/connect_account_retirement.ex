@@ -50,7 +50,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   alias Tymeslot.Repo
   alias Tymeslot.Workers.SendSettlingPaymentsCutOff
 
-  # Checkouts live 30 minutes (`@session_expiry_seconds` in
+  # Checkouts live 31 minutes (`@session_expiry_seconds` in
   # `CheckoutSessions`), and one the provider failed to expire may still be
   # finished, whose automatic refund needs access to the account. By the end
   # of the delay every checkout has been paid, has ended, or is settling, and

@@ -4,7 +4,7 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
 
   A hold is never a `meeting_participants` row: it counts against the
   meeting's capacity (guests included) while its Stripe Checkout session lives
-  (30 minutes), is invisible everywhere else, and is converted into an
+  (31 minutes), is invisible everywhere else, and is converted into an
   ordinary participant when the payment completes. It snapshots the
   participant fields so that participant can be built later.
 
