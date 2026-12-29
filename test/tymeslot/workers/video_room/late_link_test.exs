@@ -437,7 +437,7 @@ defmodule Tymeslot.Workers.VideoRoom.LateLinkTest do
 
   defp provider_down do
     stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :econnrefused}}
+      {:error, %Req.TransportError{reason: :econnrefused}}
     end)
   end
 

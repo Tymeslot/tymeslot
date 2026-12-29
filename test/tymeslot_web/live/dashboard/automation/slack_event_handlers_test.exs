@@ -46,7 +46,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
     # don't care about channel loading. Tests that do care override with
     # `expect/4`.
     stub(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     conn = log_in_user(conn, user)
@@ -480,7 +480,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
 
       expect(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
         send(test_pid, {:fetch_correlation_id, Logger.metadata()[:correlation_id]})
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
       {:ok, view, _html} = live(conn, "/dashboard/automation?slack_pending=#{pending.id}")

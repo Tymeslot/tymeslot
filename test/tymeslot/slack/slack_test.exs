@@ -312,7 +312,7 @@ defmodule Tymeslot.SlackTest do
       integration = insert(:slack_integration)
 
       expect(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
       assert {:error, {:transport_error, _reason}} = Slack.list_channels(integration)

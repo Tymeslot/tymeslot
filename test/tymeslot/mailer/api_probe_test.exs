@@ -109,7 +109,7 @@ defmodule Tymeslot.Mailer.ApiProbeTest do
 
     test "returns an error on a transport failure" do
       :meck.expect(Finch, :request, fn _req, Tymeslot.Finch, _opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
+        {:error, %Finch.TransportError{reason: :econnrefused}}
       end)
 
       capture_log(fn ->

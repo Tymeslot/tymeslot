@@ -57,7 +57,7 @@ defmodule Tymeslot.Bookings.NextcloudTalkBookingLifecycleTest do
 
     stub(HTTPClientMock, :request, fn method, url, body, headers, _opts ->
       send(test, {:nextcloud, method, url, decode(body), headers})
-      {:error, %Mint.TransportError{reason: :econnrefused}}
+      {:error, %Req.TransportError{reason: :econnrefused}}
     end)
 
     %{user: user} = create_always_bookable_profile()

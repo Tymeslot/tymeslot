@@ -40,7 +40,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
     )
 
     stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     conn = log_in_user(conn, user)

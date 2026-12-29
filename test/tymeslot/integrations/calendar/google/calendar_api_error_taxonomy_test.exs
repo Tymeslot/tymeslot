@@ -196,7 +196,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPIErrorTaxonomyTest do
 
     test "a transport timeout surfaces as :network_error", %{integration: integration} do
       expect(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
       assert {:error, :network_error, _msg} = CalendarAPI.list_calendars(integration)

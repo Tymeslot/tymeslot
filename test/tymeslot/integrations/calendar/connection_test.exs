@@ -112,7 +112,7 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
 
     test "a background probe of a CalDAV server that does not answer asks once" do
       user = insert(:user)
-      count_requests(fn -> {:error, %Mint.TransportError{reason: :timeout}} end)
+      count_requests(fn -> {:error, %Req.TransportError{reason: :timeout}} end)
 
       for paths <- [["/calendars/alice/work/"], []], provider <- ~w(caldav nextcloud radicale) do
         integration = server_integration(user, provider, paths)
@@ -132,7 +132,7 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
         send(test_pid, {:requested, url})
 
         if URI.parse(url).path in [nil, "", "/"] or url =~ "well-known",
-          do: {:error, %Mint.TransportError{reason: :timeout}},
+          do: {:error, %Req.TransportError{reason: :timeout}},
           else: {:ok, %Req.Response{status: 404, body: ""}}
       end)
 
@@ -146,7 +146,7 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
 
     test "a test somebody waits for still retries a CalDAV server" do
       user = insert(:user)
-      count_requests(fn -> {:error, %Mint.TransportError{reason: :timeout}} end)
+      count_requests(fn -> {:error, %Req.TransportError{reason: :timeout}} end)
 
       assert {:error, _message} =
                Connection.test_connection(server_integration(user, "caldav", ["/work/"]))
@@ -180,7 +180,7 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
       user = insert(:user)
 
       stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
       for provider <- ~w(caldav nextcloud radicale zimbra baikal) do
@@ -203,7 +203,7 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
       user = insert(:user)
 
       stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
       assert {:error, "The request timed out. Please try again."} =

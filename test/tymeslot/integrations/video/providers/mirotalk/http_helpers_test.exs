@@ -66,7 +66,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
 
       fun = fn url ->
         if String.starts_with?(url, "https://"),
-          do: {:error, %Mint.TransportError{reason: :econnrefused}},
+          do: {:error, %Req.TransportError{reason: :econnrefused}},
           else: {:ok, resp}
       end
 
@@ -75,8 +75,8 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
 
     test "returns the retry's error when both schemes fail and the retry was allowed" do
       with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
-      https_err = %Mint.TransportError{reason: :econnrefused}
-      http_err = %Mint.TransportError{reason: :timeout}
+      https_err = %Req.TransportError{reason: :econnrefused}
+      http_err = %Req.TransportError{reason: :timeout}
 
       fun = fn url ->
         if String.starts_with?(url, "https://"),
@@ -103,7 +103,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
     end
 
     test "does not retry in the clear when private addresses are not allowed for video" do
-      https_err = %Mint.TransportError{reason: :econnrefused}
+      https_err = %Req.TransportError{reason: :econnrefused}
       calls = :counters.new(1, [:atomics])
 
       fun = fn url ->
@@ -126,7 +126,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
 
       fun = fn url ->
         if String.starts_with?(url, "https://"),
-          do: {:error, %Mint.TransportError{reason: :econnrefused}},
+          do: {:error, %Req.TransportError{reason: :econnrefused}},
           else: {:ok, resp}
       end
 

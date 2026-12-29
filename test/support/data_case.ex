@@ -46,11 +46,11 @@ defmodule Tymeslot.DataCase do
     # Safe HTTP client fallback so CalDAV validation paths don't crash
     # with Mox.UnexpectedCallError. Tests override with expect/4 as needed.
     Mox.stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     Mox.stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     # Safe Stripe fallback: meeting-payments handlers backfill

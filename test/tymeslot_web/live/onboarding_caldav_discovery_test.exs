@@ -22,11 +22,11 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
     # transport timeout so unmocked tests fail-fast on the network call rather
     # than raising UnexpectedCallError.
     Mox.stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     Mox.stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     :ok
@@ -429,7 +429,7 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
 
       Mox.stub(Tymeslot.HTTPClientMock, :request, fn _method, url, _body, _headers, _opts ->
         send(test_pid, {:contacted, url})
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
       :ok

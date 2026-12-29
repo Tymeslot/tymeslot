@@ -55,8 +55,10 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
 
     test "classifies transport exception structs as :failure" do
       assert BreakerOutcome.classify({:error, %Req.TransportError{reason: :timeout}}) == :failure
-      assert BreakerOutcome.classify({:error, %Mint.TransportError{reason: :closed}}) == :failure
-      assert BreakerOutcome.classify({:error, %Mint.HTTPError{reason: :closed}}) == :failure
+      assert BreakerOutcome.classify({:error, %Req.TransportError{reason: :closed}}) == :failure
+
+      assert BreakerOutcome.classify({:error, %Req.HTTPError{protocol: :http1, reason: :closed}}) ==
+               :failure
     end
 
     # Taken through a real socket, so that the error is the one the client

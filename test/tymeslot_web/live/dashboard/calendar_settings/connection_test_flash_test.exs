@@ -37,7 +37,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionTestFlashTest do
 
   test "shows a failure the test worded as it stands", %{user: user} do
     stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     integration =

@@ -77,7 +77,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
       config = %{api_key: "test_key", base_url: "http://mirotalk.example.com"}
 
       expect(Tymeslot.HTTPClientMock, :post, 1, fn _url, _body, _headers, _http_opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
+        {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 
       assert {:error, {:unreachable, message}} = MiroTalkProvider.perform_connection_test(config)
@@ -89,11 +89,31 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
       config = %{api_key: "test_key", base_url: "http://mirotalk.example.com"}
 
       expect(Tymeslot.HTTPClientMock, :post, 2, fn _url, _body, _headers, _http_opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
+        {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 
       assert {:error, {:unreachable, message}} = MiroTalkProvider.perform_connection_test(config)
       assert String.contains?(message, "Connection refused")
+    end
+
+    test "says what kept the server from being reached" do
+      config = %{api_key: "test_key", base_url: "https://mirotalk.example.com"}
+
+      for {reason, expected} <- [
+            nxdomain: "Domain not found",
+            econnrefused: "Connection refused",
+            timeout: "Connection timeout",
+            ehostunreach: "Connection failed: "
+          ] do
+        expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _http_opts ->
+          {:error, %Req.TransportError{reason: reason}}
+        end)
+
+        assert {:error, {:unreachable, message}} =
+                 MiroTalkProvider.perform_connection_test(config)
+
+        assert String.starts_with?(message, expected), "#{reason} was worded #{inspect(message)}"
+      end
     end
 
     # The tag, not the message, is what the web layer classifies on, so it has

@@ -229,7 +229,7 @@ defmodule Tymeslot.Integrations.Video.Teams.TeamsOAuthHelperTest do
       # Mock profile fetch: failure then success
       Tymeslot.HTTPClientMock
       |> expect(:get, fn _url, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
       |> expect(:get, fn _url, _headers, _opts ->
         {:ok, %Req.Response{status: 200, body: profile_body}}

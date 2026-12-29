@@ -55,7 +55,7 @@ defmodule Tymeslot.Integrations.Shared.ApiResponseTest do
 
   test "a transport failure is :network_error" do
     assert {:error, :network_error, _msg} =
-             handle({:error, %Mint.TransportError{reason: :econnrefused}})
+             handle({:error, %Req.TransportError{reason: :econnrefused}})
   end
 
   test "a success body that will not decode is :malformed_response" do
@@ -225,7 +225,7 @@ defmodule Tymeslot.Integrations.Shared.ApiResponseTest do
     end
 
     test "a transport failure is passed through untouched" do
-      error = %Mint.TransportError{reason: :econnrefused}
+      error = %Req.TransportError{reason: :econnrefused}
       assert tagged({:error, error}) == {:error, error}
     end
 
