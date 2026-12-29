@@ -75,6 +75,8 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCrudJourneyTest do
     ~s([phx-click*='slack_show_edit_form'][phx-click*='"id":#{integration.id}'])
   end
 
+  defp event_checkbox(event), do: ~s(#slack-form input[type="checkbox"][value="#{event}"])
+
   defp open_slack_tab(conn) do
     {:ok, view, _html} = live(conn, "/dashboard/automation")
     view |> element("button", "Slack") |> render_click()
@@ -249,6 +251,41 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackCrudJourneyTest do
       assert [updated] = Slack.list_integrations(user.id)
       assert updated.name == "Renamed Workspace"
       assert Enum.sort(updated.events) == ["meeting.cancelled", "meeting.rescheduled"]
+    end
+
+    # A tick sends the click and then the form's change, whose event list the
+    # browser read before the click's answer had ticked the series event.
+    test "ticking an event keeps the series event it brings with it", %{
+      conn: conn,
+      user: user,
+      integration: integration
+    } do
+      integration |> Changeset.change(events: ["meeting.cancelled"]) |> Repo.update!()
+
+      view = open_slack_tab(conn)
+      view |> element(edit_button(integration)) |> render_click()
+
+      view |> element(event_checkbox("meeting.created")) |> render_click()
+
+      view
+      |> form("#slack-form", %{
+        "slack" => %{
+          "name" => "Typed Name",
+          "events" => ["meeting.created", "meeting.cancelled"]
+        }
+      })
+      |> render_change()
+
+      assert has_element?(view, event_checkbox("meeting.created") <> "[checked]")
+      assert has_element?(view, event_checkbox("meeting.series_created") <> "[checked]")
+
+      view |> form("#slack-form") |> render_submit()
+
+      assert [updated] = Slack.list_integrations(user.id)
+      assert updated.name == "Typed Name"
+
+      assert Enum.sort(updated.events) ==
+               ["meeting.cancelled", "meeting.created", "meeting.series_created"]
     end
 
     # The form offers every event, so a row subscribed to all of them keeps
