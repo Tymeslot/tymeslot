@@ -167,7 +167,26 @@ defmodule Tymeslot.Integrations.Calendar.ReconnectionTest do
                Reconnection.reconnect(integration, params, discover: discover_auth_fail)
     end
 
-    test "non-auth discovery error surfaces its message", %{integration: integration} do
+    test "a server that could not be reached keeps its category with the message", %{
+      integration: integration
+    } do
+      params = %{
+        "url" => "https://caldav.example.com",
+        "username" => "alice",
+        "password" => "newpass"
+      }
+
+      for category <- [:network, :timeout] do
+        discover_fail = fn _provider, _url, _username, _password ->
+          {:error, {category, "Zeitüberschreitung der Verbindung."}}
+        end
+
+        assert Reconnection.reconnect(integration, params, discover: discover_fail) ==
+                 {:error, {category, "Zeitüberschreitung der Verbindung."}}
+      end
+    end
+
+    test "any other discovery error surfaces its message alone", %{integration: integration} do
       params = %{
         "url" => "https://caldav.example.com",
         "username" => "alice",
@@ -175,10 +194,10 @@ defmodule Tymeslot.Integrations.Calendar.ReconnectionTest do
       }
 
       discover_fail = fn _provider, _url, _username, _password ->
-        {:error, {:network, "Zeitüberschreitung der Verbindung."}}
+        {:error, {:permission, "Zugriff verweigert."}}
       end
 
-      assert {:error, "Zeitüberschreitung der Verbindung."} =
+      assert {:error, "Zugriff verweigert."} =
                Reconnection.reconnect(integration, params, discover: discover_fail)
     end
 

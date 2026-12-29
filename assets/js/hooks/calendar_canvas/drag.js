@@ -250,7 +250,8 @@ export const DragMixin = {
     return wasDragging;
   },
 
-  // Shows the new time at once and asks the server to make it so.
+  // Shows the new time at once and asks the server to make it so. The zone goes
+  // with it: the server may already be on one this grid has yet to be sent.
   commitMove(id, range) {
     const start = formatWall(range.startMin);
     const end = formatWall(range.endMin);
@@ -259,7 +260,7 @@ export const DragMixin = {
     this.render();
     // A series event asks which events to change; focus returns after that modal.
     this.watchModal?.(id);
-    this.pushEventTo(this.el, "calendar:move", { id, start, end });
+    this.pushEventTo(this.el, "calendar:move", { id, start, end, timezone: this.settings.timezone });
   },
 
   // Where the day columns are on screen, and the scale they are drawn at.

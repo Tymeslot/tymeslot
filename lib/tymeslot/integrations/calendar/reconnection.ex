@@ -39,6 +39,7 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Connection
+  alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Orchestration.Workflows
   alias Tymeslot.Integrations.Calendar.PrimaryElection
@@ -56,6 +57,7 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
 
   @type reconnect_error ::
           {:error, :invalid_credentials}
+          | {:error, {:network | :timeout, String.t()}}
           | {:error, {:changeset, Ecto.Changeset.t()}}
           | {:error, term()}
 
@@ -65,7 +67,10 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
   Always runs discovery against the supplied credentials and returns the
   full list of calendars so the caller can prompt the user to confirm or
   adjust their selection. Discovery implicitly validates credentials —
-  an auth failure surfaces as `{:error, :invalid_credentials}`.
+  an auth failure surfaces as `{:error, :invalid_credentials}`. A server that
+  could not be reached is `{:error, {:network | :timeout, message}}`, so the
+  caller can show the message on the address; any other refusal with a
+  message is `{:error, message}`.
 
   Options (keyword):
     * `:discover` — `(provider, url, username, password -> {:ok, %{calendars: …, discovery_credentials: …}} | {:error, term()})`.
@@ -121,7 +126,7 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
       when is_integer(user_id) and is_integer(integration_id) and is_map(params) do
     with :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]),
          {:ok, integration} <-
-           Management.get_calendar_integration(integration_id, user_id) do
+           IntegrationLookup.fetch_stored_integration_for_user(integration_id, user_id) do
       reconnect(integration, params)
     end
   end
@@ -150,7 +155,7 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
       when is_integer(user_id) and is_integer(integration_id) do
     with :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]),
          {:ok, integration} <-
-           Management.get_calendar_integration(integration_id, user_id) do
+           IntegrationLookup.fetch_stored_integration_for_user(integration_id, user_id) do
       finalise_account_change(integration, payload, paths)
     end
   end
@@ -175,7 +180,8 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
   def reconnect_and_resume_for_user(user_id, integration_id, params, opts \\ [])
       when is_integer(user_id) and is_integer(integration_id) and is_map(params) do
     with :ok <- Auth.require_recent_authentication(user_id, opts[:session_token]),
-         {:ok, integration} <- Management.get_calendar_integration(integration_id, user_id),
+         {:ok, integration} <-
+           IntegrationLookup.fetch_stored_integration_for_user(integration_id, user_id),
          {:ok, :needs_calendar_selection, payload} <- reconnect(integration, params, opts),
          {:ok, updated} <-
            finalise_account_change(integration, payload, kept_paths(integration, payload)) do
@@ -330,6 +336,10 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
       # carries no English keywords left to match on.
       {:error, {:auth, _message}} ->
         {:error, :invalid_credentials}
+
+      {:error, {category, message}}
+      when category in [:network, :timeout] and is_binary(message) ->
+        {:error, {category, message}}
 
       {:error, {_category, message}} when is_binary(message) ->
         {:error, message}

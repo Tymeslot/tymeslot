@@ -350,7 +350,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
           label={dgettext("dashboard_embed", "Initial height (px)")}
           min="200"
           max="2000"
-          placeholder="400"
+          placeholder="600"
           value={@initial_height}
           phx-debounce="blur"
         >

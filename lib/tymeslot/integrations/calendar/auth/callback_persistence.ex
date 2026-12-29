@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistence do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Orchestration.Workflows
   alias Tymeslot.Integrations.Calendar.Primary
@@ -115,7 +116,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistence do
 
   # Re-authorisation of a specific integration
   defp match(_provider, user_id, integration_id, account_id, token_attrs) do
-    case Management.fetch_integration_for_user(integration_id, user_id) do
+    case IntegrationLookup.fetch_stored_integration_for_user(integration_id, user_id) do
       {:ok, existing} ->
         AccountMatch.verify_account_match(existing, account_id, fn ->
           reconnect(existing, token_attrs)

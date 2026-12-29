@@ -64,7 +64,10 @@ defmodule TymeslotWeb.VerificationEmailNotSentTest do
     {:ok, view, _html} = live(recycle(conn), ~p"/auth/verify-email")
     view |> element("button[phx-click='resend_verification']") |> render_click()
 
-    resent = assert_patch(view)
+    # In place of the address that would deny the email again after Back and a reload.
+    %{proxy: {ref, topic, _pid}} = view
+    assert_receive {^ref, {:patch, ^topic, %{kind: :replace}}}
+    resent = ~p"/auth/verify-email?resent=1"
     assert_sent(view, "limited@example.com")
     assert_enqueued(worker: EmailWorker, args: %{"user_id" => user.id})
 

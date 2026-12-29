@@ -953,3 +953,8 @@ msgstr "Serwer kalendarza odmówił dostępu do kalendarza „%{calendar}”, wi
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or set it to “Off” in Tymeslot."
 msgstr "Serwer kalendarza odmówił dostępu do kalendarza „%{calendar}”. Poproś jego właściciela o ponowne udostępnienie albo ustaw dla tego kalendarza opcję „Wyłączony” w Tymeslot."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This calendar server has not been responding, so Tymeslot has paused its requests to it. Please try again in a few minutes."
+msgstr "Ten serwer kalendarza od pewnego czasu nie odpowiada, więc Tymeslot wstrzymał wysyłanie do niego żądań. Spróbuj ponownie za kilka minut."

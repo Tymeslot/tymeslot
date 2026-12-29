@@ -26,6 +26,10 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   could not be cancelled, or `{:deleted, :attendees_not_notified}` when it is
   gone but the attendees it was meant to tell could not be; `{:queued, reason}`
   when the delete will be replayed on the next sync, or `{:failed, reason}`.
+  Only a calendar on screen says anything about the broadcast, so every
+  outcome but `:deleted` also goes to one page of the organiser
+  (`Tymeslot.CalendarGrid.WriteReports.report/3`), as
+  `{:calendar_delete_outcome, outcome, notify_attendees?}`.
 
   A rate-limited or circuit-open delete snoozes instead of failing, and both
   kinds of snooze count towards one cap of five snoozes, after which the
@@ -57,6 +61,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.Freshness
   alias Tymeslot.CalendarGrid.ScheduledDeleteQueries
+  alias Tymeslot.CalendarGrid.WriteReports
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
@@ -279,7 +284,12 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
       do: Freshness.request_sync(user_id, args["calendar_integration_id"])
 
     SyncBroadcast.broadcast_delete_result(user_id, token, outcome)
-    :ok
+
+    WriteReports.report(
+      user_id,
+      {:delete, token},
+      {:calendar_delete_outcome, outcome, args["notify_attendees"] == true}
+    )
   end
 
   defp run(user_id, args) do

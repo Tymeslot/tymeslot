@@ -117,6 +117,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
              :server_error,
              :service_unavailable,
              :server_unresponsive,
+             :circuit_open,
              :oauth_client_rejected,
              :token_refresh_refused
            ],
@@ -263,6 +264,16 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
         provider: format_provider_name(provider)
       )
     end
+  end
+
+  # The host's circuit breaker refused the call after earlier ones went
+  # unanswered, possibly another account's. Nothing the reader typed was tried,
+  # so the network message would send them checking a URL that may be right.
+  def specific_message(:circuit_open, _provider) do
+    dgettext(
+      "integrations_calendar",
+      "This calendar server has not been responding, so Tymeslot has paused its requests to it. Please try again in a few minutes."
+    )
   end
 
   # A login may list several delegated mailboxes, so the copy names the one

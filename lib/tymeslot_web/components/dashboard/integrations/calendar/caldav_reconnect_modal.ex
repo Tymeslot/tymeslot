@@ -69,7 +69,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
     user_id = socket.assigns.current_user.id
 
     with {:ok, int_id} <- parse_int(id),
-         {:ok, integration} <- Calendar.get_integration(int_id, user_id),
+         {:ok, integration} <- Calendar.get_stored_integration(int_id, user_id),
          true <-
            ConfirmIdentityComponent.recent_or_request(socket) do
       {:noreply, socket |> cancel_async(:check_credentials) |> open_with_integration(integration)}
@@ -216,11 +216,23 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
     reset_state(socket)
   end
 
+  # A server that could not be reached is a question about its address, so the
+  # message belongs on that field, unless the provider fixes the address.
+  defp apply_check({:error, {category, message}}, %{assigns: %{locked_url: nil}} = socket)
+       when category in [:network, :timeout] do
+    socket
+    |> assign(:form_errors, %{url: [message]})
+    |> push_event("focus", %{id: "reconnect_url"})
+  end
+
   defp apply_check({:error, reason}, socket),
     do: assign(socket, :form_errors, %{generic: [check_error(reason, socket)]})
 
   defp check_error(:invalid_credentials, _socket),
     do: dgettext("dashboard_calendar_providers", "Could not sign in with those credentials")
+
+  defp check_error({category, message}, _socket) when category in [:network, :timeout],
+    do: message
 
   defp check_error(reason, _socket) when is_binary(reason), do: reason
 

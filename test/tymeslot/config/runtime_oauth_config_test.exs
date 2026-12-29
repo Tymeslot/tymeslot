@@ -52,12 +52,6 @@ defmodule Tymeslot.Config.RuntimeOAuthConfigTest do
       assert config[:logout_url] == "https://idp.example.com/logout"
     end
 
-    test "stops the boot over plain HTTP, since it carries an ID token" do
-      assert_raise RuntimeError, ~r/must use HTTPS.*OAUTH_LOGOUT_URL/s, fn ->
-        sso_config(%{"OAUTH_LOGOUT_URL" => "http://idp.example.com/logout"})
-      end
-    end
-
     test "as a relative path needs the provider's base URL" do
       assert_raise RuntimeError, ~r/OAUTH_PROVIDER_URL/, fn ->
         sso_config(%{"OAUTH_LOGOUT_URL" => "/logout"})
@@ -71,17 +65,43 @@ defmodule Tymeslot.Config.RuntimeOAuthConfigTest do
 
       assert config[:logout_url] == "/logout"
     end
+  end
 
-    test "as a relative path stops the boot when the base URL is plain HTTP" do
-      base = %{"OAUTH_PROVIDER_URL" => "http://idp.example.com"}
-
-      assert_raise RuntimeError, ~r/must use HTTPS.*OAUTH_PROVIDER_URL/s, fn ->
-        base |> Map.put("OAUTH_LOGOUT_URL", "/logout") |> sso_config()
+  test "a missing base URL is reported with the variables that need it, and only those" do
+    error =
+      assert_raise RuntimeError, fn ->
+        sso_config(%{
+          "OAUTH_TOKEN_URL" => "/token",
+          "OAUTH_LOGOUT_URL" => "idp.example.com/logout"
+        })
       end
 
-      # Nothing is resolved against the base URL here.
-      assert sso_config(base)[:site] == "http://idp.example.com"
-    end
+    assert error.message =~ "OAUTH_PROVIDER_URL"
+    assert error.message =~ "OAUTH_TOKEN_URL"
+    assert error.message =~ "OAUTH_LOGOUT_URL"
+    assert error.message =~ "add https://"
+    refute error.message =~ "OAUTH_AUTHORIZE_URL"
+  end
+
+  test "another missing variable is reported without mentioning the base URL" do
+    error = assert_raise RuntimeError, fn -> sso_config(%{"OAUTH_CLIENT_ID" => ""}) end
+
+    assert error.message =~ "OAUTH_CLIENT_ID"
+    refute error.message =~ "OAUTH_PROVIDER_URL"
+  end
+
+  test "plain HTTP addresses do not stop the boot" do
+    config =
+      sso_config(%{
+        "OAUTH_PROVIDER_URL" => "http://idp.internal:9000",
+        "OAUTH_AUTHORIZE_URL" => "/authorize",
+        "OAUTH_TOKEN_URL" => "http://idp.internal:9000/token",
+        "OAUTH_LOGOUT_URL" => "http://idp.internal:9000/logout"
+      })
+
+    assert config[:site] == "http://idp.internal:9000"
+    assert config[:token_url] == "http://idp.internal:9000/token"
+    assert config[:logout_url] == "http://idp.internal:9000/logout"
   end
 
   describe "OAUTH_PROMPT" do

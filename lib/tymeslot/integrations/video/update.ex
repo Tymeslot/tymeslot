@@ -34,6 +34,11 @@ defmodule Tymeslot.Integrations.Video.Update do
   which catches the integration's rooms up on the changes they missed while it
   needed reconnecting. An unproven clear never does.
 
+  An integration whose stored credentials no longer decrypt is edited as one
+  that has none: entering them again is how it is repaired, a rename leaves
+  them alone, and a change that would need a stored one is refused as
+  incomplete.
+
   An edit that changes where the integration points needs a recent sign-in
   (`opts[:session_token]`, see `Tymeslot.Auth.RecentAuth`): a new server
   address or meeting link, a credential other than the stored one, or
@@ -102,23 +107,27 @@ defmodule Tymeslot.Integrations.Video.Update do
     attrs = attrs |> AttrsCasting.atomize_known_attrs() |> Map.take(@user_editable)
 
     case VideoIntegrationQueries.get_live_for_user(id, user_id) do
-      {:ok, integration} ->
-        attrs = effective_changes(integration, attrs)
+      {:ok, integration} -> update(integration, attrs, opts)
+      {:error, :requires_reencryption, stored} -> update(stored, attrs, opts)
+      {:error, :not_found} = err -> err
+    end
+  end
 
-        with :ok <- require_recent_auth(integration, attrs, opts),
-             :ok <- check_url_account_free(integration, attrs),
-             :ok <-
-               JoinHostRestriction.check(user_id, integration.provider, attrs, integration),
-             :ok <- check_new_address_ports(integration, attrs),
-             :ok <- validate_update(integration, attrs) do
-          integration |> save_update(attrs) |> AccountKey.refuse_taken_key()
-        end
+  defp update(integration, attrs, opts) do
+    attrs = effective_changes(integration, attrs)
 
-      {:error, :not_found} = err ->
-        err
-
-      {:error, :requires_reencryption, _integration} ->
-        {:error, :requires_reencryption}
+    with :ok <- require_recent_auth(integration, attrs, opts),
+         :ok <- check_url_account_free(integration, attrs),
+         :ok <-
+           JoinHostRestriction.check(
+             integration.user_id,
+             integration.provider,
+             attrs,
+             integration
+           ),
+         :ok <- check_new_address_ports(integration, attrs),
+         :ok <- validate_update(integration, attrs) do
+      integration |> save_update(attrs) |> AccountKey.refuse_taken_key()
     end
   end
 
@@ -218,6 +227,8 @@ defmodule Tymeslot.Integrations.Video.Update do
   defp unchanged?(:client_secret, submitted, stored) when is_binary(submitted),
     do: same_credential?(submitted, stored)
 
+  # Nil only when none was submitted and none is stored, or it cannot be read.
+  defp unchanged?(:client_secret, nil, nil), do: true
   defp unchanged?(:client_secret, _submitted, _stored), do: false
   defp unchanged?(_field, submitted, stored), do: submitted == stored
 

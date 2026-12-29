@@ -16,6 +16,7 @@ defmodule TymeslotWeb.UserAuth do
   alias TymeslotWeb.Helpers.ClientIP
 
   @user_token_key :user_token
+  @sign_in_provider_key :sign_in_provider
 
   # How long the verify-email screen remembers what `put_unverified_user/3` or
   # `put_emailed_signup/4` stored for it.
@@ -50,7 +51,7 @@ defmodule TymeslotWeb.UserAuth do
           {:ok, Plug.Conn.t(), String.t()} | {:error, atom(), String.t()}
   def create_session(%Plug.Conn{} = conn, %{id: user_id}, sign_in \\ []) do
     with {:ok, token} <- Session.create_session(user_id, sign_in ++ session_opts(conn)),
-         do: {:ok, carry_token(conn, token), token}
+         do: {:ok, carry_token(conn, token, sign_in[:provider]), token}
   end
 
   @doc """
@@ -62,15 +63,18 @@ defmodule TymeslotWeb.UserAuth do
           {:ok, Plug.Conn.t(), String.t()} | {:error, atom(), String.t()}
   def create_password_session(%Plug.Conn{} = conn, %UserSchema{} = user, password) do
     with {:ok, token} <- Session.create_password_session(user, password, session_opts(conn)),
-         do: {:ok, carry_token(conn, token), token}
+         do: {:ok, carry_token(conn, token, nil), token}
   end
 
   defp session_opts(conn),
     do: [replacing: get_session(conn, @user_token_key)] ++ ClientIP.request_opts(conn)
 
-  defp carry_token(conn, token) do
+  # The provider is kept beside the token because it outlives it: an expired
+  # token is dropped, and signing out must still end the provider's session.
+  defp carry_token(conn, token, provider) do
     conn
     |> put_session(@user_token_key, token)
+    |> put_session(@sign_in_provider_key, provider)
     |> put_session(:live_socket_id, Session.live_socket_id(token))
     |> delete_session(:emailed_signup)
     |> configure_session(renew: true)
@@ -82,8 +86,13 @@ defmodule TymeslotWeb.UserAuth do
   `delete_session/1`, which forgets it.
   """
   @spec provider_logout_url(Plug.Conn.t(), String.t()) :: String.t() | nil
-  def provider_logout_url(conn, return_url),
-    do: conn |> get_session(@user_token_key) |> Auth.provider_logout_url(return_url)
+  def provider_logout_url(conn, return_url) do
+    Auth.provider_logout_url(
+      get_session(conn, @user_token_key),
+      get_session(conn, @sign_in_provider_key),
+      return_url
+    )
+  end
 
   @doc """
   Signs the connection out: ends the session its token names, clears every

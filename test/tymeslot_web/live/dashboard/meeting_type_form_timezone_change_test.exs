@@ -28,14 +28,13 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormTimezoneChangeTest do
     %{profile: profile}
   end
 
-  defp move_to_tokyo(profile) do
+  # In another tab. Rendering waits until the form in `view` has heard of it.
+  defp move_to_tokyo(profile, view) do
     {:ok, _profile} =
       fn -> Profiles.update_timezone(profile, "Asia/Tokyo") end |> Task.async() |> Task.await()
-  end
 
-  # Reads the dates, and the host's time zone with them, again.
-  defp choose_package(view),
-    do: view |> element("[data-testid='dates-booked-package']") |> render_click()
+    render(view)
+  end
 
   defp type_in(view, row, fields) do
     for {field, value} <- fields do
@@ -67,8 +66,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormTimezoneChangeTest do
     test "stays where it is when saved untouched", ctx do
       refute has_element?(ctx.view, "[data-testid='edit-session-timezone']")
 
-      move_to_tokyo(ctx.profile)
-      choose_package(ctx.view)
+      move_to_tokyo(ctx.profile, ctx.view)
 
       assert has_element?(ctx.view, "[data-testid='edit-session-timezone']", "Etc/UTC")
 
@@ -81,8 +79,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormTimezoneChangeTest do
     end
 
     test "moves to the time typed, in the zone the row names", ctx do
-      move_to_tokyo(ctx.profile)
-      choose_package(ctx.view)
+      move_to_tokyo(ctx.profile, ctx.view)
 
       type_in(ctx.view, "session_edit", %{"time" => "11:00"})
       click(ctx.view, "save-session-edit")
@@ -91,8 +88,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormTimezoneChangeTest do
     end
 
     test "opened again, is filled in and read in the new zone", ctx do
-      move_to_tokyo(ctx.profile)
-      choose_package(ctx.view)
+      move_to_tokyo(ctx.profile, ctx.view)
       open_again(ctx.view, ctx.session)
 
       refute has_element?(ctx.view, "[data-testid='edit-session-timezone']")
@@ -125,8 +121,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormTimezoneChangeTest do
 
       refute has_element?(ctx.view, "[data-testid='new-session-timezone']")
 
-      move_to_tokyo(ctx.profile)
-      choose_package(ctx.view)
+      move_to_tokyo(ctx.profile, ctx.view)
 
       assert has_element?(ctx.view, "[data-testid='new-session-timezone']", "Etc/UTC")
 
@@ -149,8 +144,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormTimezoneChangeTest do
 
     test "emptied and typed again, is planned in the new zone", ctx do
       type_in(ctx.view, "session", %{"date" => day(5), "length" => "60"})
-      move_to_tokyo(ctx.profile)
-      choose_package(ctx.view)
+      move_to_tokyo(ctx.profile, ctx.view)
 
       type_in(ctx.view, "session", %{"date" => ""})
       refute has_element?(ctx.view, "[data-testid='new-session-timezone']")
@@ -163,20 +157,37 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormTimezoneChangeTest do
     end
   end
 
-  defp toggle_group_bookings(view),
-    do: view |> element("input[phx-click='toggle_group_bookings']") |> render_click()
+  test "the dates planned and the times offered are shown in the new zone", ctx do
+    planned = package_type(%{user: ctx.user}, series_mode: nil)
+    plan!(planned, at(5))
+    dates = edit_meeting_type(ctx.conn, planned)
+
+    offered = package_type(%{user: ctx.user}, name: "Tour", series_mode: nil, max_participants: 1)
+    times = edit_meeting_type(ctx.conn, offered)
+    type_in(times, "offered_time", %{"date" => day(5), "time" => "10:00"})
+    click(times, "add-offered-time")
+
+    # 10:00 UTC is 7:00 PM in Tokyo.
+    for view <- [dates, times] do
+      assert has_element?(view, "li", "10:00")
+      refute has_element?(view, "li", "7:00")
+    end
+
+    move_to_tokyo(ctx.profile, dates)
+    render(times)
+
+    for view <- [dates, times] do
+      assert has_element?(view, "li", "7:00")
+      refute has_element?(view, "li", "10:00")
+    end
+  end
 
   test "a time being offered is added in the zone it was typed in", ctx do
     type = package_type(%{user: ctx.user}, series_mode: nil, max_participants: 1)
     view = edit_meeting_type(ctx.conn, type)
     type_in(view, "offered_time", %{"date" => day(5), "time" => "10:00"})
 
-    # Trying out group bookings reads the host's time zone again.
-    move_to_tokyo(ctx.profile)
-    toggle_group_bookings(view)
-    choose_package(view)
-    view |> element("[data-testid='dates-booked-each']") |> render_click()
-    toggle_group_bookings(view)
+    move_to_tokyo(ctx.profile, view)
 
     assert has_element?(view, "[data-testid='new-offered-time-timezone']", "Etc/UTC")
 

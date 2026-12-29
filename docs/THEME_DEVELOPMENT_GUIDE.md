@@ -617,7 +617,7 @@ Size-driven compaction (compact calendar, smaller badges, form re-layout) is han
 
 When the scheduling page loads inside an iframe, `iframe_embed.js` continuously measures the page's content height and posts it to the parent on a 50ms loop. The parent iframe element grows AND shrinks to match — so themes should let the body flow to its natural content height in embedded mode (`height: max-content`, no `height: 100%` chains). See `shared/embed.css` for the shared rules and `themes/<theme>/modules/iframe.css` for the per-theme overrides.
 
-The embedder can supply `data-initial-height` (px) on the container as a placeholder height shown before the first measurement lands; `data-min-height` is still accepted as a legacy alias. After the first message, the iframe always matches reported content height.
+The embedder can supply `data-initial-height` (px) on the container as a placeholder height shown before the first measurement lands (600 when it is left out); `data-min-height` is still accepted as a legacy alias. After the first message, the iframe always matches reported content height.
 
 ### Creating Theme CSS
 

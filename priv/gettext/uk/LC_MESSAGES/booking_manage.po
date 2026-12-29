@@ -303,7 +303,7 @@ msgstr "Скасувати <<ваше|твоє>> місце?"
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "Confirm to give up your spot in this meeting with %{name}."
-msgstr "<<Підтвердіть|Підтвердь>>, щоб відмовитися від свого місця на цій зустрічі з %{name}."
+msgstr "<<Підтвердьте|Підтвердь>>, щоб відмовитися від свого місця на цій зустрічі з %{name}."
 
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format

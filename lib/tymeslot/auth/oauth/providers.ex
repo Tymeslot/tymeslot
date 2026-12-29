@@ -45,6 +45,8 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Integrations.Shared.GoogleConfig
 
+  require Logger
+
   @type provider :: :github | :google | :oauth
 
   @type config :: %{
@@ -229,18 +231,102 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   @doc """
   Where signing out at `provider` starts, or `nil` when signing out ends the
   Tymeslot session only. Only the generic provider can have one
-  (`OAUTH_LOGOUT_URL`): signing out of Google or GitHub would sign the visitor
-  out of far more than Tymeslot.
+  (`OAUTH_LOGOUT_URL`), and only while it is `configured?/1`: signing out of
+  Google or GitHub would sign the visitor out of far more than Tymeslot.
   """
   @spec logout_url(provider() | nil) :: String.t() | nil
   def logout_url(:oauth) do
     config = AppEnv.get_env(:tymeslot, :oauth_provider, [])
 
-    if resolvable?(config[:logout_url], config[:site]),
-      do: absolute_url(config[:logout_url], config[:site])
+    if configured?(:oauth) and resolvable?(config[:logout_url], config[:site]) and
+         not missing_scheme?(config[:logout_url], config[:site]),
+       do: absolute_url(config[:logout_url], config[:site])
   end
 
   def logout_url(_provider), do: nil
+
+  # `idp.example.com/logout` parses as a relative path, and would resolve to
+  # `https://idp.example.com/idp.example.com/logout`.
+  defp missing_scheme?(url, site) when is_binary(site) do
+    [first_segment | _rest] = String.split(url, "/")
+    String.downcase(first_segment) == String.downcase(URI.parse(site).host || "")
+  end
+
+  defp missing_scheme?(_url, _no_site), do: false
+
+  @url_vars [
+    authorize_url: "OAUTH_AUTHORIZE_URL",
+    token_url: "OAUTH_TOKEN_URL",
+    userinfo_url: "OAUTH_USERINFO_URL",
+    logout_url: "OAUTH_LOGOUT_URL"
+  ]
+
+  @doc """
+  Logs a warning naming the variables that make the browser or Tymeslot reach
+  the generic provider over plain HTTP. Run at boot. It never refuses them: only
+  the operator knows whether the network in between is safe, as it is between
+  containers on one machine or inside a VPN. Loopback addresses are left out.
+  """
+  @spec warn_if_plain_http() :: :ok
+  def warn_if_plain_http do
+    vars = if configured?(:oauth), do: plain_http_vars(), else: []
+
+    if vars != [] do
+      Logger.warning(
+        "SSO is set up over plain HTTP (#{Enum.join(vars, ", ")}), so what is sent to " <>
+          "those addresses, secrets and tokens included, is unencrypted. Anyone who can " <>
+          "read or change that traffic may be able to take over accounts. Use HTTPS " <>
+          "unless the network between Tymeslot, your users and the identity provider is " <>
+          "private to you.",
+        env_vars: vars
+      )
+    end
+
+    :ok
+  end
+
+  @doc """
+  Logs a warning when `OAUTH_LOGOUT_URL` is set but cannot be used, so that
+  signing out ends the Tymeslot session only: a full address without its
+  `https://`, or a relative path without an absolute base URL. Run at boot.
+
+  Without its `https://`, an address on another host than the base URL's cannot
+  be told from a path, so it is only noticed when it has a port.
+  """
+  @spec warn_if_logout_url_unusable() :: :ok
+  def warn_if_logout_url_unusable do
+    config = AppEnv.get_env(:tymeslot, :oauth_provider, [])
+
+    if configured?(:oauth) and present?(config[:logout_url]) and logout_url(:oauth) == nil do
+      Logger.warning(
+        "OAUTH_LOGOUT_URL is ignored, so signing out leaves SSO users signed in at the " <>
+          "identity provider. Set it to a full address starting with https://, or to a " <>
+          "path together with an OAUTH_PROVIDER_URL that starts with https://.",
+        env_vars: ["OAUTH_LOGOUT_URL"]
+      )
+    end
+
+    :ok
+  end
+
+  # A relative endpoint takes its scheme from the base URL, so that is the
+  # variable to change.
+  defp plain_http_vars do
+    config = AppEnv.get_env(:tymeslot, :oauth_provider, [])
+
+    for {key, var} <- @url_vars,
+        url = config[key],
+        resolvable?(url, config[:site]),
+        plain_http?(absolute_url(url, config[:site])),
+        uniq: true do
+      if URI.parse(url).scheme, do: var, else: "OAUTH_PROVIDER_URL"
+    end
+  end
+
+  defp plain_http?(url) do
+    %URI{scheme: scheme, host: host} = URI.parse(url)
+    scheme == "http" and String.downcase(host || "") not in ["localhost", "127.0.0.1", "::1"]
+  end
 
   @doc """
   Endpoints, scope and client credentials for `provider`. The generic
@@ -290,7 +376,7 @@ defmodule Tymeslot.Auth.OAuth.Providers do
 
   # An endpoint may be configured as a path relative to the provider's base
   # URL (`OAUTH_PROVIDER_URL`).
-  defp absolute_url(url, site) do
+  defp absolute_url(url, site) when is_binary(url) do
     case URI.parse(url) do
       %URI{scheme: nil} when is_binary(site) -> site |> URI.merge(url) |> URI.to_string()
       _absolute_or_no_site -> url

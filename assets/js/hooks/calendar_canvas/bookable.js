@@ -39,6 +39,7 @@ export const BookableMixin = {
     this.scrollTarget = null;
     this.explainer = null;
     this.explainerDay = null;
+    this.explainerZone = null;
     this.bookableKey = (e) => {
       if ((e.key !== "b" && e.key !== "B") || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented) return;
       if (this.drag || this.createDrag || this.moving || this.quick) return;
@@ -127,6 +128,9 @@ export const BookableMixin = {
     explainer.addEventListener("calendar:dismiss", () => this.closeExplainer());
     this.explainer = explainer;
     this.explainerDay = day;
+    // The zone the window's times are in, which stays the explainer's should
+    // the organiser change theirs in another tab while it is open.
+    this.explainerZone = this.bookable.timezone;
     anchor.setAttribute("aria-expanded", "true");
     document.addEventListener("pointerdown", this.explainerOutside);
     explainer.querySelector("button")?.focus();
@@ -139,6 +143,7 @@ export const BookableMixin = {
     this.el.querySelector(`[data-bookable-label="${this.explainerDay}"]`)?.setAttribute("aria-expanded", "false");
     this.explainer = null;
     this.explainerDay = null;
+    this.explainerZone = null;
     this.dirty = false;
   },
 
@@ -199,7 +204,8 @@ export const BookableMixin = {
     const day = this.explainerDay;
     button.disabled = true;
     this.explainerStatus(this.strings.blocking);
-    this.pushEventTo(this.el, "calendar:block", { start: button.dataset.start, end: button.dataset.end }, (reply) => {
+    const { start, end } = button.dataset;
+    this.pushEventTo(this.el, "calendar:block", { start, end, timezone: this.explainerZone }, (reply) => {
       // The explainer may have closed, or another opened, while the server worked.
       if (this.explainer !== explainer) return undefined;
       if (reply?.accepted) {

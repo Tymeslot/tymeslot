@@ -53,4 +53,14 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionTestFlashTest do
 
     refute rest =~ ~s(")
   end
+
+  test "asks for a reconnect when the stored credentials cannot be read", %{user: user} do
+    integration =
+      insert(:calendar_integration,
+        user: user,
+        password_encrypted: :crypto.strong_rand_bytes(40)
+      )
+
+    assert test_connection(user, integration) =~ "Please reconnect the integration."
+  end
 end

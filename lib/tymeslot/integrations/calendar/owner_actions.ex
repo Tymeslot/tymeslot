@@ -18,6 +18,13 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   `{:error, {:rate_limited, message}}`, the message ready to show, as for
   creating a calendar.
 
+  An integration whose stored credentials no longer decrypt takes every
+  change that is only Tymeslot's own: its owner can still switch it off, so
+  that it stops blocking their availability. Only the calendar bookings go to
+  cannot be chosen on it, as on any awaiting reconnection. What needs the credentials, a
+  retry or a change of an Exchange login's mailboxes, flags it for
+  reconnection and answers `{:error, message}`, which says so.
+
   Each kind of change has its own budget, so that setting one kind up cannot
   lock the owner out of another: the integration write budget, shared with
   creating a connection, for switching a connection on or off, deleting it,
@@ -50,12 +57,14 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   alias Tymeslot.Integrations.Calendar.Deletion
   alias Tymeslot.Integrations.Calendar.Discovery
   alias Tymeslot.Integrations.Calendar.Exchange.DelegatedMailboxUpdate
+  alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Orchestration.Workflows
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.Integrations.Shared.InputValidators
+  alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Workers.SyncIcsCalendarWorker
 
@@ -106,7 +115,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   @spec set_integration_active(pos_integer(), pos_integer(), boolean()) ::
           {:ok, integration()} | {:error, refusal() | :duplicate_account | term()}
   def set_integration_active(user_id, integration_id, active?) when is_boolean(active?) do
-    case Management.get_calendar_integration(integration_id, user_id) do
+    case IntegrationLookup.fetch_stored_integration_for_user(integration_id, user_id) do
       {:ok, %{is_active: ^active?} = integration} -> {:ok, integration}
       {:ok, _other_state} -> toggle_integration(user_id, integration_id)
       error -> error
@@ -266,7 +275,12 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
           {:ok, integration()}
           | {:error, refusal() | :not_exchange | Ecto.Changeset.t() | term()}
   def update_exchange_delegated_mailboxes(user_id, integration_id, addresses) do
-    with_owned(user_id, integration_id, :refresh, &DelegatedMailboxUpdate.update(&1, addresses))
+    with_readable(
+      user_id,
+      integration_id,
+      :refresh,
+      &DelegatedMailboxUpdate.update(&1, addresses)
+    )
   end
 
   @doc """
@@ -372,7 +386,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   @spec retry_stuck_changes(pos_integer(), pos_integer()) ::
           {:ok, non_neg_integer()} | {:error, refusal() | term()}
   def retry_stuck_changes(user_id, integration_id) do
-    with_owned(user_id, integration_id, :refresh, fn integration ->
+    with_readable(user_id, integration_id, :refresh, fn integration ->
       released = OfflineQueue.release_stuck(integration.id)
 
       with {:ok, _job} <- SyncSchedule.request_sync(integration), do: {:ok, released}
@@ -400,9 +414,19 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   defp with_owned(user_id, integration_id, bucket, fun) do
     with :ok <- charge(bucket, user_id),
          {:ok, integration} <-
-           Management.get_calendar_integration(integration_id, user_id) do
+           IntegrationLookup.fetch_stored_integration_for_user(integration_id, user_id) do
       fun.(integration)
     end
+  end
+
+  # For a change that signs in to the provider.
+  defp with_readable(user_id, integration_id, bucket, fun) do
+    with_owned(user_id, integration_id, bucket, fn integration ->
+      case CalendarIntegrationSchema.decryption_status(integration) do
+        :ok -> fun.(integration)
+        :requires_reencryption -> {:error, ReauthHandling.flag_unreadable(:calendar, integration)}
+      end
+    end)
   end
 
   defp charge(bucket, user_id) do

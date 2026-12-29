@@ -41,6 +41,8 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
   import Tymeslot.Factory
   import TymeslotWeb.OnboardingTestHelpers
 
+  alias Req.Test, as: ReqTest
+  alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Onboarding
   alias TymeslotWeb.Hooks.ModalHook
   alias TymeslotWeb.OnboardingLive.CalendarHandlers
@@ -505,6 +507,36 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
 
       assert has_element?(view, "#caldav-form", "Reconnect")
       assert has_element?(view, ~s{#caldav-form input[name="url"][value="#{calendar.base_url}"]})
+    end
+
+    test "reconnecting to a server that does not answer says why", %{conn: conn} do
+      with_scoped_config(:tymeslot, :http_client_module, HTTPClient)
+      with_scoped_config(:tymeslot, :req_test_plug, {ReqTest, :tymeslot_http})
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      ReqTest.stub(:tymeslot_http, &ReqTest.transport_error(&1, :timeout))
+
+      {view, calendar} =
+        mount_with_paused(conn, %{provider: "caldav", base_url: "http://localhost:65431"})
+
+      view
+      |> element(~s{button[phx-click="reconnect_calendar"][phx-value-id="#{calendar.id}"]})
+      |> render_click()
+
+      view
+      |> form("#caldav-form", %{
+        "url" => calendar.base_url,
+        "username" => "host",
+        "password" => "secret"
+      })
+      |> render_submit()
+
+      render_async(view, 5_000)
+
+      assert has_element?(
+               view,
+               "#caldav-form",
+               "only reachable from your organisation's network or over a VPN"
+             )
     end
 
     # The port rule applies only in production, to an address the host enters

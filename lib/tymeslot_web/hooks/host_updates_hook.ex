@@ -3,9 +3,10 @@ defmodule TymeslotWeb.Hooks.HostUpdatesHook do
   Keeps every dashboard LiveView in touch with what the host does on their
   other pages.
 
-  A calendar write that failed once the page it was made on had gone is told
-  in a flash on the page they are on now
-  (`Tymeslot.CalendarGrid.WriteReports`).
+  A calendar write that failed, or left the host something to do, once the
+  page it was made on had gone is told in a flash on the page they are on now
+  (`Tymeslot.CalendarGrid.WriteReports`). Several can end close together, so
+  each joins what its flash already says rather than replacing it.
 
   A time zone changed in another tab reaches this one: its profile takes the
   new zone, and so every time shown from it, and the day's agenda is read
@@ -25,6 +26,7 @@ defmodule TymeslotWeb.Hooks.HostUpdatesHook do
   import Phoenix.Component, only: [assign: 3]
   import Phoenix.LiveView
 
+  alias Phoenix.Flash
   alias Phoenix.LiveView.Socket
   alias Tymeslot.CalendarGrid.WriteReports
   alias Tymeslot.Profiles
@@ -44,9 +46,8 @@ defmodule TymeslotWeb.Hooks.HostUpdatesHook do
 
   def on_mount(:default, _params, _session, socket), do: {:cont, socket}
 
-  defp handle_info({:calendar_write_failed, message}, socket) do
-    {kind, text} = CalendarMessages.failure_message(message)
-    {:halt, put_flash(socket, kind, text)}
+  defp handle_info({:calendar_write_report, message}, socket) do
+    {:halt, message |> CalendarMessages.report_messages() |> Enum.reduce(socket, &add_flash/2)}
   end
 
   defp handle_info({:timezone_changed, _user_id, timezone}, socket) do
@@ -59,4 +60,14 @@ defmodule TymeslotWeb.Hooks.HostUpdatesHook do
   end
 
   defp handle_info(_message, socket), do: {:cont, socket}
+
+  defp add_flash({kind, text}, socket) do
+    shown = Flash.get(socket.assigns.flash, kind)
+
+    cond do
+      is_nil(shown) -> put_flash(socket, kind, text)
+      String.contains?(shown, text) -> socket
+      true -> put_flash(socket, kind, "#{shown} • #{text}")
+    end
+  end
 end

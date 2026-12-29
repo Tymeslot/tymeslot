@@ -378,7 +378,7 @@ msgstr "Spotkanie odwołane"
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "Please contact the host directly."
-msgstr "<<Skontaktuj się|Prosimy skontaktować się>> bezpośrednio z gospodarzem."
+msgstr "<<Skontaktuj się|Prosimy skontaktować się>> bezpośrednio z organizatorem."
 
 #: lib/tymeslot_web/controllers/seat_controller.ex
 #, elixir-autogen, elixir-format
@@ -393,7 +393,7 @@ msgstr "Nie można przenieść miejsca"
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "The host cancelled this meeting, so your spot no longer needs cancelling. Please contact the meeting host if you have any questions."
-msgstr "Gospodarz odwołał to spotkanie, więc <<nie musisz już anulować swojego miejsca|nie trzeba już anulować miejsca>>. W razie pytań <<skontaktuj się|prosimy skontaktować się>> z gospodarzem spotkania."
+msgstr "Organizator odwołał to spotkanie, więc <<nie musisz już anulować swojego miejsca|nie trzeba już anulować miejsca>>. W razie pytań <<skontaktuj się|prosimy skontaktować się>> z nim."
 
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
@@ -428,7 +428,7 @@ msgstr "To miejsce jest już anulowane"
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "Your spot can no longer be cancelled online. Please contact the host directly."
-msgstr "<<Twojego|Państwa>> miejsca nie można już anulować online. <<Skontaktuj się|Prosimy skontaktować się>> bezpośrednio z gospodarzem."
+msgstr "<<Twojego|Państwa>> miejsca nie można już anulować online. <<Skontaktuj się|Prosimy skontaktować się>> bezpośrednio z organizatorem."
 
 #: lib/tymeslot_web/themes/core/meeting_management.ex
 #, elixir-autogen, elixir-format

@@ -46,7 +46,7 @@ test("M moves the event with the arrow keys, announcing each step, and Enter sav
   expect(live.textContent).toBe("Wed 14 Oct, 11:30 to 12:30");
 
   press("Enter");
-  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T11:30", end: "2026-10-14T12:30" }]);
+  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T11:30", end: "2026-10-14T12:30", timezone: "Europe/London" }]);
   expect(document.activeElement.dataset.eventId).toBe("event-1");
 });
 

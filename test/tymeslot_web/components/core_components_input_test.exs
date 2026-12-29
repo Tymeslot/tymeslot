@@ -291,6 +291,64 @@ defmodule TymeslotWeb.Components.CoreComponentsInputTest do
     end
   end
 
+  describe "a labelled checkbox" do
+    defp render_checkbox(attrs) do
+      fn assigns ->
+        ~H"""
+        <Forms.input type="checkbox" id="notify" name="notify" label="Email me" {@attrs}>
+          <:label_suffix :if={@suffix}><button type="button">Help</button></:label_suffix>
+          <:description>At most one email an hour.</:description>
+        </Forms.input>
+        """
+      end
+      |> render_component(%{
+        suffix: Map.get(attrs, :suffix, false),
+        attrs: Map.delete(attrs, :suffix)
+      })
+      |> LazyHTML.from_fragment()
+    end
+
+    test "sits inside its own label, before the text" do
+      html = render_checkbox(%{value: "true"})
+      label = LazyHTML.query(html, "label[for=notify]")
+
+      assert Enum.count(LazyHTML.query(html, "label")) == 1
+      assert Enum.count(LazyHTML.query(label, "input#notify[type=checkbox][checked] + span")) == 1
+      assert String.trim(LazyHTML.text(label)) == "Email me"
+    end
+
+    test "still submits false when unticked" do
+      html = render_checkbox(%{value: "false"})
+
+      assert Enum.empty?(LazyHTML.query(html, "#notify[checked]"))
+
+      assert html
+             |> LazyHTML.query("input[type=hidden][name=notify]")
+             |> LazyHTML.attribute("value") == ["false"]
+    end
+
+    test "marks a required box in its label" do
+      html = render_checkbox(%{required: true})
+
+      assert String.trim(LazyHTML.text(LazyHTML.query(html, "label"))) == "Email me*"
+      assert Enum.count(LazyHTML.query(html, "#notify[required]")) == 1
+    end
+
+    test "keeps the description, the error and a label's marks outside the label" do
+      html = render_checkbox(%{suffix: true, errors: ["must be ticked"]})
+      label = LazyHTML.query(html, "label")
+
+      assert String.trim(LazyHTML.text(label)) == "Email me"
+      assert Enum.count(LazyHTML.query(html, "label + button")) == 1
+      assert LazyHTML.text(LazyHTML.query(html, "p")) =~ "At most one email an hour."
+
+      assert LazyHTML.text(LazyHTML.query(html, "#notify-error")) =~ "must be ticked"
+
+      assert LazyHTML.attribute(LazyHTML.query(html, "#notify"), "aria-describedby") ==
+               ["notify-error"]
+    end
+  end
+
   describe "readonly" do
     defp render_readonly(readonly) do
       render_component(

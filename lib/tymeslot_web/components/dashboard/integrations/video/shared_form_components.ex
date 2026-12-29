@@ -61,14 +61,8 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.SharedFormComponen
   def url_field(assigns) do
     errors = FormValidationHelpers.field_errors(assigns.form_errors, assigns.error_key)
 
-    # Errors replace the helper text, so the input is described by whichever
-    # of the two is on the page.
-    describedby =
-      cond do
-        errors != [] -> "#{assigns.id}-error"
-        assigns.helper_text -> "#{assigns.id}-help"
-        true -> nil
-      end
+    # Errors replace the helper text, and the input names them itself.
+    describedby = if errors == [] && assigns.helper_text, do: "#{assigns.id}-help"
 
     assigns = assign(assigns, errors: errors, describedby: describedby)
 

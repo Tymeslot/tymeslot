@@ -953,3 +953,8 @@ msgstr "Kalendářový server odmítl přístup ke kalendáři „%{calendar}�
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or set it to “Off” in Tymeslot."
 msgstr "Kalendářový server odmítl přístup ke kalendáři „%{calendar}“. Požádejte jeho vlastníka, aby ho s vámi znovu sdílel, nebo u tohoto kalendáře v aplikaci Tymeslot zvolte „Vypnuto“."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This calendar server has not been responding, so Tymeslot has paused its requests to it. Please try again in a few minutes."
+msgstr "Tento kalendářový server v poslední době neodpovídal, a proto na něj Tymeslot dočasně přestal posílat požadavky. Zkuste to prosím znovu za několik minut."

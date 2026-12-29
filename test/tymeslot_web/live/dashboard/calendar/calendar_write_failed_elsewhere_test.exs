@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarWriteFailedElsewhereTest do
 
   alias Tymeslot.CalendarGrid.WriteGuardian
   alias Tymeslot.CalendarGrid.WriteQueue
+  alias Tymeslot.CalendarGrid.WriteReports
   alias Tymeslot.CalendarMock
   alias Tymeslot.Integrations.Calendar.CreatedEvent
 
@@ -154,6 +155,32 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarWriteFailedElsewhereTest do
     answer(task, {:ok, CreatedEvent.new("lunch-1")})
 
     refute told?(page, "Lunch")
+  end
+
+  test "writes ending close together are all told", %{conn: conn, lv: lv, work: work} do
+    task = start_create(lv, work)
+    kill(lv)
+    {:ok, page, _html} = live(conn, ~p"/dashboard/account")
+    answer(task, {:error, :forbidden})
+
+    moved = {:event_move_result, {:error, [reason: :forbidden]}}
+    for _twice <- 1..2, do: send(page.pid, {:calendar_write_report, moved})
+
+    text = page |> element("#app-flash-group-error") |> render()
+    assert text =~ @not_added
+    assert [_before, _after] = String.split(text, "Could not move the event")
+  end
+
+  test "a move that left its original behind is told", %{conn: conn, user: user, lv: lv} do
+    kill(lv)
+    {:ok, page, _html} = live(conn, ~p"/dashboard/account")
+    gone = spawn(fn -> :ok end)
+    ref = Process.monitor(gone)
+    assert_receive {:DOWN, ^ref, :process, ^gone, _reason}
+
+    WriteReports.deliver(gone, user.id, {:event_move_result, {:ok, [source: :left_behind]}})
+
+    assert told?(page, "the original could not be removed")
   end
 
   test "a failure while the calendar is open is told there alone", %{

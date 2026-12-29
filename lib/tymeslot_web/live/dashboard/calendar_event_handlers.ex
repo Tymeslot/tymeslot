@@ -45,6 +45,17 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
   def failure_message(:create_ad_hoc_meeting_result, reason),
     do: {:error, ad_hoc_failed_message(reason)}
 
+  @doc """
+  What is said about an event that moved to another calendar, as the flash
+  kind and the message, from what came with `:ok`.
+  """
+  @spec moved_message(keyword()) :: {:info | :warning, String.t()}
+  def moved_message(moved) do
+    if moved[:series_to],
+      do: CalendarEditMessages.series_moved_message(moved[:source], moved[:series_to]),
+      else: CalendarEditMessages.moved_message(moved[:source])
+  end
+
   @doc "Notifies the calendar on screen that upstream events have changed."
   @spec handle_calendar_events_updated(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
@@ -281,9 +292,9 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
           source: source
         )
 
-        {:noreply, result_flash(socket, CalendarEditMessages.moved_message(source))}
+        {:noreply, result_flash(socket, moved_message(new_event_info))}
 
-      calendar ->
+      _calendar ->
         CalendarRouting.to_mounted(socket,
           action: :series_moved,
           moved_event: new_event_info[:original_event],
@@ -293,7 +304,7 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
         {:noreply,
          socket
          |> clear_flash(:info)
-         |> result_flash(CalendarEditMessages.series_moved_message(source, calendar))}
+         |> result_flash(moved_message(new_event_info))}
     end
   end
 

@@ -198,6 +198,10 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorHandler do
     specific_message(:refused, provider)
   end
 
+  def sanitize_error_message(:circuit_open, provider) do
+    specific_message(:circuit_open, provider)
+  end
+
   def sanitize_error_message(:network_error, _provider) do
     dgettext(
       "integrations_calendar",

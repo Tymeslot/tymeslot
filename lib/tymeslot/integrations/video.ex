@@ -357,27 +357,26 @@ defmodule Tymeslot.Integrations.Video do
   Switches one of `user_id`'s integrations on or off. One switched on is
   marked as recovered, and is refused while another active integration uses
   the same account. One already in the state asked for is returned as it is,
-  with nothing written or marked.
+  with nothing written or marked. Neither needs its credentials, so one whose
+  credentials no longer decrypt can be switched too.
   """
   @spec set_integration_active(pos_integer(), pos_integer(), boolean()) ::
           {:ok, VideoIntegrationSchema.t()} | {:error, any()}
   def set_integration_active(user_id, id, active?)
       when is_integer(user_id) and is_boolean(active?) do
     case VideoIntegrationQueries.get_live_for_user(id, user_id) do
-      {:ok, %{is_active: ^active?} = integration} ->
-        {:ok, integration}
+      {:ok, integration} -> switch(integration, active?)
+      {:error, :requires_reencryption, stored} -> switch(stored, active?)
+      {:error, :not_found} = err -> err
+    end
+  end
 
-      {:ok, integration} ->
-        with {:ok, updated} <- VideoIntegrationQueries.set_active(integration, active?) do
-          if active?, do: UserRecovery.mark_user_recovered(:video, updated.id)
-          {:ok, updated}
-        end
+  defp switch(%{is_active: active?} = integration, active?), do: {:ok, integration}
 
-      {:error, :not_found} = err ->
-        err
-
-      {:error, :requires_reencryption, _integration} ->
-        {:error, :requires_reencryption}
+  defp switch(integration, active?) do
+    with {:ok, updated} <- VideoIntegrationQueries.set_active(integration, active?) do
+      if active?, do: UserRecovery.mark_user_recovered(:video, updated.id)
+      {:ok, updated}
     end
   end
 

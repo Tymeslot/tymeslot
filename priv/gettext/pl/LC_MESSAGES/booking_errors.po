@@ -194,7 +194,7 @@ msgstr "Ten typ spotkania nie jest już dostępny. <<Odśwież|Prosimy odśwież
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This spot can no longer be moved. Cancel it and book a new time instead, or contact the host."
-msgstr "Tego miejsca nie można już przenieść. <<Anuluj je i zarezerwuj|Prosimy je anulować i zarezerwować>> nowy termin albo <<skontaktuj|skontaktować>> się z gospodarzem."
+msgstr "Tego miejsca nie można już przenieść. <<Anuluj je i zarezerwuj|Prosimy je anulować i zarezerwować>> nowy termin albo <<skontaktuj|skontaktować>> się z organizatorem."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format

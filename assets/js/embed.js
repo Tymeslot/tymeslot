@@ -494,6 +494,15 @@
     });
   });
 
+  // The height reserved for a frame until the booking page reports its own,
+  // when the embedder names none. The first screen settles anywhere between
+  // about 270 and 1600px (theme, number of meeting types, entry page), so no
+  // value fits them all. 600 was chosen by measuring every theme: it is close
+  // to a typical first screen, and on most windows it already carries what
+  // follows the embed below the fold, where growing further moves nothing the
+  // visitor can see. Much more, and short pages shrink into view instead.
+  const DEFAULT_INITIAL_HEIGHT = 600;
+
   var UTM_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 
   /**
@@ -594,7 +603,7 @@
     // handler). For column embeds there is no floor — the wrapper tracks
     // content height exactly.
     const rawInitial = options.initialHeight || options.minHeight;
-    const initialHeight = Math.min(Math.max(parseInt(rawInitial, 10) || 400, 200), 2000);
+    const initialHeight = Math.min(Math.max(parseInt(rawInitial, 10) || DEFAULT_INITIAL_HEIGHT, 200), 2000);
     const maxWidth = Math.min(Math.max(parseInt(options.maxWidth, 10) || defaultMaxWidth, 200), 2000);
     const wrapper = document.createElement('div');
     wrapper.style.position = 'relative';
@@ -937,7 +946,7 @@
       requestAnimationFrame(function() {
         // For a max-height-only container, the cap is the *max-height* value —
         // NOT container.clientHeight, which at this point is just the wrapper's
-        // initial placeholder (e.g. 400px). Capping at the placeholder would
+        // initial placeholder (e.g. 600px). Capping at the placeholder would
         // pin the embed there forever, so it could never grow to the
         // embedder's e.g. 800px max-height. When the container has an explicit
         // inline height, clientHeight is the right (fixed) value.
@@ -1036,9 +1045,11 @@
         iframe.style.minHeight = '0';
 
         // Cap at viewport height so the iframe scrolls if content exceeds it.
-        // Don't pre-set the wrapper height — let it shrink-wrap to actual
-        // content once the iframe reports its size via postMessage.
+        // The placeholder height is held to the same cap, so a short window
+        // never shows a popup taller than itself while the page loads; the
+        // wrapper then follows the content the iframe reports via postMessage.
         var maxH = modalContentMaxHeight();
+        wrapper.style.height = Math.min(parseInt(wrapper.style.height, 10), maxH) + 'px';
         wrapper.style.minHeight = '0';
         // The container no longer clips (the close button sits outside it),
         // so the frame rounds and clips the iframe itself.

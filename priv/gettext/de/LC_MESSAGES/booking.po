@@ -765,7 +765,7 @@ msgstr "Diese Buchungsseite ist derzeit nicht verfügbar. Der Organisator hat no
 #: lib/tymeslot/scheduling/link_access_policy.ex
 #, elixir-autogen, elixir-format
 msgid "This scheduling page isn’t available yet. The organiser hasn’t set a username."
-msgstr "Diese Buchungsseite ist noch nicht verfügbar. Der Organisator hat noch keinen Benutzernamen festgelegt."
+msgstr "Diese Buchungsseite ist noch nicht verfügbar. Der Organisator hat noch keinen Nutzernamen festgelegt."
 
 #: lib/tymeslot_web/themes/shared/components/demo_theme_switcher.ex
 #, elixir-autogen, elixir-format

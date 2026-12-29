@@ -47,10 +47,11 @@ defmodule TymeslotWeb.Dashboard.Calendar.Manipulation do
 
   @doc "Applies a move or resize the hook drew, or snaps the grid back."
   @spec move(socket(), map()) :: socket()
-  def move(socket, %{"id" => id, "start" => start, "end" => finish}) when is_binary(id) do
+  def move(socket, %{"id" => id, "start" => _start, "end" => _finish} = params)
+      when is_binary(id) do
     socket = drop_open_choice(socket)
 
-    case validate(socket, id, start, finish) do
+    case validate(socket, params) do
       {:ok, event, changes} ->
         apply_timing(socket, event, changes)
 
@@ -73,8 +74,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.Manipulation do
 
   # The event and the timing it is to take, or why not: a refusal the edit
   # guard made, or `:ignore` for a change that is invalid or no change.
-  defp validate(socket, id, start, finish) do
-    %{timezone: timezone, current_user: user, integrations: integrations} = socket.assigns
+  defp validate(socket, %{"id" => id, "start" => start, "end" => finish} = params) do
+    %{current_user: user, integrations: integrations} = socket.assigns
+    timezone = Creation.sent_zone(socket, params)
 
     with {:ok, event} <- timed_event(socket, id),
          false <- Transfer.moving?(socket, id),

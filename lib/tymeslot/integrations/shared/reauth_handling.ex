@@ -26,6 +26,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Shared.IntegrationTypes
+  alias Tymeslot.Integrations.Shared.StoredReason
   alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
@@ -253,6 +254,17 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
 
       :ok
     end
+  end
+
+  @doc """
+  Flags an integration of `kind` whose credentials do not decrypt, as
+  `flag/3` does, for a caller answering its owner: returns the sentence that
+  says so and asks them to reconnect, in the current locale.
+  """
+  @spec flag_unreadable(IntegrationTypes.kind(), struct()) :: String.t()
+  def flag_unreadable(kind, integration) do
+    flag(kind, integration, :credentials_undecryptable)
+    StoredReason.translate(reauth_error_message(:credentials_undecryptable))
   end
 
   @doc """

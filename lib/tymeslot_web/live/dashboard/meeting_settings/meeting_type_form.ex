@@ -141,6 +141,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
       socket
       |> assign(keep_created_type(assigns, socket))
       |> Init.maybe_initialize()
+      |> follow_timezone()
 
     # Custom-question and location edits arrive here as a `send_update`
     # carrying `:custom_fields` or `:locations` (add/edit/delete/reorder).
@@ -157,6 +158,16 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
       {:ok, socket}
     end
   end
+
+  # The host may change their time zone in another tab while the form is open.
+  defp follow_timezone(%{assigns: %{profile: %{timezone: timezone}} = assigns} = socket)
+       when is_binary(timezone) do
+    if assigns.host_timezone == timezone,
+      do: socket,
+      else: SessionHandlers.assign_sessions(socket)
+  end
+
+  defp follow_timezone(socket), do: socket
 
   @impl Phoenix.LiveComponent
   def render(assigns), do: FormView.form(assigns)

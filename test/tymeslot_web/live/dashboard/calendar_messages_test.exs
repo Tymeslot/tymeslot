@@ -72,7 +72,7 @@ defmodule TymeslotWeb.Dashboard.CalendarMessagesTest do
     end
   end
 
-  describe "failure_message/1" do
+  describe "report_messages/1" do
     test "words each kind of failed write for a page without the calendar" do
       for {message, kind, text} <- [
             {{:calendar_create_result, {"d1", "Lunch"}, {:error, %{reason: :timeout}}}, :error,
@@ -94,11 +94,34 @@ defmodule TymeslotWeb.Dashboard.CalendarMessagesTest do
             {{:event_writes_dropped, {:error, {:series_move, 2}}}, :warning,
              "2 changes you made while it was moving were not applied"},
             {{:create_ad_hoc_meeting_result, make_ref(), {:error, :time_conflict}}, :error,
-             "This time is no longer available."}
+             "This time is no longer available."},
+            {{:event_move_result, {:ok, [source: :left_behind]}}, :warning,
+             "the original could not be removed"},
+            {{:calendar_delete_outcome, {:failed, :forbidden}, false}, :error,
+             "Failed to delete event"},
+            {{:calendar_delete_outcome, {:queued, :forbidden}, true}, :warning,
+             "Attendees have not been notified."},
+            {{:calendar_delete_outcome, {:deleted, :cancel_failed}, false}, :error,
+             "Event deleted, but meeting cancellation failed."},
+            {{:calendar_delete_outcome, {:deleted, :attendees_not_notified}, true}, :warning,
+             "Event deleted, but the attendees could not be notified."},
+            {{:event_move_result, {:ok, [source: :left_behind, series_to: "Work"]}}, :warning,
+             "The series was copied to Work"}
           ] do
-        assert {^kind, said} = CalendarMessages.failure_message(message)
+        assert [{^kind, said}] = CalendarMessages.report_messages(message)
         assert said =~ text
       end
+    end
+
+    test "says what a create that landed leaves to do" do
+      created = %{invited: [], warning: "No video link.", reauth_required: true}
+
+      assert [{:info, "Added “Lunch”."}, {:warning, "No video link."}, {:error, reconnect}] =
+               CalendarMessages.report_messages(
+                 {:calendar_create_result, {"d1", "Lunch"}, {:ok, created}}
+               )
+
+      assert reconnect =~ "reconnect"
     end
   end
 

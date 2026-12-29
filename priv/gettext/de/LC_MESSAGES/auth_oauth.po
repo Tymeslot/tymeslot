@@ -127,7 +127,7 @@ msgstr "Zu viele Registrierungsversuche. Bitte versuchen Sie es später erneut."
 #: lib/tymeslot_web/controllers/auth/oauth_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Too many verification attempts. Please try again later."
-msgstr "Zu viele Verifizierungsversuche. Bitte versuchen Sie es später erneut."
+msgstr "Zu viele Bestätigungslinks angefordert. Bitte versuchen Sie es später erneut."
 
 #: lib/tymeslot_web/controllers/auth/oauth_controller.ex
 #, elixir-autogen, elixir-format

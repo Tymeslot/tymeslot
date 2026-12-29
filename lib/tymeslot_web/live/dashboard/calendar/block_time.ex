@@ -3,7 +3,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.BlockTime do
   "Block this time" from the bookable layer's explainer, and its undo.
 
   The hook sends the labelled window's wall-clock start and end
-  (`calendar:block`). They are read in the organiser's zone and checked by
+  (`calendar:block`). They are read in the zone they were labelled in
+  (`Creation.sent_zone/2`) and checked by
   the rule the block itself applies (`Changes.check_block_span/2`: a real
   span of at most a week that has not ended), within the edit rate limit. The block itself (`Tymeslot.CalendarGrid.Changes.block_time/4`: an
   event that blocks availability on the default calendar, or a part-day
@@ -26,6 +27,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.BlockTime do
   alias Tymeslot.CalendarGrid.Moves
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Utils.DateTimeUtils.TimeFormat
+  alias TymeslotWeb.Dashboard.Calendar.Creation
   alias TymeslotWeb.Dashboard.Calendar.Manipulation
   alias TymeslotWeb.Dashboard.Calendar.SurfaceData
   alias TymeslotWeb.Dashboard.Calendar.Toast
@@ -39,9 +41,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.BlockTime do
   hook's reply: `%{accepted: true}`, or `%{accepted: false, error: message}`.
   """
   @spec start(socket(), map()) :: {map(), socket()}
-  def start(socket, %{"start" => start, "end" => finish})
+  def start(socket, %{"start" => start, "end" => finish} = params)
       when is_binary(start) and is_binary(finish) do
-    %{current_user: %{id: user_id}, timezone: timezone} = socket.assigns
+    user_id = socket.assigns.current_user.id
+    timezone = Creation.sent_zone(socket, params)
 
     with {:ok, start_at} <- Moves.wall_to_utc(start, timezone),
          {:ok, end_at} <- Moves.wall_to_utc(finish, timezone),

@@ -7,8 +7,11 @@
    mixed from those inputs, so a tone, a colour mode, an accent or a custom
    seed moves all of them, and Paper needs no dark rules of its own. The
    status colours are mixed towards the text colour, which darkens them on
-   a light card and lightens them on a dark one; each clears 4.5:1 as text
-   on every tone's card and canvas, in both sets.
+   a light card and lightens them on a dark one. Success, warning and danger
+   are drawn as text, and clear 4.5:1 on every palette's card and canvas, in
+   both sets (status_ink_contrast_test.exs); info only tints shadows. Danger
+   starts from a lighter red and takes more of the text colour than the
+   others, since red is the darkest of the three on a dark card.
 
    The input values here are the neutral tone's light set with the default
    accent fitted to its card: what a page with no customisation block shows
@@ -34,7 +37,7 @@
   /* --- Status inputs, mixed towards the text colour --- */
   --theme-success: color-mix(in srgb, #16a34a 70%, var(--theme-text));
   --theme-warning: color-mix(in srgb, #d97706 70%, var(--theme-text));
-  --theme-danger: color-mix(in srgb, #dc2626 70%, var(--theme-text));
+  --theme-danger: color-mix(in srgb, #ef4444 60%, var(--theme-text));
   --theme-info: color-mix(in srgb, #4f46e5 70%, var(--theme-text));
   --theme-error: var(--theme-danger);
   --theme-error-light: var(--theme-danger);
@@ -90,12 +93,15 @@
 
   /* Seat availability on a group meeting's slots (shared slot-list.css):
      the status hues on a wash of themselves over the surface, so they follow
-     the colour mode and the tones. The exact count without the traffic light
-     takes the slot's own text colour; a selected slot's badge takes the
-     selected slot's text colour, --theme-on-primary. */
-  --seat-green: var(--theme-success);
-  --seat-amber: var(--theme-warning);
-  --seat-red: var(--theme-danger);
+     the colour mode and the tones. Each ink is pulled towards the text
+     colour, since the status colour alone drops to 3.87:1 on its own wash;
+     this way it keeps 4.7:1 or more in every palette and mode. The exact
+     count without the traffic light takes the slot's own text colour; a
+     selected slot's badge takes the selected slot's text colour,
+     --theme-on-primary. */
+  --seat-green: color-mix(in srgb, var(--theme-success) 75%, var(--theme-text));
+  --seat-amber: color-mix(in srgb, var(--theme-warning) 75%, var(--theme-text));
+  --seat-red: color-mix(in srgb, var(--theme-danger) 75%, var(--theme-text));
   --seat-green-bg: color-mix(in srgb, var(--theme-success) 14%, var(--theme-surface));
   --seat-amber-bg: color-mix(in srgb, var(--theme-warning) 14%, var(--theme-surface));
   --seat-red-bg: color-mix(in srgb, var(--theme-danger) 14%, var(--theme-surface));
@@ -165,7 +171,7 @@
 
   /* --- Booking fields (shared/components/booking-fields.css) ---
      The remove glyph is drawn on --theme-danger on hover; the card colour
-     clears 4.5:1 on it in every tone and mode (4.83:1 at worst, cool dark). */
+     clears 4.5:1 on it in every palette and mode (4.80:1 at worst, ocean dark). */
   --guest-remove-ink-hover: var(--theme-surface);
 
   /* --- Language switcher (shared/components/language-switcher.css) --- */

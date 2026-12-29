@@ -17,9 +17,11 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.MiroTalkEditTest do
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Video
+  alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.VideoRoomWorker
@@ -127,6 +129,52 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.MiroTalkEditTest do
 
     assert {:ok, %{needs_reauth: false}} = Video.get_integration(user.id, integration.id)
     assert_enqueued(worker: VideoRoomWorker, args: %{"meeting_id" => meeting.id})
+  end
+
+  describe "an API key that can no longer be read" do
+    setup %{integration: integration} do
+      integration
+      |> Changeset.change(api_key_encrypted: :crypto.strong_rand_bytes(40), needs_reauth: true)
+      |> Repo.update!()
+
+      :ok
+    end
+
+    test "is replaced by the one entered", %{conn: conn, user: user, integration: integration} do
+      server_answers(@server, @new_key, 200)
+
+      conn |> open_dashboard() |> edit(integration, %{api_key: @new_key})
+
+      assert {:ok, %{api_key: @new_key, needs_reauth: false}} =
+               Video.get_integration(user.id, integration.id)
+    end
+
+    test "does not keep the connection from being switched off and on", %{
+      user: user,
+      integration: integration
+    } do
+      for active? <- [false, true] do
+        assert {:ok, %{is_active: ^active?}} =
+                 Video.set_integration_active(user.id, integration.id, active?)
+
+        assert %{is_active: ^active?, needs_reauth: true} = Repo.reload!(integration)
+      end
+    end
+
+    test "stays in place, still to be reconnected, when the server refuses the new one", %{
+      conn: conn,
+      user: user,
+      integration: integration
+    } do
+      server_answers(@server, @new_key, 401)
+
+      view = conn |> open_dashboard() |> edit(integration, %{api_key: @new_key})
+
+      assert has_element?(view, "#edit-video-integration-form .form-field-error", "API key")
+
+      assert {:error, :requires_reencryption, %{needs_reauth: true}} =
+               Video.get_integration(user.id, integration.id)
+    end
   end
 
   defp server_answers(server, api_key, status) do

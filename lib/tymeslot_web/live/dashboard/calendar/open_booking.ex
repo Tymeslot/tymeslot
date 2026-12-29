@@ -2,7 +2,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.OpenBooking do
   @moduledoc """
   Quick create's "Open for booking" kind. The hook sends
   `calendar:open_booking` with its draft id, the meeting type, the
-  wall-clock start and end in the draft's zone (`Creation.draft_zone/2`), and
+  wall-clock start and end in the draft's zone (`Creation.sent_zone/2`), and
   whether it repeats (`open/2`). Nothing in it is trusted.
 
   "Just this once" widens that day's hours with a date override, and "Every
@@ -102,7 +102,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.OpenBooking do
   defp run(socket, draft, params) do
     user_id = socket.assigns.current_user.id
 
-    with {:ok, request} <- cast(params, Creation.draft_zone(socket, params)),
+    with {:ok, request} <- cast(params, Creation.sent_zone(socket, params)),
          :ok <- EditGuard.rate_limit(user_id),
          {:ok, result} <- write(user_id, request, socket.assigns.timezone) do
       {%{accepted: true}, opened(socket, draft, request.meeting_type_id, result)}
