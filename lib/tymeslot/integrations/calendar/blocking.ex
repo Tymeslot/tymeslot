@@ -17,9 +17,9 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   ## Lock order
 
   Each write here holds its integration's row `FOR UPDATE`, the lock every
-  selection write takes (`CalendarSelectionQueries.with_locked/2` and its variants, or
-  `lock_stored/1` inside a meeting type's transaction, which must go on when
-  the integration is gone). A meeting-type write that names a booking calendar
+  selection write takes (`CalendarSelectionQueries.with_locked/2` and its
+  variants, or `lock_stored/1` inside a meeting type's transaction, which must
+  go on when the integration is gone). A meeting-type write that names a booking calendar
   runs `promote_booking_target/4` first, in its own transaction, so it locks:
 
     1. the user's row, `FOR KEY SHARE` (`CalendarIntegrationLockQueries.lock_owner/1`);

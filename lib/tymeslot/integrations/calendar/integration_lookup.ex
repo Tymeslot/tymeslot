@@ -45,8 +45,9 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationLookup do
   with nil credentials.
 
   For what its owner does to it: reconnecting, disconnecting, asking whether
-  it works, and changing the settings that are only Tymeslot's own. Anything that signs in to the provider with the
-  stored credentials uses `fetch_integration_for_user/2`.
+  it works, and changing the settings that are only Tymeslot's own. Anything
+  that signs in to the provider with the stored credentials uses
+  `fetch_integration_for_user/2`.
   """
   @spec fetch_stored_integration_for_user(integer(), integer()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, :not_found}

@@ -17,7 +17,7 @@ defmodule TymeslotWeb.Dev.EmbedTestController do
   iframe is blocked.
 
   A sample page lives at `/tmp/tymeslot-embed-test.html` and covers three
-  `data-min-height` scenarios: default (400px), explicit 600px, and the 200px
+  `data-min-height` scenarios: default (600px), explicit 800px, and the 200px
   floor. Use it to validate the attribute end-to-end.
 
   Serve it from a local HTTP server:
