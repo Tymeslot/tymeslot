@@ -224,12 +224,48 @@ defmodule TymeslotWeb.Live.Scheduling.FormOfAddressTest do
   test "a poll's page follows the host", %{conn: conn, user: user, profile: profile} do
     choose(profile, "informal")
     poll = insert(:poll, user: user)
-    insert(:poll_time_slot, poll: poll)
+    slot = insert(:poll_time_slot, poll: poll)
+    voter = insert(:poll_participant, poll: poll)
+    path = "/#{profile.username}/poll/#{poll.token}?locale=de"
 
     conn
-    |> get("/#{profile.username}/poll/#{poll.token}?locale=de")
+    |> get(path)
     |> html_response(200)
     |> assert_addressed(@noscript_du, @noscript_sie)
+
+    {:ok, view, _html} = live(conn, path <> "&p=#{voter.token}")
+
+    view
+    |> render()
+    |> assert_addressed("Dies ist dein persönlicher Link.", "Ihr persönlicher Link")
+
+    view
+    |> form("form[data-testid='poll-vote-form']", %{"votes" => %{slot.id => "yes"}})
+    |> render_submit()
+    |> assert_addressed("Danke, deine Antworten zählen jetzt.", "Ihre Antworten")
+  end
+
+  test "a series' own page follows the host", %{conn: conn, user: user, profile: profile} do
+    choose(profile, "informal")
+    series = insert(:booking_series, organizer_user: user, attendee_locale: "de")
+    start = DateTime.add(DateTime.utc_now(:second), 7, :day)
+
+    insert(:meeting,
+      organizer_user_id: user.id,
+      attendee_locale: "de",
+      series_id: series.id,
+      series_position: 1,
+      start_time: start,
+      end_time: DateTime.add(start, 30, :minute)
+    )
+
+    {:ok, view, _html} = live(conn, "/#{profile.username}/series/#{series.uid}")
+    view |> element("[data-testid='series-cancel-all']") |> render_click()
+
+    view
+    |> element("[data-testid='series-cancel-all-confirm']")
+    |> render_click()
+    |> assert_addressed("Deine verbleibenden Termine sind abgesagt.", "Ihre verbleibenden")
   end
 
   # The requests a test dispatches share one process, as a keep-alive
