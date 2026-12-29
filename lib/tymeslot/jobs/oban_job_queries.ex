@@ -307,8 +307,13 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
     |> where([j], fragment("? @> ?::jsonb", j.args, type(^args_match, :map)))
   end
 
+  # The queue health queries below age a job by `scheduled_at`, when it was last
+  # due, never by `inserted_at`. Oban makes a due job `available` without
+  # touching either, so a reminder enqueued a month ahead has an old
+  # `inserted_at` the moment it falls due on time.
+
   @doc """
-  Lists queues with accumulated available jobs exceeding the threshold.
+  Counts the available jobs of each queue that fell due after `recent_cutoff`.
   Returns a list of `{queue_name, count}` tuples.
   """
   @spec list_accumulated_jobs(DateTime.t()) :: [{String.t(), non_neg_integer()}]
@@ -316,7 +321,7 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
     Repo.all(
       from(j in Job,
         where: j.state == "available",
-        where: j.inserted_at > ^recent_cutoff,
+        where: j.scheduled_at > ^recent_cutoff,
         group_by: j.queue,
         select: {j.queue, count(j.id)}
       )
@@ -324,7 +329,8 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   end
 
   @doc """
-  Lists queues with available jobs older than the cutoff time.
+  Counts the available jobs of each queue that fell due before `cutoff_time`,
+  leaving out those due before `recent_cutoff`.
   Returns a list of `{queue_name, count}` tuples.
   """
   @spec list_stuck_available_jobs(DateTime.t(), DateTime.t()) ::
@@ -333,8 +339,8 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
     Repo.all(
       from(j in Job,
         where: j.state == "available",
-        where: j.inserted_at < ^cutoff_time,
-        where: j.inserted_at > ^recent_cutoff,
+        where: j.scheduled_at < ^cutoff_time,
+        where: j.scheduled_at > ^recent_cutoff,
         group_by: j.queue,
         select: {j.queue, count(j.id)}
       )
@@ -353,7 +359,7 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
         where: j.state == "retryable",
         where: j.scheduled_at < ^now,
         where: j.scheduled_at < ^cutoff_time,
-        where: j.inserted_at > ^recent_cutoff,
+        where: j.scheduled_at > ^recent_cutoff,
         group_by: j.queue,
         select: {j.queue, count(j.id)}
       )
