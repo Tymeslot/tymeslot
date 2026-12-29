@@ -74,12 +74,12 @@ msgstr "Помилка автентифікації OAuth: відсутній п
 #: lib/tymeslot_web/controllers/auth/oauth_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Please verify your email address before signing in. We could not send a new verification link; please try again later."
-msgstr "Будь ласка, підтвердіть свою адресу електронної пошти перед входом. Не вдалося надіслати нове посилання для підтвердження; спробуйте пізніше."
+msgstr "Будь ласка, підтвердьте свою адресу електронної пошти перед входом. Не вдалося надіслати нове посилання для підтвердження; спробуйте пізніше."
 
 #: lib/tymeslot_web/controllers/auth/oauth_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Please verify your email address before signing in. We've sent you a new verification link."
-msgstr "Будь ласка, підтвердіть свою адресу електронної пошти перед входом. Ми надіслали вам нове посилання для підтвердження."
+msgstr "Будь ласка, підтвердьте свою адресу електронної пошти перед входом. Ми надіслали вам нове посилання для підтвердження."
 
 #: lib/tymeslot_web/controllers/auth/social_signup_controller.ex
 #, elixir-autogen, elixir-format
