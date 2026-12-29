@@ -200,6 +200,16 @@ defmodule Tymeslot.Factory do
     build(:user, verified_at: nil)
   end
 
+  @doc "An account created through the generic OAuth provider: no password, only that identity."
+  @spec sso_user_factory() :: Tymeslot.Auth.UserSchema.t()
+  def sso_user_factory do
+    build(:user,
+      provider: "oauth",
+      provider_uid: sequence(:provider_uid, &"oidc-uid-#{&1}"),
+      password_hash: nil
+    )
+  end
+
   @spec user_session_factory() :: Tymeslot.Auth.UserSessionSchema.t()
   def user_session_factory do
     token = Token.generate()

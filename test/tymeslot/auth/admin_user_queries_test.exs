@@ -8,40 +8,56 @@ defmodule Tymeslot.Auth.AdminUserQueriesTest do
 
   alias Tymeslot.Auth.AdminUserQueries
 
-  # `any_admin_uses_password_auth?/1` backs the lockout guard in
-  # `Tymeslot.AppSettings.LockoutPolicy`: it must count only admins who can
-  # actually pass `Tymeslot.Auth.Authentication.verify_user_password/2`'s
-  # gate, or the guard can be talked into disabling the last working sign-in
-  # path by an admin who merely has a password hash on file.
-  describe "any_admin_uses_password_auth?/1" do
+  # Backs the lockout guard in `Tymeslot.AppSettings.LockoutPolicy`: it must
+  # count only admins the sign-in itself would admit, or the guard can be
+  # talked into disabling the last working sign-in path.
+  describe "any_admin_can_sign_in?/2 with a password" do
     test "true for an admin with a verified, non-OAuth password account" do
-      insert(:user, is_admin: true, password_hash: "hash", verified_at: DateTime.utc_now())
+      insert(:user, is_admin: true)
 
-      assert AdminUserQueries.any_admin_uses_password_auth?()
+      assert AdminUserQueries.any_admin_can_sign_in?([:password])
+      refute AdminUserQueries.any_admin_can_sign_in?([:google, :github, :oauth])
+      refute AdminUserQueries.any_admin_can_sign_in?([])
     end
 
     test "false for an unverified admin, even with a password hash set" do
-      insert(:user, is_admin: true, password_hash: "hash", verified_at: nil)
+      insert(:unverified_user, is_admin: true)
 
-      refute AdminUserQueries.any_admin_uses_password_auth?()
+      refute AdminUserQueries.any_admin_can_sign_in?([:password])
     end
 
     test "false for an OAuth-only admin, even with a leftover password hash" do
-      insert(:user,
-        is_admin: true,
-        password_hash: "hash",
-        verified_at: DateTime.utc_now(),
-        provider: "google",
-        google_user_id: "google-1"
-      )
+      insert(:user, is_admin: true, provider: "google", google_user_id: "google-1")
 
-      refute AdminUserQueries.any_admin_uses_password_auth?()
+      refute AdminUserQueries.any_admin_can_sign_in?([:password])
     end
 
     test "false when no admin has a password hash at all" do
-      insert(:user, is_admin: true, password_hash: nil, verified_at: DateTime.utc_now())
+      insert(:user, is_admin: true, password_hash: nil)
+      insert(:user, is_admin: false)
 
-      refute AdminUserQueries.any_admin_uses_password_auth?()
+      refute AdminUserQueries.any_admin_can_sign_in?([:password])
+    end
+  end
+
+  describe "any_admin_can_sign_in?/2 with a provider" do
+    test "counts only the provider the admin's identity is at" do
+      insert(:sso_user, is_admin: true)
+
+      assert AdminUserQueries.any_admin_can_sign_in?([:oauth])
+      refute AdminUserQueries.any_admin_can_sign_in?([:password, :google, :github])
+    end
+
+    test "false when the identity belongs to someone who is not an admin" do
+      insert(:sso_user, is_admin: false)
+
+      refute AdminUserQueries.any_admin_can_sign_in?([:oauth])
+    end
+
+    test "false for an admin whose account is about to be deleted" do
+      insert(:sso_user, is_admin: true, deletion_scheduled_at: DateTime.utc_now(:second))
+
+      refute AdminUserQueries.any_admin_can_sign_in?([:oauth])
     end
   end
 

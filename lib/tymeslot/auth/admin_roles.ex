@@ -152,9 +152,12 @@ defmodule Tymeslot.Auth.AdminRoles do
   @spec count_admins() :: non_neg_integer()
   defdelegate count_admins(), to: AdminUserQueries
 
-  @doc "Returns `true` if at least one admin can sign in via email + password."
-  @spec any_admin_uses_password_auth?() :: boolean()
-  defdelegate any_admin_uses_password_auth?(), to: AdminUserQueries
+  @doc """
+  Returns `true` if at least one admin can sign in through one of
+  `usable_paths`. See `AdminUserQueries.any_admin_can_sign_in?/2`.
+  """
+  @spec any_admin_can_sign_in?([atom()]) :: boolean()
+  defdelegate any_admin_can_sign_in?(usable_paths), to: AdminUserQueries
 
   @doc "Returns `true` if at least one admin account exists."
   @spec any_admin?() :: boolean()
