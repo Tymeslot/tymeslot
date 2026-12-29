@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.SingleEventFetchTest do
   @moduletag :integrations
 
   import Mox
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Integrations.Calendar.CalendarEntry
@@ -311,6 +312,9 @@ defmodule Tymeslot.Integrations.Calendar.SingleEventFetchTest do
 
     # One cancelled occurrence leaves the rest of the series live.
     test "finds a series with one cancelled occurrence", ctx do
+      # The series is expanded over the sync window around now.
+      freeze_clock(~U[2026-10-01 00:00:00Z])
+
       answer_gets(ctx, %{
         "/calendars/alice/home/grid-13.ics" => {404, ""},
         "/calendars/alice/work/grid-13.ics" => {404, ""}

@@ -31,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycleTest do
   @base_url "https://cycle.example.com/EWS/Exchange.asmx"
 
   setup do
+    freeze_clock_before_fixtures()
     with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
     ExchangeCase.reset_breaker(@base_url)
 

@@ -11,6 +11,8 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Navigators.RevealGuardsTest do
   @moduletag :themes
   @moduletag :integration
 
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
+
   alias Phoenix.LiveView.Socket
   alias TymeslotWeb.Themes.Shared.Journey
   alias TymeslotWeb.Themes.Shared.Journey.Moment
@@ -20,6 +22,10 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Navigators.RevealGuardsTest do
   @intro %{name: "Intro call", slug: "intro-call", duration_minutes: 30}
 
   @navigators [Continuous, Transcript]
+
+  # The day every booker below has chosen, 5 January 2027, is still to come: a
+  # navigator drops a chosen day that is past.
+  setup do: freeze_clock(~U[2027-01-01 12:00:00Z])
 
   defp journey(navigator) do
     %Journey{

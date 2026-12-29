@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDaysDemoTest do
   @moduletag :scheduling
 
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 
   alias TymeslotWeb.Live.Scheduling.CalendarDays
 
@@ -20,6 +21,8 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDaysDemoTest do
   @demo_profile %{id: -1, demo: true}
 
   setup do
+    # Before the March and April 2027 days asked about, after the 2020 ones.
+    freeze_clock(~U[2027-03-01 12:00:00Z])
     with_scoped_config(:tymeslot, demo_provider: WednesdayDemoProvider)
   end
 

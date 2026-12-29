@@ -20,6 +20,7 @@ defmodule Tymeslot.Factory do
   alias Tymeslot.BookingPages.BookingPageMeetingTypeSchema
   alias Tymeslot.BookingPages.BookingPageSchema
   alias Tymeslot.BookingSeries.SeriesSchema
+  alias Tymeslot.Clock
   alias Tymeslot.Factory.TokenHash
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
@@ -396,7 +397,7 @@ defmodule Tymeslot.Factory do
 
   @spec time_off_period_factory() :: Tymeslot.Availability.TimeOffPeriodSchema.t()
   def time_off_period_factory do
-    starts_on = Date.add(Date.utc_today(), 7)
+    starts_on = Date.add(Clock.utc_today(), 7)
 
     %TimeOffPeriodSchema{
       starts_on: starts_on,
