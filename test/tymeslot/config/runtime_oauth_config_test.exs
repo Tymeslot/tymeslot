@@ -67,6 +67,29 @@ defmodule Tymeslot.Config.RuntimeOAuthConfigTest do
     end
   end
 
+  test "a missing base URL is reported with the variables that need it, and only those" do
+    error =
+      assert_raise RuntimeError, fn ->
+        sso_config(%{
+          "OAUTH_TOKEN_URL" => "/token",
+          "OAUTH_LOGOUT_URL" => "idp.example.com/logout"
+        })
+      end
+
+    assert error.message =~ "OAUTH_PROVIDER_URL"
+    assert error.message =~ "OAUTH_TOKEN_URL"
+    assert error.message =~ "OAUTH_LOGOUT_URL"
+    assert error.message =~ "add https://"
+    refute error.message =~ "OAUTH_AUTHORIZE_URL"
+  end
+
+  test "another missing variable is reported without mentioning the base URL" do
+    error = assert_raise RuntimeError, fn -> sso_config(%{"OAUTH_CLIENT_ID" => ""}) end
+
+    assert error.message =~ "OAUTH_CLIENT_ID"
+    refute error.message =~ "OAUTH_PROVIDER_URL"
+  end
+
   test "plain HTTP addresses do not stop the boot" do
     config =
       sso_config(%{

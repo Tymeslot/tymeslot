@@ -847,11 +847,15 @@ config :tymeslot, :oauth_provider,
 if oauth_enabled do
   # The provider's base URL is only needed to resolve an endpoint given as a
   # relative path; with absolute endpoints it may be left unset.
-  relative_oauth_endpoint? =
-    Enum.any?(
-      [oauth_authorize_url, oauth_token_url, oauth_userinfo_url, oauth_logout_url],
-      fn url -> is_binary(url) and String.trim(url) != "" and URI.parse(url).scheme == nil end
-    )
+  relative_oauth_vars =
+    for {var, url} <- [
+          {"OAUTH_AUTHORIZE_URL / CLOUDRON_OIDC_AUTH_ENDPOINT", oauth_authorize_url},
+          {"OAUTH_TOKEN_URL / CLOUDRON_OIDC_TOKEN_ENDPOINT", oauth_token_url},
+          {"OAUTH_USERINFO_URL / CLOUDRON_OIDC_PROFILE_ENDPOINT", oauth_userinfo_url},
+          {"OAUTH_LOGOUT_URL", oauth_logout_url}
+        ],
+        is_binary(url) and String.trim(url) != "" and URI.parse(url).scheme == nil,
+        do: var
 
   required_oauth_vars =
     Map.merge(
@@ -862,9 +866,9 @@ if oauth_enabled do
         "OAUTH_TOKEN_URL / CLOUDRON_OIDC_TOKEN_ENDPOINT" => oauth_token_url,
         "OAUTH_USERINFO_URL / CLOUDRON_OIDC_PROFILE_ENDPOINT" => oauth_userinfo_url
       },
-      if(relative_oauth_endpoint?,
-        do: %{"OAUTH_PROVIDER_URL / CLOUDRON_OIDC_ISSUER" => oauth_provider_url},
-        else: %{}
+      if(relative_oauth_vars == [],
+        do: %{},
+        else: %{"OAUTH_PROVIDER_URL / CLOUDRON_OIDC_ISSUER" => oauth_provider_url}
       )
     )
 
@@ -875,11 +879,26 @@ if oauth_enabled do
     |> Enum.sort()
 
   if missing != [] do
+    # A full address without its https:// also counts as relative, and there the
+    # variable to change is not the missing one.
+    base_url_hint =
+      if "OAUTH_PROVIDER_URL / CLOUDRON_OIDC_ISSUER" in missing do
+        """
+
+        OAUTH_PROVIDER_URL is needed because these do not start with https:// and so
+        are read as paths relative to it:
+
+          #{Enum.join(relative_oauth_vars, "\n  ")}
+
+        If one of them is meant to be a full address, add https:// to it instead.
+        """
+      end
+
     raise """
     OAuth/OIDC is enabled but required environment variables are missing or empty:
 
       #{Enum.join(missing, "\n  ")}
-
+    #{base_url_hint}
     Set all required variables or disable OAuth with ENABLE_OAUTH_AUTH=false.
     See the OIDC/SSO documentation for configuration details.
     """
