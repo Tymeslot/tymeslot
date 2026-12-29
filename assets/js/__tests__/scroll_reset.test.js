@@ -83,6 +83,20 @@ describe('ScrollReset.scrollToTop', () => {
     expect(writes.body).toEqual([0]);
   });
 
+  test('an element inside a scroll container resets that container', () => {
+    const container = document.createElement('div');
+    const wrapper = document.createElement('div');
+    const el = document.createElement('div');
+    container.append(wrapper);
+    wrapper.append(el);
+    container.scrollTop = 500;
+
+    // jsdom has no layout, so `el` reports no overflow of its own.
+    ScrollReset.scrollToTop.call({ el });
+
+    expect(container.scrollTop).toBe(0);
+  });
+
   test('inner scroll container resets only its own scrollTop', () => {
     const el = document.createElement('div');
     // No data-scroll-window, and the element genuinely overflows.
