@@ -312,7 +312,7 @@ msgstr "Mientras tanto, el nuevo horario queda reservado para <<ti|usted>>, así
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "They added:"
-msgstr "Agregó lo siguiente:"
+msgstr "Nota del organizador:"
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format

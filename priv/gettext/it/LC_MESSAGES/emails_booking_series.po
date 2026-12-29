@@ -254,7 +254,7 @@ msgstr "Questi orari sono di nuovo disponibili per le prenotazioni."
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "They added:"
-msgstr "Ha aggiunto:"
+msgstr "Messaggio dell'organizzatore:"
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
