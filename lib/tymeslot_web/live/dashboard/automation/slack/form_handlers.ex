@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.FormHandlers do
   alias Tymeslot.Slack
   alias Tymeslot.Slack.InputValidation, as: SlackInputValidation
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
@@ -26,12 +27,14 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.FormHandlers do
   def handle_show_webhook_form(_params, socket) do
     if ConfirmIdentityComponent.recent_or_request(socket) do
       {:noreply,
-       open_slack_form(socket, :webhook_url, nil, %{
+       socket
+       |> open_slack_form(:webhook_url, nil, %{
          "name" => "",
          "events" => Slack.default_events_for_new_integration(),
          "webhook_url" => "",
          "webhook_channel_hint" => ""
-       })}
+       })
+       |> FormFocus.opened(:slack)}
     else
       {:noreply, socket}
     end
@@ -47,7 +50,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.FormHandlers do
   def handle_show_form(%{"id" => id}, socket) do
     case AutomationHelpers.get_slack_for_user(socket, id) do
       {:ok, integration} ->
-        {:noreply, open_oauth_form(socket, integration)}
+        {:noreply, socket |> open_oauth_form(integration) |> FormFocus.opened(:slack)}
 
       {:error, _reason} ->
         Flash.error(dgettext("dashboard_automation_chat", "Slack integration not found"))
@@ -66,7 +69,8 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.FormHandlers do
      |> assign(:slack_form_data, nil)
      |> assign(:slack_form_errors, %{})
      |> assign(:slack_form_values, %{})
-     |> AutomationHelpers.maybe_load_slack()}
+     |> AutomationHelpers.maybe_load_slack()
+     |> FormFocus.closed(:slack, socket.assigns.slack_form_data)}
   end
 
   @spec handle_validate(map(), Phoenix.LiveView.Socket.t()) ::
@@ -139,6 +143,8 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.FormHandlers do
 
   @doc """
   Opens the form pre-filled for a `:pending_oauth` integration (channel picker).
+  It is also how the page opens after the OAuth redirect, so moving the focus is
+  left to the events that call it.
   """
   @spec open_oauth_form(Phoenix.LiveView.Socket.t(), term()) :: Phoenix.LiveView.Socket.t()
   def open_oauth_form(socket, integration) do

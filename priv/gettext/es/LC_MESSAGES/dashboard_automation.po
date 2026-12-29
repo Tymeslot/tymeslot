@@ -437,11 +437,6 @@ msgstr "La URL del webhook es obligatoria."
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
 #, elixir-autogen, elixir-format
-msgid "Webhook created successfully"
-msgstr "Webhook creado"
-
-#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
-#, elixir-autogen, elixir-format
 msgid "Webhook deleted successfully"
 msgstr "Webhook eliminado"
 
@@ -761,3 +756,8 @@ msgstr "Se activa una vez cuando alguien reserva una serie de sesiones o un paqu
 #, elixir-autogen, elixir-format
 msgid "Triggers once when the remaining sessions of a series or dates of a package are cancelled together, instead of Meeting Cancelled for each one"
 msgstr "Se activa una vez cuando se cancelan juntas las sesiones restantes de una serie o las fechas restantes de un paquete, en lugar de «Reunión cancelada» para cada una"
+
+#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Webhook created successfully. Copy its security token from this page; you can find it again by editing the webhook."
+msgstr "Webhook creado. Copia su token de seguridad desde esta página; podrás volver a verlo al editar el webhook."

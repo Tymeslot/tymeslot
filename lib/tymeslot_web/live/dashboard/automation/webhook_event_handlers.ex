@@ -7,6 +7,9 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
   (`Tymeslot.Auth.RecentAuth`). The create form opens only after one; a save
   refused for want of one hands over to `ConfirmIdentityComponent.request/2`,
   which keeps what was typed and saves it once the user has confirmed.
+
+  A created webhook opens in its edit form, the one place its security token
+  is shown; an updated one returns to the list.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -18,6 +21,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
   alias Tymeslot.Webhooks
   alias Tymeslot.Webhooks.InputValidation, as: WebhookInputValidation
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Helpers.FormErrors
   alias TymeslotWeb.Hooks.ModalHook
@@ -314,9 +318,11 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
          ) do
       {:ok, sanitized} ->
         case save_fn.(sanitized) do
-          {:ok, _webhook} ->
+          {:ok, webhook} ->
             Flash.info(webhook_write_success_message(verb))
-            {:noreply, socket |> close_webhook_form() |> AutomationHelpers.load_webhooks()}
+
+            {:noreply,
+             socket |> leave_saved_form(verb, webhook) |> AutomationHelpers.load_webhooks()}
 
           {:error, %Ecto.Changeset{} = changeset} ->
             errors = FormErrors.first_per_field(changeset)
@@ -357,8 +363,15 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
   defp write_event("created"), do: "create_webhook"
   defp write_event("updated"), do: "update_webhook"
 
-  defp webhook_write_success_message("created"),
-    do: dgettext("dashboard_automation", "Webhook created successfully")
+  defp leave_saved_form(socket, "created", webhook), do: open_webhook_form(socket, :edit, webhook)
+  defp leave_saved_form(socket, "updated", _webhook), do: close_webhook_form(socket)
+
+  defp webhook_write_success_message("created") do
+    dgettext(
+      "dashboard_automation",
+      "Webhook created successfully. Copy its security token from this page; you can find it again by editing the webhook."
+    )
+  end
 
   defp webhook_write_success_message("updated"),
     do: dgettext("dashboard_automation", "Webhook updated successfully")
@@ -405,6 +418,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
     |> assign(:webhook_form_timestamp, System.system_time())
     |> assign(:form_errors, %{})
     |> assign(:form_values, %{"name" => "", "url" => "", "events" => []})
+    |> FormFocus.opened(:webhook)
   end
 
   defp open_webhook_form(socket, :edit, webhook) do
@@ -419,6 +433,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
       "url" => webhook.url,
       "events" => webhook.events
     })
+    |> FormFocus.opened(:webhook)
   end
 
   defp close_webhook_form(socket) do
@@ -427,6 +442,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
     |> assign(:webhook_form_data, nil)
     |> assign(:form_errors, %{})
     |> assign(:form_values, %{})
+    |> FormFocus.closed(:webhook, socket.assigns.webhook_form_data)
   end
 
   defp maybe_refresh_form_data(

@@ -498,6 +498,7 @@ msgstr "Smazat anketu"
 msgid "Delete this poll"
 msgstr "Smazat tuto anketu"
 
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
 #: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
 #, elixir-autogen, elixir-format
 msgid "Edit poll"

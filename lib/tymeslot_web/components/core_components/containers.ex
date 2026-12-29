@@ -56,7 +56,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Containers do
   attr :description, :string, default: nil
   attr :icon, :string, default: nil, doc: "A `hero-…` icon beside the title"
   attr :class, :any, default: nil
-  attr :title_id, :string, default: nil, doc: "The title heading's id, to label a control"
+  attr :title_id, :string, default: nil, doc: "The title heading's id"
   attr :rest, :global
 
   slot :header, doc: "Custom header content, in place of `title`, `icon` and `description`"
@@ -126,7 +126,9 @@ defmodule TymeslotWeb.Components.CoreComponents.Containers do
   only, so the outline stays right wherever the header sits.
 
   Give it an `id` when the heading is what labels a control
-  (`aria-labelledby`); the heading carries the id.
+  (`aria-labelledby`), or takes the focus when a view opens
+  (`TymeslotWeb.Live.Shared.ViewFocus`); the heading carries the id, and with
+  one it is focusable from a script.
   """
   attr :title, :string, required: true
   attr :icon, :string, default: nil, doc: "A `hero-…` icon before the title"
@@ -154,6 +156,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Containers do
           <.dynamic_tag
             tag_name={"h#{@level}"}
             id={@id}
+            tabindex={@id && "-1"}
             class={["min-w-0 break-words font-semibold", @sizing.title]}
           >
             {@title}
@@ -277,7 +280,11 @@ defmodule TymeslotWeb.Components.CoreComponents.Containers do
   attr :count, :integer, default: nil
   attr :saving, :boolean, default: false
   attr :level, :integer, default: 2, values: Map.keys(@section_levels)
-  attr :id, :string, default: nil, doc: "The heading's id"
+
+  attr :id, :string,
+    default: nil,
+    doc: "The heading's id; with one it is focusable from a script"
+
   attr :class, :any, default: nil, doc: "Layout classes only"
   slot :inner_block, doc: "The title, when it needs markup; `title` wins when both are given"
   slot :actions, doc: "Controls at the end of the row"
@@ -301,7 +308,12 @@ defmodule TymeslotWeb.Components.CoreComponents.Containers do
           class={"shrink-0 text-turquoise-500 #{@look.icon}"}
         />
 
-        <.dynamic_tag tag_name={"h#{@level}"} id={@id} class={["min-w-0 break-words", @look.title]}>
+        <.dynamic_tag
+          tag_name={"h#{@level}"}
+          id={@id}
+          tabindex={@id && "-1"}
+          class={["min-w-0 break-words", @look.title]}
+        >
           <%= if @title do %>
             {@title}
           <% else %>

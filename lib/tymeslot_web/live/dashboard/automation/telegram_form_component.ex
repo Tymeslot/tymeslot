@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramFormComponent do
   alias Tymeslot.Telegram
   alias Tymeslot.Validation.Constraints
   alias TymeslotWeb.Dashboard.Automation.EventSubscriptions
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
@@ -67,6 +68,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramFormComponent do
     <div class="space-y-8">
       <%!-- Toolbar --%>
       <.section_header
+        id={FormFocus.title_id(:telegram)}
         icon="hero-bolt"
         title={form_title(@mode, @shared_bot_mode, @wizard_step)}
         class="mb-10"

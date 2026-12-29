@@ -88,6 +88,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.EventsListComponent do
     end
   end
 
+  @doc "The id of an event's edit button."
+  @spec edit_button_id(integer()) :: String.t()
+  def edit_button_id(type_id), do: "meeting-type-row-edit-#{type_id}"
+
   attr :events, :list, required: true, doc: "`rows/1`"
   attr :booking_base_url, :string, default: nil
 
@@ -184,7 +188,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.EventsListComponent do
               parent_myself={@parent_myself}
             />
             <Buttons.icon_button
-              id={"meeting-type-row-edit-#{event.type.id}"}
+              id={edit_button_id(event.type.id)}
               icon="hero-pencil-square"
               size={:sm}
               label={dgettext("dashboard_meeting_types", "Edit %{name}", name: event.type.name)}

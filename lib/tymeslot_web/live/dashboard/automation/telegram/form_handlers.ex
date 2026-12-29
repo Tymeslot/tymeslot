@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.FormHandlers do
   alias Tymeslot.Telegram.InputValidation, as: TelegramInputValidation
   alias Tymeslot.Telegram.TelegramIntegrationSchema
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
@@ -55,7 +56,8 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.FormHandlers do
          |> assign(:telegram_link_expired, false)
          |> assign(:telegram_deep_link, deep_link)
          |> assign(:telegram_link_timer, timer_ref)
-         |> assign(:telegram_form_is_stub, true)}
+         |> assign(:telegram_form_is_stub, true)
+         |> FormFocus.opened(:telegram)}
 
       {:error, :reauthentication_required} ->
         {:noreply, ConfirmIdentityComponent.request(socket, {"show_telegram_form", %{}})}
@@ -86,6 +88,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.FormHandlers do
     |> assign(:telegram_wizard_step, 1)
     |> assign(:telegram_link_expired, false)
     |> assign(:telegram_deep_link, nil)
+    |> FormFocus.opened(:telegram)
   end
 
   @spec handle_close_form(map(), Phoenix.LiveView.Socket.t()) ::
@@ -218,5 +221,6 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.FormHandlers do
     |> assign(:telegram_link_expired, false)
     |> assign(:telegram_form_is_stub, false)
     |> AutomationHelpers.maybe_load_telegram()
+    |> FormFocus.closed(:telegram, socket.assigns.telegram_form_data)
   end
 end

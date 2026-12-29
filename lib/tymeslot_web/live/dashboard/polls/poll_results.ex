@@ -37,6 +37,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
   alias TymeslotWeb.Components.CoreComponents.Tooltip
   alias TymeslotWeb.Dashboard.Polls.PollAccess
   alias TymeslotWeb.Dashboard.Polls.PollEditor
+  alias TymeslotWeb.Dashboard.Polls.PollFocus
   alias TymeslotWeb.Dashboard.Polls.PollInvite
   alias TymeslotWeb.Dashboard.Polls.PollShareLink
   alias TymeslotWeb.Dashboard.Polls.SlotWarnings
@@ -99,7 +100,11 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
 
       <div :if={!@editing_details?} class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <h2 class="text-token-lg font-semibold text-tymeslot-900 break-words">
+          <h2
+            id={PollFocus.results_title_id()}
+            tabindex="-1"
+            class="text-token-lg font-semibold text-tymeslot-900 break-words"
+          >
             {@poll.title}
           </h2>
           <%!-- The zone qualifies every time in the panel, so it reads as a
@@ -144,6 +149,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
                 can change while people vote. --%>
           <Buttons.icon_button
             :if={@open?}
+            id={PollFocus.edit_button_id()}
             icon="hero-pencil-square"
             label={dgettext("dashboard_polls", "Edit poll")}
             phx-click="edit_poll_details"

@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramCard do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.IntegrationCard
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
 
   attr :integration, :map, required: true
@@ -77,6 +78,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramCard do
         <%!-- Shared bot only: the link step is ours to restart. --%>
         <.action_button
           :if={@status == :pending_link && @integration.bot_mode == :shared && @on_reconnect}
+          id={FormFocus.edit_button_id(:telegram, @integration.id)}
           size={:sm}
           disabled={@paused}
           phx-click={!@paused && @on_reconnect}
@@ -103,6 +105,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramCard do
       <:end_actions>
         <.icon_button
           :if={@status != :pending_link}
+          id={FormFocus.edit_button_id(:telegram, @integration.id)}
           icon="hero-pencil-square"
           label={dgettext("dashboard_automation_chat", "Edit")}
           disabled={@paused}

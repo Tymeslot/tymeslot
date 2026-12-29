@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramTab do
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.TelegramCard
 
   attr :integrations, :list, required: true
@@ -30,6 +31,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramTab do
         >
           <:actions>
             <.action_button
+              id={FormFocus.add_button_id(:telegram)}
               disabled={@paused}
               phx-click={!@paused && "show_telegram_form"}
               phx-target={@myself}
@@ -92,6 +94,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramTab do
         <:graphic><.icon name="brand-telegram" class="w-10 h-10" /></:graphic>
         <:action>
           <.action_button
+            id={FormFocus.add_button_id(:telegram)}
             disabled={@paused}
             phx-click={!@paused && "show_telegram_form"}
             phx-target={@myself}

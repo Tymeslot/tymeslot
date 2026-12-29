@@ -28,13 +28,16 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
   alias Tymeslot.Profiles
   alias Tymeslot.Scheduling.LinkAccessPolicy
   alias TymeslotWeb.Components.Dashboard.BookingPages.UpgradeNotice
+  alias TymeslotWeb.Dashboard.ComponentDispatch
   alias TymeslotWeb.Dashboard.ThemeSettings.BookingTextForm
   alias TymeslotWeb.Dashboard.ThemeSettings.PagesComponent
   alias TymeslotWeb.Dashboard.ThemeSettings.PageSettingsComponent
+  alias TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Components
   alias TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationComponent
   alias TymeslotWeb.Dashboard.ThemeSettings.ThemePreview
   alias TymeslotWeb.Live.Scheduling.PreviewMode
   alias TymeslotWeb.Live.Shared.Flash
+  alias TymeslotWeb.Live.Shared.ViewFocus
   alias TymeslotWeb.Themes.Core.ThemeInfo
 
   @impl Phoenix.LiveComponent
@@ -45,6 +48,14 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
   @impl Phoenix.LiveComponent
   def update(%{booking_pages_changed: true}, socket),
     do: {:ok, assign_pages(socket, socket.assigns.params["page"])}
+
+  # The editor and the themes are one press apart but two addresses, each with
+  # a component of its own, so the focus is moved by the one that appeared.
+  def update(%{customization_opened: true}, socket),
+    do: {:ok, ViewFocus.opened(socket, Components.title_id())}
+
+  def update(%{customization_closed: theme_id}, socket),
+    do: {:ok, ViewFocus.closed(socket, [customise_button_id(theme_id)])}
 
   def update(%{theme_video_processed: true}, socket) do
     if socket.assigns.show_customization && socket.assigns.customization_theme_id do
@@ -280,6 +291,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
                       </.action_button>
                     <% end %>
                     <.action_button
+                      id={customise_button_id(theme_id)}
                       icon="hero-adjustments-vertical"
                       class="flex-1"
                       phx-click="show_customization"
@@ -307,10 +319,12 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
 
   @impl Phoenix.LiveComponent
   def handle_event("show_customization", %{"theme" => theme_id}, socket) do
+    tell_after_patch(:theme_customization, customization_opened: true)
     {:noreply, push_patch(socket, to: customize_path(theme_id, socket.assigns.selected_page))}
   end
 
   def handle_event("close_customization", _params, socket) do
+    tell_after_patch(:theme, customization_closed: socket.assigns.customization_theme_id)
     {:noreply, push_patch(socket, to: theme_path(socket.assigns.selected_page))}
   end
 
@@ -340,6 +354,13 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
        )}
     end
   end
+
+  # The patch is applied as the event returns, before the LiveView takes this
+  # message, so the component it is for is on the page by then.
+  defp tell_after_patch(action, assigns),
+    do: send_update(__MODULE__, [id: ComponentDispatch.component_id(action)] ++ assigns)
+
+  defp customise_button_id(theme_id), do: "customise-theme-#{theme_id}"
 
   defp theme_updated_message(%{selected_page: page, page_profile: page_profile}) do
     theme_name = ThemeInfo.get_theme_name(page_profile.booking_theme)

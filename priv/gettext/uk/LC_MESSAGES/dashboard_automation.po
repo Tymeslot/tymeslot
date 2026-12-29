@@ -437,11 +437,6 @@ msgstr "URL-адреса вебхука є обов'язковою."
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
 #, elixir-autogen, elixir-format
-msgid "Webhook created successfully"
-msgstr "Вебхук успішно створено"
-
-#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
-#, elixir-autogen, elixir-format
 msgid "Webhook deleted successfully"
 msgstr "Вебхук успішно видалено"
 
@@ -762,3 +757,8 @@ msgstr "Спрацьовує один раз, коли хтось бронює �
 #, elixir-autogen, elixir-format
 msgid "Triggers once when the remaining sessions of a series or dates of a package are cancelled together, instead of Meeting Cancelled for each one"
 msgstr "Спрацьовує один раз, коли решту сесій серії або дат пакета скасовують разом, замість «Зустріч скасовано» для кожної сесії чи дати"
+
+#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Webhook created successfully. Copy its security token from this page; you can find it again by editing the webhook."
+msgstr "Вебхук успішно створено. Скопіюйте токен безпеки на цій сторінці; згодом його можна знайти, відкривши вебхук для редагування."

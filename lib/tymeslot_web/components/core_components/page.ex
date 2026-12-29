@@ -4,6 +4,12 @@ defmodule TymeslotWeb.Components.CoreComponents.Page do
 
   alias TymeslotWeb.Components.CoreComponents.Containers
 
+  @title_id "dashboard-page-title"
+
+  @doc "The id of the page's `<h1>`, which can take the focus from a script."
+  @spec title_id() :: String.t()
+  def title_id, do: @title_id
+
   @doc """
   Renders a dashboard section: one root with the shared vertical rhythm and
   bottom padding, and one header carrying the page's only `<h1>`.
@@ -33,9 +39,17 @@ defmodule TymeslotWeb.Components.CoreComponents.Page do
 
   @spec dashboard_page(map()) :: Phoenix.LiveView.Rendered.t()
   def dashboard_page(assigns) do
+    assigns = assign(assigns, :title_id, @title_id)
+
     ~H"""
     <div class={["space-y-8 pb-20", @class]} {@rest}>
-      <Containers.section_header level={1} icon={@icon} title={@title} saving={@saving}>
+      <Containers.section_header
+        id={@title_id}
+        level={1}
+        icon={@icon}
+        title={@title}
+        saving={@saving}
+      >
         <:actions :if={@actions != []}>{render_slot(@actions)}</:actions>
       </Containers.section_header>
       {render_slot(@inner_block)}

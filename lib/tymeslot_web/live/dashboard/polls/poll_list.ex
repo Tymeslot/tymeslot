@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollList do
   alias TymeslotWeb.Components.CoreComponents.Containers
   alias TymeslotWeb.Components.CoreComponents.Feedback
   alias TymeslotWeb.Components.CoreComponents.Icons
+  alias TymeslotWeb.Dashboard.Polls.PollFocus
   alias TymeslotWeb.Dashboard.Polls.PollShareLink
 
   @doc """
@@ -143,7 +144,13 @@ defmodule TymeslotWeb.Dashboard.Polls.PollList do
   @spec new_poll_button(map()) :: Phoenix.LiveView.Rendered.t()
   def new_poll_button(assigns) do
     ~H"""
-    <Buttons.action_button icon="hero-plus" phx-click="new_poll" phx-target={@myself} {@rest}>
+    <Buttons.action_button
+      id={PollFocus.new_poll_button_id()}
+      icon="hero-plus"
+      phx-click="new_poll"
+      phx-target={@myself}
+      {@rest}
+    >
       {dgettext("dashboard_polls", "New poll")}
     </Buttons.action_button>
     """
@@ -234,6 +241,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollList do
 
           <Buttons.icon_button
             :if={@draft?}
+            id={PollFocus.open_button_id(@poll.id)}
             icon="hero-pencil-square"
             label={dgettext("dashboard_polls", "Edit draft")}
             phx-click="select_poll"
@@ -244,6 +252,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollList do
 
           <Buttons.icon_button
             :if={!@draft?}
+            id={PollFocus.open_button_id(@poll.id)}
             icon="hero-chart-bar"
             label={dgettext("dashboard_polls", "View results")}
             phx-click="select_poll"

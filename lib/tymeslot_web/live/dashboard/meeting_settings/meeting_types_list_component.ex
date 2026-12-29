@@ -101,6 +101,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypesListComponent do
   def add_meeting_type_button(assigns) do
     ~H"""
     <.action_button
+      id={add_button_id()}
       icon="hero-plus"
       phx-click="toggle_add_form"
       phx-target={@parent_myself}
@@ -109,4 +110,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypesListComponent do
     </.action_button>
     """
   end
+
+  @doc "The id of the button that opens the add form."
+  @spec add_button_id() :: String.t()
+  def add_button_id, do: "add-meeting-type-button"
 end

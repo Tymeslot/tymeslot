@@ -491,6 +491,7 @@ msgstr ""
 msgid "Delete this poll"
 msgstr ""
 
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
 #: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
 #, elixir-autogen, elixir-format
 msgid "Edit poll"
