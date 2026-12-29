@@ -895,7 +895,7 @@ msgstr "der Server hat die Nachricht abgelehnt"
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
 msgid "the server refused the username or password"
-msgstr "der Server hat Benutzername oder Passwort abgelehnt"
+msgstr "der Server hat Nutzername oder Passwort abgelehnt"
 
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format

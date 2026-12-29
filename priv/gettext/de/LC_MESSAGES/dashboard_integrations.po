@@ -379,7 +379,7 @@ msgstr "%{name}: Neue Buchungen erhalten keinen Videolink."
 #: lib/tymeslot/integrations/shared/input_validators.ex
 #, elixir-autogen, elixir-format
 msgid "Enter the address on its own and put the username and password in their own fields."
-msgstr "Geben Sie nur die Adresse ein und tragen Sie Benutzername und Passwort in die dafür vorgesehenen Felder ein."
+msgstr "Geben Sie nur die Adresse ein und tragen Sie Nutzername und Passwort in die dafür vorgesehenen Felder ein."
 
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format

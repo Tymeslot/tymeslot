@@ -188,7 +188,7 @@ msgstr "Noch keine Vorschau"
 #: lib/tymeslot_web/live/dashboard/theme_settings/booking_text_form.ex
 #, elixir-autogen, elixir-format
 msgid "Pick a username for your booking page to see it here."
-msgstr "Wählen Sie einen Benutzernamen für Ihre Buchungsseite, um sie hier zu sehen."
+msgstr "Wählen Sie einen Nutzernamen für Ihre Buchungsseite, um sie hier zu sehen."
 
 #: lib/tymeslot_web/live/dashboard/theme_settings/booking_text_form.ex
 #, elixir-autogen, elixir-format
