@@ -36,6 +36,18 @@ defmodule Tymeslot.Integrations.Calendar.CalendarSelectionQueries do
   end
 
   @doc """
+  As `with_locked/2`, but an integration whose credentials no longer decrypt
+  is handed to `fun` as stored instead of being refused: for a write that
+  neither uses nor replaces them, such as which calendars block.
+  """
+  @spec with_locked_readable_or_not(pos_integer(), (CalendarIntegrationSchema.t() ->
+                                                      {:ok, term()} | {:error, term()})) ::
+          {:ok, term()} | {:error, term()}
+  def with_locked_readable_or_not(id, fun) when is_integer(id) do
+    locked(id, &read_readable_or_not/1, fun)
+  end
+
+  @doc """
   As `with_locked/2`, but hands `fun` the row as stored, whether or not its
   credentials still decrypt: for a write that replaces them, such as a
   reconnect, which is how an unreadable row is repaired.
@@ -87,6 +99,13 @@ defmodule Tymeslot.Integrations.Calendar.CalendarSelectionQueries do
   defp read_decrypted(id) do
     case CalendarIntegrationQueries.get(id) do
       {:error, :requires_reencryption, _stale} -> {:error, :requires_reencryption}
+      result -> result
+    end
+  end
+
+  defp read_readable_or_not(id) do
+    case CalendarIntegrationQueries.get(id) do
+      {:error, :requires_reencryption, stored} -> {:ok, stored}
       result -> result
     end
   end

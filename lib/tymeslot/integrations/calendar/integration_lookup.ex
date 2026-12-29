@@ -20,8 +20,8 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationLookup do
   after silently flagging the integration for reauthentication.
 
   Use this in non-Oban callers that only care about the two-outcome
-  `{:ok, _} | {:error, :not_found}` shape. What the owner does to repair or
-  remove an integration uses `fetch_stored_integration_for_user/2`.
+  `{:ok, _} | {:error, :not_found}` shape. What the owner does to an
+  integration uses `fetch_stored_integration_for_user/2`.
   """
   @spec fetch_integration_for_user(integer(), integer()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, :not_found}
@@ -44,8 +44,8 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationLookup do
   credentials still decrypt: one that cannot be read comes back as stored,
   with nil credentials.
 
-  For the owner's own repair and removal of it (reconnecting, disconnecting,
-  asking whether it works). Anything that signs in to the provider with the
+  For what its owner does to it: reconnecting, disconnecting, asking whether
+  it works, and changing the settings that are only Tymeslot's own. Anything that signs in to the provider with the
   stored credentials uses `fetch_integration_for_user/2`.
   """
   @spec fetch_stored_integration_for_user(integer(), integer()) ::

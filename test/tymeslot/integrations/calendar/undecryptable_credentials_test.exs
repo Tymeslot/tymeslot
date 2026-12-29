@@ -362,6 +362,77 @@ defmodule Tymeslot.Integrations.Calendar.UndecryptableCredentialsTest do
     end
   end
 
+  describe "changing the settings of an unreadable integration" do
+    test "switching it off stops it blocking availability, and it can be switched on again" do
+      user = insert(:user)
+      insert_readable_feed(user)
+      stale = insert_undecryptable(user: user, needs_reauth: true)
+      today = Date.utc_today()
+      read = fn -> EventFetcher.get_events_for_range_fresh(user.id, today, Date.add(today, 7)) end
+
+      assert {:error, :some_calendars_unavailable} = read.()
+
+      assert {:ok, %{is_active: false}} =
+               Calendar.set_integration_active(user.id, stale.id, false)
+
+      assert {:ok, _events} = read.()
+
+      assert {:ok, %{is_active: true}} = Calendar.set_integration_active(user.id, stale.id, true)
+
+      # Switching it on proves nothing about its credentials.
+      assert reload(stale).needs_reauth
+    end
+
+    test "its name, colour and calendars can be changed, keeping its credentials" do
+      user = insert(:user)
+
+      stale =
+        insert_undecryptable(
+          user: user,
+          calendar_paths: ["/cal/a/", "/cal/b/"],
+          default_booking_calendar_id: "/cal/a/",
+          calendar_list: [
+            %{id: "/cal/a/", path: "/cal/a/", selected: true},
+            %{id: "/cal/b/", path: "/cal/b/", selected: true}
+          ]
+        )
+
+      assert {:ok, _updated} = Calendar.rename_integration(user.id, stale.id, "Renamed", %{})
+      assert {:ok, _updated} = Calendar.set_integration_colour(user.id, stale.id, "sage")
+      assert {:ok, _updated} = Calendar.set_calendar_blocking(user.id, stale.id, "/cal/b/", false)
+
+      # Bookings go to no calendar that awaits reconnection.
+      assert {:error, :not_bookable} =
+               Calendar.set_default_booking_calendar(user.id, stale.id, "/cal/b/")
+
+      changed = reload(stale)
+      assert %{name: "Renamed", colour: "sage", default_booking_calendar_id: "/cal/a/"} = changed
+
+      assert Map.new(changed.calendar_list, &{&1.id, &1.blocks_availability}) ==
+               %{"/cal/a/" => true, "/cal/b/" => false}
+
+      assert {changed.username_encrypted, changed.password_encrypted} ==
+               {stale.username_encrypted, stale.password_encrypted}
+    end
+
+    test "what needs the credentials asks for a reconnect instead" do
+      user = insert(:user)
+      message = ReauthHandling.reauth_error_message(:credentials_undecryptable)
+      caldav = insert_undecryptable(user: user)
+      exchange = insert_undecryptable(user: user, provider: "exchange")
+
+      assert {:error, ^message} = Calendar.retry_stuck_changes(user.id, caldav.id)
+
+      assert {:error, ^message} =
+               Calendar.update_exchange_delegated_mailboxes(user.id, exchange.id, [
+                 "alex@example.com"
+               ])
+
+      assert reload(caldav).needs_reauth
+      assert reload(exchange).needs_reauth
+    end
+  end
+
   describe "testing an unreadable integration" do
     test "says it needs reconnecting, without asking the server, and flags it" do
       user = insert(:user)
