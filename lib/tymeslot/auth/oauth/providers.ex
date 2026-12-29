@@ -238,11 +238,21 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   def logout_url(:oauth) do
     config = AppEnv.get_env(:tymeslot, :oauth_provider, [])
 
-    if configured?(:oauth) and resolvable?(config[:logout_url], config[:site]),
-      do: absolute_url(config[:logout_url], config[:site])
+    if configured?(:oauth) and resolvable?(config[:logout_url], config[:site]) and
+         not missing_scheme?(config[:logout_url], config[:site]),
+       do: absolute_url(config[:logout_url], config[:site])
   end
 
   def logout_url(_provider), do: nil
+
+  # `idp.example.com/logout` parses as a relative path, and would resolve to
+  # `https://idp.example.com/idp.example.com/logout`.
+  defp missing_scheme?(url, site) when is_binary(site) do
+    [first_segment | _rest] = String.split(url, "/")
+    String.downcase(first_segment) == String.downcase(URI.parse(site).host || "")
+  end
+
+  defp missing_scheme?(_url, _no_site), do: false
 
   @url_vars [
     authorize_url: "OAUTH_AUTHORIZE_URL",
@@ -279,6 +289,9 @@ defmodule Tymeslot.Auth.OAuth.Providers do
   Logs a warning when `OAUTH_LOGOUT_URL` is set but cannot be used, so that
   signing out ends the Tymeslot session only: a full address without its
   `https://`, or a relative path without an absolute base URL. Run at boot.
+
+  Without its `https://`, an address on another host than the base URL's cannot
+  be told from a path, so it is only noticed when it has a port.
   """
   @spec warn_if_logout_url_unusable() :: :ok
   def warn_if_logout_url_unusable do

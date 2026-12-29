@@ -76,6 +76,24 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
       assert Providers.logout_url(:oauth) == "https://idp.example.com/realms/main/protocol/logout"
     end
 
+    test "is nil for the provider's own address without its https://" do
+      for logout_url <- ["idp.example.com/logout", "IdP.example.com/logout", "idp.example.com"] do
+        put_sso_config(
+          [site: "https://idp.example.com/realms", logout_url: logout_url] ++ @absolute
+        )
+
+        assert {logout_url, Providers.logout_url(:oauth)} == {logout_url, nil}
+      end
+    end
+
+    test "takes a relative path with a dot in it for a path" do
+      put_sso_config(
+        [site: "https://idp.example.com", logout_url: "index.php/logout"] ++ @absolute
+      )
+
+      assert Providers.logout_url(:oauth) == "https://idp.example.com/index.php/logout"
+    end
+
     test "never applies to the named providers or a password sign-in" do
       put_sso_config([logout_url: "https://idp.example.com/logout"] ++ @absolute)
 
@@ -187,6 +205,7 @@ defmodule Tymeslot.Auth.OAuth.ProvidersTest do
     test "says so when the logout URL is set but cannot be used" do
       for {site, logout_url} <- [
             {"https://idp.example.com", "idp.example.com:8080/logout"},
+            {"https://idp.example.com/", "idp.example.com/logout"},
             {nil, "/logout"},
             {"", "/logout"},
             {"idp.example.com", "/logout"}
