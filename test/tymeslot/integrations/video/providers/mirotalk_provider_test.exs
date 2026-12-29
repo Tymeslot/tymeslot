@@ -74,7 +74,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
     test "returns error when connection fails, without retrying in the clear" do
       with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
       with_scoped_config(:tymeslot, :allow_private_ips_for_video, nil)
-      config = %{api_key: "test_key", base_url: "https://mirotalk.example.com"}
+      config = %{api_key: "test_key", base_url: "http://mirotalk.example.com"}
 
       expect(Tymeslot.HTTPClientMock, :post, 1, fn _url, _body, _headers, _http_opts ->
         {:error, %Mint.TransportError{reason: :econnrefused}}
@@ -86,7 +86,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
 
     test "retries on the base URL's scheme when private addresses are allowed for video" do
       with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
-      config = %{api_key: "test_key", base_url: "https://mirotalk.example.com"}
+      config = %{api_key: "test_key", base_url: "http://mirotalk.example.com"}
 
       expect(Tymeslot.HTTPClientMock, :post, 2, fn _url, _body, _headers, _http_opts ->
         {:error, %Mint.TransportError{reason: :econnrefused}}
@@ -169,6 +169,61 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
       # The body goes to metadata, which the console formatter drops, so this
       # must be asserted against the captured record rather than `capture_log`.
       refute LogCapture.dump(LogCapture.await_log("Provider API error")) =~ "ya29.secret"
+    end
+  end
+
+  describe "the address requests go to" do
+    test "is the saved one, port included, for every call that carries the API key" do
+      config = %{api_key: "test_key", base_url: "https://mirotalk.example.com:8443"}
+      test_pid = self()
+
+      expect(Tymeslot.HTTPClientMock, :post, 3, fn url, _body, headers, _http_opts ->
+        send(test_pid, {:requested, url, List.keyfind(headers, "authorization", 0)})
+
+        body = %{
+          "meeting" => "https://mirotalk.example.com:8443/join/room123",
+          "join" => "https://mirotalk.example.com:8443/join?room=room123"
+        }
+
+        {:ok, %Req.Response{status: 200, body: Jason.encode!(body)}}
+      end)
+
+      assert {:ok, _message} = MiroTalkProvider.perform_connection_test(config)
+      assert {:ok, _room} = MiroTalkProvider.create_meeting_room(config)
+
+      assert {:ok, _join_url} =
+               MiroTalkProvider.create_join_url(
+                 %{room_id: "room123", provider_config: config},
+                 "Ada",
+                 "ada@example.com",
+                 "attendee",
+                 nil
+               )
+
+      key = {"authorization", "test_key"}
+      assert_received {:requested, "https://mirotalk.example.com:8443/api/v1/meeting", ^key}
+      assert_received {:requested, "https://mirotalk.example.com:8443/api/v1/meeting", ^key}
+      assert_received {:requested, "https://mirotalk.example.com:8443/api/v1/join", ^key}
+    end
+
+    test "is only ever the named port, over HTTPS first, for a plain http address" do
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
+      config = %{api_key: "test_key", base_url: "http://mirotalk.internal:3000"}
+      test_pid = self()
+
+      expect(Tymeslot.HTTPClientMock, :post, 2, fn url, _body, _headers, _http_opts ->
+        send(test_pid, {:requested, url})
+
+        case url do
+          "https://" <> _rest -> {:error, %Req.TransportError{reason: :closed}}
+          "http://" <> _rest -> {:ok, %Req.Response{status: 200, body: "{}"}}
+        end
+      end)
+
+      assert {:ok, _message} = MiroTalkProvider.perform_connection_test(config)
+
+      assert_received {:requested, "https://mirotalk.internal:3000/api/v1/meeting"}
+      assert_received {:requested, "http://mirotalk.internal:3000/api/v1/meeting"}
     end
   end
 
