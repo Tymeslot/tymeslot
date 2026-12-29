@@ -139,4 +139,27 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.SchedulingRulesLiveTest do
 
     assert html =~ "must be less than or equal to 120"
   end
+
+  for field <-
+        ~w(buffer_before_minutes buffer_after_minutes min_advance_hours advance_booking_days) do
+    test "ties a refused #{field} to its input for screen readers, beside its hint", %{
+      conn: conn,
+      meeting_type: meeting_type
+    } do
+      view = open_editor(conn, meeting_type)
+      id = "meeting-type-scheduling-rules-#{unquote(field)}"
+
+      refute has_element?(view, "##{id}[aria-invalid]")
+
+      change_rule(view, unquote(field), "99999")
+
+      assert has_element?(
+               view,
+               "##{id}[aria-invalid='true'][aria-describedby='#{id}-error #{id}-hint']"
+             )
+
+      assert has_element?(view, "##{id}-error", "must be less than or equal to")
+      assert has_element?(view, "##{id}-hint")
+    end
+  end
 end

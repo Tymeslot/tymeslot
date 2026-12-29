@@ -110,6 +110,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
               max={f.range.last}
               step="1"
               placeholder={dgettext("dashboard_meeting_form", "Use schedule")}
+              errors={f.errors}
               aria-describedby={"#{@id}-#{f.field}-hint"}
               phx-change="update_scheduling_rules"
               phx-debounce="500"
@@ -128,7 +129,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
                 "With series booking on, this applies to the first session only."
               )}
             </p>
-            <p :for={error <- f.errors} class="text-token-sm text-red-600">{error}</p>
           </div>
         </div>
       </.card>

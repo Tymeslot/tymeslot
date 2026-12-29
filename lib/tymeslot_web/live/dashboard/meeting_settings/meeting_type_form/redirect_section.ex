@@ -116,14 +116,13 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.RedirectSection 
           placeholder="https://example.com/thank-you"
           autocomplete="off"
           disabled={not @allowed}
+          errors={@errors}
           aria-describedby="redirect-url-help"
           phx-change="update_redirect_url"
           phx-debounce="500"
           phx-target={@myself}
           data-testid="redirect-url"
         />
-
-        <p :for={error <- @errors} class="text-token-sm text-red-600">{error}</p>
 
         <p id="redirect-url-help" class="text-token-sm text-tymeslot-500">
           {dgettext(

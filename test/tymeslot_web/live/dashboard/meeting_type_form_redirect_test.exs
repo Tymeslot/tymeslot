@@ -99,6 +99,23 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormRedirectTest do
     assert saved(meeting_type).redirect_url == "https://example.com/fixed"
   end
 
+  test "ties the refusal to the input for screen readers, beside its hint",
+       %{conn: conn, meeting_type: meeting_type} do
+    view = open_form(conn, meeting_type)
+
+    refute has_element?(view, "#redirect-url[aria-invalid]")
+
+    type_url(view, "javascript:alert(1)")
+
+    assert has_element?(
+             view,
+             "#redirect-url[aria-invalid='true'][aria-describedby='redirect-url-error redirect-url-help']"
+           )
+
+    assert has_element?(view, "#redirect-url-error", "must be a full web address")
+    assert has_element?(view, "#redirect-url-help")
+  end
+
   test "clearing the address turns the redirect off", %{conn: conn, meeting_type: meeting_type} do
     {:ok, _type} =
       MeetingTypes.update_meeting_type(meeting_type, %{redirect_url: "https://example.com/ok"})

@@ -135,6 +135,28 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormApprovalTest do
       assert html =~ "Enter a whole number of hours"
     end
 
+    test "ties the error to the input for screen readers", %{
+      conn: conn,
+      meeting_type: meeting_type
+    } do
+      view = gated_form(conn, meeting_type)
+
+      refute has_element?(view, "#approval-window-hours[aria-invalid]")
+
+      type_window(view, "abc")
+
+      assert has_element?(
+               view,
+               "#approval-window-hours[aria-invalid='true'][aria-describedby='approval-window-hours-error']"
+             )
+
+      assert has_element?(
+               view,
+               "#approval-window-hours-error",
+               "Enter a whole number of hours"
+             )
+    end
+
     test "zero and a negative number are refused the same way", %{
       conn: conn,
       meeting_type: meeting_type
