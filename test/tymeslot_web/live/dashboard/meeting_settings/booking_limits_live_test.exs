@@ -18,6 +18,17 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.BookingLimitsLiveTest do
 
   setup :setup_dashboard_user
 
+  defp change_cap(view, field, value) do
+    view
+    |> element("#meeting-type-booking-limits-#{field}")
+    |> render_change(%{"meeting_type" => %{field => value}})
+  end
+
+  defp stored_caps(meeting_type) do
+    stored = MeetingTypes.get_meeting_type(meeting_type.id, meeting_type.user_id)
+    {stored.max_bookings_per_day, stored.max_bookings_per_week, stored.max_bookings_per_month}
+  end
+
   describe "Booking limits" do
     test "a meeting type's per-day cap is saved as it is typed", %{conn: conn, user: user} do
       meeting_type = insert(:meeting_type, user: user)
@@ -38,6 +49,32 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.BookingLimitsLiveTest do
                view,
                ~s|#meeting-type-booking-limits-max_bookings_per_day[value="4"]|
              )
+    end
+
+    # Each input sends only its own value.
+    test "changing or clearing one of a meeting type's caps keeps the others", %{
+      conn: conn,
+      user: user
+    } do
+      meeting_type =
+        insert(:meeting_type,
+          user: user,
+          max_bookings_per_day: 3,
+          max_bookings_per_week: 10,
+          max_bookings_per_month: 40
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/meeting-settings")
+
+      view
+      |> element("[phx-click='edit_type'][phx-value-id='#{meeting_type.id}']")
+      |> render_click()
+
+      change_cap(view, "max_bookings_per_day", "5")
+      assert stored_caps(meeting_type) == {5, 10, 40}
+
+      change_cap(view, "max_bookings_per_week", "")
+      assert stored_caps(meeting_type) == {5, nil, 40}
     end
 
     test "the account-wide weekly cap is saved and confirmed", %{conn: conn, user: user} do

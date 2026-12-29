@@ -420,13 +420,17 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
 
   @impl Phoenix.LiveComponent
   def handle_event("update_booking_limits", params, socket) do
-    # The inputs sit inside the meeting-type form, so the event carries the
-    # whole form's params under "meeting_type".
+    # Each input sends its own change event, which carries that input's value
+    # alone, so a limit the event does not name keeps its current value.
     type_params = Map.get(params, "meeting_type", %{})
 
     limits =
-      Map.new(Init.get_booking_limits(nil), fn {key, _default} ->
-        {key, parse_booking_limit(type_params[key])}
+      Map.new(socket.assigns.booking_limits, fn
+        {key, _current} when is_map_key(type_params, key) ->
+          {key, parse_booking_limit(type_params[key])}
+
+        unchanged ->
+          unchanged
       end)
 
     {:noreply,
