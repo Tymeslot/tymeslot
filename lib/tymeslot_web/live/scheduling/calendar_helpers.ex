@@ -266,15 +266,13 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
     offset = if direction == :next, do: 7, else: -7
     new_week_start = Date.add(socket.assigns.current_week_start, offset)
 
-    # Use the middle of the week as a reference for which month's availability to fetch
-    reference_date = Date.add(new_week_start, 3)
+    {year, month} = month_of_week(socket.assigns, new_week_start)
 
-    if socket.assigns.current_month != reference_date.month or
-         socket.assigns.current_year != reference_date.year do
+    if {year, month} != {socket.assigns.current_year, socket.assigns.current_month} do
       socket
       |> assign(:current_week_start, new_week_start)
-      |> assign(:current_month, reference_date.month)
-      |> assign(:current_year, reference_date.year)
+      |> assign(:current_month, month)
+      |> assign(:current_year, year)
       |> assign(:month_availability_map, nil)
       |> assign(:month_availability_error, nil)
       |> assign(:availability_status, :not_loaded)
@@ -282,6 +280,23 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
     else
       assign(socket, :current_week_start, new_week_start)
     end
+  end
+
+  # The month whose availability a week is read from: the one its middle day is
+  # in. The week the page opened on or landed on keeps the month of that day,
+  # which can be the week's other month, so that a booker back there is where
+  # the page left them (`untouched?/1`).
+  defp month_of_week(
+         %{
+           calendar_landing: %{current_week_start: week, current_year: year, current_month: month}
+         },
+         week
+       ),
+       do: {year, month}
+
+  defp month_of_week(_assigns, week_start) do
+    middle = Date.add(week_start, 3)
+    {middle.year, middle.month}
   end
 
   @doc """

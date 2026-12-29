@@ -71,7 +71,7 @@ defmodule TymeslotWeb.Live.Scheduling.NextMonthLandingTest do
       BookingDriver.continue(view)
 
       # The landing picks a day of next month; paging before it settles would
-      # be undone by it.
+      # call it off.
       landed =
         "[data-fact='date']:not([data-alternate])[aria-pressed='true'][data-value^='#{Calendar.strftime(next_month, "%Y-%m")}']"
 

@@ -47,6 +47,39 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpersTest do
     end
   end
 
+  describe "handle_week_navigation/2" do
+    # Friday 1 January 2027 opens the page on January, in a week mostly of
+    # December.
+    test "back in an opening week split over two months, the calendar is where the page left it" do
+      freeze_clock(~U[2027-01-01 10:00:00Z])
+      opened = opened_in_tallinn(%{})
+
+      assert %{current_month: 1, current_week_start: ~D[2026-12-28]} = opened.assigns
+
+      moved_on = CalendarHelpers.handle_week_navigation(opened, :next)
+      assert %{current_month: 1, current_week_start: ~D[2027-01-04]} = moved_on.assigns
+      refute CalendarHelpers.untouched?(moved_on.assigns)
+
+      back = CalendarHelpers.handle_week_navigation(moved_on, :prev)
+      assert CalendarHelpers.untouched?(back.assigns)
+    end
+
+    test "any other split week belongs to the month its middle day is in" do
+      freeze_clock(~U[2027-02-23 10:00:00Z])
+
+      socket =
+        %{}
+        |> opened_in_tallinn()
+        |> CalendarHelpers.handle_week_navigation(:next)
+        |> CalendarHelpers.handle_week_navigation(:next)
+        |> CalendarHelpers.handle_week_navigation(:next)
+        |> CalendarHelpers.handle_week_navigation(:next)
+        |> CalendarHelpers.handle_week_navigation(:next)
+
+      assert %{current_month: 4, current_week_start: ~D[2027-03-29]} = socket.assigns
+    end
+  end
+
   describe "anchor_on_opening_day/1" do
     test "opens on the visitor's date when it is already tomorrow there" do
       freeze_clock(~U[2027-01-31 12:00:00Z])
