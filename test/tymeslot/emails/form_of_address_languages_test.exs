@@ -12,7 +12,7 @@ defmodule Tymeslot.Emails.FormOfAddressLanguagesTest do
   @moduletag :i18n
   @moduletag :integration
 
-  import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.GuestEmailTestHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.AddressForm
@@ -23,22 +23,12 @@ defmodule Tymeslot.Emails.FormOfAddressLanguagesTest do
   setup do
     TestMocks.setup_all_mocks()
 
-    host =
-      create_always_bookable_profile(timezone: "Etc/UTC", profile: %{full_name: "Grace Hopper"})
+    host = german_host(nil)
 
-    start_time = DateTime.add(DateTime.utc_now(:second), 3, :day)
-
-    meeting =
-      insert(:meeting,
-        organizer_user_id: host.user.id,
-        organizer_name: "Grace Hopper",
-        attendee_name: "Ada Lovelace",
-        attendee_message: nil,
-        start_time: start_time,
-        end_time: DateTime.add(start_time, 1, :hour)
-      )
-
-    %{profile: Repo.preload(host.user, :profile, force: true).profile, meeting: meeting}
+    %{
+      profile: Repo.preload(host.user, :profile, force: true).profile,
+      meeting: german_meeting(host.user)
+    }
   end
 
   test "each one's confirmation is in the second form only when the host chose it", context do

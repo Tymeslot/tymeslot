@@ -5,8 +5,9 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
   one.
 
   The tables render every email a guest can get, and the host's copy of every
-  template that has one, for a German host who says *du*. A guest template
-  missing from the table fails the test beside it. The other languages are in
+  template that has one, for a German host who says *du*
+  (`Tymeslot.GuestEmailTestHelpers`). A guest template missing from the table
+  fails the test beside it. The other languages are in
   `Tymeslot.Emails.FormOfAddressLanguagesTest`.
   """
 
@@ -20,24 +21,19 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
   import Mox
   import Tymeslot.AbuseReportTestHelpers
   import Tymeslot.AddressFormTestHelpers
-  import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.GuestEmailTestHelpers
 
   alias Ecto.Changeset
-  alias Ecto.UUID
   alias Swoosh.Email
   alias Tymeslot.AddressForm
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.EmailService
-  alias Tymeslot.Emails.SeriesBuilder
-  alias Tymeslot.Emails.Templates.BookingPaymentRefunded.RefundContext
   alias Tymeslot.Meetings.CalendarEventBuilder
   alias Tymeslot.Meetings.CalendarExport
   alias Tymeslot.Meetings.Guests
-  alias Tymeslot.Notifications.Email.CalendarEventDetails
-  alias Tymeslot.Notifications.GuestNotifications
   alias Tymeslot.Polls
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
@@ -48,29 +44,11 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
   alias Tymeslot.Emails.Templates.{
     AppointmentCancellation,
     AppointmentConfirmation,
-    AppointmentReminder,
-    AppointmentRescheduled,
     BookingApprovalRequest,
-    BookingEmailVerification,
     BookingPaymentRefunded,
     BookingRequestOutcome,
-    BookingRequestReceived,
-    CalendarInvitation,
-    EventUpdateNotification,
-    MeetingEndChanged,
-    PollCancelled,
-    PollDeadlineReminder,
-    PollInvitation,
-    PollNewTimes,
-    PollParticipantLink,
-    PollVoteReceipt,
-    RescheduleRequest,
     RescheduleRequestLapsed,
-    SeriesCancellation,
-    SeriesConfirmation,
-    SeriesRequest,
-    SeriesRequestOutcome,
-    VideoLinkReady
+    SeriesConfirmation
   }
 
   # A guest module that renders a part of another template's email.
@@ -98,276 +76,6 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
 
     with_scoped_config(:tymeslot, :email_service_module, EmailService)
     :ok
-  end
-
-  defp host(form, attrs \\ %{}) do
-    create_always_bookable_profile(
-      timezone: "Etc/UTC",
-      profile:
-        Map.merge(
-          %{
-            username: "address-#{System.unique_integer([:positive])}",
-            full_name: "Grace Hopper",
-            guest_address_form: form
-          },
-          attrs
-        )
-    )
-  end
-
-  defp german_host(form) do
-    host = host(form)
-    %{host | user: host.user |> Changeset.change(locale: "de") |> Repo.update!()}
-  end
-
-  # A German booking of `user`'s, starting `days` from now.
-  defp meeting(user, days \\ 3, attrs \\ %{}) do
-    start_time = in_days(days)
-
-    insert(
-      :meeting,
-      Map.merge(
-        %{
-          uid: UUID.generate(),
-          organizer_user_id: user && user.id,
-          organizer_name: "Grace Hopper",
-          organizer_email: "grace@example.com",
-          attendee_name: "Ada Lovelace",
-          attendee_email: @guest_email,
-          attendee_message: nil,
-          attendee_locale: "de",
-          attendee_timezone: "Europe/Berlin",
-          description: "Projektplanung",
-          location: "Video Call",
-          meeting_url: "https://meet.example.com/raum",
-          start_time: start_time,
-          end_time: DateTime.add(start_time, 1, :hour),
-          reminders: [%{value: 1, unit: "hours"}]
-        },
-        attrs
-      )
-    )
-  end
-
-  defp in_days(days), do: DateTime.add(DateTime.utc_now(:second), days, :day)
-
-  defp invite_guest(meeting) do
-    {:ok, [guest]} = Guests.create_for_meeting(meeting.id, ["guest@example.com"])
-    guest
-  end
-
-  defp moved(meeting) do
-    earlier = &DateTime.add(&1, -1, :day)
-
-    AppointmentBuilder.for_reschedule(meeting, %{
-      start_time: earlier.(meeting.start_time),
-      end_time: earlier.(meeting.end_time)
-    })
-  end
-
-  defp series(user) do
-    series =
-      insert(:booking_series,
-        organizer_user: user,
-        attendee_email: @guest_email,
-        attendee_locale: "de"
-      )
-
-    sessions =
-      for position <- 1..2 do
-        meeting(user, 7 * position, %{series_id: series.id, series_position: position})
-      end
-
-    series
-    |> SeriesBuilder.build(sessions)
-    |> Map.merge(%{
-      cancelled_by: :attendee,
-      decline_reason: "Urlaub",
-      attendee_message: "Gern wöchentlich",
-      approval_deadline_at: in_days(2),
-      approval_urls: %{approve_url: @url, decline_url: @url}
-    })
-  end
-
-  defp calendar_event_details(user) do
-    user = Repo.preload(user, :profile, force: true)
-    start_time = in_days(1)
-
-    {:ok, details} =
-      CalendarEventDetails.invitation_details(user, %{
-        "event_title" => "Teamtreffen",
-        "event_uid" => UUID.generate(),
-        "event_start_at" => DateTime.to_iso8601(start_time),
-        "event_end_at" => start_time |> DateTime.add(1, :hour) |> DateTime.to_iso8601()
-      })
-
-    details
-  end
-
-  defp poll(user) do
-    poll =
-      insert(:poll,
-        user: user,
-        deadline_at: in_days(2)
-      )
-
-    slot = insert(:poll_time_slot, poll: poll)
-    invitee = insert(:poll_participant, poll: poll, email: @guest_email, locale: "de")
-    insert(:poll_vote, participant: invitee, time_slot: slot)
-
-    {Repo.preload(poll, [:time_slots, user: :profile], force: true),
-     Repo.preload(invitee, :votes), slot}
-  end
-
-  defp refund(form) do
-    %RefundContext{
-      attendee_email: @guest_email,
-      attendee_name: "Ada",
-      host_name: "Grace Hopper",
-      host_email: "grace@example.com",
-      meeting_title: "Beratung",
-      amount_cents: 5000,
-      refunded_amount_cents: 5000,
-      currency: "eur",
-      is_full_refund?: true,
-      locale: "de",
-      address_form: form
-    }
-  end
-
-  # Every email a guest of `user` can get, as `{template, case, email}`.
-  defp guest_emails(user) do
-    meeting = meeting(user)
-
-    booking_emails(meeting) ++
-      request_emails(user, meeting) ++
-      series_emails(user) ++ calendar_event_emails(user) ++ poll_emails(user)
-  end
-
-  defp booking_emails(meeting) do
-    details = AppointmentBuilder.from_meeting(meeting)
-    invited = invite_guest(meeting)
-    guest = GuestNotifications.guest_details(details, invited)
-    moved = moved(meeting)
-    guest_moved = GuestNotifications.guest_details(moved, invited)
-    ended = %{original_end_time: DateTime.add(meeting.end_time, -15, :minute)}
-
-    [
-      {AppointmentConfirmation, :attendee,
-       AppointmentConfirmation.render(:attendee, @guest_email, details)},
-      {AppointmentConfirmation, :guest,
-       AppointmentConfirmation.render(:guest, @guest_email, guest)},
-      {AppointmentReminder, :attendee,
-       AppointmentReminder.render(:attendee, @guest_email, details)},
-      {AppointmentReminder, :guest, AppointmentReminder.render(:guest, @guest_email, guest)},
-      {AppointmentRescheduled, :attendee,
-       AppointmentRescheduled.render(:attendee, @guest_email, moved)},
-      {AppointmentRescheduled, :guest,
-       AppointmentRescheduled.render(:guest, @guest_email, guest_moved)},
-      {AppointmentCancellation, :attendee,
-       AppointmentCancellation.render(:attendee, @guest_email, details)},
-      {AppointmentCancellation, :seat_given_up,
-       AppointmentCancellation.render(
-         :attendee,
-         @guest_email,
-         Map.put(details, :seat_given_up, true)
-       )},
-      {AppointmentCancellation, :guest,
-       AppointmentCancellation.render(:guest, @guest_email, guest)},
-      {MeetingEndChanged, :attendee,
-       MeetingEndChanged.render(:attendee, @guest_email, Map.merge(details, ended))},
-      {MeetingEndChanged, :guest,
-       MeetingEndChanged.render(:guest, @guest_email, Map.merge(guest, ended))},
-      {VideoLinkReady, :attendee, VideoLinkReady.render(:attendee, @guest_email, details)},
-      {VideoLinkReady, :guest, VideoLinkReady.render(:guest, @guest_email, guest)}
-    ]
-  end
-
-  defp request_emails(user, meeting) do
-    held =
-      meeting(user, 4, %{
-        status: :awaiting_approval,
-        approval_deadline_at: in_days(1),
-        verification_deadline_at: DateTime.add(DateTime.utc_now(:second), 30, :minute)
-      })
-
-    seat =
-      insert(:participant,
-        meeting: meeting,
-        locale: "de",
-        verification_deadline_at: held.verification_deadline_at
-      )
-
-    [
-      {BookingRequestReceived, :request, BookingRequestReceived.render(held)},
-      {BookingRequestOutcome, :declined, BookingRequestOutcome.render(:declined, held)},
-      {BookingRequestOutcome, :expired, BookingRequestOutcome.render(:expired, held)},
-      {BookingEmailVerification, :booking, BookingEmailVerification.render(held, @url)},
-      {BookingEmailVerification, :seat, BookingEmailVerification.render_seat(held, seat, @url)},
-      {BookingPaymentRefunded, :refund, BookingPaymentRefunded.render(refund(:informal))},
-      {RescheduleRequest, :request, RescheduleRequest.render(meeting)},
-      {RescheduleRequestLapsed, :lapsed, RescheduleRequestLapsed.render(meeting)}
-    ]
-  end
-
-  defp series_emails(user) do
-    series = series(user)
-
-    [
-      {SeriesConfirmation, :attendee, SeriesConfirmation.render(:attendee, @guest_email, series)},
-      {SeriesCancellation, :attendee, SeriesCancellation.render(:attendee, @guest_email, series)},
-      {SeriesRequest, :attendee, SeriesRequest.render(:attendee, @guest_email, series)},
-      {SeriesRequestOutcome, :declined,
-       SeriesRequestOutcome.render(:declined, @guest_email, series)},
-      {SeriesRequestOutcome, :expired,
-       SeriesRequestOutcome.render(:expired, @guest_email, series)}
-    ]
-  end
-
-  defp calendar_event_emails(user) do
-    event = calendar_event_details(user)
-
-    [
-      {EventUpdateNotification, :update,
-       EventUpdateNotification.render(
-         @guest_email,
-         Map.put(event, :changes, [{:location, "Raum A", "Raum B"}])
-       )},
-      {CalendarInvitation, :request, CalendarInvitation.render(@guest_email, event)},
-      {CalendarInvitation, :cancel,
-       CalendarInvitation.render(@guest_email, Map.put(event, :method, :cancel))}
-    ]
-  end
-
-  defp poll_emails(user) do
-    {poll, invitee, slot} = poll(user)
-
-    [
-      {PollInvitation, :invitation, PollInvitation.render(poll, invitee, @url)},
-      {PollNewTimes, :new_times, PollNewTimes.render(poll, invitee, [slot], @url)},
-      {PollCancelled, :cancelled, PollCancelled.render(poll, invitee)},
-      {PollDeadlineReminder, :reminder, PollDeadlineReminder.render(poll, invitee, @url)},
-      {PollParticipantLink, :link, PollParticipantLink.render(poll, invitee, @url)},
-      {PollVoteReceipt, :receipt, PollVoteReceipt.render(poll, invitee, @url)}
-    ]
-  end
-
-  # The host's own copy of every template that writes to both.
-  defp host_emails(user) do
-    meeting = meeting(user)
-    details = AppointmentBuilder.from_meeting(meeting)
-    series = series(user)
-    host = user.email
-
-    [
-      {AppointmentConfirmation, AppointmentConfirmation.render(:organizer, host, details)},
-      {AppointmentReminder, AppointmentReminder.render(:organizer, host, details)},
-      {AppointmentRescheduled, AppointmentRescheduled.render(:organizer, host, moved(meeting))},
-      {AppointmentCancellation, AppointmentCancellation.render(:organizer, host, details)},
-      {SeriesConfirmation, SeriesConfirmation.render(:organizer, host, series)},
-      {SeriesCancellation, SeriesCancellation.render(:organizer, host, series)},
-      {SeriesRequest, SeriesRequest.render(:organizer, host, series)}
-    ]
   end
 
   # Everything a reader sees of `email`: no markup, and its calendar files'
@@ -438,7 +146,9 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
 
   test "the abuse report line is in the host's form too" do
     enable_abuse_reports()
-    details = german_host("informal").user |> meeting() |> AppointmentBuilder.from_meeting()
+
+    details =
+      german_host("informal").user |> german_meeting() |> AppointmentBuilder.from_meeting()
 
     email = AppointmentConfirmation.render(:attendee, @guest_email, details)
 
@@ -461,7 +171,7 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
     end
 
     test "when it is built while a guest's copy renders", %{host: host} do
-      held = meeting(host, 4, %{status: :awaiting_approval})
+      held = german_meeting(host, 4, %{status: :awaiting_approval})
       urls = %{approve_url: @url, decline_url: @url}
       render = fn -> BookingApprovalRequest.render(:request, held, urls, "de") end
 
@@ -481,7 +191,7 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
   describe "calendar entries" do
     setup do
       user = german_host("informal").user
-      %{user: user, meeting: meeting(user)}
+      %{user: user, meeting: german_meeting(user)}
     end
 
     # The entry's own lines address nobody today; this holds any that comes to.
@@ -512,7 +222,7 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
 
   test "a batch to two guests in German and English" do
     # Guests with a language of their own, as a poll's confirmation makes them.
-    meeting = meeting(german_host("informal").user)
+    meeting = german_meeting(german_host("informal").user)
     {:ok, guests} = Guests.create_for_meeting(meeting.id, ["de@example.com", "en@example.com"])
 
     guests =
@@ -538,7 +248,7 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
 
   test "a cancelled poll is announced in the host's form" do
     user = german_host("informal").user
-    {poll, _invitee, _slot} = poll(user)
+    {poll, _invitee, _slot} = german_poll(user)
 
     assert {:ok, _cancelled} = Polls.cancel_poll(poll.id, user.id)
     Oban.drain_queue(queue: :emails, with_recursion: true)
@@ -551,8 +261,8 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
 
   test "the host's form is read once however many recipients a payload has" do
     user = german_host("informal").user
-    details = user |> meeting() |> AppointmentBuilder.from_meeting()
-    series = series(user)
+    details = user |> german_meeting() |> AppointmentBuilder.from_meeting()
+    series = german_series(user)
     ref = TelemetryCapture.attach([[:tymeslot, :repo, :query]])
 
     for _guest <- 1..3, do: AppointmentConfirmation.render(:guest, @guest_email, details)
@@ -571,7 +281,7 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
     end
 
     test "gets the instance's form in what is rendered from their meeting" do
-      meeting = meeting(nil)
+      meeting = german_meeting(nil)
       confirmation = AppointmentBuilder.from_meeting(meeting)
 
       for email <- [
@@ -585,7 +295,7 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
     end
 
     test "gets the instance's form, and the mail still goes out", %{user_id: user_id} do
-      meeting = meeting(nil)
+      meeting = german_meeting(nil)
 
       payment =
         insert(:booking_payment,
@@ -606,7 +316,7 @@ defmodule Tymeslot.Emails.FormOfAddressTest do
 
   test "a refund notice is in the host's form" do
     user = german_host("informal").user
-    meeting = meeting(user)
+    meeting = german_meeting(user)
 
     payment =
       insert(:booking_payment,
