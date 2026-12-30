@@ -53,6 +53,14 @@ defmodule Tymeslot.Bookings.RescheduleTest do
     %{user: user, profile: profile, meeting: meeting, new_params: new_params}
   end
 
+  # The instant `params` name, as its date and time read in the booker's zone.
+  defp chosen_time(%{date: date, time: label, user_timezone: timezone}) do
+    date
+    |> Date.from_iso8601!()
+    |> DateTime.new!(slot_time(label), timezone)
+    |> DateTime.shift_zone!("Etc/UTC")
+  end
+
   describe "execute/3 - successful rescheduling" do
     test "successfully reschedules a future meeting" do
       %{meeting: meeting, new_params: new_params} = setup_reschedule_test()
@@ -104,11 +112,12 @@ defmodule Tymeslot.Bookings.RescheduleTest do
       assert {:ok, updated_meeting} =
                Reschedule.execute(meeting.uid, new_params, meeting.organizer_user_id)
 
-      # Reload from database to verify persistence
-      {:ok, reloaded} = MeetingQueries.get_meeting_by_uid(meeting.uid)
+      starts_at = chosen_time(new_params)
+      assert updated_meeting.start_time == starts_at
 
-      assert DateTime.compare(reloaded.start_time, updated_meeting.start_time) == :eq
-      assert DateTime.compare(reloaded.end_time, updated_meeting.end_time) == :eq
+      {:ok, reloaded} = MeetingQueries.get_meeting_by_uid(meeting.uid)
+      assert reloaded.start_time == starts_at
+      assert reloaded.end_time == DateTime.add(starts_at, 60, :minute)
     end
 
     test "keeps the existing status on a plain reschedule" do
@@ -604,10 +613,10 @@ defmodule Tymeslot.Bookings.RescheduleTest do
       assert updated_meeting.id == meeting.id
     end
 
-    test "handles different duration formats" do
+    # A move changes when the meeting is, not how long it was booked for.
+    test "keeps the booked length whatever duration is asked for" do
       %{meeting: meeting} = setup_reschedule_test()
 
-      # Using 30min duration instead of 60min
       new_params = %{
         date: Date.to_string(Date.add(Date.utc_today(), 2)),
         time: "3:00 PM",
@@ -618,10 +627,11 @@ defmodule Tymeslot.Bookings.RescheduleTest do
       assert {:ok, updated_meeting} =
                Reschedule.execute(meeting.uid, new_params, meeting.organizer_user_id)
 
-      assert updated_meeting.id == meeting.id
+      assert updated_meeting.start_time == chosen_time(new_params)
+      assert DateTime.diff(updated_meeting.end_time, updated_meeting.start_time, :minute) == 60
     end
 
-    test "handles different timezone" do
+    test "reads the chosen time in the booker's timezone" do
       %{meeting: meeting} = setup_reschedule_test()
 
       new_params = %{
@@ -634,7 +644,7 @@ defmodule Tymeslot.Bookings.RescheduleTest do
       assert {:ok, updated_meeting} =
                Reschedule.execute(meeting.uid, new_params, meeting.organizer_user_id)
 
-      assert updated_meeting.id == meeting.id
+      assert updated_meeting.start_time == chosen_time(new_params)
     end
   end
 end
