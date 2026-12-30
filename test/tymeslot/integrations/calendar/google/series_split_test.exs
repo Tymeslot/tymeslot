@@ -259,6 +259,17 @@ defmodule Tymeslot.Integrations.Calendar.Google.SeriesSplitTest do
       assert tail["start"]["dateTime"] == "2027-04-04T02:30:00+02:00"
     end
 
+    test "a date listed beside the rule is refused, unless the rule makes it too" do
+      # Saturday 20 June, listed alone.
+      assert SeriesSplit.build(@master, edit(%{}, ~U[2026-06-20 07:00:00Z])) ==
+               {:error, :not_on_rule}
+
+      master =
+        Map.update!(@master, "recurrence", &(&1 ++ ["RDATE;TZID=Europe/Berlin:20261102T090000"]))
+
+      assert {:ok, _halves} = SeriesSplit.build(master, edit())
+    end
+
     test "a master without a rule is refused" do
       assert SeriesSplit.build(Map.delete(@master, "recurrence"), edit()) ==
                {:error, :not_recurring}

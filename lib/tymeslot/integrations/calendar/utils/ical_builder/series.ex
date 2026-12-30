@@ -223,8 +223,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
   :master_not_found}`) or no `RRULE` (`{:error, :not_recurring}`), timing
   it cannot read (`{:error, :unreadable_timing}`), a `COUNT` over rule parts
   the occurrences before the slot cannot be counted by
-  (`RecurrenceExpander.countable?/1`; `{:error, :unsupported_rule}`), and
-  every refusal of `edit_master/5`.
+  (`RecurrenceExpander.countable?/1`; `{:error, :unsupported_rule}`), an
+  occurrence the rule does not make, such as an `RDATE`, which the tail's rule
+  could not repeat from (`{:error, :not_on_rule}`), and every refusal of
+  `edit_master/5`.
   """
   @spec split(String.t(), String.t(), map(), String.t() | nil, Scheduling.mode()) ::
           {:ok, %{head: String.t(), tail: String.t(), tail_uid: String.t()}}

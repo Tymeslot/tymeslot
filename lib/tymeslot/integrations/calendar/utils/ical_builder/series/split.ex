@@ -46,6 +46,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
     with {:ok, plan} <- plan(components, key, timezone),
          :ok <- ensure_countable(plan),
          :ok <- ensure_occurrences_before(plan),
+         :ok <- ensure_on_rule(plan),
          {:ok, head} <- head(components, plan),
          {:ok, tail} <- tail(components, plan),
          {:ok, tail} <- Document.serialise(tail),
@@ -85,6 +86,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
          {:ok, shown} <- read(Shift.key_wall(key)),
          {:ok, start} <- read(Shift.wall(dtstart, elem(zones, 0), timezone)) do
       slot = Shift.slot(shown, start, elem(zones, 0))
+      first = first_start(dtstart, start, elem(zones, 0))
+      at = Shift.placed(slot, elem(zones, 0))
 
       {:ok,
        %{
@@ -92,7 +95,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
          shift: NaiveDateTime.diff(slot, start),
          zones: zones,
          slots: Document.slots(components, timezone),
-         before: count_before(dtstart, rule, start, slot, elem(zones, 0)),
+         # Counted the way the sync expands the rule, so the tail's COUNT and the
+         # head's end agree with what the sync shows. Exceptions are not left
+         # out: RFC 5545 counts an excluded occurrence towards COUNT all the same.
+         before: RecurrenceExpander.count_before(rule, first, at, start),
+         on_rule?: RecurrenceExpander.makes?(rule, first, at, start),
          countable?: countable?(rule),
          boundary: boundary(dtstart, slot, elem(zones, 0))
        }}
@@ -121,15 +128,15 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   defp ensure_occurrences_before(%{before: 0}), do: :first_occurrence
   defp ensure_occurrences_before(_plan), do: :ok
 
-  # How many occurrences the rule makes before the slot, counted the way the
-  # sync expands it (`RecurrenceExpander`), so the tail's COUNT and the
-  # head's end agree with what the sync shows. Exceptions are not left out:
-  # RFC 5545 counts an excluded occurrence towards COUNT all the same.
-  defp count_before(dtstart, rule, start, slot, zone) do
-    first =
-      if Timing.date?(dtstart), do: NaiveDateTime.to_date(start), else: Shift.placed(start, zone)
+  # The tail's rule repeats from its start. A slot the rule does not make, such
+  # as a date the series lists beside it (`RDATE`), would move every occurrence
+  # after it to that date's day and time.
+  defp ensure_on_rule(%{on_rule?: true}), do: :ok
+  defp ensure_on_rule(_plan), do: {:error, :not_on_rule}
 
-    RecurrenceExpander.count_before(rule, first, Shift.placed(slot, zone), start)
+  # The series' first start as the expander takes it.
+  defp first_start(dtstart, start, zone) do
+    if Timing.date?(dtstart), do: NaiveDateTime.to_date(start), else: Shift.placed(start, zone)
   end
 
   # The tail's COUNT is the one value the count is written into, so a split
@@ -250,17 +257,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
           {String.t() | nil, String.t() | nil},
           :before | :from
         ) :: {:ok, String.t() | :drop}
-  def keep_values(line, slot, {zone, timezone}, side) do
+  def keep_values(line, slot, zones, side) do
     {name_and_params, values} = ContentLines.split_value(line)
 
     kept =
       values
       |> String.split(",")
       |> Enum.filter(fn value ->
-        # A period (RDATE) is placed by its start.
-        start = value |> String.split("/") |> hd()
-
-        case Shift.wall(name_and_params <> ":" <> start, zone, timezone) do
+        case value_wall(name_and_params, value, zones) do
           {:ok, wall} -> NaiveDateTime.compare(wall, slot) == :lt == (side == :before)
           # Unreadable here is unreadable to the sync too: it stays with the
           # original resource rather than being carried.
@@ -272,6 +276,27 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
       [] -> {:ok, :drop}
       kept -> {:ok, name_and_params <> ":" <> Enum.join(kept, ",")}
     end
+  end
+
+  @doc "Whether the `EXDATE` or `RDATE` property `line` names `slot`, read as `keep_values/4` does."
+  @spec lists?(String.t(), NaiveDateTime.t(), {String.t() | nil, String.t() | nil}) :: boolean()
+  def lists?(line, slot, zones) do
+    {name_and_params, values} = ContentLines.split_value(line)
+
+    values
+    |> String.split(",")
+    |> Enum.any?(fn value ->
+      case value_wall(name_and_params, value, zones) do
+        {:ok, wall} -> NaiveDateTime.compare(wall, slot) == :eq
+        :error -> false
+      end
+    end)
+  end
+
+  # A period (RDATE) is placed by its start.
+  defp value_wall(name_and_params, value, {zone, timezone}) do
+    start = value |> String.split("/") |> hd()
+    Shift.wall(name_and_params <> ":" <> start, zone, timezone)
   end
 
   defp map_value(line, fun) do

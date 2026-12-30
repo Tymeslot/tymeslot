@@ -138,6 +138,31 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
   end
 
   @doc """
+  Whether an occurrence `rule` makes starts at `start`, with `first`, the
+  series' first start, and `start_slot` read as in `count_before/4`. `first`
+  itself always is one.
+  """
+  @spec makes?(
+          String.t(),
+          Date.t() | DateTime.t(),
+          Date.t() | DateTime.t(),
+          NaiveDateTime.t() | nil
+        ) :: boolean()
+  def makes?(rule, first, start, start_slot \\ nil) do
+    event = %{start_time: first, end_time: first, recurrence_rule: rule, start_slot: start_slot}
+    at = step_datetime(start)
+
+    case RRule.parse(rule) do
+      {:ok, parsed} ->
+        generate_occurrences(event, parsed, at, at, %{exdates: [], rdates: []}, :uncapped) != []
+
+      # `expand/4` shows an unreadable rule's event once, as it is.
+      :error ->
+        DateTime.compare(step_datetime(first), at) == :eq
+    end
+  end
+
+  @doc """
   The start of the last occurrence `rule` makes from `first` before its
   `COUNT` runs out, as `expand/4` generates them; `first`, the start returned
   and exclusions are read as in `count_before/3`.

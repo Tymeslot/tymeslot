@@ -612,4 +612,39 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitTest do
                starts(normalised_events(tail))
     end
   end
+
+  describe "split/5 at a date the series lists beside its rule" do
+    # Mondays from 4 January 2027, and Thursday 11 February.
+    defp listed_document(rule) do
+      "DTSTART;TZID=Europe/Berlin:20270104T100000"
+      |> master("RDATE;TZID=Europe/Berlin:20270211T100000,20270308T100000\n")
+      |> String.replace("RRULE:FREQ=WEEKLY", rule)
+      |> then(&calendar(@vtimezone <> &1))
+    end
+
+    for rule <- ["RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=10"] do
+      test "is refused, repeating by #{rule}" do
+        document = listed_document(unquote(rule))
+
+        assert Series.split(document, "20270211T100000", %{summary: "Renamed"}, nil) ==
+                 {:error, :not_on_rule}
+      end
+
+      test "is made at the dates of the rule all the same, repeating by #{rule}" do
+        document = listed_document(unquote(rule))
+
+        # The second is listed as well.
+        for key <- ["20270215T100000", "20270308T100000"] do
+          assert {:ok, _halves} = Series.split(document, key, %{summary: "Renamed"}, nil)
+        end
+      end
+    end
+
+    test "still ends the series there when only the head is wanted" do
+      assert {:ok, head} =
+               Series.truncate(listed_document("RRULE:FREQ=WEEKLY"), "20270211T100000", nil)
+
+      assert rrule_of(head) == "RRULE:FREQ=WEEKLY;UNTIL=20270211T085959Z"
+    end
+  end
 end

@@ -46,6 +46,18 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitPropertyTest do
     end
   end
 
+  property "a date listed beside the rule cannot start the second half" do
+    check all(series <- series(), listed = slots(series) -- series.slots, listed != []) do
+      document = document(series)
+
+      assert Enum.reject(
+               listed,
+               &(Series.split(document, &1, %{}, nil) == {:error, :not_on_rule})
+             ) ==
+               []
+    end
+  end
+
   defp occurrences(document) do
     for event <- normalised_events(document),
         do: {event.start_at || event.start_date, event.end_at || event.end_date, event.summary}

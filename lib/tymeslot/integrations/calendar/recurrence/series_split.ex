@@ -150,6 +150,14 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.SeriesSplit do
       else: {:error, :unsupported_rule}
   end
 
+  @doc """
+  Whether `rule`, repeating from the start of `timing`, makes an occurrence at
+  `slot`, on the wall clock of `zone`.
+  """
+  @spec on_rule?(String.t(), tuple(), Date.t() | NaiveDateTime.t(), String.t() | nil) :: boolean()
+  def on_rule?(rule, {start, _finish}, slot, zone),
+    do: RecurrenceExpander.makes?(rule, point(start, zone), point(slot, zone))
+
   defp point(%Date{} = date, _zone), do: date
   defp point(wall, zone), do: instant(wall, zone)
 
