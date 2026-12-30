@@ -40,7 +40,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   @spec split(String.t(), String.t(), map(), String.t() | nil, Scheduling.mode()) ::
           {:ok, halves()} | :first_occurrence | {:error, term()}
   def split(document, key, changes, timezone, mode) do
-    components = Document.components(document)
+    {components, key} = Document.open(document, key, timezone)
     uid = Uid.successor(document)
 
     with {:ok, plan} <- plan(components, key, timezone),
@@ -59,7 +59,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   @doc "See `ICalBuilder.Series.truncate/3`."
   @spec truncate(String.t(), String.t(), String.t() | nil) :: {:ok, String.t()} | {:error, term()}
   def truncate(document, key, timezone) do
-    components = Document.components(document)
+    {components, key} = Document.open(document, key, timezone)
 
     with {:ok, plan} <- plan(components, key, timezone),
          :ok <- ensure_occurrences_before(plan) do

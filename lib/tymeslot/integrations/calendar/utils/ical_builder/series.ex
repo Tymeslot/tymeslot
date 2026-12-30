@@ -82,7 +82,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
           {:ok, String.t()} | :empty | {:error, :unknown_timezone}
   def exclude_occurrence(document, key, timezone)
       when is_binary(document) and is_binary(key) do
-    components = Document.components(document)
+    {components, key} = Document.open(document, key, timezone)
     slots = Document.slots(components, timezone)
 
     with :ok <- Document.ensure_placeable(components) do
@@ -130,7 +130,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
           {:ok, String.t()} | {:error, term()}
   def put_override(document, key, changes, timezone, mode \\ :contact)
       when is_binary(document) and is_binary(key) and is_map(changes) do
-    components = Document.components(document)
+    {components, key} = Document.open(document, key, timezone)
     slots = Document.slots(components, timezone)
     index = Enum.find_index(components, &Document.override_for?(&1, key, slots))
 

@@ -79,6 +79,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
   @spec ends_before?(String.t(), String.t(), String.t() | nil) :: boolean()
   def ends_before?(document, key, timezone) do
     {properties, zone} = master(document, timezone)
+    {_components, key} = Document.open(document, key, timezone)
 
     with dtstart when is_binary(dtstart) <- ContentLines.find("DTSTART", properties),
          true <- Timing.placeable?(dtstart),

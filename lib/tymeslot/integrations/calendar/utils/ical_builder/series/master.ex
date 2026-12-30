@@ -29,7 +29,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
   @spec edit(String.t(), String.t(), map(), String.t() | nil, Scheduling.mode()) ::
           {:ok, String.t()} | {:error, term()}
   def edit(document, key, changes, timezone, mode) do
-    components = Document.components(document)
+    {components, key} = Document.open(document, key, timezone)
     zones = {Document.series_zone(components, timezone), timezone}
 
     with {:ok, {:vevent, master}} <- find_master(components),

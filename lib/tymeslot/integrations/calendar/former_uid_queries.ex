@@ -6,7 +6,8 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
   An event names the uids its row may still be cached under
   (`CalendarEvent.former_uids`): those of some dates of a series in a time zone
   only its calendar knows, which were once told apart by another clock
-  (`ICalNormaliser.OwnClock`), and that of a changed date by its `RECURRENCE-ID`
+  (`ICalNormaliser.OwnClock`), or of one that starts at a time the clocks skip,
+  and that of a changed date by its `RECURRENCE-ID`
   as written, where that is not the form of its series
   (`ICalNormaliser.Expansion.slot_key/3`), and that of an event of a subscribed
   feed whose published UID others share, or shared (`Ics.Feed.parse/2`). Without
