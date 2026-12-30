@@ -307,6 +307,35 @@ defmodule Tymeslot.CalendarGrid.EventEditCalDAVSplitTest do
     end
 
     # Under `verify_on_exit!` a write of the series itself would fail the test.
+    test "a date the series lists beside its rule is refused, and nothing is written", ctx do
+      %{user: user, row: row} = ctx
+
+      document =
+        String.replace(
+          @series_ical,
+          "SUMMARY:",
+          "RDATE;TZID=Europe/Berlin:20260917T090000\r\nSUMMARY:"
+        )
+
+      listed =
+        "20260917T090000"
+        |> row.(~U[2026-09-17 07:00:00.000000Z])
+        |> Changeset.change(raw_ical: document)
+        |> Repo.update!()
+
+      # The mock has no answer for a write.
+      stub(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
+        {:ok, %Req.Response{status: 200, body: document, headers: %{}}}
+      end)
+
+      assert {:error, %{reason: :not_on_rule, retry: :not_queued}} =
+               Changes.update_event(user.id, listed, %{summary: "Renamed"},
+                 recurrence_scope: :following
+               )
+
+      assert Repo.reload!(listed).summary == "Weekly standup"
+    end
+
     test "a tail that cannot be created is not queued, leaves the rows and requests no sync", %{
       user: user,
       integration: integration,

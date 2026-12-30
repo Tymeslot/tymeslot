@@ -6,7 +6,8 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
   An event names the uids its row may still be cached under
   (`CalendarEvent.former_uids`): those of some dates of a series in a time zone
   only its calendar knows, which were once told apart by another clock
-  (`ICalNormaliser.OwnClock`), and that of a changed date by its `RECURRENCE-ID`
+  (`ICalNormaliser.OwnClock`), or of one that starts at a time the clocks skip,
+  and that of a changed date by its `RECURRENCE-ID`
   as written, where that is not the form of its series
   (`ICalNormaliser.Expansion.slot_key/3`), and that of an event of a subscribed
   feed whose published UID others share, or shared (`Ics.Feed.parse/2`). Without
@@ -132,6 +133,22 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
              merge(integration_id, twice_cached(integration_id, claims))
            end),
          do: :ok
+  end
+
+  @doc """
+  Forgets the colour and the busy or free choice kept under `uids`, the rows of
+  which are about to stand for another copy of the same meeting than the one
+  the choices were made for.
+  """
+  @spec forget_choices(pos_integer(), [String.t()]) :: :ok
+  def forget_choices(_integration_id, []), do: :ok
+
+  def forget_choices(integration_id, uids) do
+    Enum.each(@choices, fn schema ->
+      schema
+      |> where([c], c.calendar_integration_id == ^integration_id and c.provider_uid in ^uids)
+      |> Repo.delete_all()
+    end)
   end
 
   @doc "The uids beginning with `prefix` that rows of the integration are cached under."

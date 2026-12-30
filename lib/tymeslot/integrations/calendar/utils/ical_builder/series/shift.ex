@@ -29,13 +29,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift do
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule.Until
   alias Tymeslot.Utils.DateTimeUtils
-  alias Tymeslot.Utils.DateTimeUtils.Duration
 
   @day 86_400
-
-  # What the sync's parser takes a timed event to last when it cannot read the
-  # DURATION, so an edit compares like with like.
-  @unreadable_timed_duration 3_600
 
   @value ~r/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/i
 
@@ -127,6 +122,56 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift do
   end
 
   @doc """
+  The instant the first value of the timing property `line` names, in the zone
+  `wall/3` reads it in; a date as its midnight in UTC, a series of dates being
+  in no zone. `:error` for a value it cannot read.
+  """
+  @spec instant(String.t(), String.t() | nil, String.t() | nil) :: {:ok, DateTime.t()} | :error
+  def instant(line, series_zone, fallback) do
+    {_name_and_params, values} = ContentLines.split_value(line)
+
+    case read(values |> String.split(",") |> hd()) do
+      {:ok, {:date, date}} ->
+        {:ok, DateTime.new!(date, ~T[00:00:00])}
+
+      {:ok, {:date_time, naive, utc?}} ->
+        zone = if utc?, do: "Etc/UTC", else: Timing.zone(line, fallback) || series_zone
+        {:ok, placed(naive, zone)}
+
+      :error ->
+        :error
+    end
+  end
+
+  @doc "The instant the sync reads the wall clock `wall` in `zone` as, UTC when `nil`."
+  @spec placed(NaiveDateTime.t(), String.t() | nil) :: DateTime.t()
+  def placed(wall, zone) do
+    DateTimeUtils.create_datetime_safe(
+      NaiveDateTime.to_date(wall),
+      NaiveDateTime.to_time(wall),
+      zone || "Etc/UTC"
+    )
+  end
+
+  @doc """
+  The slot of the occurrence shown at `shown`, on the wall clock of
+  `series_zone`, of a series whose first start is `first`.
+
+  The two differ only where the clocks skip the series' time of day: a 02:30
+  series shows at 03:00 on that date, while the slot it repeats from is 02:30.
+  The hour skipped can end on the next date.
+  """
+  @spec slot(NaiveDateTime.t(), NaiveDateTime.t(), String.t() | nil) :: NaiveDateTime.t()
+  def slot(shown, first, series_zone) do
+    at = placed(shown, series_zone)
+    time = NaiveDateTime.to_time(first)
+
+    [0, -1]
+    |> Enum.map(&(shown |> NaiveDateTime.to_date() |> Date.add(&1) |> NaiveDateTime.new!(time)))
+    |> Enum.find(shown, &(DateTime.compare(placed(&1, series_zone), at) == :eq))
+  end
+
+  @doc """
   `datetime` (a UTC instant) as a wall clock in `series_zone`, UTC when
   `nil`; a `Date` as its midnight.
   """
@@ -150,44 +195,6 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift do
       {:ok, {:date, date}} -> {:ok, NaiveDateTime.new!(date, ~T[00:00:00])}
       {:ok, {:date_time, naive, false}} -> {:ok, naive}
       _unreadable -> :error
-    end
-  end
-
-  @doc """
-  How long the `VEVENT` whose property lines are `properties` lasts on the
-  series' wall clock, in seconds: from `DTSTART` to `DTEND`, or its
-  `DURATION`. As the sync's parser reads it, one that states neither lasts no
-  time at all, or a day from a date (RFC 5545 §3.6.1), and one whose
-  `DURATION` is unreadable an hour, or a day.
-  """
-  @spec duration([String.t()], String.t() | nil, String.t() | nil) :: {:ok, integer()} | :error
-  def duration(properties, series_zone, fallback) do
-    start = ContentLines.find("DTSTART", properties)
-    finish = ContentLines.find("DTEND", properties)
-    stated = ContentLines.find("DURATION", properties)
-
-    cond do
-      is_nil(start) -> :error
-      finish -> between(start, finish, series_zone, fallback)
-      stated -> {:ok, stated_duration(stated, Timing.date?(start))}
-      Timing.date?(start) -> {:ok, @day}
-      true -> {:ok, 0}
-    end
-  end
-
-  defp between(start, finish, series_zone, fallback) do
-    with {:ok, from} <- wall(start, series_zone, fallback),
-         {:ok, to} <- wall(finish, series_zone, fallback) do
-      {:ok, NaiveDateTime.diff(to, from)}
-    end
-  end
-
-  defp stated_duration(line, date?) do
-    {_name, value} = ContentLines.split_value(line)
-
-    case Duration.parse(String.trim(value)) do
-      {:ok, seconds} -> seconds
-      {:error, _reason} -> if date?, do: @day, else: @unreadable_timed_duration
     end
   end
 

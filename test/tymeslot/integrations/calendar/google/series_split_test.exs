@@ -239,6 +239,37 @@ defmodule Tymeslot.Integrations.Calendar.Google.SeriesSplitTest do
       assert SeriesSplit.build(master, edit()) == {:error, :unsupported_rule}
     end
 
+    # The clocks go forward at 02:00 on Sunday 28 March 2027: a 02:30 series
+    # shows at 03:00, or half past, on that date alone.
+    test "a slot the clocks skip is refused, and the next one is not" do
+      timed = &%{"dateTime" => "2027-03-07T#{&1}+01:00", "timeZone" => "Europe/Berlin"}
+
+      master =
+        Map.merge(@master, %{
+          "start" => timed.("02:30:00"),
+          "end" => timed.("03:30:00"),
+          "recurrence" => ["RRULE:FREQ=WEEKLY"]
+        })
+
+      for shown <- [~U[2027-03-28 01:00:00Z], ~U[2027-03-28 01:30:00Z]] do
+        assert SeriesSplit.build(master, edit(%{}, shown)) == {:error, :start_skipped}
+      end
+
+      assert {:ok, %{tail: tail}} = SeriesSplit.build(master, edit(%{}, ~U[2027-04-04 00:30:00Z]))
+      assert tail["start"]["dateTime"] == "2027-04-04T02:30:00+02:00"
+    end
+
+    test "a date listed beside the rule is refused, unless the rule makes it too" do
+      # Saturday 20 June, listed alone.
+      assert SeriesSplit.build(@master, edit(%{}, ~U[2026-06-20 07:00:00Z])) ==
+               {:error, :not_on_rule}
+
+      master =
+        Map.update!(@master, "recurrence", &(&1 ++ ["RDATE;TZID=Europe/Berlin:20261102T090000"]))
+
+      assert {:ok, _halves} = SeriesSplit.build(master, edit())
+    end
+
     test "a master without a rule is refused" do
       assert SeriesSplit.build(Map.delete(@master, "recurrence"), edit()) ==
                {:error, :not_recurring}

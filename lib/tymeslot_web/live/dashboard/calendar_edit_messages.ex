@@ -132,9 +132,15 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
     do: recurring_delete_refused_message()
 
   # The cached row does not say which occurrence or series the event is, or its
-  # series is on a clock no occurrence of it can be named on.
+  # series is on a clock no occurrence of it can be named on, or the row stands
+  # for somebody else's copy of the meeting by now.
   def delete_failed_message(%{reason: reason}, _notify?)
-      when reason in [:unaddressable_occurrence, :unaddressable_series, :unknown_timezone] do
+      when reason in [
+             :unaddressable_occurrence,
+             :unaddressable_series,
+             :unknown_timezone,
+             :another_copy
+           ] do
     dgettext(
       "dashboard_calendar_events",
       "This event could not be deleted here. Please delete it in your calendar app."

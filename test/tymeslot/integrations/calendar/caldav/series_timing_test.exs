@@ -84,6 +84,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTimingTest do
       assert SeriesTiming.compare(before, sent, current, @zone) == :applied
     end
 
+    test "a length in days written as an end is the same length" do
+      before = String.replace(weekly("FREQ=WEEKLY"), "DURATION:PT30M", "DURATION:P2D")
+      sent = String.replace(before, "DURATION:P2D", "DURATION:P1D")
+
+      current =
+        String.replace(before, "DURATION:P2D", "DTEND;TZID=Europe/Berlin:20260106T100000")
+
+      assert SeriesTiming.compare(before, sent, current, @zone) == :applied
+    end
+
     test "a write that changed no timing cannot be told by it" do
       before = weekly("FREQ=WEEKLY")
       sent = String.replace(before, "Weekly sync", "Renamed")
@@ -115,6 +125,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTimingTest do
 
       assert SeriesTiming.ends_before?(three, "20260126T100000", @zone)
       refute SeriesTiming.ends_before?(three, "20260119T100000", @zone)
+    end
+
+    test "by a count of a series that starts where the clocks skip" do
+      # Saturdays at 23:30 in Nuuk, the first of which shows on the Sunday.
+      two =
+        series([
+          "DTSTART;TZID=America/Nuuk:20270327T233000",
+          "DURATION:PT30M",
+          "RRULE:FREQ=WEEKLY;BYDAY=SA;COUNT=2"
+        ])
+
+      refute SeriesTiming.ends_before?(two, "20270403T233000", "America/Nuuk")
+      assert SeriesTiming.ends_before?(two, "20270410T233000", "America/Nuuk")
     end
 
     test "an all-day series, whose last day is part of it" do

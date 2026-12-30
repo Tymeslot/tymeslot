@@ -54,7 +54,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.SeriesSplit do
   (see `Recurrence.SeriesMove.edit/0`) applied to the tail.
 
   `:first_occurrence` when nothing of the series comes before the slot: the
-  edit is of every occurrence, and is written as one.
+  edit is of every occurrence, and is written as one. A slot the
+  series lists beside its rule is `{:error, :not_on_rule}`, and one the clocks skip
+  `{:error, :start_skipped}` (`Recurrence.SeriesSplit.ensure_start_exists/3`).
   """
   @spec build(map(), SeriesMove.edit()) :: {:ok, halves()} | :first_occurrence | {:error, term()}
   def build(master, %{slot: slot} = edit) do
@@ -63,10 +65,12 @@ defmodule Tymeslot.Integrations.Calendar.Google.SeriesSplit do
     with {:ok, timing, zone} <- SeriesPatch.master_timing(master),
          {:ok, rule} <- find_rule(lines),
          {:ok, slot} <- SeriesSplit.slot_wall(slot, timing, zone),
-         :ok <- SeriesSplit.ensure_occurrences_before(timing, slot),
+         split = %{slot: slot, zone: zone},
+         :ok <- ensure_splittable(timing, split),
+         :ok <- ensure_on_rule(lines, rule, timing, split),
          {:ok, before} <- count_before(rule, timing, slot, zone),
-         {:ok, head, tail_lines} <- divide(lines, %{slot: slot, zone: zone, before: before}),
-         tail = tail(master, timing, %{slot: slot, zone: zone}, tail_lines),
+         {:ok, head, tail_lines} <- divide(lines, Map.put(split, :before, before)),
+         tail = tail(master, timing, split, tail_lines),
          {:ok, patch} <- SeriesPatch.build(tail, edit) do
       {:ok, %{tail: Map.merge(tail, patch), head: %{"recurrence" => head}}}
     end
@@ -77,6 +81,28 @@ defmodule Tymeslot.Integrations.Calendar.Google.SeriesSplit do
       nil -> {:error, :not_recurring}
       line -> {:ok, line}
     end
+  end
+
+  defp ensure_splittable(timing, %{slot: slot, zone: zone}) do
+    with :ok <- SeriesSplit.ensure_occurrences_before(timing, slot),
+         do: SeriesSplit.ensure_start_exists(timing, slot, zone)
+  end
+
+  # The tail's rule repeats from its start, so a date the series lists beside
+  # the rule (`RDATE`) would move every occurrence after it to that date's day
+  # and time. Only a listed date is refused: which occurrences the rule makes is
+  # Google's to say, and it follows rules the count here does not.
+  defp ensure_on_rule(lines, rule, timing, split) do
+    listed? =
+      Enum.any?(
+        lines,
+        &(ContentLines.property_name(&1) == "RDATE" and
+            Split.lists?(&1, slot_wall(split), {split.zone, split.zone}))
+      )
+
+    if listed? and not SeriesSplit.on_rule?(rule, timing, split.slot, split.zone),
+      do: {:error, :not_on_rule},
+      else: :ok
   end
 
   # Only a COUNT needs the occurrences before the slot; an UNTIL is kept.
@@ -112,10 +138,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.SeriesSplit do
 
   # The slot lists hold the same values as a CalDAV series' properties, and
   # are divided by the same rule; a line left with none goes.
-  defp keep_values(line, split, side) do
-    wall = with %Date{} = date <- split.slot, do: NaiveDateTime.new!(date, ~T[00:00:00])
-    Split.keep_values(line, wall, {split.zone, split.zone}, side)
-  end
+  defp keep_values(line, split, side),
+    do: Split.keep_values(line, slot_wall(split), {split.zone, split.zone}, side)
+
+  defp slot_wall(%{slot: %Date{} = date}), do: NaiveDateTime.new!(date, ~T[00:00:00])
+  defp slot_wall(%{slot: slot}), do: slot
 
   defp map_lines(lines, fun) do
     with {:ok, mapped} <- Document.map_ok(lines, fun),

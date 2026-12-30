@@ -201,6 +201,20 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
     )
   end
 
+  defp update_failed_message(:not_on_rule) do
+    dgettext(
+      "dashboard_calendar_events",
+      "This date was added to the series outside its repeat rule, so the events after it cannot be changed from here. Please change this event on its own, or start from another date of the series."
+    )
+  end
+
+  defp update_failed_message(:start_skipped) do
+    dgettext(
+      "dashboard_calendar_events",
+      "The clocks change at the time of this event, so the events after it cannot be changed from here. Please start from the next event of the series."
+    )
+  end
+
   defp update_failed_message(:unknown_timezone) do
     dgettext(
       "dashboard_calendar_events",

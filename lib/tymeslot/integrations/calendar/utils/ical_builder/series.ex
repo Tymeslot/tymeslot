@@ -43,6 +43,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Patcher
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Length
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split
@@ -81,7 +82,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
           {:ok, String.t()} | :empty | {:error, :unknown_timezone}
   def exclude_occurrence(document, key, timezone)
       when is_binary(document) and is_binary(key) do
-    components = Document.components(document)
+    {components, key} = Document.open(document, key, timezone)
     slots = Document.slots(components, timezone)
 
     with :ok <- Document.ensure_placeable(components) do
@@ -107,15 +108,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
   as it would be on a one-off event; `:recurrence_rule` and
   `:recurrence_exceptions` belong to the series and are ignored.
 
-  An override always states its end as `DTEND` when `changes` carry
-  `:end_time`, dropping a `DURATION` it inherited from the master (RFC 5545
-  §3.6.1 allows only one): the payload names the occurrence's end as an
-  instant, and a `DURATION` recomputed from it would say the same thing less
-  directly. Without `:end_time` an edited override keeps whichever it had. A
-  new override without `:start_time` and `:end_time` starts at its slot and
-  lasts as long as the master, both read from `document` rather than from
-  any copy of the occurrence the caller holds; one of the two without the
-  other is `{:error, :missing_timing}`.
+  An override states its end as `DTEND` when `changes` carry `:end_time`,
+  dropping a `DURATION` it inherited from the master (RFC 5545 §3.6.1 allows
+  only one), and as a `DURATION` only where a `DTEND` cannot say it, in the
+  hour the clocks repeat (`Series.Length.end_line/4`). Without `:end_time` an
+  edited override keeps whichever it had. A new override without `:start_time`
+  and `:end_time` starts at its slot and lasts as long as the master, both
+  read from `document` rather than from any copy of the occurrence the caller
+  holds; one of the two without the other is `{:error, :missing_timing}`.
 
   Changing the value type of one occurrence (an all-day occurrence in a timed
   series, or the reverse) is `{:error, :value_type_change}`: RFC 5545 allows
@@ -130,7 +130,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
           {:ok, String.t()} | {:error, term()}
   def put_override(document, key, changes, timezone, mode \\ :contact)
       when is_binary(document) and is_binary(key) and is_map(changes) do
-    components = Document.components(document)
+    {components, key} = Document.open(document, key, timezone)
     slots = Document.slots(components, timezone)
     index = Enum.find_index(components, &Document.override_for?(&1, key, slots))
 
@@ -223,8 +223,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
   :master_not_found}`) or no `RRULE` (`{:error, :not_recurring}`), timing
   it cannot read (`{:error, :unreadable_timing}`), a `COUNT` over rule parts
   the occurrences before the slot cannot be counted by
-  (`RecurrenceExpander.countable?/1`; `{:error, :unsupported_rule}`), and
-  every refusal of `edit_master/5`.
+  (`RecurrenceExpander.countable?/1`; `{:error, :unsupported_rule}`), an
+  occurrence the rule does not make, such as an `RDATE`, which the tail's rule
+  could not repeat from (`{:error, :not_on_rule}`), and every refusal of
+  `edit_master/5`.
   """
   @spec split(String.t(), String.t(), map(), String.t() | nil, Scheduling.mode()) ::
           {:ok, %{head: String.t(), tail: String.t(), tail_uid: String.t()}}
@@ -323,21 +325,22 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
          {:ok, start} <- Shift.wall(dtstart, zone, timezone) do
       shift = NaiveDateTime.diff(slot, start)
 
-      Document.map_ok(items, fn
-        line when is_binary(line) ->
-          if ContentLines.property_name(line) in ["DTSTART", "DTEND"],
-            do: Shift.shift_line(line, shift),
-            else: {:ok, line}
-
-        subcomponent ->
-          {:ok, subcomponent}
-      end)
+      with {:ok, moved} <- Document.map_ok(items, &shift_timing(&1, shift)),
+           do: Length.keep(moved, items, {zone, timezone})
     else
       :error -> {:error, :unreadable_timing}
     end
   end
 
   defp at_slot(_items, _key, _changes, _zones), do: {:error, :missing_timing}
+
+  defp shift_timing(line, shift) when is_binary(line) do
+    if ContentLines.property_name(line) in ["DTSTART", "DTEND"],
+      do: Shift.shift_line(line, shift),
+      else: {:ok, line}
+  end
+
+  defp shift_timing(subcomponent, _shift), do: {:ok, subcomponent}
 
   # The master's own lines stand in for the occurrence's until `changes` say
   # otherwise, named by the slot it replaces; a fresh DTSTAMP comes with the
@@ -377,13 +380,32 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
   defp put_end(items, reference, %{end_time: finish} = changes, timezone)
        when is_struct(finish) do
     finish = Timing.end_boundary(finish, Map.get(changes, :start_time))
+    start = ContentLines.find("DTSTART", Document.properties(items)) || reference
+    zones = {Timing.zone(reference, timezone), timezone}
+    finish = end_after(start, finish, changes, zones)
 
-    with {:ok, line} <- Timing.line("DTEND", finish, reference, timezone) do
+    with {:ok, line} <- Length.end_line(start, finish, reference, zones) do
       {:ok, Document.replace_properties(items, ["DTEND", "DURATION"], line)}
     end
   end
 
   defp put_end(items, _reference, _changes, _timezone), do: {:ok, items}
+
+  # A start in the hour the clocks repeat reads as the first of the two, whichever
+  # was meant, and the end moves with it, so the occurrence keeps its length.
+  defp end_after(
+         start,
+         %DateTime{} = finish,
+         %{start_time: %DateTime{} = meant},
+         {zone, timezone}
+       ) do
+    case Shift.instant(start, zone, timezone) do
+      {:ok, read} -> DateTime.add(finish, DateTime.diff(read, meant))
+      :error -> finish
+    end
+  end
+
+  defp end_after(_start, finish, _changes, _zones), do: finish
 
   defp insert_after_last_vevent(components, override) do
     index =

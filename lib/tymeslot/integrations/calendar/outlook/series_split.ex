@@ -49,7 +49,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesSplit do
   edit (see `Recurrence.SeriesMove.edit/0`) applied to the tail.
 
   `:first_occurrence` when nothing of the series comes before the slot: the
-  edit is of every occurrence, and is written as one.
+  edit is of every occurrence, and is written as one. A slot the clocks skip is
+  `{:error, :start_skipped}` (`Recurrence.SeriesSplit.ensure_start_exists/3`).
   """
   @spec build(map(), SeriesMove.edit()) :: {:ok, halves()} | :first_occurrence | {:error, term()}
   def build(master, %{slot: slot} = edit) do
@@ -57,6 +58,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesSplit do
          {:ok, recurrence} <- find_recurrence(master),
          {:ok, slot} <- SeriesSplit.slot_wall(slot, timing, zone),
          :ok <- ensure_occurrences_before(recurrence, timing, slot, zone),
+         :ok <- SeriesSplit.ensure_start_exists(timing, slot, zone),
          {:ok, range} <- tail_range(recurrence, timing, slot, zone),
          tail = tail(master, timing, slot, label, %{recurrence | "range" => range}),
          {:ok, patch} <- SeriesPatch.build(tail, edit) do

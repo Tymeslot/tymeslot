@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.BookedEvent do
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Calendar.Outlook.EventAddress
   alias Tymeslot.Integrations.Calendar.Outlook.EventLookup
   alias Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries
 
@@ -28,9 +29,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.BookedEvent do
           ical_uid: String.t() | nil,
           calendar_id: String.t() | nil
         }
-
-  # The names a booking calendar has when it is the account's default one.
-  @own_default [nil, "", "primary", "default"]
 
   @doc """
   The raw Graph event `ref` names, and where it is.
@@ -116,8 +114,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.BookedEvent do
   def confirm_absence(integration, booked_in) do
     case Config.outlook_calendar_api_module().list_calendars(integration) do
       {:ok, calendars} ->
+        # The account's own mailbox answers for all its calendars by id alone.
         if Enum.any?(calendars, &(&1["canEdit"] != false)) and
-             (own_calendar?(integration, booked_in) or
+             (EventAddress.own_calendar?(integration, booked_in) or
                 Enum.any?(calendars, &(&1["id"] == booked_in))),
            do: {:error, :not_found},
            else: {:error, :unconfirmed}
@@ -128,16 +127,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.BookedEvent do
       {:error, _reason} = error ->
         error
     end
-  end
-
-  # The account's own mailbox answers for all its calendars by event id alone.
-  defp own_calendar?(_integration, calendar_id) when calendar_id in @own_default, do: true
-
-  defp own_calendar?(integration, calendar_id) do
-    Enum.any?(
-      integration.calendar_list || [],
-      &(CalendarEntry.normalize(&1).id == calendar_id and CalendarEntry.own?(&1))
-    )
   end
 
   defp refuse_guest_copy({:ok, {raw, {:moved, calendar_id}}} = found, integration) do

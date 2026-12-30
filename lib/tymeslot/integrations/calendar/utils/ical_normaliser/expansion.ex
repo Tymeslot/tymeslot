@@ -38,7 +38,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       `RECURRENCE-ID` names); absent on a one-off event, which keeps its UID.
     * `_former_suffixes`: the other stamps an occurrence may be cached under,
       by which it takes its row over: those of a series in a zone that only its
-      calendar knows (`ICalNormaliser.OwnClock.former_keys/3`), and that of an
+      calendar knows (`ICalNormaliser.OwnClock.former_keys/3`), that of a date of
+      a series that starts at a time the clocks skip, and that of an
       override's `RECURRENCE-ID` as written (`occurrence_key/2`), where the slot
       it names has another. Absent where there is none.
 
@@ -69,6 +70,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.Recurrence.SteppingCost
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
+  alias Tymeslot.Utils.DateTimeUtils
+  alias Tymeslot.Utils.DateTimeUtils.ICal
 
   @expansion_keys [:_occ_start, :_occ_end, :_recurring, :_uid_suffix, :_former_suffixes]
 
@@ -95,13 +98,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   defp with_occurrence_times(%{_recurring: true} = raw) do
     raw
     |> Map.merge(%{start_time: in_utc(raw._occ_start), end_time: in_utc(raw._occ_end)})
-    |> Map.drop([:vtimezone | @expansion_keys])
+    |> Map.drop([:vtimezone, :nominal_length, :written_start | @expansion_keys])
   end
 
   defp with_occurrence_times(%{start_time: %DateTime{}, end_time: %Date{} = date} = raw),
     do: with_occurrence_times(%{raw | end_time: in_utc(timed_end(raw, date))})
 
-  defp with_occurrence_times(raw), do: Map.drop(raw, [:vtimezone | @expansion_keys])
+  defp with_occurrence_times(raw),
+    do: Map.drop(raw, [:vtimezone, :nominal_length, :written_start | @expansion_keys])
 
   defp in_utc(%DateTime{} = datetime), do: DateTime.shift_zone!(datetime, "Etc/UTC")
   defp in_utc(value), do: value
@@ -285,7 +289,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
         true -> :in_zone
       end
 
-    {form, raw[:timezone]}
+    first = in_event_zone(raw[:start_time], raw[:timezone])
+
+    case skipped_start(start_slot(raw, first), first) do
+      nil -> {form, raw[:timezone]}
+      skipped -> {{:skipped_start, form, skipped}, raw[:timezone]}
+    end
   end
 
   # The override's own DTSTART zone is used only when the resource carries no
@@ -379,10 +388,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
     expander_event = %{
       start_time: first,
       end_time: raw |> end_like(finish, first) |> in_event_zone(timezone),
+      nominal_length: raw[:nominal_length],
+      start_slot: start_slot(raw, first),
       recurrence_rule: rule(raw)
     }
 
-    exdates = parse_exdates(raw[:exdates] || [])
+    skipped = skipped_start(expander_event.start_slot, first)
+    exdates = excluded_starts(parse_exdates(raw[:exdates] || []), skipped, first)
     rdates = parse_exdates(raw[:rdates] || [])
 
     expander_event
@@ -392,14 +404,104 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       MapSet.member?(overrides, {raw[:uid], suffix})
     end)
     |> Enum.map(fn {occurrence, suffix} ->
-      %{
-        _occ_start: occurrence.start_time,
-        _occ_end: occurrence.end_time,
-        _recurring: true,
-        _uid_suffix: suffix
-      }
+      put_former(
+        %{
+          _occ_start: occurrence.start_time,
+          _occ_end: occurrence.end_time,
+          _recurring: true,
+          _uid_suffix: suffix
+        },
+        former_suffixes(occurrence.start_time, skipped)
+      )
     end)
   end
+
+  # A cache written by a version that repeated a series with a skipped start at
+  # the time shown on its first date has its other dates filed under that time.
+  defp former_suffixes(%DateTime{} = start, {shown, written}) do
+    wall = DateTime.to_naive(start)
+
+    if same_time?(wall, written),
+      do: [{occurrence_suffix(move(wall, written, shown)), nil}],
+      else: []
+  end
+
+  defp former_suffixes(_start, _not_skipped), do: []
+
+  # Such a version also wrote the dates cancelled here at that time.
+  defp excluded_starts(exdates, nil, _first), do: exdates
+
+  defp excluded_starts(exdates, skipped, first) do
+    Enum.map(exdates, fn
+      %DateTime{} = at ->
+        wall = at |> DateTime.shift_zone!(first.time_zone) |> DateTime.to_naive()
+        wall |> repeated_at(skipped, first.time_zone) |> placed(first.time_zone)
+
+      date ->
+        date
+    end)
+  end
+
+  @typedoc """
+  The first start of a series that begins at a time the clocks skip: the wall
+  clock it is shown at, and the one written, which it repeats at.
+  """
+  @type skipped_start :: {shown :: NaiveDateTime.t(), written :: NaiveDateTime.t()}
+
+  @doc """
+  The `t:skipped_start/0` of a series written to start at the wall clock
+  `written` and first shown at `first`, or `nil` when they are the same.
+  """
+  @spec skipped_start(NaiveDateTime.t() | nil, term()) :: skipped_start() | nil
+  def skipped_start(%NaiveDateTime{} = written, %DateTime{} = first) do
+    shown = DateTime.to_naive(first)
+    if NaiveDateTime.compare(shown, written) != :eq, do: {shown, written}
+  end
+
+  def skipped_start(_written, _first), do: nil
+
+  @doc """
+  The slot meant by the wall clock `wall` in `timezone`, which may name it by the
+  time the series is shown at on its first date. It is right as it is on another
+  date the clocks skip the slot, where the series does show at that time.
+  """
+  @spec repeated_at(NaiveDateTime.t(), skipped_start(), String.t() | nil) :: NaiveDateTime.t()
+  def repeated_at(wall, {shown, written}, timezone) do
+    slot = move(wall, shown, written)
+
+    if same_time?(wall, shown) and
+         DateTime.compare(placed(slot, timezone), placed(wall, timezone)) != :eq,
+       do: slot,
+       else: wall
+  end
+
+  defp move(wall, from, to), do: NaiveDateTime.add(wall, NaiveDateTime.diff(to, from))
+
+  defp same_time?(one, other),
+    do: Time.compare(NaiveDateTime.to_time(one), NaiveDateTime.to_time(other)) == :eq
+
+  defp placed(wall, timezone) do
+    DateTimeUtils.create_datetime_safe(
+      NaiveDateTime.to_date(wall),
+      NaiveDateTime.to_time(wall),
+      timezone || "Etc/UTC"
+    )
+  end
+
+  # DTSTART as written, while it names `first` on the clock the series is
+  # expanded on; one written in UTC or placed on another clock does not.
+  defp start_slot(%{written_start: %NaiveDateTime{} = slot}, %DateTime{} = first) do
+    {date, time} = {NaiveDateTime.to_date(slot), NaiveDateTime.to_time(slot)}
+
+    with {:ok, at} <- DateTimeUtils.resolve_local(date, time, first.time_zone),
+         :eq <- DateTime.compare(at, first) do
+      slot
+    else
+      _another_time -> nil
+    end
+  end
+
+  defp start_slot(_raw, _first), do: nil
 
   defp end_like(raw, finish, %DateTime{}), do: timed_end(raw, finish)
   defp end_like(_raw, finish, _all_day), do: finish
@@ -409,9 +511,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   midnight on the event's own clock, and anything else is returned as it is.
 
   A DATE-valued DTEND carries no zone. Reading it as UTC would end the event
-  early anywhere west of Greenwich, freeing time the owner is still busy. A DST
-  transition can leave that midnight ambiguous or missing; both take the later
-  instant, which keeps the longer of the two readings blocked.
+  early anywhere west of Greenwich, freeing time the owner is still busy.
   """
   @spec timed_end(map(), term()) :: term()
   def timed_end(raw, %Date{} = date) do
@@ -423,7 +523,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
 
   def timed_end(_raw, finish), do: finish
 
-  defp midnight(date, timezone) do
+  @doc """
+  Midnight at the start of `date` in `timezone`, in UTC when no time zone
+  database knows it. A DST transition can leave that midnight ambiguous or
+  missing; both take the later instant, which keeps the longer of the two
+  readings of an event's end blocked.
+  """
+  @spec midnight(Date.t(), String.t()) :: DateTime.t()
+  def midnight(date, timezone) do
     case DateTime.new(date, ~T[00:00:00], timezone) do
       {:ok, midnight} -> midnight
       {:ambiguous, _first, second} -> second
@@ -496,6 +603,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   # follow.
   defp occurrence_suffix(%Date{} = date), do: Calendar.strftime(date, "%Y%m%d")
   defp occurrence_suffix(%DateTime{} = dt), do: Calendar.strftime(dt, "%Y%m%dT%H%M%S")
+  defp occurrence_suffix(%NaiveDateTime{} = wall), do: Calendar.strftime(wall, "%Y%m%dT%H%M%S")
   defp occurrence_suffix(_other), do: "unknown"
 
   # The UTC marker's group always takes part in a timed match, so a value
@@ -539,9 +647,15 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       from, and for an override whose series is not there to say;
     * `:dates`: by the date alone, for an all-day series. One written with a time
       is the date written: the time is midnight in whatever zone the program
-      that wrote it had in mind, and shifting it can land on the day before.
+      that wrote it had in mind, and shifting it can land on the day before;
+    * `{:skipped_start, form, start}`: as `form`, one of the first two, for a
+      series that begins at a time the clocks skip. A slot named by the time shown
+      on the first date is the one at the time written, on the same date.
   """
-  @type slots :: {:in_zone | :as_written | :dates, String.t() | nil}
+  @type slots ::
+          {form() | {:skipped_start, form(), skipped_start()}, String.t() | nil}
+
+  @type form :: :in_zone | :as_written | :dates
 
   @doc """
   The key (`occurrence_key/2`) of the slot of a series a `RECURRENCE-ID` names,
@@ -556,6 +670,16 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   @spec slot_key(String.t() | nil, DateTime.t() | nil, slots()) :: String.t() | nil
   def slot_key(value, _at, {:dates, _timezone}) do
     with <<date::binary-size(8), _time::binary>> <- occurrence_key(value, nil), do: date
+  end
+
+  def slot_key(value, at, {{:skipped_start, form, skipped}, timezone}) do
+    with key when is_binary(key) <- slot_key(value, at, {form, timezone}),
+         {:ok, %NaiveDateTime{} = wall} <- ICal.parse_ical_datetime(key) do
+      wall |> repeated_at(skipped, timezone) |> occurrence_suffix()
+    else
+      nil -> nil
+      _a_date -> slot_key(value, at, {form, timezone})
+    end
   end
 
   def slot_key(_value, %DateTime{} = at, {:in_zone, timezone}), do: listed_key(at, timezone)
