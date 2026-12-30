@@ -41,7 +41,6 @@ defmodule Tymeslot.TestAffected.Naming do
   # to sort them, never to read them.
   @path_lists ~w[
     dev_support/tooling/precommit/affected.ex
-    dev_support/tooling/precommit/browser_suite.ex
     dev_support/tooling/test_affected/
     test/dev_support/tooling/precommit/affected_test.exs
     test/dev_support/tooling/test_affected/
