@@ -203,6 +203,81 @@ defmodule TymeslotWeb.Dashboard.Automation.AutomationIntegrationTest do
     end
   end
 
+  describe "Filling in the webhook form" do
+    setup %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      view |> element("button", "Create Your First Webhook") |> render_click()
+
+      {:ok, view: view}
+    end
+
+    # Leaving a field is what tells the server its value.
+    defp leave_field(view, field, value) do
+      view
+      |> element("#webhook-form input[name='webhook[#{field}]']")
+      |> render_blur(%{"value" => value})
+    end
+
+    defp event_box(event), do: "#webhook-form input[type='checkbox'][value='#{event}']"
+
+    defp click_event(view, event), do: view |> element(event_box(event)) |> render_click()
+
+    test "the ticked events unlock the submit button and are the ones stored", %{
+      view: view,
+      user: user
+    } do
+      locked = "#webhook-create-submit[disabled]"
+
+      leave_field(view, "name", "My n8n Webhook")
+      leave_field(view, "url", "https://example.com/webhook")
+
+      assert has_element?(view, locked)
+
+      assert has_element?(
+               view,
+               "#webhook-submit-hint",
+               "At least one event subscription is required."
+             )
+
+      click_event(view, "meeting.rescheduled")
+      assert has_element?(view, event_box("meeting.rescheduled") <> "[checked]")
+      refute has_element?(view, locked)
+
+      click_event(view, "meeting.rescheduled")
+      refute has_element?(view, event_box("meeting.rescheduled") <> "[checked]")
+      assert has_element?(view, locked)
+
+      # A single meeting's event brings the same event for a series with it.
+      click_event(view, "meeting.cancelled")
+      assert has_element?(view, event_box("meeting.series_cancelled") <> "[checked]")
+
+      # Nothing passed here: the form carries what the page itself holds.
+      view |> form("#webhook-form") |> render_submit()
+
+      assert [webhook] = Webhooks.list_webhooks(user.id)
+      assert webhook.name == "My n8n Webhook"
+      assert webhook.url == "https://example.com/webhook"
+      assert Enum.sort(webhook.events) == ["meeting.cancelled", "meeting.series_cancelled"]
+    end
+
+    test "leaving a bad address names the problem and keeps the button locked until it is fixed",
+         %{view: view} do
+      error = "Enter a full address starting with https://"
+
+      leave_field(view, "name", "My n8n Webhook")
+      click_event(view, "meeting.created")
+      leave_field(view, "url", "not-a-url")
+
+      assert has_element?(view, "#webhook-form", error)
+      assert has_element?(view, "#webhook-create-submit[disabled]")
+
+      leave_field(view, "url", "https://example.com/webhook")
+
+      refute has_element?(view, "#webhook-form", error)
+      refute has_element?(view, "#webhook-create-submit[disabled]")
+    end
+  end
+
   describe "Cancelling a delete" do
     test "keeps the webhook when the delete confirmation is cancelled", %{
       conn: conn,
