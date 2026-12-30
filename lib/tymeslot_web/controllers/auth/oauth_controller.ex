@@ -13,7 +13,6 @@ defmodule TymeslotWeb.OAuthController do
   alias Tymeslot.Auth.Telemetry
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Security.RedirectPath
   alias TymeslotWeb.AuthControllerHelpers
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.OAuthController.InvitationResponse
@@ -87,21 +86,21 @@ defmodule TymeslotWeb.OAuthController do
 
       {:error, :rate_limited, _message} ->
         on_refused.()
-        {message, redirect_path} = rate_limited_reply(action, conn)
+        {message, redirect_path} = rate_limited_reply(action)
         AuthControllerHelpers.handle_rate_limited(conn, message, redirect_path)
     end
   end
 
-  defp rate_limited_reply(:initiation, _conn) do
+  defp rate_limited_reply(:initiation) do
     {dgettext("auth_oauth", "Too many OAuth attempts. Please try again later."), ~p"/auth/login"}
   end
 
-  defp rate_limited_reply(:callback, conn) do
+  defp rate_limited_reply(:callback) do
     {dgettext("auth_oauth", "Too many authentication attempts. Please try again later."),
-     get_login_path(conn)}
+     ~p"/auth/login"}
   end
 
-  defp rate_limited_reply(:completion, _conn) do
+  defp rate_limited_reply(:completion) do
     {dgettext("auth_oauth", "Too many registration attempts. Please try again later."),
      ~p"/auth/login"}
   end
@@ -140,7 +139,7 @@ defmodule TymeslotWeb.OAuthController do
         end
 
       {:error, :unsupported_oauth_provider} ->
-        unsupported_provider(conn, provider, get_login_path(conn))
+        unsupported_provider(conn, provider, ~p"/auth/login")
     end
   end
 
@@ -163,7 +162,7 @@ defmodule TymeslotWeb.OAuthController do
         |> redirect(to: ~p"/auth/login?error=oauth")
 
       {:error, :unsupported_oauth_provider} ->
-        unsupported_provider(conn, provider, get_login_path(conn))
+        unsupported_provider(conn, provider, ~p"/auth/login")
     end
   end
 
@@ -173,7 +172,7 @@ defmodule TymeslotWeb.OAuthController do
       :error,
       dgettext("auth_oauth", "OAuth authentication failed - missing provider.")
     )
-    |> redirect(to: get_login_path(conn))
+    |> redirect(to: ~p"/auth/login")
   end
 
   defp codeless_reason(%{"error" => "access_denied"}), do: :access_denied
@@ -199,7 +198,10 @@ defmodule TymeslotWeb.OAuthController do
       {nil, conn} ->
         conn
         |> OAuthFlow.handle_oauth_callback(params)
-        |> respond_to_oauth_result(get_redirect_paths(conn))
+        |> respond_to_oauth_result(
+          success_path: Config.success_redirect_path(),
+          login_path: ~p"/auth/login?error=oauth"
+        )
 
       {{:invitation, token}, conn} ->
         conn
@@ -542,23 +544,6 @@ defmodule TymeslotWeb.OAuthController do
   @spec provider_name(provider() | String.t()) :: String.t()
 
   defp provider_name(provider), do: Providers.name(provider)
-
-  @spec get_redirect_paths(Plug.Conn.t()) :: keyword()
-  defp get_redirect_paths(conn) do
-    configured_success_path = Config.success_redirect_path()
-
-    success_path =
-      RedirectPath.sanitize(conn.params["success_path"], configured_success_path)
-
-    login_path = ~p"/auth/login?error=oauth"
-
-    [success_path: success_path, login_path: login_path]
-  end
-
-  @spec get_login_path(Plug.Conn.t()) :: String.t()
-  defp get_login_path(conn) do
-    RedirectPath.sanitize(conn.params["login_path"], ~p"/auth/login")
-  end
 
   defp validate_oauth_provider(provider) do
     case Providers.parse(provider) do
