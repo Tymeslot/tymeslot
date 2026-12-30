@@ -53,11 +53,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
       `load_integrations/1` pre-filters by `user_id` and the toggle
       button never renders for integrations the current user does not
       own.
-    * `test_connection` against a timed-out integration — no UI button
-      in `calendar_settings/components.ex` emits the `test_connection`
-      event today. The handler at `calendar_settings_component.ex:315`
-      is currently unreachable through the UI, so a composition test
-      would only exercise the handler directly, which is a unit test.
   """
 
   use TymeslotWeb.LiveCase, async: true

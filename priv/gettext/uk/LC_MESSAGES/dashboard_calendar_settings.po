@@ -79,11 +79,6 @@ msgstr "Підключіть календар, щоб Tymeslot міг перев
 msgid "Connection issues"
 msgstr "Проблеми з підключенням"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
-#, elixir-autogen, elixir-format
-msgid "Connection test failed: %{reason}"
-msgstr "Помилка перевірки підключення: %{reason}"
-
 #: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
 #, elixir-autogen, elixir-format
 msgid "Disable feed"
@@ -115,7 +110,6 @@ msgid "Healthy"
 msgstr "Працює справно"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/provider_consent.ex
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Integration not found"
 msgstr "Інтеграцію не знайдено"

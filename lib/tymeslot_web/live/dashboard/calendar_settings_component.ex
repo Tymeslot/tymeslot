@@ -403,31 +403,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
     end
   end
 
-  def handle_event("test_connection", %{"id" => id}, socket) do
-    user_id = socket.assigns.current_user.id
-
-    # `Calendar.test_connection/1` routes through `ConnectionProbe`, the
-    # single choke point for connection-test rate limiting: every provider,
-    # OAuth included, now draws from a real bucket, so no compensating guard
-    # belongs here.
-    with {:ok, int_id} <- parse_int(id),
-         {:ok, integration} <- Calendar.get_stored_integration(int_id, user_id) do
-      integration
-      |> Calendar.test_connection()
-      |> Helpers.flash_connection_test(integration.provider)
-
-      {:noreply, socket}
-    else
-      {:error, :not_found} ->
-        Flash.error(dgettext("dashboard_calendar_settings", "Integration not found"))
-        {:noreply, socket}
-
-      :error ->
-        Flash.error(dgettext("dashboard_calendar_settings", "Invalid calendar ID"))
-        {:noreply, socket}
-    end
-  end
-
   def handle_event("upgrade_scope", %{"id" => id}, socket),
     do: reauthorise(socket, id, :scope_upgrade)
 
