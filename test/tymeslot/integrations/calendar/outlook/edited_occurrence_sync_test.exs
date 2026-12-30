@@ -21,6 +21,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EditedOccurrenceSyncTest do
   import Tymeslot.Test.OutlookCalendarFeeds
 
   alias Ecto.Changeset
+  alias Tymeslot.Availability.Bookability
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.Integrations.Calendar.ColourOverride
   alias Tymeslot.Integrations.Calendar.ColourOverrideQueries
@@ -29,6 +30,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EditedOccurrenceSyncTest do
   alias Tymeslot.Integrations.Calendar.Outlook.FeedHoldings
   alias Tymeslot.Integrations.Calendar.Outlook.SyncCycle
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
+  alias Tymeslot.Integrations.Calendar.UndeliveredUpdateQueries
   alias Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState
 
   @guest "ada@example.com"
@@ -238,6 +240,44 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EditedOccurrenceSyncTest do
       full_read(ctx, [master(ctx), stub(ctx, "occ-1")])
 
       assert [%{uid: "ical-date-1", summary: "Stand-up"}] = rows(ctx)
+    end
+  end
+
+  # Outlook hands on uids longer than 255 characters, whatever is kept by them.
+  describe "an occurrence whose UID is 300 characters long" do
+    setup ctx do
+      sync(ctx, [master(ctx), stub(ctx, "occ-1")])
+      %{uid: String.duplicate("0", 300)}
+    end
+
+    test "keeps the colour chosen for it", ctx do
+      choose_colour(ctx, "occ-1", "sage")
+
+      sync(ctx, [%{exception(ctx, "occ-1") | "iCalUId" => ctx.uid}])
+
+      assert [%{summary: "Moved"}] = rows(ctx)
+      assert [%{provider_uid: uid, colour: "sage"}] = Repo.all(ColourOverride)
+      assert uid == ctx.uid
+    end
+
+    test "keeps the free choice made for it", ctx do
+      %{user_id: user_id, id: id} = ctx.integration
+      :ok = Bookability.set(user_id, id, "occ-1", false)
+
+      sync(ctx, [%{exception(ctx, "occ-1") | "iCalUId" => ctx.uid}])
+
+      assert [%{summary: "Moved"}] = rows(ctx)
+      assert Bookability.for_user(user_id) == %{{id, ctx.uid} => false}
+    end
+
+    test "keeps the update that could not be delivered to its guest", ctx do
+      now = DateTime.utc_now(:second)
+      {:ok, _kept} = UndeliveredUpdateQueries.upsert(ctx.integration.id, "occ-1", @guest, now)
+
+      sync(ctx, [%{exception(ctx, "occ-1") | "iCalUId" => ctx.uid}])
+
+      assert [%{summary: "Moved"}] = rows(ctx)
+      assert UndeliveredUpdateQueries.event_uids(ctx.integration.id) == [ctx.uid]
     end
   end
 
