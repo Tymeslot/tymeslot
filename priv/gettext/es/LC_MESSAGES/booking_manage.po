@@ -362,7 +362,7 @@ msgstr "Cancelar mi lugar"
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "It was cancelled or moved to another time, so there is nothing left to do here. If you moved it, the email confirming your new time has links to manage it."
-msgstr "Se canceló o se cambió a otro horario, así que aquí ya no queda nada por hacer. Si <<fuiste tú|fue usted>> quien la cambió, el correo que confirma el nuevo horario tiene los enlaces para gestionarla."
+msgstr "Se canceló o se cambió a otro horario, así que aquí ya no queda nada por hacer. Si <<fuiste tú|fue usted>> quien lo cambió, el correo que confirma el nuevo horario tiene los enlaces para gestionarlo."
 
 #: lib/tymeslot_web/controllers/seat_controller.ex
 #, elixir-autogen, elixir-format

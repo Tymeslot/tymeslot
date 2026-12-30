@@ -711,7 +711,7 @@ msgstr "Mindestens ein Ereignis muss ausgewählt sein"
 #: lib/tymeslot_web/themes/shared/components/error_component.ex
 #, elixir-autogen, elixir-format
 msgid "If you are the organiser, please connect a calendar in your dashboard."
-msgstr "<<Falls Sie der Gastgeber sind: Bitte verknüpfen Sie einen Kalender in Ihrem Dashboard.|Falls du der Gastgeber bist: Bitte verknüpfe einen Kalender in deinem Dashboard.>>"
+msgstr "<<Falls Sie der Organisator sind: Bitte verknüpfen Sie einen Kalender in Ihrem Dashboard.|Falls du der Organisator bist: Bitte verknüpfe einen Kalender in deinem Dashboard.>>"
 
 #: lib/tymeslot/theme_customizations/options/background.ex
 #, elixir-autogen, elixir-format

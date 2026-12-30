@@ -263,7 +263,7 @@ msgstr "Nouveau lien pour le nouvel horaire"
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Only %{booker} can move or cancel the meeting itself."
-msgstr "Seul %{booker} peut déplacer ou annuler la réunion elle-même."
+msgstr "%{booker} est la seule personne à pouvoir déplacer ou annuler la réunion elle-même."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format

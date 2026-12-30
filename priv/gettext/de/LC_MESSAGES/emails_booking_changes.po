@@ -79,7 +79,7 @@ msgstr "Abgesagt"
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelling does not refund anything on its own. Issue or decline the refund under Payments in your dashboard."
-msgstr "Eine Absage erstattet nichts von sich aus. <<Erstatten Sie den Betrag oder lehnen Sie ihn unter Zahlungen in Ihrem Dashboard ab.|Erstatte den Betrag oder lehne ihn unter Zahlungen in deinem Dashboard ab.>>"
+msgstr "Eine Absage erstattet nichts von sich aus. <<Veranlassen Sie die Rückerstattung unter Zahlungen in Ihrem Dashboard oder lehnen Sie sie dort ab.|Veranlasse die Rückerstattung unter Zahlungen in deinem Dashboard oder lehne sie dort ab.>>"
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
