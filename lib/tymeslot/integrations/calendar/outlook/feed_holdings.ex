@@ -90,7 +90,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
 
   An event has one row, whichever uid it was cached under before
   (`Outlook.CachedUids`): that is settled first, for the copies `writer`
-  yields as well.
+  yields as well, which leave the row they yield as it is.
 
   Deciding, writing and filing run as one, under the integration cache lock
   (`IntegrationCacheQueries.under_lock/2`): two writers deciding on the same
@@ -106,7 +106,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   def write(%CalendarIntegrationSchema{} = integration, writer, events, opts) do
     IntegrationCacheQueries.under_lock(integration.id, fn ->
       # Through `Sync.upsert_cache/2` for the ownership flagging it adds.
-      with {:ok, events} <- CachedUids.settle(integration.id, events),
+      with {:ok, events} <-
+             CachedUids.settle(integration.id, events, takes_row(integration, writer)),
            {written, filed_uids} = claim(integration, writer, events, opts),
            {:ok, _count} <- Sync.upsert_cache(integration, written) do
         CalendarFeed.relabel(integration, feed_of(writer), filed_uids)
@@ -274,6 +275,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
       Map.fetch!(ranks, calendar) < Map.fetch!(ranks, label) -> {:displace, label, event_id}
       true -> :yield
     end
+  end
+
+  # For `CachedUids.settle/3`, by the same decision as the write that follows.
+  defp takes_row(integration, writer) do
+    calendar = calendar(integration, writer)
+    ranks = ranks(integration)
+
+    fn event, filed -> writer |> decide(calendar, ranks, event, filed) |> taken?() end
   end
 
   defp taken?(:take), do: true

@@ -14,27 +14,57 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CachedUids do
   has under another uid becomes the event's row, or is merged into the one it has
   (`FormerUidQueries.unite/2`). A changed occurrence given another id is a new
   event here, and its old row goes with the removal Graph reports.
+
+  The row under an event's UID may be another event: the copy of the same
+  meeting in another calendar (`Outlook.FeedHoldings`). An event that leaves the
+  row to that copy loses the row under its Graph id, so that the date is shown
+  once, but nothing kept for it goes to the other copy: a delete waiting for a
+  colleague's event would otherwise take the account's own.
   """
 
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.FormerUidQueries
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries
+
+  @typedoc """
+  Whether the event is to take the row under its uid from another event, given
+  the calendar and event id that row is filed with.
+  """
+  @type takes_row :: (CalendarEvent.t(), {String.t() | nil, String.t() | nil} -> boolean())
 
   @doc """
   `events`, one read of the integration `integration_id`, each with the uid it is
   to be cached under, once no row has any of them under another. Run it under the
   integration cache lock the events are written under.
   """
-  @spec settle(pos_integer(), [CalendarEvent.t()]) ::
+  @spec settle(pos_integer(), [CalendarEvent.t()], takes_row()) ::
           {:ok, [CalendarEvent.t()]} | {:error, term()}
-  def settle(integration_id, events) do
+  def settle(integration_id, events, takes_row?) do
     event_ids = events |> Enum.map(& &1.provider_event_id) |> Enum.uniq()
     cached = ProviderCalendarLabelQueries.uids_by_event(integration_id, event_ids)
     events = put_uids(events, cached)
+    renamed = renamed(events, cached)
+    uids = Enum.map(renamed, fn {_former_uid, event} -> event.uid end)
+    filed = ProviderCalendarLabelQueries.filed(integration_id, uids)
 
-    with :ok <- FormerUidQueries.unite(integration_id, claims(events, cached)),
+    {left, kept} =
+      Enum.split_with(renamed, fn {_former_uid, event} ->
+        left_to_another?(event, filed[event.uid], takes_row?)
+      end)
+
+    ProviderCalendarEventQueries.delete_by_uids(integration_id, Enum.map(left, &elem(&1, 0)))
+
+    with :ok <- FormerUidQueries.unite(integration_id, Enum.map(kept, &claim/1)),
          do: {:ok, events}
   end
+
+  defp left_to_another?(_event, nil, _takes_row?), do: false
+  defp left_to_another?(%{provider_event_id: id}, {_calendar, id}, _takes_row?), do: false
+  defp left_to_another?(event, filed, takes_row?), do: not takes_row?.(event, filed)
+
+  defp claim({former_uid, event}),
+    do: {former_uid, %{uid: event.uid, recurrence_id: nil, held: nil}}
 
   # The uid Graph states for an event, or the one it is cached under, unless
   # Graph now gives that to another event of the read.
@@ -50,14 +80,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CachedUids do
     end)
   end
 
-  # A row already under an event's new uid is that event's from here on, whichever
-  # it stood for: the cache has one row per uid, and the write to come fills it.
-  defp claims(events, cached) do
+  # Each event with a row under another uid, with that uid. A row already under
+  # the uid of an event of the read is that event's from here on, whichever it
+  # stood for: the cache has one row per uid, and the write to come fills it.
+  defp renamed(events, cached) do
     current = MapSet.new(events, & &1.uid)
 
     for event <- Enum.uniq_by(events, & &1.provider_event_id),
         uid <- Map.get(cached, event.provider_event_id, []),
         uid not in current,
-        do: {uid, %{uid: event.uid, recurrence_id: nil, held: nil}}
+        do: {uid, event}
   end
 end

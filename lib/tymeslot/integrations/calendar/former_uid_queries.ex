@@ -117,7 +117,10 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
   that one what only the former one has and deletes the former one.
 
   For a claim known to be right by the provider's id for the event, as nothing
-  else says that two rows are one event.
+  else says that the former row is the event's. The row under the uid the event
+  has now may be another copy of the same meeting, with another id: claim it only
+  for the event that is to take that row. What was kept for that event then
+  counts for more than what was kept for the copy it displaces.
   """
   @spec unite(pos_integer(), [claim()]) :: :ok | {:error, term()}
   def unite(_integration_id, []), do: :ok
@@ -218,7 +221,7 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
       ProviderCalendarEventSchema
       |> where([e], e.calendar_integration_id == ^integration_id)
       |> where_uid_in(uids)
-      |> select([e], struct(e, [:id, :uid | @kept_on_row]))
+      |> select([e], struct(e, [:id, :uid, :provider_event_id | @kept_on_row]))
       |> Repo.all()
       |> Map.new(&{&1.uid, &1})
 
@@ -241,7 +244,7 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
 
       for former <- formers,
           kept?(kept, former.uid),
-          do: rekey_kept(integration_id, former.uid, own.uid, :own)
+          do: rekey_kept(integration_id, former.uid, own.uid, preferred(former, own))
     end
 
     merged = for {own, formers} <- twice, former <- formers, into: %{}, do: {former.id, own.id}
@@ -250,11 +253,22 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
     :ok
   end
 
+  defp preferred(%{provider_event_id: id}, %{provider_event_id: id}), do: :own
+  defp preferred(_former, _displaced), do: :former
+
   # `own` with what no read of the event gives a row back: its video, and what its
   # guests were told last, in a sequence they must never be sent a lower number of.
   # An email from either row goes out above what the guests hold (`SeriesEntries`),
-  # so the row with the higher sequence is the one they were told from last.
-  defp add(former, own) do
+  # so the row with the higher sequence is the one they were told from last. The
+  # video and the last told of another event's row are not this event's.
+  defp add(former, own), do: add(former, own, preferred(former, own))
+
+  defp add(former, own, :former) do
+    sequence = max(own.ical_sequence, former.ical_sequence)
+    own |> Map.merge(Map.take(former, @kept_on_row)) |> Map.put(:ical_sequence, sequence)
+  end
+
+  defp add(former, own, :own) do
     video = if own.video_link || own.video_integration_id, do: own, else: former
     told = Enum.max_by([own, former], &{&1.last_notified_state != %{}, &1.ical_sequence})
 
@@ -326,7 +340,7 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
 
   # A choice made for a row taken over counts for more than one made for the
   # row it replaces, and one made for a row that stays for more than one made
-  # for the row merged into it.
+  # for the row merged into it, unless that one is the event's and the other not.
   defp rekey_choice(schema, integration_id, from_uid, to_uid, preferred) do
     choices = where(schema, [c], c.calendar_integration_id == ^integration_id)
     former = where(choices, [c], c.provider_uid == ^from_uid)
