@@ -412,7 +412,7 @@ defmodule Tymeslot.Workers.SlackWorkerTest do
       integration = insert(:slack_integration, user: user)
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
       assert {:error, :transport_error} =

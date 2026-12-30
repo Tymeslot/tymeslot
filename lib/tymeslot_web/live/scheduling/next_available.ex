@@ -43,7 +43,8 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
   a blank selection. The schedule-step entry (`CalendarHelpers.anchor_on_selection/1`)
   has already opened the calendar on that day, or dropped it if it lies outside
   the booking window, so a day still selected here is one the booker can see
-  and book.
+  and book. A month or week the booker moved to while the fetch was running is
+  left alone for the same reason: landing them would undo the move.
 
   A reschedule gets the same landing as any other booking. It is the case that
   needs it most: a slot is being moved because the host's calendar was busy
@@ -51,8 +52,8 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
 
   The landing is attempted once per arrival at the step, and every terminal
   outcome spends the attempt — including the ones that select nothing. Leaving
-  it armed is what turns a later refetch into a calendar that walks backwards;
-  `settle/1` documents that failure in full.
+  it armed is what lets a later refetch move the calendar under a booker already
+  reading it; `settle/1` documents that failure in full.
   """
 
   import Phoenix.Component, only: [assign: 3]
@@ -90,7 +91,16 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
       # landing attempt, so it must not spend it.
       not Progress.collecting_now?(socket.assigns, :slot) -> {socket, :done}
       settled?(socket) -> {socket, :done}
-      explicitly_chosen?(socket) -> {settle(socket), :done}
+      # The booker's own choice always wins over a computed one: a day a shared
+      # link names (`handle_param_updates/2` seeds it, and
+      # `do_handle_schedule_entry/2` again for a step transition, whose params
+      # never reach `handle_params/3`), or a month or week the arrows moved to
+      # before this month arrived.
+      #
+      # A reschedule link carries no date (`PathHandlers.organizer_scheduling_path/1`
+      # builds `/:username?reschedule_meeting_uid=…` and nothing else), so a
+      # reschedule still gets the landing.
+      not CalendarHelpers.untouched?(socket.assigns) -> {settle(socket), :done}
       true -> land(socket)
     end
   end
@@ -116,14 +126,14 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
   and treating it as a deferral is what leaves the calendar moving under the
   booker later.
 
-  Every navigation control clears or bypasses `selected_date` and refetches —
-  Quill's month arrows blank it outright, Rhythm's week arrows cross a month
-  boundary, and a calendar-sync broadcast refetches with no input at all. Any
-  of those, with the attempt still unspent, re-enters `apply/1` against the new
-  month's map. That map spans a *display* range whose leading row belongs to
-  the month just left, so the earliest free day in it is routinely a day
-  behind the booker, and `align_to/2` then drags the visible window back onto
-  it: press "next", travel backwards.
+  Every later refetch re-enters `apply/1`: the month arrows blank
+  `selected_date` outright, the week arrows cross a month boundary, and a
+  calendar-sync broadcast refetches with no input at all. A map spans a
+  *display* range whose leading row belongs to the month before, so the
+  earliest free day in it is routinely a day behind the booker, and
+  `align_to/2` would drag the visible window back onto it: press "next", travel
+  backwards. `apply/1` stands down while the calendar is away from where the
+  page left it; the spent attempt covers the rest of the visit.
 
   A no-op before the moment collecting the slot (the classic schedule step), so a fetch that fails on the overview
   leaves the landing intact for the step that has not been reached yet.
@@ -159,21 +169,6 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
   end
 
   defp settled?(socket), do: socket.assigns[:auto_select_settled] == true
-
-  # An explicit selection always wins over a computed one, so a shared link
-  # keeps the day it names rather than having it replaced by the earliest free
-  # one. `handle_param_updates/2` seeds the URL date, and
-  # `do_handle_schedule_entry/2` seeds it again for a step transition, whose
-  # params never reach `handle_params/3`. A linked day outside the booking
-  # window never gets this far: the schedule-step entry drops it.
-  #
-  # A date is the only thing that counts as chosen. A reschedule link carries
-  # none (`PathHandlers.organizer_scheduling_path/1` builds
-  # `/:username?reschedule_meeting_uid=…` and nothing else), so a reschedule
-  # still gets the landing.
-  defp explicitly_chosen?(socket) do
-    socket.assigns[:selected_date] not in [nil, ""]
-  end
 
   @doc """
   Returns the earliest bookable date string in the loaded availability

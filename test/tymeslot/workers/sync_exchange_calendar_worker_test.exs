@@ -19,6 +19,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.ExchangeSyncStubs
   import Tymeslot.Factory
+  import Tymeslot.Test.ClockHelpers, only: [unfreeze_clock: 0]
 
   @moduletag :workers
   @moduletag :calendar
@@ -54,6 +55,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
   @breaker_threshold CalendarCircuitBreaker.get_config(:exchange).failure_threshold
 
   setup do
+    freeze_clock_before_fixtures()
     with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     # Every EWS request runs through a per-host circuit breaker, so a test that
@@ -228,7 +230,8 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
       integration: integration
     } do
       %{profile_id: profile_id} = create_bookable_profile()
-      date = next_bookable_weekday()
+      # A Friday inside the frozen sync window.
+      date = ~D[2026-09-11]
 
       stub_full_sync(
         intervals: [
@@ -317,9 +320,15 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
 
   describe "guards against emptying the cache" do
     defp switch_off_and_on(integration) do
+      # The switch-on time is compared with the sync's own stamps, which read
+      # the system clock, so the toggles are made at the real time.
+      unfreeze_clock()
+
       for _off_then_on <- 1..2,
           do:
             {:ok, _toggled} = OwnerActions.toggle_integration(integration.user_id, integration.id)
+
+      freeze_clock_before_fixtures()
     end
 
     test "refuses to report a booked mailbox as free when no busy time comes back", %{

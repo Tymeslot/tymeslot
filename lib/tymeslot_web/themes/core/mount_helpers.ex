@@ -185,6 +185,12 @@ defmodule TymeslotWeb.Themes.Core.MountHelpers do
          |> LiveView.put_flash(:error, MeetingManagement.changes_by_host_message())
          |> LiveView.redirect(to: ~p"/#{profile.username}")}
 
+      # The page saying a meeting is cancelled, opened for one that is not:
+      # its cancel page offers the cancellation, or says why there is none.
+      {:error, :not_cancelled} ->
+        {:ok,
+         LiveView.redirect(socket, to: ~p"/#{profile.username}/meeting/#{meeting_uid}/cancel")}
+
       {:error, :not_found} ->
         {:ok, meeting_not_found(socket, profile, meeting_uid, action)}
 

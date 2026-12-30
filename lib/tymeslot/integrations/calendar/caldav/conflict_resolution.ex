@@ -23,6 +23,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ConflictResolution do
                        Tymeslot owns the event and the server copy is
                        expected to be stale (e.g. events with a
                        `@tymeslot.com` UID suffix).
+                       An event the server no longer has is not overwritten
+                       but reported, as `{:error, :not_found}`.
 
   The default is `:fail` — any caller that wants a different policy must
   opt in explicitly via the `:conflict_resolution` option.

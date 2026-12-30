@@ -22,6 +22,7 @@ defmodule TymeslotWeb.Live.Themes.FolioJourneyTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.Repo
+  alias Tymeslot.Test.ClockHelpers
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
@@ -522,7 +523,7 @@ defmodule TymeslotWeb.Live.Themes.FolioJourneyTest do
     test "says there are no free times only at the end of the booking window",
          %{conn: conn} do
       %{profile: profile} =
-        seed_organiser(@theme_id, "folio-window", days: [], advance_booking_days: 90)
+        seed_organiser(@theme_id, "folio-window", days: [], advance_booking_days: 45)
 
       {:ok, view, _html} = live(conn, "/#{profile.username}/quick-chat")
       await_availability(view)
@@ -548,6 +549,27 @@ defmodule TymeslotWeb.Live.Themes.FolioJourneyTest do
       assert has_element?(view, @empty, "I'm fully booked this month.")
       refute has_element?(view, @empty, "I have no free times at the moment.")
       refute has_element?(view, "[data-testid='folio-next-free-day']")
+    end
+
+    test "a booked last month is not called having no free times while an earlier one has some",
+         %{conn: conn} do
+      ClockHelpers.freeze_clock(~U[2026-12-22 10:00:00Z])
+
+      stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
+        {:ok, [busy("busy-january", ~D[2027-01-01], ~D[2027-02-01])]}
+      end)
+
+      %{profile: profile} =
+        seed_organiser(@theme_id, "folio-earlier-free", advance_booking_days: 14)
+
+      {:ok, view, _html} = live(conn, "/#{profile.username}/quick-chat?date=2026-12-23")
+      await_availability(view)
+      assert has_element?(view, "#when-step [data-fact='date'][data-value='2026-12-28']")
+
+      page_later(view)
+
+      assert has_element?(view, @later <> "[disabled]")
+      assert has_element?(view, @empty, "I'm fully booked this month.")
     end
 
     test "the button to the next free day selects it and lists its times", %{conn: conn} do

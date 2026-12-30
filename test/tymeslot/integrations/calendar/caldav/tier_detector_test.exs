@@ -41,40 +41,31 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetectorTest do
     end
   end
 
-  describe "xml_contains_ctag?/1" do
-    test "returns true when body contains 'getctag'" do
-      assert TierDetector.xml_contains_ctag?("<cs:getctag>abc123</cs:getctag>")
-    end
+  describe "the first sync of a calendar on a server without sync-collection" do
+    setup :integration
 
-    test "returns false when body does not contain 'getctag'" do
-      refute TierDetector.xml_contains_ctag?("<d:multistatus><d:response/></d:multistatus>")
-    end
+    for {answer, prop, status, tier} <- [
+          {"a CTag", "<cs:getctag>ctag-1</cs:getctag>", "200 OK", 2},
+          {"getctag as a property it does not have", "<cs:getctag/>", "404 Not Found", 3},
+          {"an empty CTag", "<cs:getctag/>", "200 OK", 3}
+        ] do
+      test "stores tier #{tier} when it answers #{answer}", %{integration: integration} do
+        ReqTest.stub(:tymeslot_http, fn conn ->
+          {:ok, body, conn} = Conn.read_body(conn)
 
-    test "returns false for non-binary input" do
-      refute TierDetector.xml_contains_ctag?(nil)
-      refute TierDetector.xml_contains_ctag?(42)
+          if body =~ "getctag",
+            do: respond(conn, ctag_answer(unquote(prop), unquote(status))),
+            else: respond(conn)
+        end)
+
+        assert {:ok, _reads} = Sync.run(integration, false)
+        assert stored_tier(integration) == unquote(tier)
+      end
     end
   end
 
   describe "the first sync of a calendar, when a tier probe" do
-    setup do
-      with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
-      with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
-
-      inserted =
-        insert(:calendar_integration,
-          provider: "caldav",
-          base_url: "http://localhost:65432",
-          username_encrypted: Encryption.encrypt("alice"),
-          password_encrypted: Encryption.encrypt("s3cret"),
-          calendar_paths: [@path],
-          is_active: true,
-          caldav_sync_tier: nil
-        )
-
-      {:ok, integration} = CalendarIntegrationQueries.get(inserted.id)
-      %{integration: integration}
-    end
+    setup :integration
 
     for probe <- [:sync_token, :ctag], failure <- [:timeout, 429, 503] do
       test "for #{probe} meets a #{failure}, fetches in full and stores no tier",
@@ -99,6 +90,34 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetectorTest do
         assert stored_tier(integration) == 3
       end
     end
+  end
+
+  defp integration(_context) do
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+
+    inserted =
+      insert(:calendar_integration,
+        provider: "caldav",
+        base_url: "http://localhost:65432",
+        username_encrypted: Encryption.encrypt("alice"),
+        password_encrypted: Encryption.encrypt("s3cret"),
+        calendar_paths: [@path],
+        is_active: true,
+        caldav_sync_tier: nil
+      )
+
+    {:ok, integration} = CalendarIntegrationQueries.get(inserted.id)
+    %{integration: integration}
+  end
+
+  # A server names every property asked for, one it does not have under a 404
+  # propstat (RFC 4918 §9.1).
+  defp ctag_answer(prop, status) do
+    ~s(<?xml version="1.0"?><multistatus xmlns="DAV:" ) <>
+      ~s(xmlns:cs="http://calendarserver.org/ns/"><response><href>#{@path}</href>) <>
+      ~s(<propstat><prop>#{prop}</prop><status>HTTP/1.1 #{status}</status></propstat>) <>
+      ~s(</response></multistatus>)
   end
 
   # Fails the named probe and answers everything else with an empty
@@ -129,10 +148,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetectorTest do
   defp fail(conn, :timeout), do: ReqTest.transport_error(conn, :timeout)
   defp fail(conn, status), do: Conn.send_resp(conn, status, "")
 
-  defp respond(conn) do
+  defp respond(conn, xml \\ @empty_multistatus) do
     conn
     |> Conn.put_resp_content_type("application/xml")
-    |> Conn.send_resp(207, @empty_multistatus)
+    |> Conn.send_resp(207, xml)
   end
 
   defp stored_tier(integration) do

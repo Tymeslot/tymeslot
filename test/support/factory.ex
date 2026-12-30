@@ -20,6 +20,7 @@ defmodule Tymeslot.Factory do
   alias Tymeslot.BookingPages.BookingPageMeetingTypeSchema
   alias Tymeslot.BookingPages.BookingPageSchema
   alias Tymeslot.BookingSeries.SeriesSchema
+  alias Tymeslot.Clock
   alias Tymeslot.Factory.TokenHash
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
@@ -193,6 +194,16 @@ defmodule Tymeslot.Factory do
   @spec unverified_user_factory() :: Tymeslot.Auth.UserSchema.t()
   def unverified_user_factory do
     build(:user, verified_at: nil)
+  end
+
+  @doc "An account created through the generic OAuth provider: no password, only that identity."
+  @spec sso_user_factory() :: Tymeslot.Auth.UserSchema.t()
+  def sso_user_factory do
+    build(:user,
+      provider: "oauth",
+      provider_uid: sequence(:provider_uid, &"oidc-uid-#{&1}"),
+      password_hash: nil
+    )
   end
 
   @spec user_session_factory() :: Tymeslot.Auth.UserSessionSchema.t()
@@ -381,7 +392,7 @@ defmodule Tymeslot.Factory do
 
   @spec time_off_period_factory() :: Tymeslot.Availability.TimeOffPeriodSchema.t()
   def time_off_period_factory do
-    starts_on = Date.add(Date.utc_today(), 7)
+    starts_on = Date.add(Clock.utc_today(), 7)
 
     %TimeOffPeriodSchema{
       starts_on: starts_on,

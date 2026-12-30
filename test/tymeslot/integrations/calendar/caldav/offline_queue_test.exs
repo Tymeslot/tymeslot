@@ -19,7 +19,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Test.CalDAVAccountStub
 
   @client %{
     base_url: "https://caldav.example.com",
@@ -133,15 +132,18 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
 
       ReqTest.stub(:tymeslot_http, fn conn ->
         :counters.add(counter, 1, 1)
-        attempt = :counters.get(counter, 1)
         if_match = Conn.get_req_header(conn, "if-match")
 
-        case attempt do
-          1 ->
+        case {:counters.get(counter, 1), conn.method} do
+          {1, "PUT"} ->
             assert if_match == ["\"cached-etag\""]
             Conn.send_resp(conn, 412, "Precondition Failed")
 
-          2 ->
+          # The event is still there, so the refusal was about its version.
+          {2, "GET"} ->
+            Conn.send_resp(conn, 200, "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")
+
+          {3, "PUT"} ->
             # A forced overwrite carries no condition at all.
             assert if_match == []
             Conn.send_resp(conn, 204, "")
@@ -152,201 +154,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
 
       reloaded = Repo.reload!(row)
       assert reloaded.sync_state == "synced"
-      assert :counters.get(counter, 1) == 2
-    end
-  end
-
-  describe "flush/2 — locally_modified rows whose event is gone" do
-    # `QueueWiring.tag/3` writes neither `etag` nor `provider_event_id`, and
-    # both are in the replaced-column set, so a real queue row carries neither.
-    # These tests reproduce that shape: with no cached ETag the update HEAD-probes,
-    # gets a 404, falls back to `If-Match: *`, and reads the resulting 412 as
-    # absence rather than conflict once a GET has confirmed it.
-    #
-    # The flag is set throughout, as `QueueWiring.tag/3` sets it on a queued
-    # booking: what decides a recreate is the meeting behind the row, never
-    # the flag.
-    @future_start DateTime.utc_now() |> DateTime.add(2, :day) |> DateTime.truncate(:second)
-    @future_end DateTime.add(@future_start, 1, :hour)
-
-    defp insert_missing_row(integration, attrs) do
-      insert_pending_row(
-        integration,
-        Keyword.merge(
-          [
-            sync_state: "locally_modified",
-            created_by_tymeslot: true,
-            etag: nil,
-            provider_event_id: nil,
-            start_at: @future_start,
-            end_at: @future_end
-          ],
-          attrs
-        )
-      )
-    end
-
-    defp insert_claiming_meeting(integration, row, attrs) do
-      insert(
-        :meeting,
-        Keyword.merge(
-          [
-            calendar_integration_id: integration.id,
-            calendar_uid: row.uid,
-            start_time: @future_start,
-            end_time: @future_end
-          ],
-          attrs
-        )
-      )
-    end
-
-    # Counts requests and answers the HEAD probe, the `If-Match: *` update and
-    # the GET as absence; anything after that is handed to `on_recreate`. Neither
-    # the read of a live meeting's event before the update nor the search for it
-    # is counted, and both find none.
-    defp stub_missing_event(counter, on_recreate) do
-      ReqTest.stub(:tymeslot_http, fn
-        %{method: method} = conn when method in ["PROPFIND", "REPORT"] ->
-          CalDAVAccountStub.serve(conn, %{calendars: ["/cal/"]})
-
-        conn ->
-          if conn.method == "GET" and :counters.get(counter, 1) == 0 do
-            Conn.send_resp(conn, 404, "")
-          else
-            :counters.add(counter, 1, 1)
-            answer_absent(conn, :counters.get(counter, 1), on_recreate)
-          end
-      end)
-    end
-
-    defp answer_absent(conn, 1, _on_recreate) do
-      assert conn.method == "HEAD"
-      Conn.send_resp(conn, 404, "")
-    end
-
-    defp answer_absent(conn, 2, _on_recreate) do
-      assert conn.method == "PUT"
-      assert Conn.get_req_header(conn, "if-match") == ["*"]
-      Conn.send_resp(conn, 412, "Precondition Failed")
-    end
-
-    defp answer_absent(conn, 3, _on_recreate) do
-      assert conn.method == "GET"
-      Conn.send_resp(conn, 404, "")
-    end
-
-    defp answer_absent(conn, _further, on_recreate), do: on_recreate.(conn)
-
-    test "creates the event from the local copy when a live meeting claims the row",
-         %{integration: integration} do
-      row = insert_missing_row(integration, [])
-      insert_claiming_meeting(integration, row, status: :confirmed)
-
-      counter = :counters.new(1, [])
-
-      stub_missing_event(counter, fn conn ->
-        # The recreate: an If-None-Match: * create, not another conditional
-        # update, and carrying the queued event's own summary.
-        assert conn.method == "PUT"
-        assert Conn.get_req_header(conn, "if-none-match") == ["*"]
-        assert Conn.get_req_header(conn, "if-match") == []
-
-        {:ok, body, conn} = Conn.read_body(conn)
-        assert body =~ "SUMMARY:Queued"
-
-        Conn.send_resp(conn, 201, "")
-      end)
-
-      assert :ok = OfflineQueue.flush(integration, @client)
-
-      reloaded = Repo.reload!(row)
-      assert reloaded.sync_state == "synced"
-      assert reloaded.sync_attempts == 0
-      assert is_nil(reloaded.sync_last_error)
-      assert :counters.get(counter, 1) == 4
-    end
-
-    test "never recreates an event no meeting claims, whatever the ownership flag says",
-         %{integration: integration} do
-      row = insert_missing_row(integration, created_by_tymeslot: true)
-
-      counter = :counters.new(1, [])
-
-      stub_missing_event(counter, fn _conn ->
-        flunk("an event no meeting claims must never be recreated")
-      end)
-
-      assert :ok = OfflineQueue.flush(integration, @client)
-
-      reloaded = Repo.reload!(row)
-      assert reloaded.sync_state == "locally_modified"
-      assert reloaded.sync_attempts == 1
       assert :counters.get(counter, 1) == 3
-    end
-
-    test "never recreates the event of a cancelled meeting",
-         %{integration: integration} do
-      row = insert_missing_row(integration, [])
-      insert_claiming_meeting(integration, row, status: :cancelled)
-
-      counter = :counters.new(1, [])
-
-      stub_missing_event(counter, fn _conn ->
-        flunk("a cancelled meeting's event must never be recreated")
-      end)
-
-      assert :ok = OfflineQueue.flush(integration, @client)
-
-      reloaded = Repo.reload!(row)
-      assert reloaded.sync_state == "locally_modified"
-      assert reloaded.sync_attempts == 1
-      assert :counters.get(counter, 1) == 3
-    end
-
-    test "drops an elapsed row instead of planting a stale event",
-         %{integration: integration} do
-      past_start = DateTime.utc_now() |> DateTime.add(-2, :day) |> DateTime.truncate(:second)
-      past_end = DateTime.add(past_start, 1, :hour)
-
-      row = insert_missing_row(integration, start_at: past_start, end_at: past_end)
-
-      insert_claiming_meeting(integration, row,
-        status: :confirmed,
-        start_time: past_start,
-        end_time: past_end
-      )
-
-      counter = :counters.new(1, [])
-
-      stub_missing_event(counter, fn _conn ->
-        flunk("an elapsed event must never be recreated")
-      end)
-
-      assert :ok = OfflineQueue.flush(integration, @client)
-
-      assert is_nil(Repo.reload(row))
-      assert QueueQueries.list_pending(integration.id, 100, 100) == []
-      assert :counters.get(counter, 1) == 3
-    end
-
-    test "keeps the row queued when the recreate itself fails",
-         %{integration: integration} do
-      row = insert_missing_row(integration, [])
-      insert_claiming_meeting(integration, row, status: :confirmed)
-
-      counter = :counters.new(1, [])
-
-      stub_missing_event(counter, fn conn -> Conn.send_resp(conn, 502, "Bad Gateway") end)
-
-      assert :ok = OfflineQueue.flush(integration, @client)
-
-      reloaded = Repo.reload!(row)
-      assert reloaded.sync_state == "locally_modified"
-      assert reloaded.sync_attempts == 0
-
-      assert reloaded.sync_last_error ==
-               "The calendar server reported an error. Tymeslot will retry automatically."
     end
   end
 

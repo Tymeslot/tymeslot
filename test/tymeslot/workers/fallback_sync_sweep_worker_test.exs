@@ -580,19 +580,6 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerTest do
   describe "sweep -> SyncIcsCalendarWorker chain" do
     @ics_feed_url "https://feeds.example.com/secret-address/basic.ics"
 
-    @ics """
-    BEGIN:VCALENDAR
-    VERSION:2.0
-    PRODID:-//Example Corp//Publisher//EN
-    BEGIN:VEVENT
-    UID:from-feed@example.com
-    DTSTART:20260810T090000Z
-    DTEND:20260810T100000Z
-    SUMMARY:Sprint planning
-    END:VEVENT
-    END:VCALENDAR
-    """
-
     test "the sweep's own enqueued job actually caches events and stamps sync state" do
       with_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
@@ -607,10 +594,14 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerTest do
           last_external_sync_at: nil
         )
 
+      # Next week, so the event is always inside the window a sync reads.
+      starts_at = DateTime.add(DateTime.utc_now(:second), 7, :day)
+      feed = ics_feed(starts_at)
+
       ReqTest.stub(:tymeslot_http, fn conn ->
         conn
         |> Conn.put_resp_header("content-type", "text/calendar")
-        |> Conn.send_resp(200, @ics)
+        |> Conn.send_resp(200, feed)
       end)
 
       assert :ok = perform_job(FallbackSyncSweepWorker, %{})
@@ -629,8 +620,8 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerTest do
       cached_uids =
         [integration.id]
         |> ProviderCalendarEventQueries.list_for_range(
-          ~U[2026-01-01 00:00:00Z],
-          ~U[2027-01-01 00:00:00Z]
+          DateTime.add(starts_at, -1, :day),
+          DateTime.add(starts_at, 1, :day)
         )
         |> Enum.map(& &1.uid)
 
@@ -645,6 +636,23 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerTest do
       # stamped timestamp above is what makes the next real sweep skip this
       # integration — no separate re-run needed to prove it.
     end
+  end
+
+  defp ics_feed(starts_at) do
+    ends_at = DateTime.add(starts_at, 1, :hour)
+
+    """
+    BEGIN:VCALENDAR
+    VERSION:2.0
+    PRODID:-//Example Corp//Publisher//EN
+    BEGIN:VEVENT
+    UID:from-feed@example.com
+    DTSTART:#{Calendar.strftime(starts_at, "%Y%m%dT%H%M%SZ")}
+    DTEND:#{Calendar.strftime(ends_at, "%Y%m%dT%H%M%SZ")}
+    SUMMARY:Sprint planning
+    END:VEVENT
+    END:VCALENDAR
+    """
   end
 
   # Puts the integration over the sync-gating threshold through the production

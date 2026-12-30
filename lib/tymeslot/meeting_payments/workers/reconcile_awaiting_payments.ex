@@ -33,7 +33,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments do
   alias Tymeslot.MeetingPayments.EarlyReversalQueries
   alias Tymeslot.MeetingPayments.UnopenedCheckouts
 
-  # Longer than a checkout can be paid (30 minutes), so that nothing is
+  # Longer than a checkout can be paid (31 minutes), so that nothing is
   # judged while its attendee may still be paying.
   @stale_after_seconds 60 * 60
 

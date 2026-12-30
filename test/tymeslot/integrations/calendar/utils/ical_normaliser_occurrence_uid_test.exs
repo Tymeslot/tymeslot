@@ -13,6 +13,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliserOccurrenceUidTest do
 
   @moduletag :integrations
 
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
+
   alias Tymeslot.Integrations.Calendar.CalDAV.EventProcessor
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
 
@@ -21,6 +23,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliserOccurrenceUidTest do
     provider_calendar_id: "/cal/primary",
     synced_at: ~U[2026-09-01 00:00:00Z]
   }
+
+  # A series is expanded over the sync window around now, which has to take in
+  # the September 2026 events below and the DST change after them.
+  setup do: freeze_clock(~U[2026-09-01 00:00:00Z])
 
   # A fortnightly Europe/Stockholm event spanning the October DST boundary,
   # the shape this was observed on in production.

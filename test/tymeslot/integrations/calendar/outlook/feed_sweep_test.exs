@@ -21,6 +21,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedSweepTest do
 
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
+  alias Tymeslot.Integrations.Calendar.Outlook.FeedSweep
   alias Tymeslot.Integrations.Calendar.Outlook.SyncCycle
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
@@ -361,6 +362,17 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedSweepTest do
       assert :ok = SyncCycle.run(ctx.integration)
 
       assert cached(ctx) == %{"garbled" => "own-default"}
+    end
+
+    test "goes without the row its event was written to since", ctx do
+      cache(ctx, "edited", "own-default", uid: "edited")
+      written_days_ago(ctx, 1)
+      read_at = DateTime.utc_now(:microsecond)
+      cache(ctx, "edited")
+
+      assert :ok = FeedSweep.sweep(ctx.integration, [:default], [], read_at)
+
+      assert [%{uid: "ical-edited"}] = Repo.all(ProviderCalendarEventSchema)
     end
 
     test "is kept at the first full read of the account", ctx do

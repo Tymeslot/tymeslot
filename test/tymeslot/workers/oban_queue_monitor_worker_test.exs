@@ -58,7 +58,8 @@ defmodule Tymeslot.Workers.ObanQueueMonitorWorkerTest do
           worker: "SomeWorker",
           queue: "stuck_queue",
           state: "available",
-          inserted_at: three_hours_ago
+          inserted_at: three_hours_ago,
+          scheduled_at: three_hours_ago
         })
       end
 
@@ -70,6 +71,58 @@ defmodule Tymeslot.Workers.ObanQueueMonitorWorkerTest do
       assert log =~ "Oban queues have stuck available jobs"
     end
 
+    # Oban's stager changes only a job's state, so a job scheduled long ahead
+    # keeps its old `inserted_at` when it falls due on time.
+    test "does not alert for jobs scheduled long ahead that have just fallen due" do
+      a_day_ago = DateTime.add(DateTime.utc_now(), -1, :day)
+
+      for _i <- 1..15 do
+        insert_job(%{queue: "reminder_queue", state: "available", inserted_at: a_day_ago})
+      end
+
+      assert :ok = perform_job(ObanQueueMonitorWorker, %{})
+
+      refute_received {:send_alert, :oban_queue_stuck, _payload}
+    end
+
+    @tag :capture_log
+    test "detects stuck jobs that were scheduled more than 7 days ahead" do
+      now = DateTime.utc_now()
+
+      for state <- ["available", "retryable"], _i <- 1..15 do
+        insert_job(%{
+          queue: "#{state}_queue",
+          state: state,
+          inserted_at: DateTime.add(now, -30, :day),
+          scheduled_at: DateTime.add(now, -3, :hour)
+        })
+      end
+
+      assert :ok = perform_job(ObanQueueMonitorWorker, %{})
+
+      assert_received {:send_alert, :oban_queue_stuck,
+                       %{job_state: "available", affected_queues: [{"available_queue", 15}]}}
+
+      assert_received {:send_alert, :oban_queue_stuck,
+                       %{job_state: "retryable", affected_queues: [{"retryable_queue", 15}]}}
+    end
+
+    @tag :capture_log
+    test "counts jobs scheduled more than 7 days ahead as accumulating once they are due" do
+      for _i <- 1..101 do
+        insert_job(%{
+          queue: "reminder_queue",
+          state: "available",
+          inserted_at: DateTime.add(DateTime.utc_now(), -30, :day)
+        })
+      end
+
+      assert :ok = perform_job(ObanQueueMonitorWorker, %{})
+
+      assert_received {:send_alert, :oban_jobs_accumulating,
+                       %{affected_queues: [{"reminder_queue", 101}]}}
+    end
+
     test "does not alert for available jobs below stuck threshold" do
       # Create only 9 old jobs (threshold is 10)
       three_hours_ago = DateTime.add(DateTime.utc_now(), -3, :hour)
@@ -79,7 +132,8 @@ defmodule Tymeslot.Workers.ObanQueueMonitorWorkerTest do
           worker: "SomeWorker",
           queue: "test_queue",
           state: "available",
-          inserted_at: three_hours_ago
+          inserted_at: three_hours_ago,
+          scheduled_at: three_hours_ago
         })
       end
 
@@ -199,7 +253,8 @@ defmodule Tymeslot.Workers.ObanQueueMonitorWorkerTest do
           worker: "SomeWorker",
           queue: "old_queue",
           state: "available",
-          inserted_at: eight_days_ago
+          inserted_at: eight_days_ago,
+          scheduled_at: eight_days_ago
         })
       end
 

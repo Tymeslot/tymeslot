@@ -39,6 +39,9 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
   `Policy.can_booker_reschedule?/1`), once its status and time allow the
   action at all.
 
+  The page confirming a cancellation is only for a cancelled meeting; any
+  other answers `{:error, :not_cancelled}`.
+
   `{:error, :not_found}` when the organiser has no meeting with that uid.
   """
   @spec validate_and_load_meeting(String.t(), atom(), integer()) ::
@@ -49,6 +52,7 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
              | Policy.booker_change_refusal()
              | :group_meeting
              | :managed_by_host
+             | :not_cancelled
              | :not_found}
   def validate_and_load_meeting(meeting_uid, action, organizer_user_id) do
     case MeetingAccess.get_meeting_by_uid_for_attendee(meeting_uid, organizer_user_id) do
@@ -101,7 +105,8 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
              | Policy.reschedule_refusal()
              | Policy.booker_change_refusal()
              | :group_meeting
-             | :managed_by_host}
+             | :managed_by_host
+             | :not_cancelled}
   defp validate_meeting_action(meeting, action) when action in [:cancel, :reschedule] do
     cond do
       Meetings.group?(meeting) -> {:error, :group_meeting}
@@ -110,9 +115,8 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
     end
   end
 
-  defp validate_meeting_action(_unused_meeting, :cancel_confirmed) do
-    :ok
-  end
+  defp validate_meeting_action(%{status: :cancelled}, :cancel_confirmed), do: :ok
+  defp validate_meeting_action(_meeting, :cancel_confirmed), do: {:error, :not_cancelled}
 
   # The meeting's own state first: a booking already cancelled or past says
   # so, whoever may change it.

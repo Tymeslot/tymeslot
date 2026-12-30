@@ -32,9 +32,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift do
 
   @day 86_400
 
-  # What the sync's parser assumes when an event states neither DTEND nor
+  # What the sync's parser takes a timed event to last when it cannot read the
   # DURATION, so an edit compares like with like.
-  @default_timed_duration 3_600
+  @unreadable_timed_duration 3_600
 
   @value ~r/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/i
 
@@ -155,8 +155,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift do
   @doc """
   How long the `VEVENT` whose property lines are `properties` lasts on the
   series' wall clock, in seconds: from `DTSTART` to `DTEND`, or its
-  `DURATION`, or the sync parser's default (an hour, or a day for a date)
-  when it states neither.
+  `DURATION`. As the sync's parser reads it, one that states neither lasts no
+  time at all, or a day from a date (RFC 5545 §3.6.1), and one whose
+  `DURATION` is unreadable an hour, or a day.
   """
   @spec duration([String.t()], String.t() | nil, String.t() | nil) :: {:ok, integer()} | :error
   def duration(properties, series_zone, fallback) do
@@ -169,7 +170,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift do
       finish -> between(start, finish, series_zone, fallback)
       stated -> {:ok, stated_duration(stated, Timing.date?(start))}
       Timing.date?(start) -> {:ok, @day}
-      true -> {:ok, @default_timed_duration}
+      true -> {:ok, 0}
     end
   end
 
@@ -185,7 +186,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift do
 
     case Duration.parse(String.trim(value)) do
       {:ok, seconds} -> seconds
-      {:error, _reason} -> if date?, do: @day, else: @default_timed_duration
+      {:error, _reason} -> if date?, do: @day, else: @unreadable_timed_duration
     end
   end
 

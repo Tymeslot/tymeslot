@@ -248,6 +248,39 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedMeetingFeedsTest do
       assert row(integration) == {"own-default", "host-standup", "Stand-up"}
     end
 
+    # Pat's feed lists an unchanged date without the UID that tells it is the
+    # host's meeting too.
+    test "shows a date once when the colleague's copy of it turns out to be the same meeting" do
+      integration = outlook()
+
+      unchanged =
+        "pat-standup"
+        |> copy()
+        |> Map.take(["id", "start", "end"])
+        |> Map.merge(%{"type" => "occurrence", "seriesMasterId" => "pat-series"})
+
+      graph(%{
+        {:link, "d0"} => page([copy("host-standup")], "d1"),
+        {:start, "pat-cal"} => page([unchanged], "p1"),
+        {:start, "jo-cal"} => page([], "j1")
+      })
+
+      sync(integration)
+
+      graph(%{
+        {:link, "d1"} => page([], "d2"),
+        {:link, "p1"} => page([copy("pat-standup", "Stand-up (moved)")], "p2"),
+        {:link, "j1"} => page([], "j2")
+      })
+
+      sync(integration)
+
+      assert row(integration) == {"own-default", "host-standup", "Stand-up"}
+
+      assert {:error, :not_found} =
+               ProviderCalendarEventQueries.get_by_uid(integration.id, "pat-standup")
+    end
+
     test "keeps the host's row when the colleague removes their copy" do
       integration = outlook()
       first_sync(integration)

@@ -19,7 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
     * an Exchange sync taking over the rows the dashboard wrote ahead of it
       (`Exchange.StandInQueries.settle/2` and `adopt/2`);
     * a sync handing rows over to the uid their event now has
-      (`FormerUidQueries.take_over/2`);
+      (`FormerUidQueries.take_over/2` and `unite/2`);
     * the CalDAV reconciler's atomic upsert-and-delete, which then updates the
       meetings whose events it found deleted (nothing takes this lock while it
       holds a meeting row);

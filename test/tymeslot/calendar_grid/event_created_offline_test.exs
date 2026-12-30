@@ -138,7 +138,7 @@ defmodule Tymeslot.CalendarGrid.EventCreatedOfflineTest do
           calendar_id: "/team/",
           attendees: ["ada@example.com"],
           recurrence_rule: "FREQ=WEEKLY;COUNT=3",
-          reminders: [%{value: 30, unit: "minutes"}],
+          reminders: [%{method: :popup, minutes_before: 1440}],
           transparency: "transparent",
           location: "Room 4",
           description: "Bring the numbers"
@@ -149,12 +149,17 @@ defmodule Tymeslot.CalendarGrid.EventCreatedOfflineTest do
 
       path = "/team/#{row.uid}.ics"
       assert_received {:stored, ^path, body}
+
+      # RFC 5545 §3.1: a CRLF ends a line and a CRLF and a space fold one, and
+      # a bare LF does neither.
+      refute body =~ ~r/(?<!\r)\n/
       body = String.replace(body, "\r\n ", "")
 
       assert body =~ "RRULE:FREQ=WEEKLY;COUNT=3"
       assert body =~ "DTSTART;TZID=Europe/Berlin:20991118T190000"
       assert body =~ "ada@example.com"
-      assert body =~ "BEGIN:VALARM"
+      assert body =~ "\r\nBEGIN:VALARM\r\nTRIGGER:-PT1440M\r\nACTION:DISPLAY\r\n"
+      assert body =~ "\r\nEND:VALARM\r\n"
       assert body =~ "TRANSP:TRANSPARENT"
       assert body =~ "LOCATION:Room 4"
       assert body =~ "DESCRIPTION:Bring the numbers"

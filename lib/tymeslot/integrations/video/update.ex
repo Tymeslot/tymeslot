@@ -55,6 +55,7 @@ defmodule Tymeslot.Integrations.Video.Update do
   alias Tymeslot.Integrations.Video.AttrsCasting
   alias Tymeslot.Integrations.Video.Connection
   alias Tymeslot.Integrations.Video.JoinHostRestriction
+  alias Tymeslot.Integrations.Video.Providers.CustomProvider
   alias Tymeslot.Integrations.Video.Providers.JitsiProvider
   alias Tymeslot.Integrations.Video.Providers.MiroTalkProvider
   alias Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider
@@ -363,6 +364,16 @@ defmodule Tymeslot.Integrations.Video.Update do
       with {:ok, _message} <- Connection.probe(:whereby, config, {:user, integration.user_id}),
            do: :ok
     end
+  end
+
+  # A new meeting link is checked as a create checks it. The one stored is not,
+  # and a blank one is left for the changeset to refuse.
+  defp validate_update(%VideoIntegrationSchema{provider: "custom"} = integration, attrs) do
+    url = attrs[:custom_meeting_url]
+
+    if blank?(url) or url == integration.custom_meeting_url,
+      do: :ok,
+      else: CustomProvider.validate_config(%{custom_meeting_url: url})
   end
 
   defp validate_update(_integration, _attrs), do: :ok

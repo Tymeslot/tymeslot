@@ -66,8 +66,9 @@ defmodule Tymeslot.Infrastructure.RetryTest do
         :nxdomain,
         {:http_error, 429, ""},
         {:http_error, 502, ""},
-        %Mint.TransportError{reason: :closed},
+        %Req.TransportError{reason: :closed},
         %Req.TransportError{reason: :timeout},
+        %Req.HTTPError{protocol: :http1, reason: :invalid_status_line},
         {:rate_limited, 30}
       ]
 

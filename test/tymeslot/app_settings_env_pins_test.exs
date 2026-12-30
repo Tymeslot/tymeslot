@@ -12,6 +12,7 @@ defmodule Tymeslot.AppSettingsEnvPinsTest do
 
   import ExUnit.CaptureLog
   import Tymeslot.AppSettingsEnvHelpers
+  import Tymeslot.Factory
 
   alias Tymeslot.AppSettings
   alias Tymeslot.AppSettings.EnvPins
@@ -33,6 +34,10 @@ defmodule Tymeslot.AppSettingsEnvPinsTest do
     Auth.register_user(%{"email" => "new@example.com"}, ClientIP.request_opts(%Plug.Conn{}))
   end
 
+  defp sign_in(user) do
+    Auth.authenticate_user(user.email, "Password123!", ClientIP.request_opts(%Plug.Conn{}))
+  end
+
   describe "a pinned setting outranks a stored override" do
     test "REGISTRATION_ENABLED=true reopens sign-up that the admin page had closed" do
       {:ok, _settings} = AppSettings.update(%{registration_enabled: false})
@@ -41,6 +46,24 @@ defmodule Tymeslot.AppSettingsEnvPinsTest do
       boot_with_registration_pinned_open()
 
       refute match?({:error, :registration_disabled, _msg}, register())
+    end
+
+    # The way back in for an install whose only admin has a password it no
+    # longer accepts.
+    test "PASSWORD_AUTH_ENABLED=true restores password sign-in the admin page had switched off" do
+      {:ok, _settings} = AppSettings.update(%{password_auth_enabled: false})
+      admin = insert(:user, is_admin: true)
+
+      assert {:error, :password_auth_disabled, _msg} = sign_in(admin)
+
+      # What config/runtime.exs produces at boot from the variable.
+      {pins, []} = EnvPins.from_env(%{"PASSWORD_AUTH_ENABLED" => "true"})
+      Application.put_env(:tymeslot, :env_pinned_settings, pins)
+      Application.put_env(:tymeslot, :password_auth_enabled, true)
+      AppSettings.load!()
+
+      assert {:ok, %{id: id}, _msg} = sign_in(admin)
+      assert id == admin.id
     end
 
     test "CAPTCHA_PROVIDER outranks a provider stored on the admin page" do

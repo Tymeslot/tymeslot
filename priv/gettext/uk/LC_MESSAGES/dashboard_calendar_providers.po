@@ -215,6 +215,7 @@ msgstr "Виберіть календарі, які потрібно синхр�
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/caldav_reconnect_modal.ex
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings/config_view_component.ex
+#: lib/tymeslot_web/live/onboarding_live/calendar_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Server URL"
 msgstr "URL-адреса сервера"
@@ -274,6 +275,7 @@ msgstr "Календар без назви"
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings/config_view_component.ex
+#: lib/tymeslot_web/live/onboarding_live/calendar_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Username"
 msgstr "Ім'я користувача"
@@ -292,6 +294,7 @@ msgstr "Мій календар"
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings/config_view_component.ex
+#: lib/tymeslot_web/live/onboarding_live/calendar_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Password"
 msgstr "Пароль"

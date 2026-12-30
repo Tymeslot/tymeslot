@@ -132,17 +132,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsConditionalPutTest do
       counter = :counters.new(1, [])
 
       ReqTest.stub(:tymeslot_http, fn conn ->
-        assert conn.method == "PUT"
         :counters.add(counter, 1, 1)
-        attempt = :counters.get(counter, 1)
         if_match = Conn.get_req_header(conn, "if-match")
 
-        case attempt do
-          1 ->
+        case {:counters.get(counter, 1), conn.method} do
+          {1, "PUT"} ->
             assert if_match == ["\"stale\""]
             Conn.send_resp(conn, 412, "Precondition Failed")
 
-          2 ->
+          # The event is still there, so there is something to overwrite.
+          {2, "GET"} ->
+            Conn.send_resp(conn, 200, "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")
+
+          {3, "PUT"} ->
             # Forcing the local version through means no condition at all —
             # If-Match: * would still assert the resource exists.
             assert if_match == []
@@ -167,7 +169,86 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsConditionalPutTest do
                  skip_breaker: true
                )
 
-      assert :counters.get(counter, 1) == 2
+      assert :counters.get(counter, 1) == 3
+    end
+
+    for {refusal, opts} <- [
+          {412, [etag: "\"stale\"", conflict_resolution: :keep_local]},
+          {409, [etag: "\"stale\"", conflict_resolution: :keep_local]},
+          {409, []}
+        ] do
+      test "never overrides a #{refusal} for an event that is gone, with #{inspect(opts)}" do
+        ReqTest.stub(:tymeslot_http, fn conn ->
+          case conn.method do
+            read when read in ["HEAD", "GET"] ->
+              Conn.send_resp(conn, 404, "")
+
+            "PUT" ->
+              refute Conn.get_req_header(conn, "if-match") == []
+              Conn.send_resp(conn, unquote(refusal), "")
+          end
+        end)
+
+        event_data = %{
+          summary: "Override",
+          start_time: ~U[2026-02-24 10:00:00Z],
+          end_time: ~U[2026-02-24 11:00:00Z]
+        }
+
+        assert {:error, :not_found} =
+                 Events.update_calendar_event(
+                   @caldav_client,
+                   "/calendars/user/personal/",
+                   "gone-uid",
+                   event_data,
+                   [skip_breaker: true] ++ unquote(opts)
+                 )
+      end
+    end
+
+    defp refuse_read(conn, :timeout), do: ReqTest.transport_error(conn, :timeout)
+    defp refuse_read(conn, status), do: Conn.send_resp(conn, status, "")
+
+    # An event the server will not show may still be there or not: only one it
+    # is seen to hold is overwritten.
+    for {answer, reason} <- [
+          {403, :forbidden},
+          {405, :method_not_allowed},
+          {503, :service_unavailable},
+          {:timeout, :timeout}
+        ] do
+      test "never overwrites an event whose read ends in #{answer}" do
+        test_pid = self()
+
+        ReqTest.stub(:tymeslot_http, fn conn ->
+          if conn.method == "PUT" do
+            send(test_pid, {:put, Conn.get_req_header(conn, "if-match")})
+            Conn.send_resp(conn, 412, "")
+          else
+            refuse_read(conn, unquote(answer))
+          end
+        end)
+
+        event_data = %{
+          summary: "Override",
+          start_time: ~U[2026-02-24 10:00:00Z],
+          end_time: ~U[2026-02-24 11:00:00Z]
+        }
+
+        assert {:error, unquote(reason)} =
+                 Events.update_calendar_event(
+                   @caldav_client,
+                   "/calendars/user/personal/",
+                   "unread-uid",
+                   event_data,
+                   etag: "\"stale\"",
+                   conflict_resolution: :keep_local,
+                   skip_breaker: true
+                 )
+
+        assert_received {:put, ["\"stale\""]}
+        refute_received {:put, _unconditional}
+      end
     end
 
     test "replays unconditionally when the server answers If-Match: * with 409" do

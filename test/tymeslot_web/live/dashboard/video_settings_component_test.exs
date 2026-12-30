@@ -315,6 +315,56 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponentTest do
       assert Repo.all(VideoIntegrationSchema) == []
     end
 
+    test "refuses a custom video link too long for a booking to hold", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
+
+      view
+      |> element("button[phx-click='setup_provider'][phx-value-provider='custom']")
+      |> render_click()
+
+      view
+      |> form("#custom-video-config-modal form", %{
+        "integration" => %{
+          "name" => "Gateway link",
+          "custom_meeting_url" => "https://meet.jit.si/" <> String.duplicate("a", 1500)
+        }
+      })
+      |> render_submit()
+
+      assert has_element?(
+               view,
+               "#custom-video-config-modal .form-field-error",
+               "exceeds maximum length of 1000 characters (got 1520)"
+             )
+
+      assert Repo.all(VideoIntegrationSchema) == []
+    end
+
+    test "refuses a server address too long to save", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
+
+      view
+      |> element("button[phx-click='setup_provider'][phx-value-provider='jitsi']")
+      |> render_click()
+
+      view
+      |> form("#jitsi-video-config-modal form", %{
+        "integration" => %{
+          "name" => "Our Jitsi",
+          "base_url" => "https://meet.example.com/" <> String.duplicate("a", 300)
+        }
+      })
+      |> render_submit()
+
+      assert has_element?(
+               view,
+               "#jitsi-video-config-modal",
+               "Server URL: should be at most 255 character(s)"
+             )
+
+      assert Repo.all(VideoIntegrationSchema) == []
+    end
+
     test "still adds a custom video link that is a static room", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
 

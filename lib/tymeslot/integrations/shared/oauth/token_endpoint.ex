@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.ProviderBody
+  alias Tymeslot.Infrastructure.Retry
   alias Tymeslot.Integrations.Shared.OAuth.ClientRefusal
   alias Tymeslot.Integrations.Shared.OAuth.ErrorParser
 
@@ -61,9 +62,14 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
   @typedoc """
   A failed request. An HTTP error keeps the raw body so callers can read the
   OAuth error code (`invalid_grant`, `invalid_client`) out of it; a 200 that
-  did not decode is reported as an HTTP error with status 200.
+  did not decode is reported as an HTTP error with status 200. A 429 is a rate
+  limit, with the seconds its `Retry-After` header asks to wait, or `nil` when
+  it names none.
   """
-  @type token_error :: {:http_error, integer(), term()} | {:network_error, term()}
+  @type token_error ::
+          {:http_error, integer(), term()}
+          | {:rate_limited, non_neg_integer() | nil}
+          | {:network_error, term()}
 
   @typedoc """
   A `refresh_grant/4` failure: a failed request, or a provider whose client
@@ -191,6 +197,9 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
   def error_message(:refresh, {:http_error, status, body}),
     do: ErrorParser.build_message("Token refresh failed", status, body)
 
+  def error_message(operation, {:rate_limited, _seconds}),
+    do: error_message(operation, {:http_error, 429, nil})
+
   def error_message(operation, {:network_error, reason}),
     do: "Network error during token #{operation}: #{inspect(reason)}"
 
@@ -211,20 +220,25 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
       {:ok, %{status: 200, body: body}} ->
         decode(body, opts, log_context, messages)
 
-      {:ok, %{status: status, body: body}} ->
+      {:ok, %{status: status, body: body} = response} ->
         Logger.error(
           messages.http,
           log_context ++ [status: status] ++ refusal_summary(body)
         )
 
         ClientRefusal.report(token_url, status, body, log_context)
-        {:error, {:http_error, status, body}}
+        {:error, http_error(response)}
 
       {:error, reason} ->
         Logger.error(messages.network, log_context ++ [reason: LogFormat.reason(reason)])
         {:error, {:network_error, reason}}
     end
   end
+
+  defp http_error(%{status: 429} = response),
+    do: {:rate_limited, Retry.retry_after_seconds(response)}
+
+  defp http_error(%{status: status, body: body}), do: {:http_error, status, body}
 
   # A 200 without an access token is no better than a refusal: persisted, it
   # would replace a working token with nothing.

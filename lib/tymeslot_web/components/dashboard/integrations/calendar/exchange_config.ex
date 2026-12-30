@@ -232,10 +232,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.ExchangeConfig 
         )}
       </.info_box>
 
-      <SharedForm.error_banner
-        :for={error <- FormValidationHelpers.field_errors(@form_errors, :discovery)}
-        error={error}
-      />
+      <SharedForm.error_banner :for={error <- form_level_errors(@form_errors)} error={error} />
 
       <UIComponents.form_actions
         target={@target}
@@ -337,10 +334,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.ExchangeConfig 
         )}
       </.info_box>
 
-      <SharedForm.error_banner
-        :for={error <- FormValidationHelpers.field_errors(@form_errors, :discovery)}
-        error={error}
-      />
+      <SharedForm.error_banner :for={error <- form_level_errors(@form_errors)} error={error} />
 
       <UIComponents.form_actions
         target={@target}
@@ -350,6 +344,11 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.ExchangeConfig 
     </form>
     """
   end
+
+  # What was refused about the connection as a whole, not one of its fields.
+  defp form_level_errors(form_errors),
+    do:
+      Enum.flat_map([:discovery, :generic], &FormValidationHelpers.field_errors(form_errors, &1))
 
   # A `FolderId` is base64 and carries `+`, `/` and `=`, none of which belong
   # in a DOM id. Hashed rather than escaped: the id only has to be stable and

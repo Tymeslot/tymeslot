@@ -7,7 +7,8 @@ defmodule Tymeslot.Mailer.ApiProbeTest do
 
   import ExUnit.CaptureLog
 
-  alias Tymeslot.Mailer.ApiProbe
+  alias Tymeslot.Mailer.{ApiProbe, HealthCheck}
+  alias Tymeslot.Test.LogCapture
 
   @sendgrid_config [api_key: "SG.test-key"]
 
@@ -109,7 +110,7 @@ defmodule Tymeslot.Mailer.ApiProbeTest do
 
     test "returns an error on a transport failure" do
       :meck.expect(Finch, :request, fn _req, Tymeslot.Finch, _opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
+        {:error, %Finch.TransportError{reason: :econnrefused}}
       end)
 
       capture_log(fn ->
@@ -124,6 +125,33 @@ defmodule Tymeslot.Mailer.ApiProbeTest do
       end)
 
       assert :ok = ApiProbe.run(:none, "Test", [])
+    end
+  end
+
+  describe "a key the provider rejects, at startup" do
+    test "is reported by the health check, which still returns :ok" do
+      test_pid = self()
+      LogCapture.attach(scope: :test)
+
+      :meck.expect(Finch, :request, fn req, Tymeslot.Finch, _opts ->
+        send(test_pid, {:finch_request, req})
+        {:ok, %Finch.Response{status: 401, headers: [], body: ""}}
+      end)
+
+      capture_log(fn ->
+        assert :ok =
+                 HealthCheck.validate_startup_config(
+                   adapter: Swoosh.Adapters.Postmark,
+                   api_key: "rejected-key"
+                 )
+      end)
+
+      assert_receive {:finch_request, %{host: "api.postmarkapp.com", path: "/server"}}
+
+      event = LogCapture.await_log("Mailer configuration validation failed")
+
+      assert event.meta.reason ==
+               "Postmark rejected the configured credentials (401 Unauthorized)"
     end
   end
 

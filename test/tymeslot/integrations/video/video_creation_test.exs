@@ -157,6 +157,29 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       assert message =~ "cannot contain a query string"
       assert Video.list_integrations(user.id) == []
     end
+
+    test "refuses a server URL longer than its column holds", %{user: user} do
+      assert {:ok, %{base_url: longest}} =
+               Video.create_integration(
+                 user.id,
+                 :jitsi,
+                 %{name: "Our Jitsi", base_url: server_url(255)},
+                 recent_auth(user.id)
+               )
+
+      assert String.length(longest) == 255
+
+      assert {:error, %Changeset{} = changeset} =
+               Video.create_integration(
+                 user.id,
+                 :jitsi,
+                 %{name: "Another Jitsi", base_url: server_url(256)},
+                 recent_auth(user.id)
+               )
+
+      assert %{base_url: ["should be at most 255 character(s)"]} = errors_on(changeset)
+      assert [%{name: "Our Jitsi"}] = Video.list_integrations(user.id)
+    end
   end
 
   describe "update_integration/3 for a jitsi server whose credentials cannot be read" do
@@ -258,6 +281,24 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
                )
 
       assert message =~ "cannot contain a query string"
+
+      assert {:ok, stored} = VideoIntegrationQueries.get_for_user(integration.id, user.id)
+      assert stored.base_url == "https://meet.example.com"
+    end
+
+    test "refuses a server URL longer than its column holds and keeps the stored one", %{
+      user: user,
+      integration: integration
+    } do
+      assert {:error, %Changeset{} = changeset} =
+               Video.update_integration(
+                 user.id,
+                 integration.id,
+                 %{base_url: server_url(256), client_id: @app_id, client_secret: @secret},
+                 recent_auth(user.id)
+               )
+
+      assert %{base_url: ["should be at most 255 character(s)"]} = errors_on(changeset)
 
       assert {:ok, stored} = VideoIntegrationQueries.get_for_user(integration.id, user.id)
       assert stored.base_url == "https://meet.example.com"
@@ -519,6 +560,8 @@ defmodule Tymeslot.Integrations.Video.VideoCreationTest do
       assert updated.name == "After"
     end
   end
+
+  defp server_url(length), do: String.pad_trailing("https://meet.example.com/", length, "a")
 
   defp create_jitsi(user, credentials) do
     attrs =

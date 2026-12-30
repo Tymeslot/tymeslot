@@ -56,11 +56,31 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.FormHandlers do
     # Sync DOM values into the socket but do not surface errors here. Per-field
     # blur validation (`handle_validate_field/2`) decides when to display errors
     # so the form does not light up red while the user is still typing.
-    form_values = Map.merge(socket.assigns.slack_form_values, params)
+    #
+    # The events are left out: `handle_toggle_event/2` owns them. A tick sends
+    # its click first and then this change, whose list the browser read before
+    # the click's answer could tick the series event that comes with it.
+    form_values = Map.merge(socket.assigns.slack_form_values, Map.delete(params, "events"))
     {:noreply, assign(socket, :slack_form_values, form_values)}
   end
 
   def handle_validate(_params, socket), do: {:noreply, socket}
+
+  @doc """
+  Takes back everything the browser held when the page reconnects with the form
+  open, which the `?slack_pending` link does. Here the events are the browser's:
+  this process has seen no click. With every box unticked it sends none.
+  """
+  @spec handle_recover(map(), Phoenix.LiveView.Socket.t()) ::
+          {:noreply, Phoenix.LiveView.Socket.t()}
+  def handle_recover(%{"slack" => params}, socket) do
+    form_values =
+      Map.merge(socket.assigns.slack_form_values, Map.put_new(params, "events", []))
+
+    {:noreply, assign(socket, :slack_form_values, form_values)}
+  end
+
+  def handle_recover(_params, socket), do: {:noreply, socket}
 
   @spec handle_validate_field(map(), Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}

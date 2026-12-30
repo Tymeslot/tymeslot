@@ -9,6 +9,9 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
   alias Tymeslot.Test.FakeSmtpRelay
   alias Tymeslot.Test.LogCapture
 
+  # `scope: :test` keeps another async test's events out of the assertions.
+  setup do: LogCapture.attach(scope: :test)
+
   describe "validate_startup_config/1 for SMTP" do
     test "validates complete and valid SMTP configuration" do
       # Use empty list for cacerts in test (since :castore module may not be loaded)
@@ -31,19 +34,8 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
 
       # Structure validation passes, so the connection probe runs and fails in CI
       # (no real SMTP server). The failure's reason is the probe's, which a
-      # structure error never reaches. The probe runs in this process, so the
-      # `scope: :test` capture sees only this test's own events. capture_log
-      # merely keeps the expected error off the console: it collects every
-      # process's logs and shields no other test, whose own assertions rely on
-      # their `scope: :test` captures instead.
-      LogCapture.attach(scope: :test)
-
-      capture_log(fn ->
-        assert :ok = HealthCheck.validate_startup_config(config)
-      end)
-
-      event = LogCapture.await_log("Mailer configuration validation failed")
-      assert event.meta.reason =~ "Cannot connect to smtp.example.com:587"
+      # structure error never reaches.
+      assert rejection_reason(config) =~ "Cannot connect to smtp.example.com:587"
     end
 
     test "accepts a relay that needs no login" do
@@ -70,13 +62,8 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         password: "pass"
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "SMTP"
+      assert rejection_reason(config) ==
+               "SMTP host (relay) is required and cannot be empty"
     end
 
     test "logs error but returns :ok when SMTP host is empty string" do
@@ -88,13 +75,8 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         password: "pass"
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "SMTP"
+      assert rejection_reason(config) ==
+               "SMTP host (relay) is required and cannot be empty"
     end
 
     test "logs error but returns :ok when SMTP username is missing" do
@@ -106,13 +88,8 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         password: "pass"
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "SMTP"
+      assert rejection_reason(config) ==
+               "SMTP username and password must both be set when authentication is used"
     end
 
     test "logs error but returns :ok when SMTP username is empty string" do
@@ -124,13 +101,8 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         password: "pass"
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "SMTP"
+      assert rejection_reason(config) ==
+               "SMTP username and password must both be set when authentication is used"
     end
 
     test "logs error but returns :ok when SMTP password is missing" do
@@ -142,13 +114,8 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         password: nil
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "SMTP"
+      assert rejection_reason(config) ==
+               "SMTP username and password must both be set when authentication is used"
     end
 
     test "logs error but returns :ok when SMTP password is empty string" do
@@ -160,13 +127,8 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         password: ""
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "SMTP"
+      assert rejection_reason(config) ==
+               "SMTP username and password must both be set when authentication is used"
     end
 
     test "logs error but returns :ok when SMTP port is not an integer" do
@@ -178,13 +140,8 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         password: "pass"
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "SMTP"
+      assert rejection_reason(config) ==
+               "SMTP port must be an integer"
     end
 
     test "logs error but returns :ok when SMTP port is out of valid range (too low)" do
@@ -196,13 +153,8 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         password: "pass"
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "SMTP"
+      assert rejection_reason(config) ==
+               "SMTP port must be between 1-65535, got: 0"
     end
 
     test "logs error but returns :ok when SMTP port is out of valid range (too high)" do
@@ -214,13 +166,8 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         password: "pass"
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "SMTP"
+      assert rejection_reason(config) ==
+               "SMTP port must be between 1-65535, got: 99999"
     end
   end
 
@@ -279,13 +226,8 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         api_key: nil
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "Postmark"
+      assert rejection_reason(config) ==
+               "Postmark api_key is required (set POSTMARK_API_KEY)"
     end
 
     test "logs error but returns :ok when Postmark API key is empty string" do
@@ -294,13 +236,8 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         api_key: ""
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "Postmark"
+      assert rejection_reason(config) ==
+               "Postmark api_key cannot be empty"
     end
 
     test "logs error but returns :ok when Postmark API key is whitespace only" do
@@ -309,13 +246,8 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         api_key: "   "
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "Postmark"
+      assert rejection_reason(config) ==
+               "Postmark api_key cannot be empty"
     end
 
     test "logs error but returns :ok when Postmark API key is not a string" do
@@ -324,111 +256,63 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         api_key: :not_a_string
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "Postmark"
-    end
-
-    @tag :external
-    test "validates API key with real Postmark API call" do
-      # This test requires a real Postmark API key and network access
-      # Skip in normal test runs
-      config = [
-        adapter: Swoosh.Adapters.Postmark,
-        api_key: "invalid-test-key"
-      ]
-
-      # Should log error due to invalid API key (401) or timeout, but return :ok
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "Postmark"
+      assert rejection_reason(config) ==
+               "Postmark api_key must be a string, got: :not_a_string"
     end
   end
 
   describe "validate_startup_config/1 for the other API providers" do
     test "logs error but returns :ok when the SendGrid key is missing" do
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok =
-                   HealthCheck.validate_startup_config(
-                     adapter: Swoosh.Adapters.Sendgrid,
-                     api_key: nil
-                   )
-        end)
+      config = [
+        adapter: Swoosh.Adapters.Sendgrid,
+        api_key: nil
+      ]
 
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "SendGrid"
-      assert log =~ "SENDGRID_API_KEY"
+      assert rejection_reason(config) ==
+               "SendGrid api_key is required (set SENDGRID_API_KEY)"
     end
 
     test "logs error but returns :ok when the SendGrid key is blank" do
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok =
-                   HealthCheck.validate_startup_config(
-                     adapter: Swoosh.Adapters.Sendgrid,
-                     api_key: "   "
-                   )
-        end)
+      config = [
+        adapter: Swoosh.Adapters.Sendgrid,
+        api_key: "   "
+      ]
 
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "SendGrid"
+      assert rejection_reason(config) ==
+               "SendGrid api_key cannot be empty"
     end
 
     test "logs error but returns :ok when the Mailgun domain is missing" do
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok =
-                   HealthCheck.validate_startup_config(
-                     adapter: Swoosh.Adapters.Mailgun,
-                     api_key: "key",
-                     domain: nil
-                   )
-        end)
+      config = [
+        adapter: Swoosh.Adapters.Mailgun,
+        api_key: "key",
+        domain: nil
+      ]
 
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "Mailgun"
-      assert log =~ "MAILGUN_DOMAIN"
+      assert rejection_reason(config) ==
+               "Mailgun domain is required (set MAILGUN_DOMAIN)"
     end
 
     test "logs error but returns :ok when the AhaSend account id is missing" do
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok =
-                   HealthCheck.validate_startup_config(
-                     adapter: Swoosh.Adapters.AhaSend,
-                     api_key: "aha-sk-key",
-                     account_id: nil
-                   )
-        end)
+      config = [
+        adapter: Swoosh.Adapters.AhaSend,
+        api_key: "aha-sk-key",
+        account_id: nil
+      ]
 
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "AhaSend"
-      assert log =~ "AHASEND_ACCOUNT_ID"
+      assert rejection_reason(config) ==
+               "AhaSend account_id is required (set AHASEND_ACCOUNT_ID)"
     end
 
     test "logs error but returns :ok when a credential is not a string" do
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok =
-                   HealthCheck.validate_startup_config(
-                     adapter: Swoosh.Adapters.AhaSend,
-                     api_key: :not_a_string,
-                     account_id: "acct-1"
-                   )
-        end)
+      config = [
+        adapter: Swoosh.Adapters.AhaSend,
+        api_key: :not_a_string,
+        account_id: "acct-1"
+      ]
 
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "AhaSend"
-      assert log =~ "must be a string"
+      assert rejection_reason(config) ==
+               "AhaSend api_key must be a string, got: :not_a_string"
     end
   end
 
@@ -446,14 +330,17 @@ defmodule Tymeslot.Mailer.HealthCheckTest do
         password: nil
       ]
 
-      log =
-        capture_log([level: :error], fn ->
-          assert :ok = HealthCheck.validate_startup_config(config)
-        end)
-
-      assert log =~ "Mailer configuration validation failed"
-      assert log =~ "SMTP"
+      assert rejection_reason(config) ==
+               "SMTP host (relay) is required and cannot be empty"
     end
+  end
+
+  # Runs a configuration the check must reject, and returns the reason it
+  # logged. `capture_log` only keeps the expected error off the console.
+  defp rejection_reason(config) do
+    capture_log(fn -> assert :ok = HealthCheck.validate_startup_config(config) end)
+
+    LogCapture.await_log("Mailer configuration validation failed").meta.reason
   end
 
   # The test env pins the primary level at :warning, where the dev-adapter line

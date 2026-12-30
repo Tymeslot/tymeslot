@@ -63,11 +63,11 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.MiroTalkEditTest do
     user: user,
     integration: integration
   } do
-    server_answers(@server, @new_key, 401)
+    server_answers(@server, @new_key, :refused)
 
     view = conn |> open_dashboard() |> edit(integration, %{api_key: @new_key})
 
-    assert has_element?(view, "#edit-video-integration-form .form-field-error", "API key")
+    assert has_element?(view, "#edit-video-integration-form .form-field-error", "Invalid API key")
 
     # The refused key was never the stored one, so nothing needs reconnecting.
     assert {:ok, %{api_key: @stored_key, needs_reauth: false}} =
@@ -114,7 +114,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.MiroTalkEditTest do
         end_time: DateTime.add(start_time, 30, :minute)
       )
 
-    server_answers(@server, @stored_key, 401)
+    server_answers(@server, @stored_key, :refused)
     HealthCheck.perform_single_check(:video, integration.id)
 
     assert {:ok, %{needs_reauth: true}} = Video.get_integration(user.id, integration.id)
@@ -166,23 +166,33 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.MiroTalkEditTest do
       user: user,
       integration: integration
     } do
-      server_answers(@server, @new_key, 401)
+      server_answers(@server, @new_key, :refused)
 
       view = conn |> open_dashboard() |> edit(integration, %{api_key: @new_key})
 
-      assert has_element?(view, "#edit-video-integration-form .form-field-error", "API key")
+      assert has_element?(
+               view,
+               "#edit-video-integration-form .form-field-error",
+               "Invalid API key"
+             )
 
       assert {:error, :requires_reencryption, %{needs_reauth: true}} =
                Video.get_integration(user.id, integration.id)
     end
   end
 
-  defp server_answers(server, api_key, status) do
+  # MiroTalk refuses a wrong key with a 403, never a 401.
+  defp server_answers(server, api_key, :refused),
+    do: server_answers(server, api_key, 403, ~s({"error":"Unauthorized!"}))
+
+  defp server_answers(server, api_key, status), do: server_answers(server, api_key, status, "{}")
+
+  defp server_answers(server, api_key, status, body) do
     url = server <> "/api/v1/meeting"
 
     expect(HTTPClientMock, :post, fn ^url, _body, headers, _opts ->
       assert {"authorization", api_key} in headers
-      {:ok, %Req.Response{status: status, body: "{}"}}
+      {:ok, %Req.Response{status: status, body: body}}
     end)
   end
 

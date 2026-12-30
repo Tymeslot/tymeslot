@@ -15,8 +15,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
     semantics of each value. A server that answers a conditional PUT with
     `409` instead of `412` follows the same policy when a real ETag was
     sent; when only `If-Match: *` was sent the write is simply replayed
-    unconditionally, since that condition guarded nothing. The write itself
-    is `ConditionalWrite`'s.
+    unconditionally, since that condition guarded nothing. Neither replay
+    is sent to an event the server no longer has, which it would create:
+    that is `{:error, :not_found}`. The write itself is `ConditionalWrite`'s.
   - **Series writes**: one occurrence of a series is deleted or edited,
     every occurrence edited, or the series split in two for an edit of one
     occurrence and every following one, by rewriting the series' resource,
@@ -259,6 +260,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
   that copy rather than forcing a stale document through, so the organiser's
   change lands on top of whatever else happened to the event instead of
   reverting it.
+
+  An event a read finds gone from the server is `{:error, :not_found}` and is
+  not written back: the organiser may have deleted it, or moved it to
+  another calendar. Whether to create it anew is the caller's decision, which
+  `Tymeslot.Meetings.CalendarEventSync` and `CalDAV.OfflineQueue` make from the
+  meeting behind it.
   """
   @spec update_calendar_event(Base.client(), String.t(), String.t(), map(), keyword()) ::
           :ok | {:error, Base.error_reason()}
@@ -332,11 +339,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
         ical_data = document_to_put(client, raw_ical, uid, event_data)
         ConditionalWrite.put(client, url, ical_data, etag, policy, opts)
 
-      # Gone as absent (`:not_found` from a 404, `:gone` from a 410), as
-      # `ConditionalWrite` takes it: the rebuild is what recreates an event
-      # the organiser deleted in their own client.
+      # A 404 and a 410 alike say there is nothing here to update.
       {:error, reason} when reason in [:not_found, :gone] ->
-        rebuild_and_put(client, url, uid, event_data, policy, opts)
+        {:error, :not_found}
 
       {:error, reason} ->
         {:error, reason}

@@ -28,9 +28,10 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
   @typedoc """
   A tagged `perform_connection_test/1` failure.
 
-  `:invalid_api_key` is the server explicitly rejecting the credential (HTTP
-  401); `:unreachable` covers everything else, where the server could not be
-  reached or did not answer as a MiroTalk API, which points at the base URL.
+  `:invalid_api_key` is the server explicitly rejecting the credential
+  (MiroTalk's own 403, or a 401); `:unreachable` covers everything else, where
+  the server could not be reached or did not answer as a MiroTalk API, which
+  points at the base URL.
 
   A scheduled health probe (`connection_test_scope: :background`) reports a
   404 as `{:http_error, 404, message}` instead, so that
@@ -163,15 +164,21 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
     )
   end
 
-  # A 403 is not the server calling the key invalid — a reverse proxy in front
-  # of the wrong base URL answers the same way — so it stays on `:unreachable`.
-  defp connection_status({:ok, %{status: 403}}, _scope) do
-    {:error,
-     {:unreachable,
-      dgettext(
-        "integrations_video",
-        "Access forbidden - API key may lack required permissions"
-      )}}
+  # MiroTalk refuses a wrong key with a 403, and answers the same status for an
+  # endpoint switched off in its configuration or a caller outside its IP allow
+  # list, as a reverse proxy in front of the wrong base URL does. Only the
+  # first says anything about the key.
+  defp connection_status({:ok, %{status: 403, body: body}}, _scope) do
+    if key_refused?(body) do
+      {:error, {:invalid_api_key, invalid_api_key_message()}}
+    else
+      {:error,
+       {:unreachable,
+        dgettext(
+          "integrations_video",
+          "Access forbidden - API key may lack required permissions"
+        )}}
+    end
   end
 
   defp connection_status({:ok, %{status: 404}}, scope) do
@@ -224,13 +231,19 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
 
   defp handle_auth_error(body, default_message) do
     if String.contains?(body || "", "Unauthorized") do
-      {:error,
-       {:invalid_api_key,
-        dgettext("integrations_video", "Invalid API key - Authentication failed")}}
+      {:error, {:invalid_api_key, invalid_api_key_message()}}
     else
       {:error, {:invalid_api_key, default_message}}
     end
   end
+
+  # The refusal is `{"error": "Unauthorized!"}`. Read from that field alone, so
+  # a proxy's error page that merely contains the word does not count.
+  defp key_refused?(body) when is_binary(body) do
+    match?({:ok, %{"error" => "Unauthorized" <> _rest}}, Jason.decode(body))
+  end
+
+  defp key_refused?(_no_body), do: false
 
   defp handle_http_error(exception) when is_exception(exception) do
     case exception do
@@ -387,6 +400,9 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
   def build_config(integration, decrypted, _opts) do
     %{api_key: decrypted.api_key, base_url: integration.base_url}
   end
+
+  defp invalid_api_key_message,
+    do: dgettext("integrations_video", "Invalid API key - Authentication failed")
 
   defp domain_not_found_message,
     do: dgettext("integrations_video", "Domain not found - Please check the URL")

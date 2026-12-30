@@ -306,6 +306,47 @@ defmodule TymeslotWeb.AdminLiveTest do
       assert html =~ "Cannot disable password authentication"
     end
 
+    test "password sign-in stays on while the configured provider admits no admin",
+         %{conn: conn} do
+      # The setup admin has a password and no identity at the provider, whose
+      # sign-in would refuse them: accounts are never matched by email.
+      restore_app_settings_env(%{})
+      enable_credentialed_oauth()
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+
+      assert has_element?(
+               lv,
+               ~s|button[phx-value-key="password_auth_enabled"][phx-value-enabled="false"]| <>
+                 ~s|[aria-disabled="true"]|
+             )
+
+      assert has_element?(
+               lv,
+               "#setting-password_auth_enabled-false-lock-reason",
+               "no admin could sign in without it"
+             )
+
+      render_click(lv, "set_setting", %{"key" => "password_auth_enabled", "enabled" => "false"})
+
+      assert lv |> element("#app-flash-group-error") |> render() =~
+               "no admin could sign in without it"
+
+      assert AppSettings.get(:password_auth_enabled) == true
+    end
+
+    test "password sign-in can be switched off once an admin signs in with the provider",
+         %{conn: conn} do
+      restore_app_settings_env(%{})
+      enable_credentialed_oauth()
+      insert(:sso_user, is_admin: true)
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/settings")
+      lv |> setting_tag(:password_auth_enabled, "false") |> render_click()
+
+      assert AppSettings.get(:password_auth_enabled) == false
+    end
+
     test "the bot-protection provider description names the reCAPTCHA keys",
          %{conn: conn} do
       {:ok, _lv, html} = live(conn, ~p"/admin/settings")
@@ -438,7 +479,7 @@ defmodule TymeslotWeb.AdminLiveTest do
       html =
         render_click(lv, "set_setting", %{"key" => "password_auth_enabled", "enabled" => "false"})
 
-      assert html =~ "at least one admin signs in with email and password"
+      assert html =~ "no admin could sign in without it"
       # The setting did not actually change.
       assert Application.get_env(:tymeslot, :password_auth_enabled) == true
     end
@@ -473,6 +514,7 @@ defmodule TymeslotWeb.AdminLiveTest do
       )
 
       Application.put_env(:tymeslot, :password_auth_enabled, false)
+      insert(:sso_user, is_admin: true)
 
       {:ok, lv, _html} = live(conn, ~p"/admin/settings")
 
@@ -484,7 +526,7 @@ defmodule TymeslotWeb.AdminLiveTest do
       # was surfaced.
       flash = lv |> element("#app-flash-group-error") |> render()
 
-      assert flash =~ "only working sign-in path"
+      assert flash =~ "Cannot disable this login provider"
       refute flash =~ "email and password"
       # The toggle did not change.
       assert Keyword.get(Application.get_env(:tymeslot, :social_auth), :oauth_enabled) == true
@@ -508,7 +550,7 @@ defmodule TymeslotWeb.AdminLiveTest do
   # Forces `:social_auth` to all-disabled and restores the original on exit.
   # Without this, shell vars like `ENABLE_GOOGLE_AUTH=true` leak through
   # runtime.exs into the test BEAM and confuse the "no usable auth path"
-  # lockout guard, which considers any enabled SSO provider a valid fallback.
+  # lockout guard for an admin who has an identity at such a provider.
   defp with_sso_disabled do
     original = Application.get_env(:tymeslot, :social_auth, [])
     on_exit(fn -> Application.put_env(:tymeslot, :social_auth, original) end)

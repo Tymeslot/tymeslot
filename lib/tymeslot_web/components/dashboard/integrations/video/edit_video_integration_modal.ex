@@ -105,7 +105,8 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
        )}
     else
       case VideoInputValidation.validate_single_field(field_atom, value,
-             metadata: DashboardHelpers.get_security_metadata(socket)
+             metadata: DashboardHelpers.get_security_metadata(socket),
+             stored_meeting_url: socket.assigns.integration.custom_meeting_url
            ) do
         {:ok, _sanitized} ->
           {:noreply,
@@ -130,7 +131,8 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Video.EditVideoIntegrati
 
     case VideoInputValidation.validate_video_integration_form(params_with_provider,
            metadata: DashboardHelpers.get_security_metadata(socket),
-           editing: true
+           editing: true,
+           stored_meeting_url: integration.custom_meeting_url
          ) do
       {:ok, sanitized} ->
         # The validated map is the whole set of fields the provider's form

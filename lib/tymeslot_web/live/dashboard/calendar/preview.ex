@@ -129,7 +129,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Preview do
       role="dialog"
       aria-labelledby="calendar-preview-title"
       tabindex="-1"
-      phx-click-away={JS.push("calendar:close_preview", value: %{refocus: false}, target: @target)}
+      phx-click-away={JS.push("calendar:close_preview", value: %{refocus: "false"}, target: @target)}
       phx-window-keydown="calendar:close_preview"
       phx-key="escape"
       phx-target={@target}

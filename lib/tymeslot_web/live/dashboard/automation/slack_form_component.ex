@@ -164,6 +164,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackFormComponent do
         id="slack-form"
         novalidate
         phx-change="slack_validate"
+        phx-auto-recover="slack_recover"
         phx-submit={submit_event(@mode)}
         phx-target={@parent_component}
         class="space-y-8"

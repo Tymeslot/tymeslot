@@ -35,6 +35,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDemotionTest do
                       ~s(xmlns:cs="http://calendarserver.org/ns/"><response><propstat><prop>) <>
                       ~s(<cs:getctag>ctag-1</cs:getctag></prop></propstat></response></multistatus>)
 
+  # How a server without the CTag extension answers a PROPFIND for `getctag`:
+  # the property is echoed back, empty, under a 404 propstat (RFC 4918 §9.1).
+  @no_ctag_multistatus ~s(<?xml version="1.0"?><multistatus xmlns="DAV:" ) <>
+                         ~s(xmlns:cs="http://calendarserver.org/ns/"><response>) <>
+                         ~s(<href>/calendars/alice/default/</href>) <>
+                         ~s(<propstat><prop><cs:getctag/></prop>) <>
+                         ~s(<status>HTTP/1.1 404 Not Found</status></propstat>) <>
+                         ~s(</response></multistatus>)
+
   # How a server without RFC 6578 answers a PROPFIND for `sync-token`: the
   # property is echoed back, empty, under a 404 propstat. The tier detector's
   # presence check reads that as support.
@@ -77,8 +86,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDemotionTest do
 
   # Answers the sync-collection REPORT with `sync_collection_response` and
   # everything else with an empty multistatus, so a demoted cycle completes.
-  # `ctag` decides whether the server appears to support the getctag extension,
-  # which is what separates a demotion to tier 2 from one to tier 3.
+  # `ctag` decides whether the server supports the getctag extension, which is
+  # what separates a demotion to tier 2 from one to tier 3.
   defp stub_server(sync_collection_response, opts \\ []) do
     ctag? = Keyword.get(opts, :ctag, false)
 
@@ -89,8 +98,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDemotionTest do
         conn.method == "REPORT" and String.contains?(body, "sync-collection") ->
           sync_collection_response.(conn)
 
-        ctag? and String.contains?(body, "getctag") ->
-          respond(conn, @ctag_multistatus)
+        String.contains?(body, "getctag") ->
+          respond(conn, if(ctag?, do: @ctag_multistatus, else: @no_ctag_multistatus))
 
         true ->
           respond(conn, @empty_multistatus)
@@ -202,10 +211,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDemotionTest do
         sync_collection? = String.contains?(body, "sync-collection")
         send(test_pid, {:request, conn.request_path, sync_collection?})
 
-        if sync_collection? and conn.request_path == extra do
-          Conn.send_resp(conn, 500, "Internal Server Error")
-        else
-          respond(conn, @empty_multistatus)
+        cond do
+          sync_collection? and conn.request_path == extra ->
+            Conn.send_resp(conn, 500, "Internal Server Error")
+
+          String.contains?(body, "getctag") ->
+            respond(conn, @no_ctag_multistatus)
+
+          true ->
+            respond(conn, @empty_multistatus)
         end
       end)
 

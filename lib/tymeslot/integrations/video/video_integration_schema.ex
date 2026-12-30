@@ -174,6 +174,9 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationSchema do
       :user_id
     ])
     |> validate_required([:name, :provider, :user_id])
+    # The column is a varchar(255), which Postgres counts in code points, and
+    # the forms do not limit an address: without this a longer one raises.
+    |> validate_length(:base_url, max: 255, count: :codepoints)
     |> validate_inclusion(
       :provider,
       ProviderConfig.provider_constraint_list_all()

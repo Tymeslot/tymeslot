@@ -126,7 +126,7 @@ defmodule Tymeslot.Bookings.CancelledWhileProviderWaitsTest do
     test "is not announced as recovery gives up on the room for now", %{booked: booked} do
       stub(HTTPClientMock, :post, fn @meetings_url, _body, _headers, _opts ->
         cancel(booked)
-        {:error, %Mint.TransportError{reason: :econnrefused}}
+        {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 
       assert {:discard, reason} = run_room_job(booked, attempt: 5)
@@ -277,7 +277,7 @@ defmodule Tymeslot.Bookings.CancelledWhileProviderWaitsTest do
 
   defp down do
     stub(HTTPClientMock, :post, fn @meetings_url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :econnrefused}}
+      {:error, %Req.TransportError{reason: :econnrefused}}
     end)
   end
 

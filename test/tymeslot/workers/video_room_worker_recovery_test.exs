@@ -31,7 +31,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
       %{meeting: meeting, meeting_type: _meeting_type} = setup_future_meeting_scenario()
 
       stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
+        {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 
       # Meeting is 3 days away, but earliest reminder is 24h before.
@@ -93,7 +93,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
       args = %{"meeting_id" => meeting.id, "announce" => true}
 
       stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
+        {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 
       JobRefusal.with_refused_inserts(
@@ -167,7 +167,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
       %{meeting: meeting} = setup_future_meeting_scenario()
 
       stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
+        {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 
       args = %{"meeting_id" => meeting.id, "announce" => true}
@@ -200,7 +200,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
         })
 
       stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
+        {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 
       assert {:discard, "Recovery deadline passed"} =
@@ -225,7 +225,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
         MeetingQueries.update_meeting(meeting, %{start_time: past_start})
 
       stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
+        {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 
       # Should NOT snooze if meeting already started
@@ -255,7 +255,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerRecoveryTest do
         )
 
       stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
+        {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 
       # Ordinary retries are spent, so recovery announces the booking without a

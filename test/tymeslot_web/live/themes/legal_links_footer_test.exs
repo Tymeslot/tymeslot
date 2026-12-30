@@ -58,7 +58,7 @@ defmodule TymeslotWeb.Live.Themes.LegalLinksFooterTest do
     assert has_element?(view, "#{@footer} a[href='#{@privacy}']", "Privacy policy")
   end
 
-  defp meeting(user) do
+  defp meeting(user, status \\ :confirmed) do
     start = DateTime.add(DateTime.utc_now(:second), 3, :day)
 
     insert(:meeting,
@@ -68,7 +68,7 @@ defmodule TymeslotWeb.Live.Themes.LegalLinksFooterTest do
       end_time: DateTime.add(start, 30, :minute),
       duration: 30,
       attendee_timezone: "Etc/UTC",
-      status: :confirmed
+      status: status
     )
   end
 
@@ -144,7 +144,7 @@ defmodule TymeslotWeb.Live.Themes.LegalLinksFooterTest do
 
       test "#{theme.slug} cancel-confirmed shows the footer",
            %{conn: conn, user: user, profile: profile} do
-        meeting = meeting(user)
+        meeting = meeting(user, :cancelled)
 
         {:ok, view, _html} =
           live(conn, ~p"/#{profile.username}/meeting/#{meeting.uid}/cancel-confirmed")

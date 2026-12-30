@@ -350,11 +350,11 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
     end
   end
 
-  # Stripe refuses a session expiring less than 30 minutes after it is
-  # created, so the expiry is counted from just before the call, not from
-  # when the booking began.
+  # Stripe documents 30 minutes from the session's creation as the least it
+  # takes. The expiry is counted before the call, so it has to leave room for
+  # the time the call takes to arrive.
   describe "session expiry" do
-    test "a booking's session expires 30 minutes after it is created", %{
+    test "a booking's session outlives Stripe's minimum when the call arrives", %{
       user: user,
       meeting_type: mt
     } do
@@ -378,10 +378,10 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       assert [%{form: %{"expires_at" => expires_at}}] =
                StripeStub.requests(:create_checkout_session)
 
-      assert_in_delta String.to_integer(expires_at), System.os_time(:second) + 30 * 60, 5
+      assert String.to_integer(expires_at) > System.os_time(:second) + 30 * 60
     end
 
-    test "a series' session expires 30 minutes after it is created", %{
+    test "a series' session outlives Stripe's minimum when the call arrives", %{
       user: user,
       meeting_type: mt
     } do
@@ -416,7 +416,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
                StripeStub.requests(:create_checkout_session)
 
       assert [%{"quantity" => "2"}] = line_items
-      assert_in_delta String.to_integer(expires_at), System.os_time(:second) + 30 * 60, 5
+      assert String.to_integer(expires_at) > System.os_time(:second) + 30 * 60
     end
   end
 

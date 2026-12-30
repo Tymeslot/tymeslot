@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesEditMasterTest do
   import Tymeslot.Test.ICalSeriesFixtures
 
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series
+  alias Tymeslot.Integrations.Calendar.ICalParser
 
   @vtimezone vtimezone()
 
@@ -285,6 +286,51 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesEditMasterTest do
       [same_as_master, own_duration] = overrides_of(result)
       assert "DTEND;TZID=Europe/Berlin:20260511T144500" in same_as_master
       assert "DTEND;TZID=Europe/Berlin:20260518T150000" in own_duration
+    end
+  end
+
+  # The sync's parser reads a timed event with neither DTEND nor DURATION as
+  # ending where it starts, and one whose DURATION it cannot read as an hour
+  # long.
+  describe "edit_master/4 on a timed series that states no length it can use" do
+    defp weekly_from_4_may(length_line) do
+      "DTSTART:20260504T080000Z"
+      |> master()
+      |> String.replace("DURATION:PT30M\n", length_line)
+      |> calendar()
+    end
+
+    defp edited_length(document, starts, ends) do
+      result = edit!(document, "20260511T080000", %{start_time: starts, end_time: ends}, nil)
+      assert {:ok, [%{start_time: from, end_time: to}]} = ICalParser.parse(result)
+      {master_of(result), DateTime.diff(to, from, :minute)}
+    end
+
+    for minutes <- [30, 60, 90] do
+      test "stretches one with no length at all to #{minutes} minutes" do
+        ends = DateTime.add(~U[2026-05-11 08:00:00Z], unquote(minutes), :minute)
+
+        assert {_master, unquote(minutes)} =
+                 edited_length(weekly_from_4_may(""), ~U[2026-05-11 08:00:00Z], ends)
+      end
+    end
+
+    test "moves one with no length at all without giving it one" do
+      {master, 0} =
+        edited_length(weekly_from_4_may(""), ~U[2026-05-11 09:00:00Z], ~U[2026-05-11 09:00:00Z])
+
+      assert "DTSTART:20260504T090000Z" in master
+      refute Enum.any?(master, &String.starts_with?(&1, "DTEND"))
+    end
+
+    test "moves one with an unreadable DURATION as the hour it is shown as" do
+      {master, 60} =
+        "DURATION:about an hour\n"
+        |> weekly_from_4_may()
+        |> edited_length(~U[2026-05-11 09:00:00Z], ~U[2026-05-11 10:00:00Z])
+
+      assert "DTSTART:20260504T090000Z" in master
+      refute Enum.any?(master, &String.starts_with?(&1, "DTEND"))
     end
   end
 

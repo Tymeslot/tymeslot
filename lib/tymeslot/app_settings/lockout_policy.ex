@@ -32,27 +32,30 @@ defmodule Tymeslot.AppSettings.LockoutPolicy do
   alias Tymeslot.MeetingPayments
 
   @doc """
-  Whether applying `attrs` on top of `merged_row` would leave zero usable
-  authentication paths, or would enable meeting payments with no Stripe
-  platform credentials configured.
+  Whether applying `attrs` on top of `merged_row` would leave no admin able to
+  sign in, or would enable meeting payments with no Stripe platform
+  credentials configured.
+
+  A sign-in path only counts while it is switched on, configured, and admits
+  some admin (`AdminRoles.any_admin_can_sign_in?/1`). A provider nobody has an
+  identity at is no way in, however well it is set up: signing in with it never
+  matches an existing account by email. One admin who can still sign in is
+  enough, even if others no longer can: that admin can switch their way in back
+  on.
+
+  Nothing is refused when no admin can sign in as it is, which covers a fresh
+  install before its first admin and an admin recovering through a session that
+  is still open.
   """
   @spec would_cause_lockout?(map(), map()) :: boolean()
-  # Lockout protection: refuse any update that would leave zero usable auth
-  # paths *while at least one admin exists*. A path is "usable" if it is
-  # enabled AND some admin can plausibly sign in through it. For password
-  # auth that means the setting is on AND some admin still uses password
-  # auth. For SSO providers the setting being on is sufficient (we can't
-  # know in advance which identity a provider covers). When no admin
-  # account exists at all the guard vacuously passes — there is no admin to
-  # be locked out — which is also the only way a fresh install can disable
-  # everything before its first admin signs in.
   def would_cause_lockout?(merged_row, attrs) do
-    (AdminRoles.any_admin?() and
-       currently_has_usable_path?() and
-       not password_usable_after?(merged_row, attrs) and
-       not sso_usable_after?(merged_row, attrs)) or
+    (AdminRoles.any_admin_can_sign_in?(usable_signin_paths()) and
+       not AdminRoles.any_admin_can_sign_in?(usable_signin_paths_after(merged_row, attrs))) or
       meeting_payments_would_be_unusable?(merged_row, attrs)
   end
+
+  @typedoc "A way to sign in: with a password, or with a provider."
+  @type signin_path :: :password | :google | :github | :oauth
 
   @auth_keys [
     :password_auth_enabled,
@@ -71,7 +74,7 @@ defmodule Tymeslot.AppSettings.LockoutPolicy do
   The authentication settings an environment variable fixes, as `{key, var}`
   pairs, when the settings now in effect leave no admin a way to sign in.
 
-  Empty when some sign-in path is usable, when no admin exists, or when no
+  Empty when some admin can sign in, when no admin exists, or when no
   authentication setting is pinned. The guard in `would_cause_lockout?/2`
   stops the admin page from causing a lockout, but it cannot stop an
   operator's environment from causing one at boot: an install that switched
@@ -86,9 +89,10 @@ defmodule Tymeslot.AppSettings.LockoutPolicy do
   def pins_blocking_sign_in do
     pins = for key <- @auth_keys, var = Env.pinned_var(key), do: {key, var}
 
-    if pins != [] and AdminRoles.any_admin?() and not currently_has_usable_path?(),
-      do: pins,
-      else: []
+    if pins != [] and AdminRoles.any_admin?() and
+         not AdminRoles.any_admin_can_sign_in?(usable_signin_paths()),
+       do: pins,
+       else: []
   end
 
   # Mirrors `locked_states_for(:meeting_payments_enabled, ...)` below so the
@@ -103,31 +107,6 @@ defmodule Tymeslot.AppSettings.LockoutPolicy do
   defp meeting_payments_would_be_unusable?(_merged_row, attrs) do
     match?({:ok, true}, Map.fetch(attrs, :meeting_payments_enabled)) and
       not MeetingPayments.platform_configured?()
-  end
-
-  defp currently_has_usable_path? do
-    password_currently_usable?() or sso_currently_usable?()
-  end
-
-  defp password_currently_usable? do
-    Env.read(:password_auth_enabled) == true and AdminRoles.any_admin_uses_password_auth?()
-  end
-
-  defp sso_currently_usable? do
-    Enum.any?(@sso_providers, fn {provider, key} ->
-      sso_path_usable?(provider, Env.read(key))
-    end)
-  end
-
-  defp password_usable_after?(merged_row, attrs) do
-    next_effective_value(:password_auth_enabled, merged_row, attrs) == true and
-      AdminRoles.any_admin_uses_password_auth?()
-  end
-
-  defp sso_usable_after?(merged_row, attrs) do
-    Enum.any?(@sso_providers, fn {provider, key} ->
-      sso_path_usable?(provider, next_effective_value(key, merged_row, attrs))
-    end)
   end
 
   # An SSO provider only counts as a usable auth path when it is BOTH enabled
@@ -146,18 +125,22 @@ defmodule Tymeslot.AppSettings.LockoutPolicy do
   `:oauth`) that is enabled system-wide and fully configured
   (`Tymeslot.Auth.OAuth.Providers.configured?/1`).
 
-  Used by the last-admin guard, which passes the result as data to
-  `Tymeslot.Auth.AdminUserQueries.count_signin_capable_admins_excluding/3` so
-  an admin whose only way in is a switched-off path is not counted as able to
-  sign in.
+  A path being live says nothing about whom it admits. The guards pass the
+  result as data to `Tymeslot.Auth.AdminUserQueries`, which counts only the
+  admins one of these paths would let in.
   """
-  @spec usable_signin_paths() :: [:password | :google | :github | :oauth]
-  def usable_signin_paths do
-    password = if Env.read(:password_auth_enabled) == true, do: [:password], else: []
+  @spec usable_signin_paths() :: [signin_path()]
+  def usable_signin_paths, do: signin_paths(&Env.read/1)
+
+  defp usable_signin_paths_after(merged_row, attrs),
+    do: signin_paths(&next_effective_value(&1, merged_row, attrs))
+
+  defp signin_paths(read_setting) do
+    password = if read_setting.(:password_auth_enabled) == true, do: [:password], else: []
 
     password ++
       for {provider, key} <- @sso_providers,
-          sso_path_usable?(provider, Env.read(key)),
+          sso_path_usable?(provider, read_setting.(key)),
           do: provider
   end
 

@@ -288,7 +288,7 @@ defmodule Tymeslot.Integrations.Calendar.Nextcloud.ProviderTest do
     end
 
     test "passes transport errors through unchanged via catch-all clause" do
-      # The default MockCase stub returns {:error, %Mint.TransportError{reason: :timeout}}.
+      # The default MockCase stub returns {:error, %Req.TransportError{reason: :timeout}}.
       # The provider catch-all at line 163 forwards unknown error reasons as-is.
       integration = %{
         base_url: "https://cloud.example.com",

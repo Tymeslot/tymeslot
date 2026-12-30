@@ -137,6 +137,20 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpointTest do
       assert {:error, {:http_error, 400, ^raw_body}} = TokenEndpoint.refresh(@token_url, %{})
     end
 
+    test "reports a rate limit with the wait the provider asks for" do
+      for {headers, wait} <- [{%{"retry-after" => ["120"]}, 120}, {%{}, nil}] do
+        expect(Tymeslot.HTTPClientMock, :request, fn :post, @token_url, _body, _headers, _opts ->
+          {:ok, %Req.Response{status: 429, headers: headers, body: ""}}
+        end)
+
+        assert {:error, {:rate_limited, ^wait} = error} =
+                 TokenEndpoint.refresh(@token_url, %{refresh_token: "rt-old"})
+
+        assert TokenEndpoint.error_message(:refresh, error) ==
+                 "Token refresh failed: HTTP 429 (see logs for details)"
+      end
+    end
+
     test "reports a network failure" do
       expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
         {:error, :timeout}

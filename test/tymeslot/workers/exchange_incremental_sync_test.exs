@@ -25,6 +25,7 @@ defmodule Tymeslot.Workers.ExchangeIncrementalSyncTest do
   @moduletag :integrations
 
   alias Ecto.Changeset
+  alias Tymeslot.Clock
   alias Tymeslot.ExchangeCase
   alias Tymeslot.ExchangeFixtures
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
@@ -35,6 +36,7 @@ defmodule Tymeslot.Workers.ExchangeIncrementalSyncTest do
   @base_url "https://mail.example.com/EWS/Exchange.asmx"
 
   setup do
+    freeze_clock_before_fixtures()
     with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
     ExchangeCase.reset_breaker(@base_url)
 
@@ -278,7 +280,7 @@ defmodule Tymeslot.Workers.ExchangeIncrementalSyncTest do
     assert :ok = run(integration)
     assert [row] = grid_rows(integration)
 
-    far_future = DateTime.add(DateTime.utc_now(), 800, :day)
+    far_future = DateTime.add(Clock.utc_now(), 800, :day)
 
     stub_full_sync(
       sync_folder_items:

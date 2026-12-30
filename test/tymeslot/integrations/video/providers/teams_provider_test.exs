@@ -482,8 +482,22 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProviderTest do
                  meeting_time
                )
 
-      assert String.contains?(join_url, "displayName=John")
-      assert String.contains?(join_url, "Doe")
+      assert join_url == room_data.meeting_url <> "?displayName=John%20Doe"
+    end
+
+    test "keeps the whole name in its own parameter, whatever characters it has" do
+      room_data = %{
+        meeting_url:
+          "https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc123%40thread.v2/0?context=y"
+      }
+
+      for name <- ["Tom & Co", "x&a=1", "Tom #1", "A+B", "50% off?", "Zoë 日本"] do
+        assert {:ok, join_url} =
+                 TeamsProvider.create_join_url(room_data, name, nil, "participant", nil)
+
+        assert %URI{query: query, fragment: nil} = URI.parse(join_url)
+        assert URI.decode_query(query) == %{"context" => "y", "displayName" => name}
+      end
     end
 
     test "hands back the room URL unchanged when there is nobody to name" do

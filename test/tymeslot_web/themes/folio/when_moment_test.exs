@@ -153,6 +153,19 @@ defmodule TymeslotWeb.Themes.Folio.WhenMomentTest do
     assert Floki.find(doc, "[data-testid='folio-next-free-day']") == []
   end
 
+  test "a last month the page has not looked as far as is only fully booked" do
+    landing = %{
+      current_year: 2029,
+      current_month: 12,
+      current_week_start: ~D[2029-12-24],
+      selected_date: nil
+    }
+
+    doc = when_moment(calendar_landing: landing)
+
+    assert text(doc, "[data-testid='folio-month-empty']") == "I'm fully booked this month."
+  end
+
   test "says nothing of the kind while the month has a free day" do
     doc = when_moment(month_availability_map: %{"2030-03-20" => true})
 

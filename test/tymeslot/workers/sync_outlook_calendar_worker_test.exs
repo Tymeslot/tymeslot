@@ -416,6 +416,29 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorkerTest do
   end
 
   describe "perform/1 - rate limited (429)" do
+    test "waits as long as Microsoft asks when renewing the token is what it limits" do
+      with_scoped_config(:tymeslot,
+        outlook_oauth: [client_id: "outlook-id", client_secret: "outlook-secret"]
+      )
+
+      integration =
+        outlook_integration(
+          token_expires_at: DateTime.add(DateTime.utc_now(:second), -60, :second)
+        )
+
+      expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 429, headers: %{"retry-after" => ["45"]}, body: ""}}
+      end)
+
+      assert {:snooze, 45} =
+               perform_job(SyncOutlookCalendarWorker, %{
+                 "calendar_integration_id" => integration.id,
+                 "graph_resource_id" => "event-abc-123"
+               })
+
+      refute Repo.reload!(integration).needs_reauth
+    end
+
     test "snoozes for the server-provided Retry-After duration" do
       integration = outlook_integration()
 

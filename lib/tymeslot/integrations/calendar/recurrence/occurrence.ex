@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Occurrence do
   from a form.
   """
 
+  alias Tymeslot.Integrations.Calendar.Outlook.EventNormaliser
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Recurrence.Series
@@ -140,7 +141,9 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Occurrence do
       `YYYYMMDDTHHMMSSZ` in UTC, or `YYYYMMDD` all-day.
     * Outlook states it as the occurrence's `originalStart`; an occurrence
       never edited on its own (`type` `occurrence`) starts where the series
-      put it.
+      put it. That is the start Graph listed, kept in the row's metadata: a
+      change made in the grid moves the row's own start before a sync has
+      read the occurrence again.
 
   `{:error, :unaddressable_occurrence}` when neither says, since a guess
   could split the series on the wrong day.
@@ -183,13 +186,19 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.Occurrence do
          {:ok, instant, _offset} <- DateTime.from_iso8601(value) do
       {:ok, instant}
     else
-      _unstated -> unmoved_start(MapKeys.get_binary(metadata, :type), stored)
+      _unstated -> unmoved_start(MapKeys.get_binary(metadata, :type), metadata, stored)
     end
   end
 
-  defp unmoved_start("occurrence", %{all_day: true, start_date: %Date{} = date}), do: {:ok, date}
-  defp unmoved_start("occurrence", %{start_at: %DateTime{} = start}), do: {:ok, start}
-  defp unmoved_start(_type, _stored), do: {:error, :unaddressable_occurrence}
+  defp unmoved_start("occurrence", metadata, stored) do
+    with {:error, _reason} <- start_of(EventNormaliser.timing(metadata)), do: start_of(stored)
+  end
+
+  defp unmoved_start(_type, _metadata, _stored), do: {:error, :unaddressable_occurrence}
+
+  defp start_of(%{all_day: true, start_date: %Date{} = date}), do: {:ok, date}
+  defp start_of(%{start_at: %DateTime{} = start}), do: {:ok, DateTime.truncate(start, :second)}
+  defp start_of(_timing), do: {:error, :unaddressable_occurrence}
 
   defp int(digits), do: String.to_integer(digits)
 end

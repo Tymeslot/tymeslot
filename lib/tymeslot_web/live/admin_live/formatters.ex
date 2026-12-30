@@ -586,7 +586,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def lock_reason(:password_auth_enabled, false) do
     dgettext(
       "dashboard_admin",
-      "Cannot disable password authentication while at least one admin signs in with email and password - doing so would lock them out. Demote those admins or have them switch to an OAuth login first."
+      "Cannot disable password authentication: no admin could sign in without it. First give admin access to someone who signs in with an enabled login provider; an existing account cannot be linked to one."
     )
   end
 
@@ -619,7 +619,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   defp sso_lock_reason do
     dgettext(
       "dashboard_admin",
-      "Cannot disable this login provider while it is the only working sign-in path for admins. Enable password authentication or another credentialed SSO provider first."
+      "Cannot disable this login provider: no admin could sign in without it. First make sure an admin can sign in with a password or another enabled login provider."
     )
   end
 end

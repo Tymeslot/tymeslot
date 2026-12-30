@@ -24,6 +24,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Alarms do
   @doc """
   Serialises a list of reminders into VALARM blocks, one per reminder, taking
   the email context from the event's own `:organizer_email` and `:summary`.
+  Its lines are separated by CRLF and not folded.
 
   Returns an empty string when no reminders are present.
   """
@@ -68,27 +69,24 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Alarms do
        when is_binary(recipient) and recipient != "" do
     summary = if summary == "", do: "Reminder", else: summary
 
-    String.trim("""
-    BEGIN:VALARM
-    TRIGGER:-PT#{minutes}M
-    ACTION:EMAIL
-    SUMMARY:#{summary}
-    DESCRIPTION:Reminder
-    ATTENDEE:mailto:#{Format.sanitize_ical_value(recipient)}
-    END:VALARM
-    """)
+    valarm(minutes, [
+      "ACTION:EMAIL",
+      "SUMMARY:#{summary}",
+      "DESCRIPTION:Reminder",
+      "ATTENDEE:mailto:#{Format.sanitize_ical_value(recipient)}"
+    ])
   end
 
   defp build_valarm({minutes, "EMAIL"}, _no_recipient),
     do: build_valarm({minutes, "DISPLAY"}, nil)
 
-  defp build_valarm({minutes, action}, _email) do
-    String.trim("""
-    BEGIN:VALARM
-    TRIGGER:-PT#{minutes}M
-    ACTION:#{action}
-    DESCRIPTION:Reminder
-    END:VALARM
-    """)
+  defp build_valarm({minutes, action}, _email),
+    do: valarm(minutes, ["ACTION:#{action}", "DESCRIPTION:Reminder"])
+
+  defp valarm(minutes, properties) do
+    Enum.join(
+      ["BEGIN:VALARM", "TRIGGER:-PT#{minutes}M"] ++ properties ++ ["END:VALARM"],
+      "\r\n"
+    )
   end
 end

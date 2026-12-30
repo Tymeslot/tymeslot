@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
 
   alias Tymeslot.Integrations.Shared.InputValidators
   alias Tymeslot.Integrations.Video.{ProviderConfig, TemplateConfig, TemplateSyntax}
+  alias Tymeslot.Integrations.Video.Providers.CustomProvider
   alias Tymeslot.Security.SecurityLogger
   alias Tymeslot.Security.{SsrfGuard, UniversalSanitizer, UrlValidation, ValidationLog}
 
@@ -25,6 +26,8 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
     saved integration, where a blank Whereby API key keeps the stored one and
     a provider connected by signing in (OAuth) takes a new name. Without it
     those providers are refused, since no form connects them.
+    `:stored_meeting_url` is the link a saved custom integration has, which the
+    form submits again with a new name and which may be longer than a new one can.
 
   ## Returns
   - `{:ok, sanitized_params}` | `{:error, validation_errors}`
@@ -44,7 +47,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
         validate_mirotalk_form(params, metadata)
 
       "custom" ->
-        validate_custom_video_form(params, metadata)
+        validate_custom_video_form(params, metadata, opts[:stored_meeting_url])
 
       "kmeet" ->
         validate_name_only_form(params, metadata, :kmeet_form)
@@ -71,7 +74,8 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
   ## Parameters
   - `field` - The field name as atom (:name, :api_key, :base_url, :custom_meeting_url)
   - `value` - The field value to validate
-  - `opts` - Options including metadata for logging
+  - `opts` - Options including metadata for logging, and `:stored_meeting_url`
+    as for `validate_video_integration_form/2`
 
   ## Returns
   - `{:ok, sanitized_value}` | `{:error, error_message}`
@@ -109,7 +113,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
   def validate_single_field(:custom_meeting_url, value, opts) do
     metadata = Keyword.get(opts, :metadata, %{})
 
-    case validate_meeting_url(value, metadata) do
+    case validate_meeting_url(value, metadata, opts[:stored_meeting_url]) do
       {:ok, sanitized} -> {:ok, sanitized}
       {:error, %{custom_meeting_url: error}} -> {:error, error}
     end
@@ -137,11 +141,11 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
     end
   end
 
-  defp validate_custom_video_form(params, metadata) do
+  defp validate_custom_video_form(params, metadata, stored_url) do
     with {:ok, sanitized_name} <-
            InputValidators.validate_integration_name(params["name"], metadata),
          {:ok, sanitized_meeting_url} <-
-           validate_meeting_url(params["custom_meeting_url"], metadata) do
+           validate_meeting_url(params["custom_meeting_url"], metadata, stored_url) do
       {:ok,
        %{
          "name" => sanitized_name,
@@ -340,13 +344,13 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
     {:error, %{base_url: dgettext("integrations_video", "Base URL must be text")}}
   end
 
-  defp validate_meeting_url(nil, _metadata),
+  defp validate_meeting_url(nil, _metadata, _stored_url),
     do: {:error, %{custom_meeting_url: meeting_url_required_message()}}
 
-  defp validate_meeting_url("", _metadata),
+  defp validate_meeting_url("", _metadata, _stored_url),
     do: {:error, %{custom_meeting_url: meeting_url_required_message()}}
 
-  defp validate_meeting_url(meeting_url, metadata) when is_binary(meeting_url) do
+  defp validate_meeting_url(meeting_url, metadata, stored_url) when is_binary(meeting_url) do
     trimmed_url = String.trim(meeting_url)
 
     # The template syntax is checked on the URL as typed, which is what gets
@@ -356,16 +360,22 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
              error_message: invalid_meeting_url_error(trimmed_url),
              validate_url_fn: &validate_video_url/1
            ),
-         :ok <- validate_meeting_url_template(validated_url) do
+         :ok <- validate_meeting_url_template(validated_url),
+         :ok <- validate_new_meeting_url(validated_url, stored_url) do
       {:ok, validated_url}
     else
       {:error, error} -> {:error, %{custom_meeting_url: error}}
     end
   end
 
-  defp validate_meeting_url(_other, _metadata) do
+  defp validate_meeting_url(_other, _metadata, _stored_url) do
     {:error, %{custom_meeting_url: dgettext("integrations_video", "Meeting URL must be text")}}
   end
+
+  defp validate_new_meeting_url(url, url), do: :ok
+
+  defp validate_new_meeting_url(url, _stored_url),
+    do: CustomProvider.validate_config(%{custom_meeting_url: url})
 
   @doc """
   Checks the `{{meeting_id}}` placeholder of a custom meeting URL exactly as a

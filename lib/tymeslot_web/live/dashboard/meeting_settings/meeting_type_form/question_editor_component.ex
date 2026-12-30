@@ -391,6 +391,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.QuestionEditorCo
           "Each entry becomes a selectable choice for the booker."
         )}
       </p>
+      <input type="hidden" name="definition[options_drop][]" />
       <div class="space-y-2">
         <%= for {option, index} <- Enum.with_index(options_list(@changeset)) do %>
           <div class="flex items-center gap-2">

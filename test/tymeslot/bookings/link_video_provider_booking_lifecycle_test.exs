@@ -50,12 +50,12 @@ defmodule Tymeslot.Bookings.LinkVideoProviderBookingLifecycleTest do
 
     stub(HTTPClientMock, :request, fn method, url, _body, _headers, _opts ->
       send(test, {:http_request, method, url})
-      {:error, %Mint.TransportError{reason: :econnrefused}}
+      {:error, %Req.TransportError{reason: :econnrefused}}
     end)
 
     stub(HTTPClientMock, :post, fn url, _body, _headers, _opts ->
       send(test, {:http_request, :post, url})
-      {:error, %Mint.TransportError{reason: :econnrefused}}
+      {:error, %Req.TransportError{reason: :econnrefused}}
     end)
 
     %{user: user} = create_always_bookable_profile()

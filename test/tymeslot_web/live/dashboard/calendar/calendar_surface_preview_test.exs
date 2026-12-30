@@ -265,9 +265,15 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePreviewTest do
     {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
     open(lv, "event-#{review.id}")
 
-    lv
-    |> element("#calendar-canvas")
-    |> render_hook("calendar:close_preview", %{"refocus" => "false"})
+    # LiveViewTest has no click-away, so the push the page renders for it is
+    # sent as the client would send it: its value unchanged.
+    [_all, click_away] =
+      Regex.run(~r/phx-click-away="([^"]*)"/, lv |> element("#calendar-preview") |> render())
+
+    assert [["push", %{"event" => "calendar:close_preview", "value" => value}]] =
+             click_away |> String.replace("&quot;", ~s(")) |> Jason.decode!()
+
+    lv |> element("#calendar-canvas") |> render_hook("calendar:close_preview", value)
 
     refute has_element?(lv, "#calendar-preview")
     refute_push_event(lv, "calendar:preview-closed", _payload)

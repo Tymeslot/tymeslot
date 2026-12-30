@@ -63,9 +63,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   `{:error, :unauthorized}` means Graph refused the stored credentials, and
   `{:error, :oauth_client_rejected}` that Microsoft refused this deployment's
   own OAuth app, which says nothing about them. Any other class distinguishes a
-  remote that is briefly unwell (`:transient`: a Graph 5xx, a timeout, an open
-  circuit) from one that needs somebody to act (`:hard`: bad credentials, a
-  failed local write). The caller decides what to do with a job that runs out of
+  failure that may pass (`:transient`: a 5xx, a rate limit or no answer from
+  Graph or from Microsoft's token endpoint, an open circuit, and any answer not
+  known to be permanent, such as a 400, a redirect or a 200 that cannot be
+  decoded) from one that needs somebody to act (`:hard`: a renewal of the access token refused, a failed
+  local write). The caller decides what to do with a job that runs out of
   retries; only `:transient` is safe to abandon to the next scheduled sweep.
 
   The default feed's failure is logged here. Another calendar's is logged
@@ -97,6 +99,19 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
       do_fetch_and_apply(integration, feed, delta_link)
     end
   end
+
+  @doc """
+  The class of the failure `type` of a read of a feed, a delta or a bootstrap,
+  or of the renewal of the access token it began with (`ApiResponse.token_refresh/1`).
+
+  Microsoft's token endpoint being down or busy passes as Graph's own outage
+  does. A renewal it refused, or one this deployment has no app credentials for,
+  is `:hard`: `ErrorAnalysis` does not know those, and takes whatever it does not
+  know to be permanent for passing.
+  """
+  @spec failure_class(atom()) :: ErrorAnalysis.error_class()
+  def failure_class(type) when type in [:token_refresh_refused, :authentication_error], do: :hard
+  def failure_class(type), do: ErrorAnalysis.classify_error(type)
 
   defp do_fetch_and_apply(integration, feed, delta_link) do
     api_module = Config.outlook_calendar_api_module()
@@ -215,7 +230,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
       error: format_error(fetch_error)
     )
 
-    failed(feed, ErrorAnalysis.classify_error(type), fetch_error)
+    failed(feed, failure_class(type), fetch_error)
   end
 
   defp handle_fetch_result({:error, reason} = fetch_error, {integration, feed}, _read_at) do
@@ -227,17 +242,17 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
     failed(feed, ErrorAnalysis.classify_error(reason), fetch_error)
   end
 
-  defp handle_fetch_result(refresh_error, {integration, feed}, _read_at) do
+  defp handle_fetch_result(
+         {:error, type, _message} = refresh_error,
+         {integration, feed},
+         _read_at
+       ) do
     warn(feed, "Outlook token refresh failed",
       calendar_integration_id: integration.id,
       error: format_error(refresh_error)
     )
 
-    # Deliberately not classified: a refresh that fails is the credential path,
-    # which is the case an operator most needs to hear about. Rather than let
-    # the conservative "unknown means transient" default silence a revoked
-    # grant, keep every refresh failure alertable.
-    failed(feed, :hard, refresh_error)
+    failed(feed, failure_class(type), refresh_error)
   end
 
   defp apply_delta({integration, feed}, events, new_delta_link, read_at) do

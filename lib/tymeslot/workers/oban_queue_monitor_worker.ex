@@ -10,20 +10,14 @@ defmodule Tymeslot.Workers.ObanQueueMonitorWorker do
   Note: This worker runs in a dedicated :monitoring queue separate from :maintenance
   to ensure it can detect issues even if the maintenance queue itself is stuck.
 
-  ## Required Database Indexes
+  A job's age is counted from when it was last due (`scheduled_at`), not from
+  when it was enqueued, so jobs scheduled long ahead are judged like any other
+  once they fall due.
 
-  For optimal performance on large installations, ensure these indexes exist:
-
-      CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_oban_jobs_monitoring
-        ON oban_jobs (state, queue, inserted_at)
-        WHERE state IN ('available', 'retryable');
-
-      CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_oban_jobs_scheduled_monitoring
-        ON oban_jobs (state, queue, scheduled_at, inserted_at)
-        WHERE state = 'retryable';
-
-  These indexes support the group_by queries used for queue health checks.
-  Without them, queries may be slow or timeout on systems with millions of jobs.
+  The queue health queries filter on `state` and group by `queue`, which Oban's
+  own `(state, queue, priority, scheduled_at, id)` index serves, as do the
+  partial indexes `idx_oban_jobs_monitoring` and
+  `idx_oban_jobs_scheduled_monitoring`.
   """
 
   use Oban.Worker,

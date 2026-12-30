@@ -539,6 +539,50 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
              )
     end
 
+    test "reconnecting to an address too long to save says how long it may be", %{conn: conn} do
+      propfind = """
+      <D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+        <D:response>
+          <D:href>/calendars/host/work/</D:href>
+          <D:propstat>
+            <D:prop>
+              <D:displayname>Work</D:displayname>
+              <D:resourcetype><D:collection/><C:calendar/></D:resourcetype>
+            </D:prop>
+            <D:status>HTTP/1.1 200 OK</D:status>
+          </D:propstat>
+        </D:response>
+      </D:multistatus>
+      """
+
+      Mox.stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 207, body: propfind}}
+      end)
+
+      {view, calendar} =
+        mount_with_paused(conn, %{provider: "caldav", base_url: "https://dav.example.com"})
+
+      view
+      |> element(~s{button[phx-click="reconnect_calendar"][phx-value-id="#{calendar.id}"]})
+      |> render_click()
+
+      view
+      |> form("#caldav-form", %{
+        "url" => String.pad_trailing("https://dav.example.com/", 300, "a"),
+        "username" => "host",
+        "password" => "secret"
+      })
+      |> render_submit()
+
+      render_async(view, 5_000)
+
+      assert has_element?(
+               view,
+               "#calendar-form-error",
+               "Server URL: should be at most 255 character(s)"
+             )
+    end
+
     # The port rule applies only in production, to an address the host enters
     # (`Tymeslot.Security.SsrfGuard.validate_port/2`); the one a calendar was
     # saved on before the rule is still accepted for its reconnect.

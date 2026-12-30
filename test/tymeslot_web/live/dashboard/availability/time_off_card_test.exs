@@ -13,12 +13,17 @@ defmodule TymeslotWeb.Dashboard.Availability.TimeOffCardTest do
 
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 
   alias Ecto.Changeset
   alias Tymeslot.Availability.{Schedules, TimeOff}
   alias Tymeslot.Repo
 
   setup %{conn: conn} do
+    # The dated periods below (mid-2027 onwards) are still to come, and the
+    # 2020 ones are past.
+    freeze_clock(~U[2027-06-01 12:00:00Z])
+
     {:ok, ctx} = setup_dashboard_user(%{conn: conn})
     {:ok, _schedule} = Schedules.create_default(ctx[:profile].id)
 

@@ -9,7 +9,10 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Events do
 
   `answer` and `multi_toggle` answer the question the event names
   (`question`, which every shared input sends; an id the engine does not
-  have answers nothing), else the one on show;
+  have answers nothing), else the one on show. A question answered by a
+  click sends its choice as `choice`, one typed into its text as `value`.
+  `answer` replaces the answer; `multi_toggle`, which every checkbox sends,
+  adds the choice to it or takes it off again.
   `all_questions/1` serves a screen that asks every question at once.
 
   The events are `answer`, `multi_toggle`, `next_step` and `back_step` (the
@@ -34,23 +37,23 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Events do
         {:noreply, socket}
 
       definition ->
-        raw = Map.get(params, "value", params)
-        value = AnswerNormaliser.normalise(raw, definition["type"])
+        value =
+          AnswerNormaliser.normalise(params["choice"] || params["value"], definition["type"])
+
         send(self(), {:step_event, moment(socket), :answer, {definition["id"], value}})
         {:noreply, socket}
     end
   end
 
-  def handle_event("multi_toggle", %{"value" => key} = params, socket) do
+  def handle_event("multi_toggle", %{"choice" => key} = params, socket) do
     %Engine{} = engine = socket.assigns.engine
 
     case asked(engine, params) do
       nil ->
         {:noreply, socket}
 
-      %{"id" => id} ->
-        current = Map.get(engine.answers, id) || []
-        next = if key in current, do: List.delete(current, key), else: [key | current]
+      %{"id" => id} = definition ->
+        next = toggle(definition, Map.get(engine.answers, id), key)
         send(self(), {:step_event, moment(socket), :answer, {id, next}})
         {:noreply, socket}
     end
@@ -78,6 +81,16 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Events do
   def handle_event(event, _params, socket) do
     StepEvents.log_ignored(socket.assigns, moment(socket), event)
     {:noreply, socket}
+  end
+
+  # A note is one checkbox, whose answer is the acknowledgement or none; a
+  # multiple choice is the list of the options ticked.
+  defp toggle(%{"type" => "note"}, %{"confirmed" => true}, _key), do: nil
+  defp toggle(%{"type" => "note"}, _unconfirmed, key), do: AnswerNormaliser.normalise(key, "note")
+
+  defp toggle(_definition, current, key) do
+    current = current || []
+    if key in current, do: List.delete(current, key), else: [key | current]
   end
 
   # The questions component's moment; `:questions`, the classic journey's,

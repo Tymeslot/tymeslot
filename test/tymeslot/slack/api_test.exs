@@ -55,10 +55,10 @@ defmodule Tymeslot.Slack.APITest do
 
     test "returns transport_error on connection failure" do
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
-      assert {:error, {:transport_error, %Mint.TransportError{reason: :timeout}}} =
+      assert {:error, {:transport_error, %Req.TransportError{reason: :timeout}}} =
                API.post_message_via_token("xoxb", "C0", [])
     end
 
@@ -122,7 +122,7 @@ defmodule Tymeslot.Slack.APITest do
 
     test "returns transport_error on connection failure" do
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :nxdomain}}
+        {:error, %Req.TransportError{reason: :nxdomain}}
       end)
 
       assert {:error, {:transport_error, _reason}} =

@@ -381,6 +381,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # tighter `InputValidators.validate_integration_name/2` range at the form
     # boundary; this is the floor under every path.
     |> validate_length(:name, max: 255)
+    # The same floor for the server address, which the forms do not limit.
+    |> validate_length(:base_url, max: 255, count: :codepoints)
+    |> validate_account_id_length()
     |> validate_base_url_for_caldav()
     |> validate_delegated_mailboxes()
     |> validate_inclusion(
@@ -624,6 +627,41 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
       changeset
     end
   end
+
+  # The "||" between the two parts of the account key.
+  @account_id_separator_length 2
+
+  # A connection made with a login is keyed on its address and username joined
+  # together, in a varchar(255) of its own that two values within their limits
+  # can still overflow. The longer of the two is the one to shorten, to what the
+  # other leaves room for, or to half the room when both are over that.
+  defp validate_account_id_length(%{errors: errors} = changeset) do
+    validate_change(changeset, :provider_account_id, fn :provider_account_id, account_id ->
+      length = codepoint_count(account_id)
+
+      if length > 255 and not Keyword.has_key?(errors, :base_url),
+        do: [too_long_part(changeset, length)],
+        else: []
+    end)
+  end
+
+  # The address joined is the one entered, which `base_url` may hold a shorter
+  # form of, so its length is what the username leaves of the whole.
+  defp too_long_part(changeset, account_id_length) do
+    room = 255 - @account_id_separator_length
+    username = codepoint_count(get_field(changeset, :username) || "")
+    address = account_id_length - @account_id_separator_length - username
+
+    {field, other} =
+      if address >= username, do: {:base_url, username}, else: {:username, address}
+
+    # Worded as `validate_length/3` words it, so it shares that translation.
+    {field,
+     {"should be at most %{count} character(s)",
+      count: max(room - other, div(room, 2)), validation: :length, kind: :max, type: :string}}
+  end
+
+  defp codepoint_count(text), do: text |> String.codepoints() |> length()
 
   @doc """
   Decrypts the username and password fields.

@@ -251,29 +251,23 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsPatchedUpdateTest do
       assert {:error, :precondition_failed} = update(rename_payload())
     end
 
-    test "falls back to building the event when the server no longer has it" do
-      test_pid = self()
+    for {held, etag} <- [{"no ETag", nil}, {"an ETag", "\"etag-1\""}] do
+      test "reports an event the server no longer has as missing, held with #{held}" do
+        ReqTest.stub(:tymeslot_http, fn conn ->
+          case conn.method do
+            "GET" ->
+              Conn.send_resp(conn, 404, "")
 
-      ReqTest.stub(:tymeslot_http, fn conn ->
-        case conn.method do
-          "GET" ->
-            Conn.send_resp(conn, 404, "")
+            # No condition holds for a missing event, and a write without one
+            # would create it.
+            "PUT" ->
+              assert Conn.get_req_header(conn, "if-match") == ["\"etag-1\""]
+              Conn.send_resp(conn, 412, "")
+          end
+        end)
 
-          "HEAD" ->
-            Conn.send_resp(conn, 404, "")
-
-          "PUT" ->
-            {:ok, body, conn} = Conn.read_body(conn)
-            send(test_pid, {:put, body})
-            Conn.send_resp(conn, 204, "")
-        end
-      end)
-
-      assert :ok = update(rename_payload(%{etag: nil}))
-
-      assert_received {:put, body}
-      assert "SUMMARY:Renamed" in sent_lines(body)
-      assert "UID:foreign-event-1" in sent_lines(body)
+        assert {:error, :not_found} = update(rename_payload(%{etag: unquote(etag)}))
+      end
     end
 
     test "builds the event when the cached document holds no VEVENT" do
