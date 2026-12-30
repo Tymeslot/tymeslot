@@ -294,6 +294,6 @@ defmodule TymeslotWeb.E2E.SelectTest do
         ]
       })
 
-    {profile, Slugs.to_slug(meeting_type)}
+    {profile, Slugs.effective_slug(meeting_type)}
   end
 end

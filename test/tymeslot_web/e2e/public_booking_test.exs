@@ -74,7 +74,7 @@ defmodule TymeslotWeb.E2E.PublicBookingTest do
         is_active: true
       })
 
-    slug = Slugs.to_slug(meeting_type)
+    slug = Slugs.effective_slug(meeting_type)
 
     # Visit the public booking page
     conn =
@@ -129,7 +129,7 @@ defmodule TymeslotWeb.E2E.PublicBookingTest do
       acc ->
         acc =
           acc
-          |> visit("/#{profile.username}/#{Slugs.to_slug(meeting_type)}?theme=#{theme.id}")
+          |> visit("/#{profile.username}/#{Slugs.effective_slug(meeting_type)}?theme=#{theme.id}")
           |> wait_for_live()
           |> BookerSteps.pick_first_visible_day()
           |> assert_has(@time)

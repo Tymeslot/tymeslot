@@ -180,7 +180,7 @@ defmodule TymeslotWeb.Live.Scheduling.PageViewTrackingTest do
 
     insert(:calendar_integration, user: user, is_active: true)
 
-    slug = Slugs.to_slug(meeting_type)
+    slug = Slugs.effective_slug(meeting_type)
 
     %{
       user: user,

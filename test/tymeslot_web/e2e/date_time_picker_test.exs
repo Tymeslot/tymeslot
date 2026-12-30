@@ -452,7 +452,7 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
         ]
       })
 
-    {profile, Slugs.to_slug(meeting_type)}
+    {profile, Slugs.effective_slug(meeting_type)}
   end
 
   defp assert_answer_stored(profile, iso) do

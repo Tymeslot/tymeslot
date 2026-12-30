@@ -13,35 +13,36 @@ defmodule Tymeslot.MeetingTypes.SlugPropertyTest do
   alias Ecto.Changeset
   alias Tymeslot.MeetingTypes.InputValidation
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.MeetingTypes.SlugRules
   alias Tymeslot.MeetingTypes.Slugs
 
   # ---------------------------------------------------------------------------
-  # Slugs.to_slug/1 and Slugs.effective_slug/1 unit tests
+  # SlugRules.from_name/1 and Slugs.effective_slug/1 unit tests
   # ---------------------------------------------------------------------------
 
-  describe "Slugs.to_slug/1 — unicode and edge-case inputs" do
+  describe "SlugRules.from_name/1 — unicode and edge-case inputs" do
     test "returns empty string for an emoji-only name" do
       # Emoji have no ASCII representation; the regex strips them entirely.
-      assert Slugs.to_slug(%{name: "🎯"}) == ""
+      assert SlugRules.from_name("🎯") == ""
     end
 
     test "returns empty string for a CJK-only name" do
-      assert Slugs.to_slug(%{name: "日本語"}) == ""
+      assert SlugRules.from_name("日本語") == ""
     end
 
     test "returns empty string for a mixed emoji-and-whitespace name" do
-      assert Slugs.to_slug(%{name: "🎯 🚀"}) == ""
+      assert SlugRules.from_name("🎯 🚀") == ""
     end
 
     test "handles a very long ASCII name without crashing and slugifies it" do
       long_name = String.duplicate("a", 500)
-      result = Slugs.to_slug(%{name: long_name})
-      # No length cap in to_slug/1 itself — it returns the full slug.
+      result = SlugRules.from_name(long_name)
+      # No length cap in from_name/1 itself — it returns the full slug.
       assert result == long_name
     end
 
     test "handles a mixed ASCII + unicode name by keeping only ASCII characters" do
-      result = Slugs.to_slug(%{name: "Coffee 日本語 Chat"})
+      result = SlugRules.from_name("Coffee 日本語 Chat")
       assert result == "coffee-chat"
     end
   end
@@ -87,7 +88,7 @@ defmodule Tymeslot.MeetingTypes.SlugPropertyTest do
 
     test "accepts a Cyrillic-only name, whose slug is its transliteration" do
       assert {:ok, name} = InputValidation.validate_field(:name, "Консультація", %{})
-      assert Slugs.to_slug(%{name: name}) == "konsultatsiia"
+      assert SlugRules.from_name(name) == "konsultatsiia"
     end
 
     test "accepts a name that mixes ASCII with unicode (ASCII chars survive slugification)" do
@@ -113,7 +114,7 @@ defmodule Tymeslot.MeetingTypes.SlugPropertyTest do
 
         assert {:ok, sanitized} = InputValidation.validate_field(:name, input, %{})
 
-        slug = Slugs.to_slug(%{name: sanitized})
+        slug = SlugRules.from_name(sanitized)
 
         # One hyphen between words, never at either end and never doubled.
         assert slug =~ ~r/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/,

@@ -215,7 +215,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingUtmFlowTest do
          landing_query \\ @campaign_query
        ) do
     timezone = profile.timezone
-    slug = Slugs.to_slug(meeting_type)
+    slug = Slugs.effective_slug(meeting_type)
 
     # Drive the landing URL the way a campaign would: only UTM and
     # attribution params, no scheduling-internal query string. The

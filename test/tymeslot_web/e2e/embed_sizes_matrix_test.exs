@@ -388,7 +388,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
       |> Map.merge(attrs)
       |> MeetingTypes.create_meeting_type()
 
-    {profile, Slugs.to_slug(meeting_type)}
+    {profile, Slugs.effective_slug(meeting_type)}
   end
 
   defp create_user_with_several_lengths,
@@ -418,7 +418,7 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
       {:ok, _session} = PlannedSessions.add(meeting_type, meeting_type.user_id, starts_at)
     end
 
-    {profile, Slugs.to_slug(meeting_type)}
+    {profile, Slugs.effective_slug(meeting_type)}
   end
 
   defp create_user_with_yes_no_question do
@@ -442,6 +442,6 @@ defmodule TymeslotWeb.E2E.EmbedSizesMatrixTest do
         ]
       })
 
-    {profile, Slugs.to_slug(meeting_type)}
+    {profile, Slugs.effective_slug(meeting_type)}
   end
 end

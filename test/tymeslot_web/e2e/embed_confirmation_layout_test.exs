@@ -61,6 +61,6 @@ defmodule TymeslotWeb.E2E.EmbedConfirmationLayoutTest do
         locations: [in_person_location()]
       )
 
-    {profile, Slugs.to_slug(meeting_type)}
+    {profile, Slugs.effective_slug(meeting_type)}
   end
 end

@@ -15,7 +15,6 @@ defmodule Tymeslot.MeetingTypesTest do
 
   alias Tymeslot.Availability.Cache
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.MeetingTypes.Slugs
   alias Tymeslot.Profiles
 
   setup do
@@ -495,22 +494,6 @@ defmodule Tymeslot.MeetingTypesTest do
       types = MeetingTypes.get_all_meeting_types(user.id)
       assert Enum.map(types, & &1.id) == [mt1.id, mt2.id]
       assert Enum.map(types, & &1.sort_order) == [0, 1]
-    end
-  end
-
-  describe "to_slug/1" do
-    test "produces empty string for special-character-only names" do
-      user = insert(:user)
-
-      # Bypass form validation by inserting directly with a special-char name
-      {:ok, mt} =
-        MeetingTypes.create_meeting_type(%{
-          name: "---",
-          duration_minutes: 30,
-          user_id: user.id
-        })
-
-      assert Slugs.to_slug(mt) == ""
     end
   end
 end
