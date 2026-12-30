@@ -11,16 +11,13 @@ defmodule TymeslotWeb.OnboardingTestHelpers do
   @endpoint TymeslotWeb.Endpoint
 
   @doc """
-  Helper to fill profile form (basic settings).
+  Fills in the profile step's form, as the host's browser sends it.
   """
   @spec fill_profile(any(), String.t(), String.t()) :: String.t()
   def fill_profile(view, full_name, username) do
-    render_change(view, "validate_basic_settings", %{
-      "basic_settings" => %{
-        "full_name" => full_name,
-        "username" => username
-      }
-    })
+    view
+    |> form("#profile-form", %{full_name: full_name, username: username})
+    |> render_change()
   end
 
   @doc """
