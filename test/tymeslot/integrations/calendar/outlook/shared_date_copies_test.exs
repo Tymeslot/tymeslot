@@ -163,6 +163,24 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedDateCopiesTest do
       assert [%{provider_event_id: "host-occ"}] = date_rows(integration)
     end
 
+    test "and keeps nothing of Pat's once Pat's calendar is no longer listed", ctx do
+      %{integration: integration} = ctx
+      keep(integration, @uid, "grape", "https://video.example/pat")
+      :ok = Bookability.set(integration.user_id, integration.id, @uid, false)
+      pat = row(integration, @uid)
+      {:ok, token} = Changes.schedule_delete(integration.user_id, pat, :occurrence, [])
+
+      stop_sharing(integration)
+      sync(integration, %{{:link, "default"} => page([changed("host")], "default")})
+
+      assert [%{provider_event_id: "host-occ"}] = date_rows(integration)
+      assert Repo.all(ColourOverride) == []
+      assert choices(integration) == %{}
+
+      assert {[], {:failed, :another_copy}} = run_delete_outcome(integration, token)
+      assert [%{provider_event_id: "host-occ"}] = date_rows(integration)
+    end
+
     test "with its own waiting delete", %{integration: integration} do
       host = row(integration, "host-occ")
       {:ok, token} = Changes.schedule_delete(integration.user_id, host, :occurrence, [])
@@ -189,22 +207,27 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedDateCopiesTest do
       assert [%{uid: @uid, provider_event_id: "pat-occ"}] = date_rows(integration)
     end
 
-    test "and takes what was chosen for it along when it is removed", ctx do
-      %{integration: integration} = ctx
-      change_host(integration)
-      :ok = Bookability.set(integration.user_id, integration.id, @uid, false)
+    for {what, status} <- [{"read", 200}, {"not to be read for now", 503}] do
+      test "and takes what was chosen for it along when removed, Pat's #{what}", ctx do
+        %{integration: integration} = ctx
+        change_host(integration)
+        :ok = Bookability.set(integration.user_id, integration.id, @uid, false)
+        {:ok, answer} = ok(changed("pat"))
 
-      sync(
-        integration,
-        %{
-          {:link, "default"} => page([removed("host-occ")], "default"),
-          {:link, "p2"} => page([], "p2")
-        },
-        %{"/me/calendars/pat-cal/events/pat-occ" => ok(changed("pat"))}
-      )
+        sync(
+          integration,
+          %{
+            {:link, "default"} => page([removed("host-occ")], "default"),
+            {:link, "p2"} => page([], "p2")
+          },
+          %{
+            "/me/calendars/pat-cal/events/pat-occ" => {:ok, %{answer | status: unquote(status)}}
+          }
+        )
 
-      assert [%{provider_event_id: "pat-occ"}] = date_rows(integration)
-      assert choices(integration) == %{}
+        assert [%{provider_event_id: "pat-occ"}] = date_rows(integration)
+        assert choices(integration) == %{}
+      end
     end
   end
 
@@ -283,6 +306,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedDateCopiesTest do
       })
       |> Map.delete("seriesMasterId")
     end
+  end
+
+  # What discovery leaves of a calendar its owner stopped sharing: nothing.
+  defp stop_sharing(integration) do
+    integration
+    |> reload()
+    |> Changeset.change(
+      calendar_list: Enum.reject(integration.calendar_list, &(&1.id == "pat-cal"))
+    )
+    |> Repo.update!()
   end
 
   defp sync(integration, feeds, events \\ %{}) do

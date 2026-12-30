@@ -22,6 +22,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventAddress do
 
   alias Tymeslot.Integrations.Calendar.CalendarEntry
 
+  # The names a calendar has when it is the account's default one.
+  @own_default [nil, "", "primary", "default"]
+
   @doc """
   The calendar to address an event filed under `calendar_id` through: that
   calendar when another person shares it with the account, else nil, for
@@ -38,6 +41,21 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventAddress do
       )
 
     if shared?, do: calendar_id
+  end
+
+  @doc """
+  Whether `calendar_id` is known to be one of the account's own calendars. False
+  for another person's, and for one the account does not list, or no longer: a
+  calendar somebody stopped sharing goes from the list, its rows after it.
+  """
+  @spec own_calendar?(map(), String.t() | nil) :: boolean()
+  def own_calendar?(_integration, calendar_id) when calendar_id in @own_default, do: true
+
+  def own_calendar?(integration, calendar_id) do
+    Enum.any?(
+      Map.get(integration, :calendar_list) || [],
+      &(CalendarEntry.normalize(&1).id == calendar_id and CalendarEntry.own?(&1))
+    )
   end
 
   @doc """

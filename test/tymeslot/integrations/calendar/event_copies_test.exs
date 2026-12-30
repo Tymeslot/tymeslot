@@ -16,7 +16,11 @@ defmodule Tymeslot.Integrations.Calendar.EventCopiesTest do
         {"given another id in its calendar", "pat-cal", "pat-cal", true},
         {"in a colleague's calendar, and then in the account's", "pat-cal", "own-default", false},
         {"in the account's calendar, and then in a colleague's", "own-default", "pat-cal", false},
-        {"in one colleague's calendar, and then in another's", "pat-cal", "jo-cal", false}
+        {"in one colleague's calendar, and then in another's", "pat-cal", "jo-cal", false},
+        {"in a calendar no longer listed, and then in the account's", "gone", "own-default",
+         false},
+        {"in the account's calendar, and then in one not listed", "own-default", "gone", false},
+        {"in the default calendar by its former name", "primary", "own-default", true}
       ] do
     test "an Outlook event #{what} is #{unless same?, do: "not "}the same one" do
       assert EventCopies.same_event?(

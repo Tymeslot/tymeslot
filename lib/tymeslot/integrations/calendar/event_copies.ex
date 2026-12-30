@@ -21,10 +21,12 @@ defmodule Tymeslot.Integrations.Calendar.EventCopies do
   `now` under the same uid.
 
   With another id it is while it is in the same calendar, which holds one copy
-  of a meeting, and in Outlook while it is in the same mailbox, whose calendars
+  of a meeting, and in Outlook while it is in the account's own calendars, which
   hold one copy between them. Anywhere else nothing tells an event that was
   moved from another copy, and the answer is no, so that a caller about to
   delete the event leaves alone what may be somebody else's.
+
+  Copies that share one id, as Google's can, are not told apart.
   """
   @spec same_event?(map(), place(), place()) :: boolean()
   def same_event?(_integration, {_calendar, nil}, _now), do: true
@@ -35,9 +37,8 @@ defmodule Tymeslot.Integrations.Calendar.EventCopies do
       when is_binary(calendar),
       do: true
 
-  # `EventAddress.calendar/2` is nil for each of the account's own calendars.
   def same_event?(%{provider: "outlook"} = integration, {from, _old_id}, {to, _new_id}),
-    do: EventAddress.calendar(integration, from) == EventAddress.calendar(integration, to)
+    do: Enum.all?([from, to], &EventAddress.own_calendar?(integration, &1))
 
   def same_event?(_integration, _before, _now), do: false
 end
