@@ -23,6 +23,7 @@ defmodule TymeslotWeb.CalendarSurfaceHelpers do
   import Tymeslot.Factory
 
   alias Tymeslot.Integrations.Calendar.CreatedEvent
+  alias Tymeslot.Integrations.Calendar.Google.EventMapper
 
   alias Plug.Conn
   alias Plug.Test
@@ -99,18 +100,27 @@ defmodule TymeslotWeb.CalendarSurfaceHelpers do
   end
 
   @doc """
-  Has the calendar provider take every create and tell `test_pid`, as
+  Has Google take every create and tell `test_pid`, as
   `{:provider_call, task_pid, payload}`, or with `tag` given as
-  `{:provider_call, task_pid, {tag, payload}}`.
+  `{:provider_call, task_pid, {tag, payload}}`. The answer names the event by
+  Google's own id and iCalendar UID (`google_created/1`), never by the uid it
+  was sent.
   """
   @spec forward_creates(pid(), atom() | nil) :: :ok
   def forward_creates(test_pid, tag \\ nil) do
     stub(Tymeslot.CalendarMock, :create_event, fn payload, _context ->
       send(test_pid, {:provider_call, self(), if(tag, do: {tag, payload}, else: payload)})
-      {:ok, CreatedEvent.new(payload.uid)}
+      {:ok, google_created(payload)}
     end)
 
     :ok
+  end
+
+  @doc "What Google's provider answers a create of `payload` with."
+  @spec google_created(map()) :: CreatedEvent.t()
+  def google_created(%{uid: uid}) do
+    id = EventMapper.uuid_to_google_event_id(uid)
+    CreatedEvent.from_provider_event(%{uid: id, ical_uid: "#{id}@google.com"})
   end
 
   @doc "Sends the calendar canvas hook's `event` with `params`."

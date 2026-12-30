@@ -122,6 +122,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelNewTest do
     assert same?(payload.start_time, ~U[2026-10-15 12:00:00Z])
     assert payload.location == "Canteen"
 
+    # Kept under the ids Google gave the event, which its next sync reads it by.
+    created = google_created(payload)
+
+    {:ok, row} = ProviderCalendarEventQueries.get_by_uid(integration.id, created.ical_uid)
+    assert row.provider_event_id == created.provider_event_id
+
     refute has_element?(lv, "#calendar-panel-create")
     assert has_element?(lv, "#calendar-panel-calendar-form")
   end
@@ -454,7 +460,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelNewTest do
       assert payload.recurrence_rule == nil
       refute (payload.description || "") =~ "https://meet.example.com"
 
-      {:ok, copy} = ProviderCalendarEventQueries.get_by_uid(integration.id, payload.uid)
+      {:ok, copy} =
+        ProviderCalendarEventQueries.get_by_uid(integration.id, google_created(payload).ical_uid)
+
       assert copy.video_integration_id == nil
       assert copy.video_link == nil
     end
