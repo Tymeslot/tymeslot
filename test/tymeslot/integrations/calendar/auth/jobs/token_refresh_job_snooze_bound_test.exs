@@ -91,6 +91,14 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobSnoozeBoundTest do
       refute Repo.reload!(integration).needs_reauth
     end
 
+    test "is waited out ten minutes at a time when the provider asks for hours", %{args: args} do
+      stub(Tymeslot.HTTPClientMock, :request, fn :post, _token_url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 429, headers: %{"retry-after" => ["86400"]}, body: ""}}
+      end)
+
+      assert {:snooze, 600} = perform_job(TokenRefreshJob, args, [])
+    end
+
     test "fails at the bound, so the remaining attempts back off and end", %{args: args} do
       assert {:error, reason} = perform_job(TokenRefreshJob, args, meta: %{"snoozed" => 11})
       assert reason =~ "rate_limited"

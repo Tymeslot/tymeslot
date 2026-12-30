@@ -44,6 +44,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
   alias Tymeslot.Integrations.Shared.RetryAfterMessage
   alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.ReauthOutcome
+  alias Tymeslot.Workers.RetryHelpers
   alias Tymeslot.Workers.SnoozePolicy
 
   @refresh_threshold_hours 2
@@ -52,6 +53,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
   # job that keeps snoozing; these bound the two waits by executions.
   @max_lock_waits 12
   @max_rate_limit_waits 12
+  @max_rate_limit_wait_seconds 600
   @sweep_spread_seconds 1800
 
   @doc """
@@ -240,13 +242,20 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
     end
   end
 
-  # A rate limit is waited out for the delay the provider asked for. Once the
-  # waits are spent it fails like any other retryable refusal, so the
-  # remaining attempts back off and the job ends, recorded, when they run out.
+  # A rate limit is waited out for the delay the provider asked for, up to
+  # `@max_rate_limit_wait_seconds`, since a waiting job keeps the sweep from
+  # queueing another for its integration. Once the waits are spent it fails like
+  # any other retryable refusal, so the remaining attempts back off and the job
+  # ends, recorded, when they run out.
   defp wait_out_rate_limit(reason, executions) do
     case SnoozePolicy.snooze_or_exhaust(executions,
            max_snoozes: @max_rate_limit_waits,
-           base_seconds: RetryAfterMessage.parse(reason) || 300
+           base_seconds:
+             RetryHelpers.clamp_retry_after(RetryAfterMessage.parse(reason),
+               min: 10,
+               max: @max_rate_limit_wait_seconds,
+               default: 300
+             )
          ) do
       {:snooze, _seconds} = snooze -> snooze
       :exhausted -> {:error, "#{reason}"}
