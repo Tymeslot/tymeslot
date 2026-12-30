@@ -4,6 +4,11 @@ defmodule TymeslotWeb.Plugs.LocalePlugTest do
 
   alias TymeslotWeb.Plugs.LocalePlug
 
+  # Each surface remembers a choice under its own key, so "nothing remembered"
+  # means neither holds one.
+  defp remembered_choice(conn),
+    do: get_session(conn, :booking_chosen_locale) || get_session(conn, :chosen_locale)
+
   describe "locale detection" do
     test "uses query parameter when provided", %{conn: conn} do
       conn = conn |> Map.put(:params, %{}) |> fetch_session() |> LocalePlug.call([])
@@ -42,7 +47,7 @@ defmodule TymeslotWeb.Plugs.LocalePlugTest do
         |> LocalePlug.call([])
 
       assert conn.assigns.locale == "de"
-      assert get_session(conn, :chosen_locale) == nil
+      assert remembered_choice(conn) == nil
     end
 
     test "falls back to default locale when nothing is set", %{conn: conn} do
@@ -53,7 +58,7 @@ defmodule TymeslotWeb.Plugs.LocalePlugTest do
         |> LocalePlug.call([])
 
       assert conn.assigns.locale == "en"
-      assert get_session(conn, :chosen_locale) == nil
+      assert remembered_choice(conn) == nil
     end
 
     test "prioritizes query parameter over session", %{conn: _conn} do
@@ -222,8 +227,8 @@ defmodule TymeslotWeb.Plugs.LocalePlugTest do
     end
 
     test "handles extremely long Accept-Language header", %{conn: conn} do
-      # Create a header longer than max length (1000 bytes)
-      long_header = String.duplicate("en-US,", 200)
+      # German throughout, but longer than the 1000 bytes that are read.
+      long_header = String.duplicate("de-DE,", 200)
 
       conn =
         conn
@@ -268,18 +273,17 @@ defmodule TymeslotWeb.Plugs.LocalePlugTest do
     end
 
     test "rejects extremely long individual language tags", %{conn: conn} do
-      # Create a single tag longer than 100 bytes
-      long_tag = String.duplicate("x", 150)
+      # Would be read as German, were its length not refused.
+      long_tag = "de-" <> String.duplicate("x", 150)
 
       conn =
         conn
         |> Map.put(:params, %{})
         |> fetch_session()
-        |> put_req_header("accept-language", "#{long_tag},de")
+        |> put_req_header("accept-language", "#{long_tag},fr")
         |> LocalePlug.call([])
 
-      # Should skip the long tag and use de
-      assert conn.assigns.locale == "de"
+      assert conn.assigns.locale == "fr"
     end
 
     test "handles Unicode bidirectional override in Accept-Language", %{conn: conn} do
@@ -333,9 +337,9 @@ defmodule TymeslotWeb.Plugs.LocalePlugTest do
       assert conn.assigns.locale == "en"
     end
 
-    test "truncates extremely long locale strings", %{conn: _conn} do
-      # Create a locale string longer than max length
-      long_locale = String.duplicate("a", 100)
+    test "ignores an extremely long locale string", %{conn: _conn} do
+      # Would be read as German, were its length not refused.
+      long_locale = "de-" <> String.duplicate("a", 100)
 
       conn =
         build_conn()
@@ -344,7 +348,6 @@ defmodule TymeslotWeb.Plugs.LocalePlugTest do
         |> fetch_session()
         |> LocalePlug.call([])
 
-      # Should fall back to default since truncated value won't match supported locales
       assert conn.assigns.locale == "en"
     end
 
@@ -467,7 +470,7 @@ defmodule TymeslotWeb.Plugs.LocalePlugTest do
       # The preference is re-read on every request, so it is never copied
       # into the session.
       assert conn.assigns.locale == "de"
-      assert get_session(conn, :chosen_locale) == nil
+      assert remembered_choice(conn) == nil
       assert Gettext.get_locale(TymeslotWeb.Gettext) == "de"
     end
 
@@ -521,7 +524,7 @@ defmodule TymeslotWeb.Plugs.LocalePlugTest do
         |> LocalePlug.call([])
 
       assert conn.assigns.locale == "de"
-      assert get_session(conn, :chosen_locale) == nil
+      assert remembered_choice(conn) == nil
     end
 
     test "a later change of browser language takes effect in the same session", %{conn: conn} do
