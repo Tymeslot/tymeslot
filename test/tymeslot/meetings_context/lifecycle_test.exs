@@ -140,20 +140,19 @@ defmodule Tymeslot.MeetingsContext.LifecycleTest do
 
       meeting =
         insert_meeting_for_user(user, %{
-          status: :completed,
           start_offset: -86_400,
           duration: 3_600
         })
 
       new_params = %{
-        date: Date.add(Date.utc_today(), 5),
+        date: Date.to_string(Date.add(Date.utc_today(), 5)),
         time: "10:00 AM",
         duration: "60min",
         user_timezone: "America/New_York",
         organizer_user_id: user.id
       }
 
-      assert {:error, _reason} =
+      assert {:error, {:not_reschedulable, :past}} =
                Reschedule.execute(meeting.uid, new_params, user.id)
     end
   end
