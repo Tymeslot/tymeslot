@@ -10,6 +10,7 @@ defmodule Tymeslot.Meetings.EmailVerificationSeatsTest do
   use Oban.Testing, repo: Tymeslot.Repo
 
   import Ecto.Query, only: [where: 2]
+  import ExUnit.CaptureLog
   import Mox
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.Factory
@@ -35,6 +36,7 @@ defmodule Tymeslot.Meetings.EmailVerificationSeatsTest do
   alias Tymeslot.Meetings.Workers.EmailVerificationExpiryWorker
   alias Tymeslot.Meetings.Workers.EmailVerificationSweepWorker
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
@@ -195,6 +197,30 @@ defmodule Tymeslot.Meetings.EmailVerificationSeatsTest do
       assert {:ok, :already_verified, %{id: slot_id}} = EmailVerification.verify_seat(seat)
       assert slot_id == slot.id
       assert calendar_actions(slot) == ["create"]
+    end
+
+    test "an enqueue failure rolls back and keeps the seat and its slot held", ctx do
+      slot = slot(ctx, :awaiting_verification)
+      seat = held_seat(slot, "first@example.com")
+
+      log =
+        capture_log(fn ->
+          JobRefusal.with_refused_inserts(
+            JobRefusal.action("send_seat_confirmation_emails"),
+            :queue_not_available,
+            fn ->
+              assert {:error, :not_scheduled} = EmailVerification.verify_seat(seat)
+            end
+          )
+        end)
+
+      assert log =~ "Seat verification rolled back"
+      assert %{status: :awaiting_verification, email_verified_at: nil} = reload(slot)
+      assert %{email_verified_at: nil, cancelled_at: nil} = reload(seat)
+      assert calendar_actions(slot) == []
+
+      assert {:ok, :verified, %{status: :confirmed}} = EmailVerification.verify_seat(seat)
+      assert_enqueued(worker: EmailWorker, args: seat_confirmation_args(slot, seat))
     end
 
     test "a verification at the seat's deadline releases it instead", ctx do
