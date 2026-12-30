@@ -4,8 +4,6 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.FormHandlers do
   form, closing the form, validating fields, and toggling events.
   """
 
-  use Gettext, backend: TymeslotWeb.Gettext
-
   import Phoenix.Component, only: [assign: 3]
 
   alias Tymeslot.Slack
@@ -13,7 +11,6 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.FormHandlers do
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
-  alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
   @doc """
@@ -39,26 +36,6 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.FormHandlers do
       {:noreply, socket}
     end
   end
-
-  @doc """
-  Opens the channel picker for a `:pending_oauth` integration. Used by the
-  query-param deep link from the OAuth callback redirect and by the "Pick a
-  channel" button on the integration card.
-  """
-  @spec handle_show_form(map(), Phoenix.LiveView.Socket.t()) ::
-          {:noreply, Phoenix.LiveView.Socket.t()}
-  def handle_show_form(%{"id" => id}, socket) do
-    case AutomationHelpers.get_slack_for_user(socket, id) do
-      {:ok, integration} ->
-        {:noreply, socket |> open_oauth_form(integration) |> FormFocus.opened(:slack)}
-
-      {:error, _reason} ->
-        Flash.error(dgettext("dashboard_automation_chat", "Slack integration not found"))
-        {:noreply, socket}
-    end
-  end
-
-  def handle_show_form(_params, socket), do: {:noreply, socket}
 
   @spec handle_close_form(map(), Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
