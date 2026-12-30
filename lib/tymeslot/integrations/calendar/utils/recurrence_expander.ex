@@ -52,6 +52,11 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
   the seconds beside them, and each occurrence then ends at the same time of day
   that many days later, whatever the clocks do between (§3.3.6).
 
+  A series repeats at the time of day of its `:start_time`, unless that was
+  written as a time the clocks skip on its date, and so names a later one. The
+  event then carries the time as written, on the clock of the series, as its
+  `:start_slot`.
+
   ## Options
 
     * `:exdates` - occurrences to exclude: `DateTime`s, or `Date`s, which
@@ -106,12 +111,19 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
   and so does the rule's own `COUNT`, so a split far into a long series still
   takes the right number off. The count is only right for a rule
   `countable?/1` accepts.
+
+  `start_slot` is the first start as written, where the clocks skip it (see
+  `expand/4`).
   """
-  @spec count_before(String.t(), Date.t() | DateTime.t(), Date.t() | DateTime.t()) ::
-          non_neg_integer()
-  def count_before(rule, first, boundary) do
+  @spec count_before(
+          String.t(),
+          Date.t() | DateTime.t(),
+          Date.t() | DateTime.t(),
+          NaiveDateTime.t() | nil
+        ) :: non_neg_integer()
+  def count_before(rule, first, boundary, start_slot \\ nil) do
     last = boundary |> step_datetime() |> DateTime.add(-1, :second)
-    event = %{start_time: first, end_time: first, recurrence_rule: rule}
+    event = %{start_time: first, end_time: first, recurrence_rule: rule, start_slot: start_slot}
 
     case RRule.parse(rule) do
       {:ok, parsed} ->
@@ -141,7 +153,7 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
     with {:ok, %RRule{count: count} = parsed} when is_integer(count) and count > 0 <-
            RRule.parse(rule),
          start_dt = step_datetime(first),
-         {:ok, last} <- last_start_dt(start_dt, stepping(parsed, start_dt.time_zone)) do
+         {:ok, last} <- last_start_dt(start_dt, stepping(parsed, start_dt, nil)) do
       {:ok, if(is_struct(first, DateTime), do: last, else: DateTime.to_date(last))}
     else
       _no_count_or_unknown -> :unknown
@@ -237,13 +249,14 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
     length = event[:nominal_length] || {0, DateTime.diff(end_dt, start_dt, :second)}
     range = {step_datetime(range_start), step_datetime(range_end)}
     exclusions = exclusions(dates.exdates, all_day?)
+    slot = event[:start_slot] || DateTime.to_naive(start_dt)
 
     start_dt
-    |> starts_in_range(rule, range, length, limits)
+    |> starts_in_range(rule && stepping(rule, start_dt, slot), range, length, limits)
     |> Stream.reject(&excluded?(&1, exclusions))
     |> within_occurrence_cap(limits, elem(range, 0), elem(range, 1))
     |> with_rdates(
-      listed_starts(dates.rdates, start_dt, all_day?),
+      listed_starts(dates.rdates, start_dt, NaiveDateTime.to_time(slot), all_day?),
       &(overlaps?(&1, length, range) and not excluded?(&1, exclusions))
     )
     |> Enum.map(&build_occurrence(event, &1, length, all_day?))
@@ -253,7 +266,7 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
     do: Enum.filter([start_dt], &overlaps?(&1, length, range))
 
   defp starts_in_range(start_dt, rule, range, length, limits),
-    do: occurrence_starts(start_dt, stepping(rule, start_dt.time_zone), range, length, limits)
+    do: occurrence_starts(start_dt, rule, range, length, limits)
 
   # When an occurrence of `length` starting at `start` ends.
   defp ends_at(start, {0, seconds}), do: DateTime.add(start, seconds, :second)
@@ -291,23 +304,28 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
 
   # The listed dates as starts of the series, in its own zone, whose wall clock
   # is what an occurrence is told apart by.
-  defp listed_starts(rdates, start_dt, all_day?) do
+  defp listed_starts(rdates, start_dt, time, all_day?) do
     Stream.map(rdates, fn
       %DateTime{} = at when all_day? -> at |> DateTime.to_date() |> step_datetime()
       %DateTime{} = at -> DateTime.shift_zone!(at, start_dt.time_zone)
       %Date{} = date when all_day? -> step_datetime(date)
-      %Date{} = date -> rebuild_in_zone(start_dt, date)
+      %Date{} = date -> resolve_in_zone(NaiveDateTime.new!(date, time), start_dt.time_zone)
     end)
   end
 
   # The rule as it is stepped: UNTIL read in the zone the occurrences are
   # stepped in, the series' own (UTC for an all-day series), so the last
   # occurrence falls on the date the recurrence editor shows, and the week
-  # starting on Monday unless the rule says otherwise.
-  defp stepping(rule, zone) do
+  # starting on Monday unless the rule says otherwise. `slot` is the date and
+  # time of day it repeats from.
+  defp stepping(rule, start_dt, slot) do
     rule
     |> Map.from_struct()
-    |> Map.merge(%{until: RRule.until_instant(rule, zone), week_start: rule.week_start || 1})
+    |> Map.merge(%{
+      until: RRule.until_instant(rule, start_dt.time_zone),
+      week_start: rule.week_start || 1,
+      slot: slot || DateTime.to_naive(start_dt)
+    })
   end
 
   # The starts the rule makes within the range, in order. The rule is expanded
@@ -319,7 +337,8 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
   # starts so made from the first start, before the range and EXDATE are
   # applied.
   defp occurrence_starts(start_dt, rule, {range_start_dt, range_end_dt} = range, length, limits) do
-    first_date = DateTime.to_date(start_dt)
+    first_date = NaiveDateTime.to_date(rule.slot)
+    time = NaiveDateTime.to_time(rule.slot)
     first_period = period_start(first_date, rule)
 
     {skip, max_periods} = stepping_bounds(first_period, rule, range_start_dt, length, limits)
@@ -334,7 +353,7 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
       |> within_step_budget(max_periods, rule)
       |> Stream.flat_map(&period_dates(&1, rule, first_date))
       |> Stream.filter(&(Date.compare(&1, first_date) == :gt))
-      |> Stream.map(&rebuild_in_zone(start_dt, &1))
+      |> Stream.map(&resolve_in_zone(NaiveDateTime.new!(&1, time), start_dt.time_zone))
 
     [start_dt]
     |> Stream.concat(rule_starts)

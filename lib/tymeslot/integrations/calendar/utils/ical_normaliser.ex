@@ -342,7 +342,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
       Map.drop(
         raw,
         [:raw_ical, :href, :partly_read, :duration_defaulted, :rdate_gap, :zone_gap, :vtimezone] ++
-          [:nominal_length, :_former_uid | FloatingTimes.marker_keys()]
+          [:nominal_length, :written_start, :_former_uid | FloatingTimes.marker_keys()]
       )
 
     case {raw[:rdates], OwnClock.of(raw)} do

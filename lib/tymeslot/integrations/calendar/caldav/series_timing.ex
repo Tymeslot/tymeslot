@@ -92,7 +92,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
       first =
         if Timing.date?(dtstart), do: NaiveDateTime.to_date(start), else: instant(start, zone)
 
-      until_passed?(rule, slot, zone) or count_spent?(rule, rule_value, first, slot)
+      until_passed?(rule, slot, zone) or count_spent?(rule, rule_value, {first, start}, slot)
     else
       _unreadable -> false
     end
@@ -105,10 +105,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
     end
   end
 
-  defp count_spent?(%RRule{count: count} = rule, value, first, slot) when is_integer(count),
-    do:
-      RecurrenceExpander.countable?(rule) and
-        RecurrenceExpander.count_before(value, first, slot) >= count
+  defp count_spent?(%RRule{count: count} = rule, value, {first, start}, slot)
+       when is_integer(count),
+       do:
+         RecurrenceExpander.countable?(rule) and
+           RecurrenceExpander.count_before(value, first, slot, start) >= count
 
   defp count_spent?(_rule, _value, _first, _slot), do: false
 

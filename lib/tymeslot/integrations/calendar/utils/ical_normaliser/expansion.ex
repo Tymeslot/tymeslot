@@ -69,6 +69,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.Recurrence.SteppingCost
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
+  alias Tymeslot.Utils.DateTimeUtils
 
   @expansion_keys [:_occ_start, :_occ_end, :_recurring, :_uid_suffix, :_former_suffixes]
 
@@ -95,14 +96,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   defp with_occurrence_times(%{_recurring: true} = raw) do
     raw
     |> Map.merge(%{start_time: in_utc(raw._occ_start), end_time: in_utc(raw._occ_end)})
-    |> Map.drop([:vtimezone, :nominal_length | @expansion_keys])
+    |> Map.drop([:vtimezone, :nominal_length, :written_start | @expansion_keys])
   end
 
   defp with_occurrence_times(%{start_time: %DateTime{}, end_time: %Date{} = date} = raw),
     do: with_occurrence_times(%{raw | end_time: in_utc(timed_end(raw, date))})
 
   defp with_occurrence_times(raw),
-    do: Map.drop(raw, [:vtimezone, :nominal_length | @expansion_keys])
+    do: Map.drop(raw, [:vtimezone, :nominal_length, :written_start | @expansion_keys])
 
   defp in_utc(%DateTime{} = datetime), do: DateTime.shift_zone!(datetime, "Etc/UTC")
   defp in_utc(value), do: value
@@ -381,6 +382,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       start_time: first,
       end_time: raw |> end_like(finish, first) |> in_event_zone(timezone),
       nominal_length: raw[:nominal_length],
+      start_slot: start_slot(raw, first),
       recurrence_rule: rule(raw)
     }
 
@@ -402,6 +404,21 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       }
     end)
   end
+
+  # DTSTART as written, while it names `first` on the clock the series is
+  # expanded on; one written in UTC or placed on another clock does not.
+  defp start_slot(%{written_start: %NaiveDateTime{} = slot}, %DateTime{} = first) do
+    {date, time} = {NaiveDateTime.to_date(slot), NaiveDateTime.to_time(slot)}
+
+    with {:ok, at} <- DateTimeUtils.resolve_local(date, time, first.time_zone),
+         :eq <- DateTime.compare(at, first) do
+      slot
+    else
+      _another_time -> nil
+    end
+  end
+
+  defp start_slot(_raw, _first), do: nil
 
   defp end_like(raw, finish, %DateTime{}), do: timed_end(raw, finish)
   defp end_like(_raw, finish, _all_day), do: finish
