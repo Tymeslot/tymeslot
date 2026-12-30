@@ -23,7 +23,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   alias Tymeslot.Integrations.Calendar.Tokens
   alias Tymeslot.Integrations.Shared.ApiResponse
   alias Tymeslot.Integrations.Shared.MicrosoftConfig
-  alias Tymeslot.Integrations.Shared.OAuth.Refresh
   alias Tymeslot.Integrations.Shared.OAuth.TokenEndpoint
 
   require Logger
@@ -543,15 +542,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
         ]
       )
     )
-  end
-
-  @doc """
-  Validates if the current token is still valid (not expired).
-  """
-  @impl CalendarAPIBehaviour
-  @spec token_valid?(CalendarIntegrationSchema.t()) :: boolean()
-  def token_valid?(%CalendarIntegrationSchema{} = integration) do
-    Refresh.valid?(integration.token_expires_at)
   end
 
   @doc """

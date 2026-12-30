@@ -185,40 +185,6 @@ defmodule Tymeslot.Integrations.Calendar.Shared.PathUtils do
   end
 
   @doc """
-  Converts a simple calendar name to a full CalDAV path.
-
-  ## Parameters
-  - `calendar_name` - Simple calendar name
-  - `username` - Username for the calendar
-  - `opts` - Options including :provider
-
-  ## Returns
-  - Full calendar path
-  """
-  @spec simple_to_full_path(String.t(), String.t(), keyword()) :: String.t()
-  def simple_to_full_path(calendar_name, username, opts \\ []) do
-    provider = Keyword.get(opts, :provider, :caldav)
-
-    case provider do
-      # Nextcloud: Uses /remote.php/dav/calendars/{username}/{calendar}/
-      :nextcloud ->
-        "/remote.php/dav/calendars/#{username}/#{calendar_name}/"
-
-      # Radicale: Uses /{username}/{calendar-uuid}/
-      :radicale ->
-        "/#{username}/#{calendar_name}/"
-
-      # Zimbra: Uses /dav/{username}/{calendar}/
-      :zimbra ->
-        "/dav/#{username}/#{calendar_name}/"
-
-      # Generic CalDAV: Uses /calendars/{username}/{calendar}/
-      _other ->
-        "/calendars/#{username}/#{calendar_name}/"
-    end
-  end
-
-  @doc """
   Extracts username from a Nextcloud calendar URL if present.
 
   ## Parameters

@@ -25,7 +25,6 @@ defmodule Tymeslot.CalendarGrid do
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.Appearance
   alias Tymeslot.Integrations.Calendar.CalendarAppearanceSchema
-  alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CalendarPreferencesSchema
   alias Tymeslot.Integrations.Calendar.EventColour
@@ -308,16 +307,6 @@ defmodule Tymeslot.CalendarGrid do
 
         {:ok, summary}
       end)
-    end
-  end
-
-  @doc "Fetches a single cached event by integration ID and UID."
-  @spec get_cached_event(integer(), String.t()) ::
-          {:ok, CalendarEvent.t()} | {:error, :not_found}
-  def get_cached_event(integration_id, uid) do
-    case ProviderCalendarEventQueries.get_by_uid(integration_id, uid) do
-      {:ok, record} -> {:ok, ProviderCalendarEventSchema.to_calendar_event(record)}
-      {:error, :not_found} -> {:error, :not_found}
     end
   end
 

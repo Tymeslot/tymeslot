@@ -222,17 +222,6 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycleTest do
       %{integration: integration}
     end
 
-    test "an open breaker on one stops the cycle as :circuit_open", %{integration: integration} do
-      expect(GoogleCalendarAPIMock, :list_events, fn _integration,
-                                                     "work@example.com",
-                                                     _start,
-                                                     _end ->
-        {:error, :circuit_open}
-      end)
-
-      assert {:error, :circuit_open} = SyncCycle.run(integration)
-    end
-
     test "one deleted on Google is deselected and the cycle completes", %{
       integration: integration
     } do

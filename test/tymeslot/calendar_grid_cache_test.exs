@@ -5,8 +5,8 @@ defmodule Tymeslot.CalendarGridCacheTest do
 
   import Mox
 
-  alias Tymeslot.CalendarGrid
   alias Tymeslot.CalendarGrid.Changes
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
 
   setup :verify_on_exit!
 
@@ -34,7 +34,10 @@ defmodule Tymeslot.CalendarGridCacheTest do
                })
 
       assert {:ok, cached} =
-               CalendarGrid.get_cached_event(integration.id, "regression-second-precision")
+               ProviderCalendarEventQueries.get_by_uid(
+                 integration.id,
+                 "regression-second-precision"
+               )
 
       assert cached.summary == "Test"
     end
@@ -69,7 +72,10 @@ defmodule Tymeslot.CalendarGridCacheTest do
                })
 
       assert {:ok, cached} =
-               CalendarGrid.get_cached_event(integration.id, "regression-update-second-precision")
+               ProviderCalendarEventQueries.get_by_uid(
+                 integration.id,
+                 "regression-update-second-precision"
+               )
 
       assert {cached.summary, cached.start_at} ==
                {"After", ~U[2026-04-14 15:45:00.000000Z]}

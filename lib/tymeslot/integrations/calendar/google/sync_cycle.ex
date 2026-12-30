@@ -407,13 +407,6 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
         :not_found
 
-      {:error, :circuit_open} ->
-        Logger.warning("Google Calendar circuit breaker open during secondary sync",
-          calendar_integration_id: integration.id
-        )
-
-        {:halt, {:error, :circuit_open}}
-
       # `:refused` is a 4xx whose wording does not say that access is missing.
       # Asked again, it would be refused again.
       {:error, type, message} when type in [:unauthorized, :refused] ->

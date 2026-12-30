@@ -53,19 +53,6 @@ defmodule TymeslotWeb.Integration.OutlookCalendarIntegrationTest do
       {:ok, user: user, integration: integration}
     end
 
-    test "identifies when tokens need refreshing", %{integration: integration} do
-      # Valid token (expires in 1 hour)
-      assert CalendarAPI.token_valid?(integration) == true
-
-      # Expired token
-      expired = %{integration | token_expires_at: DateTime.add(DateTime.utc_now(), -1, :hour)}
-      assert CalendarAPI.token_valid?(expired) == false
-
-      # Soon to expire (within 5 minute buffer)
-      soon = %{integration | token_expires_at: DateTime.add(DateTime.utc_now(), 120, :second)}
-      assert CalendarAPI.token_valid?(soon) == false
-    end
-
     test "handles token refresh failures gracefully", %{integration: integration} do
       # Force token to be expired
       expired = %{integration | token_expires_at: DateTime.add(DateTime.utc_now(), -1, :hour)}

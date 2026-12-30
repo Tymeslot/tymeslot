@@ -28,7 +28,6 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
   alias Tymeslot.Integrations.Calendar.Tokens
   alias Tymeslot.Integrations.Shared.ApiResponse
   alias Tymeslot.Integrations.Shared.GoogleConfig
-  alias Tymeslot.Integrations.Shared.OAuth.Refresh
   alias Tymeslot.Integrations.Shared.OAuth.TokenEndpoint
 
   @base_url "https://www.googleapis.com/calendar/v3"
@@ -513,15 +512,6 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
         ]
       )
     )
-  end
-
-  @doc """
-  Validates if the current token is still valid (not expired).
-  """
-  @impl CalendarAPIBehaviour
-  @spec token_valid?(CalendarIntegrationSchema.t()) :: boolean()
-  def token_valid?(%CalendarIntegrationSchema{} = integration) do
-    Refresh.valid?(integration.token_expires_at)
   end
 
   @doc """
