@@ -132,9 +132,35 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedDateCopiesTest do
         change_host(integration)
 
         # Pat's is still there, so nothing says it was deleted.
-        assert {[], {:failed, :not_found}} = run_delete_outcome(integration, token)
+        assert {[], {:failed, :another_copy}} = run_delete_outcome(integration, token)
         assert [%{provider_event_id: "host-occ"}] = date_rows(integration)
       end
+
+      test "and a waiting delete of Pat's #{scope}, gone by itself, is done", ctx do
+        %{integration: integration} = ctx
+        pat = row(integration, @uid)
+        {:ok, token} = Changes.schedule_delete(integration.user_id, pat, unquote(scope), [])
+
+        change_host(integration)
+
+        assert {[], :deleted} = run_delete_outcome(integration, token, {:error, :not_found})
+        assert [%{provider_event_id: "host-occ"}] = date_rows(integration)
+      end
+    end
+
+    test "and a waiting delete that cannot look for Pat's leaves it alone", ctx do
+      %{integration: integration} = ctx
+      pat = row(integration, @uid)
+      {:ok, token} = Changes.schedule_delete(integration.user_id, pat, :occurrence, [])
+
+      # As a job stored before deletes carried what they look an event up by.
+      job = Repo.get!(Oban.Job, token)
+      job |> Changeset.change(args: Map.delete(job.args, "lookup")) |> Repo.update!()
+
+      change_host(integration)
+
+      assert {[], {:failed, :another_copy}} = run_delete_outcome(integration, token)
+      assert [%{provider_event_id: "host-occ"}] = date_rows(integration)
     end
 
     test "with its own waiting delete", %{integration: integration} do
@@ -179,6 +205,83 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedDateCopiesTest do
 
       assert [%{provider_event_id: "pat-occ"}] = date_rows(integration)
       assert choices(integration) == %{}
+    end
+  end
+
+  # Not a date of a series, so the account's copy and Pat's are each an event
+  # that is addressed by its own id.
+  describe "a one-off meeting whose row the account's copy takes from Pat's" do
+    setup %{integration: integration} do
+      sync(integration, %{{:link, "p1"} => page([one_off("pat")], "p2")})
+      pat = row(integration, "ical-one-off")
+      assert pat.provider_event_id == "pat-one-off"
+
+      %{pat: pat}
+    end
+
+    test "loses Pat's to a waiting delete, and nothing else", %{integration: integration} = ctx do
+      meeting =
+        insert(:meeting,
+          organizer_user_id: integration.user_id,
+          calendar_integration_id: integration.id,
+          calendar_uid: "ical-one-off",
+          provider_event_id: "host-one-off",
+          status: "confirmed"
+        )
+
+      {:ok, token} = Changes.schedule_delete(integration.user_id, ctx.pat, :occurrence, [])
+      take_over(integration)
+
+      assert {["pat-one-off"], :deleted} = run_delete_outcome(integration, token)
+      assert row(integration, "ical-one-off").provider_event_id == "host-one-off"
+      assert Repo.reload!(meeting).status == :confirmed
+    end
+
+    for {what, event_id} <- [{"is", "pat-one-off"}, {"may be", nil}] do
+      test "keeps Pat's when a booking #{what} in it", %{integration: integration} = ctx do
+        meeting =
+          insert(:meeting,
+            organizer_user_id: integration.user_id,
+            calendar_integration_id: integration.id,
+            calendar_uid: "ical-one-off",
+            provider_event_id: unquote(event_id),
+            status: "confirmed"
+          )
+
+        {:ok, token} = Changes.schedule_delete(integration.user_id, ctx.pat, :occurrence, [])
+        take_over(integration)
+
+        assert {[], {:failed, :another_copy}} = run_delete_outcome(integration, token)
+        assert Repo.reload!(meeting).status == :confirmed
+      end
+    end
+
+    test "says so when Pat's is no longer at its address", %{integration: integration} = ctx do
+      {:ok, token} = Changes.schedule_delete(integration.user_id, ctx.pat, :occurrence, [])
+      take_over(integration)
+
+      assert {["pat-one-off"], {:failed, :another_copy}} =
+               run_delete_outcome(integration, token, {:ok, %{}}, {:error, :not_found})
+
+      assert row(integration, "ical-one-off").provider_event_id == "host-one-off"
+    end
+
+    defp take_over(integration) do
+      sync(integration, %{
+        {:link, "default"} => page([one_off("host")], "default"),
+        {:link, "p2"} => page([], "p2")
+      })
+
+      assert row(integration, "ical-one-off").provider_event_id == "host-one-off"
+    end
+
+    defp one_off(owner) do
+      "#{owner}-one-off"
+      |> occurrence(owner, Date.add(day(), 1), %{
+        "type" => "singleInstance",
+        "iCalUId" => "ical-one-off"
+      })
+      |> Map.delete("seriesMasterId")
     end
   end
 
@@ -284,13 +387,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedDateCopiesTest do
   # it had the provider delete.
   defp run_delete(integration, token), do: elem(run_delete_outcome(integration, token), 0)
 
-  defp run_delete_outcome(integration, token) do
+  # `found` is what a look for the event answers, and `answer` the delete.
+  defp run_delete_outcome(integration, token, found \\ {:ok, %{}}, answer \\ :ok) do
     test_pid = self()
-    stub(Tymeslot.CalendarMock, :fetch_event, fn _ref, _context -> {:ok, %{}} end)
+    stub(Tymeslot.CalendarMock, :fetch_event, fn _ref, _context -> found end)
 
     stub(Tymeslot.CalendarMock, :delete_event, fn _uid, _context, opts ->
       send(test_pid, {:deleted, opts[:provider_event_id]})
-      :ok
+      answer
     end)
 
     Phoenix.PubSub.subscribe(Tymeslot.PubSub, "calendar_events:#{integration.user_id}")

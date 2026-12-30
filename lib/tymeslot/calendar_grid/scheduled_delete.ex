@@ -45,8 +45,11 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
 
   The cached row can also have come to stand for another copy of the same
   meeting during the window, one in the calendar of somebody else attending it.
-  That is not the event the organiser deleted, so it is left alone, and theirs
-  is looked for by the job's ref, as below.
+  That is not the event the organiser deleted, so it is left alone. Theirs is
+  deleted where it can be addressed without the row
+  (`EventDeletion.delete_event/4`); otherwise it is looked for by the job's ref,
+  as below, and one found is `{:failed, :another_copy}`, as is one a job without
+  a ref cannot look for.
 
   An event whose cached row is gone by the time the job runs is not taken
   for deleted on that alone: a sync during the window drops the row of an
@@ -285,7 +288,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
       )
     end
 
-    if outcome in [{:failed, :not_found}, {:failed, :unconfirmed}],
+    if outcome in [{:failed, :not_found}, {:failed, :another_copy}, {:failed, :unconfirmed}],
       do: Freshness.request_sync(user_id, args["calendar_integration_id"])
 
     SyncBroadcast.broadcast_delete_result(user_id, token, outcome)
@@ -359,8 +362,11 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
 
   # Another copy in the row says nothing about this one, so a job with no ref
   # cannot tell that it is gone.
-  defp locate_own(user_id, event, %{"lookup" => %{}} = args), do: locate(user_id, event, args)
-  defp locate_own(_user_id, _event, _args), do: {:failed, :not_found}
+  defp locate_own(user_id, event, %{"lookup" => %{}} = args) do
+    with {:failed, :not_found} <- locate(user_id, event, args), do: {:failed, :another_copy}
+  end
+
+  defp locate_own(_user_id, _event, _args), do: {:failed, :another_copy}
 
   # A job stored without a start, or with one that does not parse, is looked
   # for over the provider's whole search window.
