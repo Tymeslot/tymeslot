@@ -178,6 +178,25 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesOverrideTest do
       assert "DTEND;TZID=Europe/Berlin:20260330T104500" in override
     end
 
+    test "a new override without its timing lasts as long in the night the clocks go back" do
+      # The five hours from 22:00 end at 02:00 for the second time, which a time
+      # in a zone cannot say.
+      document =
+        String.replace(
+          berlin_series_from("DTSTART;TZID=Europe/Berlin:20271002T220000"),
+          "DURATION:PT30M",
+          "DTEND;TZID=Europe/Berlin:20271003T030000"
+        )
+
+      assert {:ok, result} =
+               Series.put_override(document, "20271030T220000", %{summary: "X"}, "Europe/Berlin")
+
+      override = override_in(result, "RECURRENCE-ID;TZID=Europe/Berlin:20271030T220000")
+      assert "DTSTART;TZID=Europe/Berlin:20271030T220000" in override
+      assert "DURATION:PT5H" in override
+      refute Enum.any?(override, &String.starts_with?(&1, "DTEND"))
+    end
+
     test "a new override with only one end of its timing is refused" do
       assert Series.put_override(
                berlin_series(),

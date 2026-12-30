@@ -43,6 +43,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Patcher
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Length
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split
@@ -325,21 +326,22 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
          {:ok, start} <- Shift.wall(dtstart, zone, timezone) do
       shift = NaiveDateTime.diff(slot, start)
 
-      Document.map_ok(items, fn
-        line when is_binary(line) ->
-          if ContentLines.property_name(line) in ["DTSTART", "DTEND"],
-            do: Shift.shift_line(line, shift),
-            else: {:ok, line}
-
-        subcomponent ->
-          {:ok, subcomponent}
-      end)
+      with {:ok, moved} <- Document.map_ok(items, &shift_timing(&1, shift)),
+           do: Length.keep(moved, items, {zone, timezone})
     else
       :error -> {:error, :unreadable_timing}
     end
   end
 
   defp at_slot(_items, _key, _changes, _zones), do: {:error, :missing_timing}
+
+  defp shift_timing(line, shift) when is_binary(line) do
+    if ContentLines.property_name(line) in ["DTSTART", "DTEND"],
+      do: Shift.shift_line(line, shift),
+      else: {:ok, line}
+  end
+
+  defp shift_timing(subcomponent, _shift), do: {:ok, subcomponent}
 
   # The master's own lines stand in for the occurrence's until `changes` say
   # otherwise, named by the slot it replaces; a fresh DTSTAMP comes with the
