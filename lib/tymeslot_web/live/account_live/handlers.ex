@@ -43,15 +43,6 @@ defmodule TymeslotWeb.AccountLive.Handlers do
     end
   end
 
-  # Keep validate events no-op to avoid early validation triggering UX issues
-  def handle_event("validate_email_field", _params, socket) do
-    {:noreply, socket}
-  end
-
-  def handle_event("validate_password_field", _params, socket) do
-    {:noreply, socket}
-  end
-
   def handle_event("update_email", %{"email_form" => params}, socket) do
     if socket.assigns.is_social_user do
       {:noreply, LiveView.put_flash(socket, :error, social_user_message(socket, :email))}
