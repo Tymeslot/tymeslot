@@ -66,8 +66,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.CustomQuestionsSectionTest do
 
       view |> element("button", "Add question") |> render_click()
 
-      # Editor modal should appear
-      assert render(view) =~ "Add question"
+      assert has_element?(view, @editor)
 
       view
       |> form("form[phx-submit='save']", %{"definition" => %{"label" => "Company name"}})
