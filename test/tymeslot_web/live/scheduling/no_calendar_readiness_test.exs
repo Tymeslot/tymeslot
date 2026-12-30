@@ -55,7 +55,7 @@ defmodule TymeslotWeb.Live.Scheduling.NoCalendarReadinessTest do
 
     view
     |> render()
-    |> assert_addressed("Falls Sie der Gastgeber sind", "Falls du der Gastgeber bist")
+    |> assert_addressed("Falls Sie der Organisator sind", "Falls du der Organisator bist")
   end
 
   for theme <- ThemeTestMatrix.all() do
