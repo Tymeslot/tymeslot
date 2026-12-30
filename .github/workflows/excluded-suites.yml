@@ -30,8 +30,12 @@ jobs:
     # Only run on GitHub, not Gitea
     if: github.server_url == 'https://github.com'
     services:
+      # The newest PostgreSQL release, so that a problem with it shows up here
+      # before an operator meets it. verify.yml covers the oldest supported
+      # version, which is the one the Docker images ship. Raise this when a new
+      # major version is released: https://www.postgresql.org/support/versioning/
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]

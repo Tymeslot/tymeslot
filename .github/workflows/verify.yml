@@ -15,8 +15,12 @@ jobs:
     # Only run on GitHub, not Gitea
     if: github.server_url == 'https://github.com'
     services:
+      # The major version the Docker images and docker-compose.with-postgres.yml
+      # ship, which is also the oldest one the README supports; keep all three
+      # in step. The nightly excluded-suites and flake-hunt runs use the newest
+      # release instead.
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
