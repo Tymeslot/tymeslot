@@ -353,7 +353,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
         if id == ok_integration.id do
           {:ok, [%{"id" => "primary", "summary" => "Primary"}]}
         else
-          {:error, :api_error}
+          {:error, :server_error, "HTTP 503"}
         end
       end)
 

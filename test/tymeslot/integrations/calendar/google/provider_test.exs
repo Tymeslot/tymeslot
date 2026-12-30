@@ -6,9 +6,23 @@ defmodule Tymeslot.Integrations.Calendar.Google.ProviderTest do
   import Mox
 
   alias Tymeslot.Integrations.Calendar.CalendarEvent
+  alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Google.Provider
 
   setup :verify_on_exit!
+
+  # An event as Google's API answers a write with, its iCalendar UID included,
+  # which Google assigns itself.
+  defp google_event(id) do
+    %{
+      "id" => id,
+      "iCalUID" => "#{id}@google.com",
+      "status" => "confirmed",
+      "summary" => "An event",
+      "start" => %{"dateTime" => "2026-10-14T09:00:00Z"},
+      "end" => %{"dateTime" => "2026-10-14T10:00:00Z"}
+    }
+  end
 
   describe "needs_scope_upgrade?/1" do
     test "returns true when integration lacks calendar scope" do
@@ -431,7 +445,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.ProviderTest do
   end
 
   describe "CRUD operations delegation" do
-    test "call_create_event uses primary calendar and mocks API call" do
+    test "create_event writes to the primary calendar and answers with Google's own ids" do
       user = insert(:user)
 
       integration =
@@ -448,13 +462,18 @@ defmodule Tymeslot.Integrations.Calendar.Google.ProviderTest do
       }
 
       expect(GoogleCalendarAPIMock, :create_event, fn _int, "primary", _attrs ->
-        {:ok, %{id: "new_id"}}
+        {:ok, google_event("new_id")}
       end)
 
-      assert {:ok, %{id: "new_id"}} = Provider.call_create_event(integration, event_attrs)
+      assert {:ok,
+              %CreatedEvent{
+                uid: nil,
+                provider_event_id: "new_id",
+                ical_uid: "new_id@google.com"
+              }} = Provider.create_event(integration, event_attrs)
     end
 
-    test "call_create_event uses default booking calendar when set" do
+    test "create_event uses the default booking calendar when set" do
       user = insert(:user)
 
       integration =
@@ -471,10 +490,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.ProviderTest do
       }
 
       expect(GoogleCalendarAPIMock, :create_event, fn _int, "work-calendar@example.com", _attrs ->
-        {:ok, %{id: "work_id"}}
+        {:ok, google_event("work_id")}
       end)
 
-      assert {:ok, %{id: "work_id"}} = Provider.call_create_event(integration, event_attrs)
+      assert {:ok, %CreatedEvent{provider_event_id: "work_id"}} =
+               Provider.create_event(integration, event_attrs)
     end
 
     test "call_update_event delegates to mock with correct calendar" do
@@ -488,10 +508,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.ProviderTest do
         )
 
       expect(GoogleCalendarAPIMock, :update_event, fn _int, "calendar123", "event123", _attrs ->
-        {:ok, %{id: "event123"}}
+        {:ok, google_event("event123")}
       end)
 
-      assert {:ok, %{id: "event123"}} =
+      assert {:ok, %{"id" => "event123"}} =
                Provider.call_update_event(integration, "event123", %{summary: "Updated"})
     end
 
@@ -526,10 +546,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.ProviderTest do
         )
 
       expect(GoogleCalendarAPIMock, :delete_event, fn _int, "primary", "event123" ->
-        {:ok, :deleted}
+        :ok
       end)
 
-      assert {:ok, :deleted} = Provider.call_delete_event(integration, "event123", [])
+      assert :ok = Provider.call_delete_event(integration, "event123", [])
     end
 
     # Deletes used to have no channel for the calendar at all, so an event on
@@ -547,10 +567,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.ProviderTest do
       expect(GoogleCalendarAPIMock, :delete_event, fn _int,
                                                       "team@group.calendar.google.com",
                                                       "event123" ->
-        {:ok, :deleted}
+        :ok
       end)
 
-      assert {:ok, :deleted} =
+      assert :ok =
                Provider.call_delete_event(integration, "event123",
                  calendar_id: "team@group.calendar.google.com"
                )

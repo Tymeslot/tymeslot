@@ -290,11 +290,9 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
                })
     end
 
-    test "surfaces Google provider HTTP errors as {:error, _} so Oban retries" do
-      # The provider API has four documented non-retryable responses — 401
-      # (token revoked), 403 (forbidden), 500 (server blew up), and any
-      # transport failure. The worker collapses them all to `{:error, reason}`
-      # so Oban's retry machinery (max_attempts: 3) gets a chance to recover.
+    # A breaker that refuses the call answers with the bare reason, both for
+    # Google's channel and for Outlook's subscription.
+    test "retries a renewal the open Google breaker refused" do
       integration =
         insert(:calendar_integration,
           provider: "google",
@@ -303,17 +301,17 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
         )
 
       expect(GoogleCalendarAPIMock, :register_push_channel, fn _integration ->
-        {:error, {:http_error, 500}}
+        {:error, :circuit_open}
       end)
 
-      assert {:error, {:http_error, 500}} =
+      assert {:error, :circuit_open} =
                perform_job(RenewWebhookChannelsWorker, %{
                  "calendar_integration_id" => integration.id,
                  "provider" => "google"
                })
     end
 
-    test "surfaces Outlook provider HTTP errors as {:error, _} so Oban retries" do
+    test "retries a renewal the open Outlook breaker refused" do
       integration =
         insert(:calendar_integration,
           provider: "outlook",
@@ -322,10 +320,10 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
         )
 
       expect(OutlookCalendarAPIMock, :register_graph_subscription, fn _integration ->
-        {:error, {:http_error, 401}}
+        {:error, :circuit_open}
       end)
 
-      assert {:error, {:http_error, 401}} =
+      assert {:error, :circuit_open} =
                perform_job(RenewWebhookChannelsWorker, %{
                  "calendar_integration_id" => integration.id,
                  "provider" => "outlook"
@@ -333,9 +331,8 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
     end
 
     test "surfaces Google three-element {:error, type, reason} responses so Oban retries" do
-      # Transport/network failures surface as a three-element tuple
-      # (e.g. `{:error, :network_error, "…"}`). The worker must collapse these
-      # to `{:error, reason}` rather than crashing with a CaseClauseError.
+      # A failed call comes back as a three-element tuple, which Oban does not
+      # take: the worker reduces it to `{:error, reason}`.
       integration =
         insert(:calendar_integration,
           provider: "google",
@@ -344,10 +341,10 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
         )
 
       expect(GoogleCalendarAPIMock, :register_push_channel, fn _integration ->
-        {:error, :network_error, "HTTP 503 (see logs for details)"}
+        {:error, :server_error, "HTTP 503"}
       end)
 
-      assert {:error, "HTTP 503 (see logs for details)"} =
+      assert {:error, "HTTP 503"} =
                perform_job(RenewWebhookChannelsWorker, %{
                  "calendar_integration_id" => integration.id,
                  "provider" => "google"
@@ -363,10 +360,10 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
         )
 
       expect(OutlookCalendarAPIMock, :register_graph_subscription, fn _integration ->
-        {:error, :network_error, "HTTP 503 (see logs for details)"}
+        {:error, :server_error, "HTTP 503"}
       end)
 
-      assert {:error, "HTTP 503 (see logs for details)"} =
+      assert {:error, "HTTP 503"} =
                perform_job(RenewWebhookChannelsWorker, %{
                  "calendar_integration_id" => integration.id,
                  "provider" => "outlook"
