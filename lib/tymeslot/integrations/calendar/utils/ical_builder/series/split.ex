@@ -82,7 +82,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
          :ok <- Document.ensure_placeable(components),
          properties = Document.properties(master),
          dtstart = ContentLines.find("DTSTART", properties),
-         {:ok, rule} <- find_rule(properties),
+         {:ok, rule} <- find_rule(properties, dtstart, elem(zones, 0)),
          {:ok, shown} <- read(Shift.key_wall(key)),
          {:ok, start} <- read(Shift.wall(dtstart, elem(zones, 0), timezone)) do
       slot = Shift.slot(shown, start, elem(zones, 0))
@@ -113,10 +113,19 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
     end
   end
 
-  defp find_rule(properties) do
+  # The rule as the sync reads it: a floating series' end is placed with the
+  # series, or the last date shown could be one the rule seems not to make.
+  defp find_rule(properties, dtstart, zone) do
     case ContentLines.find("RRULE", properties) do
-      nil -> {:error, :not_recurring}
-      line -> {:ok, line |> ContentLines.split_value() |> elem(1)}
+      nil ->
+        {:error, :not_recurring}
+
+      line ->
+        {_name_and_params, rule} = ContentLines.split_value(line)
+
+        if Timing.floating?(dtstart),
+          do: {:ok, RRule.place_until(rule, zone || "Etc/UTC")},
+          else: {:ok, rule}
     end
   end
 

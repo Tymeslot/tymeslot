@@ -664,6 +664,23 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitTest do
     assert rrule_of(tail) == "RRULE:FREQ=WEEKLY;BYDAY=SA;COUNT=3"
   end
 
+  # Mondays at 19:00 on the owner's clock, ended by the wall clock of the last
+  # one stamped as UTC. The sync shows that one, so it can be split there.
+  test "split/5 is made at the last date of a floating series ended in UTC" do
+    document =
+      "DTSTART:20260511T190000"
+      |> master()
+      |> String.replace("RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY;UNTIL=20260601T190000Z")
+      |> calendar()
+
+    {head, tail, _uid} =
+      split!(document, "20260601T190000", %{summary: "Renamed"}, "America/Los_Angeles")
+
+    assert rrule_of(head) == "RRULE:FREQ=WEEKLY;UNTIL=20260601T185959"
+    assert "DTSTART:20260601T190000" in master_of(tail)
+    assert "SUMMARY:Renamed" in master_of(tail)
+  end
+
   describe "split/5 at a date the series lists beside its rule" do
     # Mondays from 4 January 2027, and Thursday 11 February.
     defp listed_document(rule) do
