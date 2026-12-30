@@ -377,6 +377,31 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
       refute has_element?(view, "button[type='submit'][disabled]")
     end
 
+    test "says how long a server address may be when it is too long to save", %{conn: conn} do
+      {:ok, view, _html, user} = setup_onboarding(conn)
+      view = navigate_to_calendar_step(view)
+      stub_caldav_discovery_success()
+      open_caldav_form(view)
+
+      view
+      |> form("#caldav-form", %{
+        "url" => String.pad_trailing("https://cal.example.com/", 300, "a"),
+        "username" => "alice",
+        "password" => "secret"
+      })
+      |> render_submit()
+
+      render_async(view, 2000)
+
+      assert has_element?(
+               view,
+               "#calendar-form-error",
+               "Server URL: should be at most 255 character(s)"
+             )
+
+      assert Calendar.list_integrations(user.id) == []
+    end
+
     test "ignores a second submit while discovery is already in flight", %{conn: conn} do
       {:ok, view, _html, user} = setup_onboarding(conn)
       view = navigate_to_calendar_step(view)
