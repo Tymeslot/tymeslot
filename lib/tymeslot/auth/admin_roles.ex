@@ -91,8 +91,8 @@ defmodule Tymeslot.Auth.AdminRoles do
 
   Guard (skipped only for the `:cli` actor with `force: true`):
     * Returns `{:error, :last_admin}` when no other admin could sign in once
-      the target is demoted: verified with a password, or linked to an SSO
-      provider that is enabled and configured (checked inside a locked
+      the target is demoted: verified, and with a password or an identity at
+      an SSO provider that is enabled and configured (checked inside a locked
       transaction to prevent races).
 
   Options:
@@ -158,6 +158,14 @@ defmodule Tymeslot.Auth.AdminRoles do
   """
   @spec any_admin_can_sign_in?([atom()]) :: boolean()
   defdelegate any_admin_can_sign_in?(usable_paths), to: AdminUserQueries
+
+  @doc """
+  As `any_admin_can_sign_in?/1`, but also `true` for an unverified admin one of
+  the providers in `usable_paths` might let in. See
+  `AdminUserQueries.any_admin_might_sign_in?/2`.
+  """
+  @spec any_admin_might_sign_in?([atom()]) :: boolean()
+  defdelegate any_admin_might_sign_in?(usable_paths), to: AdminUserQueries
 
   @doc "Returns `true` if at least one admin account exists."
   @spec any_admin?() :: boolean()

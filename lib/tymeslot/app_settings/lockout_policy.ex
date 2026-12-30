@@ -43,16 +43,25 @@ defmodule Tymeslot.AppSettings.LockoutPolicy do
   enough, even if others no longer can: that admin can switch their way in back
   on.
 
-  Nothing is refused when no admin can sign in as it is, which covers a fresh
+  Where the only way in left is a provider that might admit an admin whose
+  email is unverified (`AdminRoles.any_admin_might_sign_in?/1`), switching that
+  off is refused too.
+
+  Nothing is refused when no admin has a way in as it is, which covers a fresh
   install before its first admin and an admin recovering through a session that
   is still open.
   """
   @spec would_cause_lockout?(map(), map()) :: boolean()
   def would_cause_lockout?(merged_row, attrs) do
-    (AdminRoles.any_admin_can_sign_in?(usable_signin_paths()) and
-       not AdminRoles.any_admin_can_sign_in?(usable_signin_paths_after(merged_row, attrs))) or
+    paths = usable_signin_paths()
+    paths_after = usable_signin_paths_after(merged_row, attrs)
+
+    lost?(&AdminRoles.any_admin_can_sign_in?/1, paths, paths_after) or
+      lost?(&AdminRoles.any_admin_might_sign_in?/1, paths, paths_after) or
       meeting_payments_would_be_unusable?(merged_row, attrs)
   end
+
+  defp lost?(way_in?, paths, paths_after), do: way_in?.(paths) and not way_in?.(paths_after)
 
   @typedoc "A way to sign in: with a password, or with a provider."
   @type signin_path :: :password | :google | :github | :oauth
@@ -74,7 +83,8 @@ defmodule Tymeslot.AppSettings.LockoutPolicy do
   The authentication settings an environment variable fixes, as `{key, var}`
   pairs, when the settings now in effect leave no admin a way to sign in.
 
-  Empty when some admin can sign in, when no admin exists, or when no
+  Empty when some admin can sign in or might
+  (`AdminRoles.any_admin_might_sign_in?/1`), when no admin exists, or when no
   authentication setting is pinned. The guard in `would_cause_lockout?/2`
   stops the admin page from causing a lockout, but it cannot stop an
   operator's environment from causing one at boot: an install that switched
@@ -90,7 +100,7 @@ defmodule Tymeslot.AppSettings.LockoutPolicy do
     pins = for key <- @auth_keys, var = Env.pinned_var(key), do: {key, var}
 
     if pins != [] and AdminRoles.any_admin?() and
-         not AdminRoles.any_admin_can_sign_in?(usable_signin_paths()),
+         not AdminRoles.any_admin_might_sign_in?(usable_signin_paths()),
        do: pins,
        else: []
   end

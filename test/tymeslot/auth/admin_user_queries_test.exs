@@ -59,6 +59,35 @@ defmodule Tymeslot.Auth.AdminUserQueriesTest do
 
       refute AdminUserQueries.any_admin_can_sign_in?([:oauth])
     end
+
+    for {path, identity} <- [
+          google: [provider: "google", google_user_id: "google-unverified"],
+          github: [provider: "github", github_user_id: "github-unverified"],
+          oauth: [provider: "oauth", provider_uid: "oidc-unverified"]
+        ] do
+      test "an unverified admin with a #{path} identity might sign in, but does not count" do
+        insert(
+          :user,
+          [is_admin: true, verified_at: nil, password_hash: nil] ++ unquote(identity)
+        )
+
+        refute AdminUserQueries.any_admin_can_sign_in?([unquote(path)])
+        assert AdminUserQueries.count_signin_capable_admins_excluding(0, [unquote(path)]) == 0
+
+        assert AdminUserQueries.any_admin_might_sign_in?([unquote(path)])
+        refute AdminUserQueries.any_admin_might_sign_in?([:password])
+      end
+    end
+  end
+
+  describe "any_admin_might_sign_in?/2" do
+    test "true for a verified password admin, false for an unverified one" do
+      insert(:unverified_user, is_admin: true)
+      refute AdminUserQueries.any_admin_might_sign_in?([:password, :oauth])
+
+      insert(:user, is_admin: true)
+      assert AdminUserQueries.any_admin_might_sign_in?([:password])
+    end
   end
 
   describe "lock_admins/0" do

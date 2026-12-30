@@ -273,6 +273,31 @@ defmodule Tymeslot.AppSettingsLockoutTest do
   # The lockout guard must run against the row-locked DB state inside the
   # update transaction, not against pre-transaction Application env, and it
   # must not be bypassable via string keys or evaded by a multi-key update.
+  # Signing in at a provider that vouches for the email verifies the account, so
+  # the provider may be an unverified admin's way in, but it is not a certain one.
+  describe "lockout protection — an unverified admin with an SSO identity" do
+    setup do
+      enable_credentialed_oauth()
+      insert(:sso_user, is_admin: true, verified_at: nil)
+      :ok
+    end
+
+    test "refuses to disable password auth when the only other admin needs it" do
+      insert(:user, is_admin: true)
+
+      assert {:error, :would_lock_out} = AppSettings.update(%{password_auth_enabled: false})
+    end
+
+    test "refuses to disable the provider when it is the only possible way in" do
+      assert {:error, :would_lock_out} = AppSettings.update(%{oauth_auth_enabled: false})
+    end
+
+    test "allows other changes when no admin is sure to be able to sign in" do
+      assert {:ok, _settings} =
+               AppSettings.update(%{password_auth_enabled: false, registration_enabled: false})
+    end
+  end
+
   describe "lockout protection — guard integrity" do
     test "a multi-key update disabling every auth path at once is rejected atomically" do
       # Password auth on (and an admin uses it); Google "on" but no creds.
@@ -473,6 +498,15 @@ defmodule Tymeslot.AppSettingsLockoutTest do
       clamp_sso_disabled()
       insert(:user, is_admin: true)
       pin_setting(:oauth_auth_enabled, "ENABLE_OAUTH_AUTH")
+
+      assert LockoutPolicy.pins_blocking_sign_in() == []
+    end
+
+    test "is empty when the enabled provider might let an unverified admin in" do
+      enable_credentialed_oauth()
+      insert(:sso_user, is_admin: true, verified_at: nil)
+      Application.put_env(:tymeslot, :password_auth_enabled, false)
+      pin_setting(:password_auth_enabled, "PASSWORD_AUTH_ENABLED")
 
       assert LockoutPolicy.pins_blocking_sign_in() == []
     end
