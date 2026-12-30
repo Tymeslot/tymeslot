@@ -335,8 +335,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
         do: {"#{raw[:uid]}_#{suffix}", held}
   end
 
-  # Stored as JSON, which a zone's definition and a length are not. The keys of the dates a
-  # series lists cannot be told without it, so they are kept instead.
+  # Stored as JSON, which a zone's definition and a length are not. The keys of
+  # the dates a series lists cannot be told without the zone, so they are kept
+  # instead.
   defp metadata(raw) do
     kept =
       Map.drop(
