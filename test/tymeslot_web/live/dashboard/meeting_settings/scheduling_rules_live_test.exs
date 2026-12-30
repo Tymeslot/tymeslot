@@ -122,6 +122,23 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.SchedulingRulesLiveTest do
     end
   end
 
+  test "a refused rule marks the Booking Rules tab until it is corrected", %{
+    conn: conn,
+    meeting_type: meeting_type
+  } do
+    view = open_editor(conn, meeting_type)
+    tab = "#meeting-type-form-tabs-tab-booking"
+
+    assert has_element?(view, tab)
+    refute has_element?(view, tab, "This tab contains errors")
+
+    change_rule(view, "min_advance_hours", "2.5")
+    assert has_element?(view, tab, "This tab contains errors")
+
+    change_rule(view, "min_advance_hours", "2")
+    refute has_element?(view, tab, "This tab contains errors")
+  end
+
   test "a value typed in is saved as this meeting type's own rule", %{
     conn: conn,
     user: user,

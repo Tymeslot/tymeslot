@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormTabs do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Validation.Constraints
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
   # Which form-error fields surface an indicator on which tab. Errors on
@@ -18,22 +19,25 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormTabs do
   @tab_error_fields %{
     "details" => [:name, :duration, :extra_lengths, :slot_interval, :description, :icon],
     "location" => [:locations, :video_integration, :calendar_integration, :target_calendar],
-    "booking" => [
-      :payment_required,
-      :price_cents,
-      :max_participants,
-      :fixed_dates,
-      :dates_booked,
-      :last_spots_threshold,
-      :approval_window_hours,
-      :series_mode,
-      :series_frequency,
-      :series_interval,
-      :series_min_occurrences,
-      :series_max_occurrences,
-      :series_required,
-      :redirect_url
-    ],
+    "booking" =>
+      Constraints.booking_limit_fields() ++
+        Constraints.scheduling_policy_fields() ++
+        [
+          :payment_required,
+          :price_cents,
+          :max_participants,
+          :fixed_dates,
+          :dates_booked,
+          :last_spots_threshold,
+          :approval_window_hours,
+          :series_mode,
+          :series_frequency,
+          :series_interval,
+          :series_min_occurrences,
+          :series_max_occurrences,
+          :series_required,
+          :redirect_url
+        ],
     "reminders" => [:reminder_config]
   }
 
