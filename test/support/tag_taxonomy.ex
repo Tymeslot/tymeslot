@@ -195,6 +195,9 @@ defmodule Tymeslot.Test.TagTaxonomy do
     :global_state,
     # Writes files at a path other tests use
     :file_system,
+    # Deletes or changes rows the migrations seed, holding up every concurrent
+    # test that touches them until its transaction ends
+    :seeded_rows,
     # Puts the SQL sandbox into shared mode
     :sandbox,
     # Changes the database schema
