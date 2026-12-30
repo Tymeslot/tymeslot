@@ -156,9 +156,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   defp settle_date_end(raw) do
     case settled_date_end(raw) do
       %{duration_defaulted: true, end_time: ends} ->
-        raw
-        |> Map.merge(%{end_time: ends, duration_defaulted: true})
-        |> Map.replace(:dtend, ends)
+        Map.merge(raw, %{end_time: ends, duration_defaulted: true})
 
       _ends_later ->
         raw
