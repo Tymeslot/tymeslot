@@ -204,8 +204,11 @@ lib/tymeslot/
 ### Running Tests
 
 ```bash
-# Run all tests
+# Run the Elixir tests
 mix test
+
+# Run the JavaScript tests (needs Node.js and npm)
+mix test.js
 
 # Run with coverage (fails below 80% overall, so a run of only some files
 # exits with an error even when its tests pass)
@@ -216,9 +219,6 @@ mix test test/tymeslot/auth/auth_test.exs
 
 # Run a single test by line number
 mix test test/tymeslot/auth/auth_test.exs:42
-
-# Run Elixir tests only (skip JS)
-mix test.elixir
 ```
 
 ### Test Coverage
