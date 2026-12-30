@@ -482,7 +482,11 @@ defmodule TymeslotWeb.Dashboard.ProfileSettingsTest do
       |> form("#username-form-container form", %{username: "mybookingpage"})
       |> render_submit()
 
-      assert render(view) =~ "mybookingpage"
+      assert has_element?(
+               view,
+               "#username-form-container a[href$='/mybookingpage']",
+               "/mybookingpage"
+             )
     end
   end
 

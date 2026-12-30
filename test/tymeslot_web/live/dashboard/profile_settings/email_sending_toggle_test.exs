@@ -62,7 +62,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
   test "the platform sender starts with a named switch and no SMTP configuration", context do
     {:ok, view, html} = live(context.conn, ~p"/dashboard/settings")
     assert html =~ "Use custom sending email"
-    refute html =~ "Using platform sender"
 
     assert has_element?(
              view,

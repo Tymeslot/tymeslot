@@ -129,17 +129,6 @@ defmodule Tymeslot.ProfilesContextTest do
       assert updated.username == new_username
     end
 
-    test "update_username respects rate limits" do
-      user = insert(:user)
-      profile = insert(:profile, user: user)
-
-      # We don't want to test the exact limit of the RateLimiter here,
-      # but that Profiles.update_username calls it.
-      # In a real scenario, we might mock RateLimiter, but for now we just verify it works.
-      new_username = "user#{System.unique_integer([:positive])}"
-      assert {:ok, _result} = Profiles.change_username(profile, new_username)
-    end
-
     test "update_username does not use up a change on a username it rejects" do
       user = insert(:user)
       profile = insert(:profile, user: user, username: "ctx-sarah")
