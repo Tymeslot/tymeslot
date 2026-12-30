@@ -7,6 +7,8 @@ defmodule Tymeslot.Availability.FilterAvailableStartsTest do
 
   @moduletag :availability
 
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
+
   alias Tymeslot.Availability.{Conflicts, Events}
   alias Tymeslot.Availability.TimeSlots
   alias Tymeslot.Integrations.Calendar.CalendarEvent
@@ -74,16 +76,17 @@ defmodule Tymeslot.Availability.FilterAvailableStartsTest do
       assert "11:00 AM" in result
     end
 
-    test "filters slots in the past based on advance booking hours" do
-      # Using a date very far in the future to avoid min_advance_hours conflicts
+    test "filters slots inside the minimum notice" do
       date = Date.add(Date.utc_today(), 30)
-      slots = ["9:00 AM", "10:00 AM", "11:00 AM"]
-      events = []
+      freeze_clock(DateTime.new!(date, ~T[07:30:00], "Etc/UTC"))
 
-      result = filter_slots(slots, events, %{date: date, min_advance_hours: 3})
+      result =
+        filter_slots(["9:00 AM", "10:00 AM", "11:00 AM"], [], %{
+          date: date,
+          min_advance_hours: 3
+        })
 
-      # All slots should be available since date is far in future
-      assert length(result) == 3
+      assert result == ["11:00 AM"]
     end
 
     test "filters slots beyond max advance booking days" do
