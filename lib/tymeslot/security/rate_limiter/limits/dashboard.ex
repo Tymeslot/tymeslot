@@ -348,14 +348,6 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Dashboard do
       operation: "availability break",
       log: false
     ],
-    availability_quick_break: [
-      prefix: "availability:quick_break",
-      scope: :key,
-      limit: 8,
-      window_ms: @minute,
-      operation: "availability quick break",
-      log: false
-    ],
     availability_update_hours: [
       prefix: "availability:update_hours",
       scope: :key,

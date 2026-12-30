@@ -138,24 +138,6 @@ defmodule Tymeslot.Availability.AvailabilityActions do
   end
 
   @doc """
-  Adds a quick break with a predefined duration.
-  """
-  @spec add_quick_break(integer(), integer(), String.t(), integer()) ::
-          {:ok, term()}
-          | {:error, :invalid_time_format | :not_found | Ecto.Changeset.t() | String.t()}
-  def add_quick_break(profile_id, day_availability_id, start_str, duration) do
-    with_owned_day(profile_id, day_availability_id, fn ->
-      case DateTimeUtils.parse_hhmm(start_str) do
-        {:ok, start_time} ->
-          Breaks.add_quick_break(day_availability_id, start_time, duration)
-
-        _error ->
-          {:error, :invalid_time_format}
-      end
-    end)
-  end
-
-  @doc """
   Deletes a break, verifying that it belongs to the given schedule.
 
   Returns `{:error, "Unauthorized"}` if the break belongs to a different schedule.

@@ -70,36 +70,6 @@ defmodule Tymeslot.Availability.InputValidation do
   end
 
   @doc """
-  Validates quick break input (start time and duration).
-
-  ## Parameters
-  - `params` - Map containing quick break parameters
-  - `opts` - Options including metadata for logging
-
-  ## Returns
-  - `{:ok, sanitized_params}` | `{:error, validation_errors}`
-  """
-  @spec validate_quick_break_input(%{String.t() => term()}, keyword()) ::
-          {:ok, %{String.t() => term()}} | {:error, %{atom() => String.t()}}
-  def validate_quick_break_input(params, opts \\ []) do
-    metadata = Keyword.get(opts, :metadata, %{})
-
-    with {:ok, sanitized_start} <-
-           validate_time_input(params["start"], "start_time", metadata, :clock),
-         {:ok, sanitized_duration} <- validate_duration_input(params["duration"], metadata) do
-      {:ok,
-       %{
-         "start" => sanitized_start,
-         "duration" => sanitized_duration
-       }}
-    else
-      {:error, errors} when is_map(errors) ->
-        ValidationLog.failed(:quick_break, errors)
-        {:error, errors}
-    end
-  end
-
-  @doc """
   Validates day selection for copy operations.
 
   ## Parameters
@@ -254,47 +224,6 @@ defmodule Tymeslot.Availability.InputValidation do
 
   defp validate_break_label(_invalid, _metadata) do
     {:error, %{label: dgettext("dashboard_availability", "Break label must be text")}}
-  end
-
-  defp validate_duration_input(duration_input, metadata) do
-    case UniversalSanitizer.sanitize_and_validate(duration_input,
-           allow_html: false,
-           metadata: metadata
-         ) do
-      {:ok, sanitized_duration} ->
-        case Integer.parse(sanitized_duration) do
-          {duration, ""} when duration > 0 and duration <= 480 ->
-            # Maximum 8 hours (480 minutes) for a break
-            {:ok, to_string(duration)}
-
-          {duration, ""} when duration <= 0 ->
-            {:error,
-             %{
-               duration:
-                 dgettext("dashboard_availability", "Duration must be greater than 0 minutes")
-             }}
-
-          {duration, ""} when duration > 480 ->
-            {:error,
-             %{
-               duration:
-                 dgettext(
-                   "dashboard_availability",
-                   "Duration cannot exceed 8 hours (480 minutes)"
-                 )
-             }}
-
-          _invalid ->
-            {:error,
-             %{
-               duration:
-                 dgettext("dashboard_availability", "Duration must be a valid number of minutes")
-             }}
-        end
-
-      {:error, error} ->
-        {:error, %{duration: error}}
-    end
   end
 
   defp parse_day_selections(day_selections) do

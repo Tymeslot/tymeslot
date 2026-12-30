@@ -138,11 +138,6 @@ msgstr ""
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component.ex
 #, elixir-autogen, elixir-format
-msgid "Quick break added"
-msgstr ""
-
-#: lib/tymeslot_web/live/dashboard/availability/list_component.ex
-#, elixir-autogen, elixir-format
 msgid "Settings copied to %{day_names}"
 msgstr ""
 
@@ -205,21 +200,6 @@ msgstr ""
 #: lib/tymeslot/availability/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Break label must be text"
-msgstr ""
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration cannot exceed 8 hours (480 minutes)"
-msgstr ""
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration must be a valid number of minutes"
-msgstr ""
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration must be greater than 0 minutes"
 msgstr ""
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component/break_helpers.ex

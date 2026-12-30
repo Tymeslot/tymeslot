@@ -138,13 +138,6 @@ defmodule Tymeslot.Availability.ConfiguredTelemetryTest do
       assert_received {@configured, _ref, %{count: 1}, %{action: :break_added}}
     end
 
-    test "a quick break is one break, not two", %{profile: profile, day: day} do
-      assert {:ok, _break} = AvailabilityActions.add_quick_break(profile.id, day.id, "12:00", 30)
-
-      assert_received {@configured, _ref, %{count: 1}, %{action: :break_added}}
-      refute_received {@configured, _ref, _measurements, _metadata}
-    end
-
     test "a break outside the day's hours is not", %{profile: profile, day: day} do
       assert {:error, _changeset} =
                AvailabilityActions.add_break(profile.id, day.id, "03:00", "04:00", "Night")

@@ -5,8 +5,6 @@ defmodule Tymeslot.Availability.Breaks do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
-  require Logger
-
   alias Ecto.Changeset
   alias Tymeslot.Availability.AvailabilityBreakQueries
   alias Tymeslot.Availability.AvailabilityBreakSchema
@@ -122,29 +120,6 @@ defmodule Tymeslot.Availability.Breaks do
           %{schedule_id: _other} -> {:error, "Unauthorized"}
         end
     end
-  end
-
-  @doc """
-  Adds a quick break with predefined duration.
-  """
-  @spec add_quick_break(integer(), Time.t(), integer(), String.t() | nil) ::
-          {:ok, AvailabilityBreakSchema.t()} | {:error, Ecto.Changeset.t() | String.t()}
-  def add_quick_break(weekly_availability_id, start_time, duration_minutes, label \\ nil)
-      when is_integer(duration_minutes) and duration_minutes > 0 do
-    # Time.add/3 wraps at midnight, which is exactly what a break inside an
-    # overnight window needs; inside a same-day window the wrapped end lands
-    # before the start and the within-hours rule refuses it.
-    end_time = Time.add(start_time, duration_minutes * 60, :second)
-    add_break(weekly_availability_id, start_time, end_time, label)
-  rescue
-    exception ->
-      Logger.warning("Quick break time calculation failed",
-        weekly_availability_id: weekly_availability_id,
-        duration_minutes: duration_minutes,
-        error: Exception.message(exception)
-      )
-
-      {:error, "Invalid time calculation"}
   end
 
   # Private functions

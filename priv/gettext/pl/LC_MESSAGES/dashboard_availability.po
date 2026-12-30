@@ -134,11 +134,6 @@ msgstr "Etykieta"
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component.ex
 #, elixir-autogen, elixir-format
-msgid "Quick break added"
-msgstr "Dodano szybką przerwę"
-
-#: lib/tymeslot_web/live/dashboard/availability/list_component.ex
-#, elixir-autogen, elixir-format
 msgid "Settings copied to %{day_names}"
 msgstr "Skopiowano ustawienia do: %{day_names}"
 
@@ -202,21 +197,6 @@ msgstr "Etykieta przerwy może mieć najwyżej 50 znaków"
 #, elixir-autogen, elixir-format
 msgid "Break label must be text"
 msgstr "Etykieta przerwy musi być tekstem"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration cannot exceed 8 hours (480 minutes)"
-msgstr "Czas trwania nie może przekraczać 8 godzin (480 minut)"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration must be a valid number of minutes"
-msgstr "Czas trwania musi być prawidłową liczbą minut"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration must be greater than 0 minutes"
-msgstr "Czas trwania musi być większy niż 0 minut"
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component/break_helpers.ex
 #, elixir-autogen, elixir-format

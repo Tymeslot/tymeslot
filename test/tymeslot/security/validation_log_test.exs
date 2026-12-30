@@ -70,16 +70,6 @@ defmodule Tymeslot.Security.ValidationLogTest do
       end)
     end
 
-    test "quick break" do
-      assert_quiet(fn ->
-        AvailabilityInput.validate_quick_break_input(%{"start" => "12:00", "duration" => "30"})
-      end)
-
-      assert_debug_line(:quick_break, "duration", fn ->
-        AvailabilityInput.validate_quick_break_input(%{"start" => "12:00", "duration" => "0"})
-      end)
-    end
-
     test "day selection" do
       assert_quiet(fn -> AvailabilityInput.validate_day_selections("1,2") end)
 

@@ -79,19 +79,6 @@ defmodule TymeslotWeb.Dashboard.Availability.ListComponent do
     end
   end
 
-  # Validation event handlers
-  def handle_event("validate_day_hours", params, socket) do
-    metadata = DashboardHelpers.get_security_metadata(socket)
-
-    case AvailabilityInputValidation.validate_day_hours(params, metadata: metadata) do
-      {:ok, _sanitized_params} ->
-        {:noreply, assign(socket, :form_errors, %{})}
-
-      {:error, errors} ->
-        {:noreply, assign(socket, :form_errors, errors)}
-    end
-  end
-
   def handle_event("validate_break", params, socket) do
     metadata = DashboardHelpers.get_security_metadata(socket)
 
@@ -218,46 +205,6 @@ defmodule TymeslotWeb.Dashboard.Availability.ListComponent do
           {:noreply, socket}
       end
     end)
-  end
-
-  def handle_event(
-        "quick_break",
-        %{"day" => day_str, "start" => start_str, "duration" => duration_str},
-        socket
-      ) do
-    metadata = DashboardHelpers.get_security_metadata(socket)
-
-    with {:ok, day} <- BreakHelpers.parse_day(day_str),
-         :ok <- check_rate_limit(socket, :availability_quick_break),
-         %{} = day_availability <-
-           AvailabilityActions.get_day_from_schedule(socket.assigns.weekly_schedule, day),
-         {:ok, sanitized_params} <-
-           AvailabilityInputValidation.validate_quick_break_input(
-             %{"start" => start_str, "duration" => duration_str},
-             metadata: metadata
-           ) do
-      duration = String.to_integer(sanitized_params["duration"])
-
-      profile_id(socket)
-      |> AvailabilityActions.add_quick_break(
-        day_availability.id,
-        sanitized_params["start"],
-        duration
-      )
-      |> handle_break_result(socket, dgettext("dashboard_availability", "Quick break added"))
-    else
-      nil ->
-        {:noreply, socket}
-
-      {:error, validation_errors} ->
-        socket = assign(socket, :form_errors, validation_errors)
-        {:noreply, socket}
-
-      _other ->
-        {:noreply, socket}
-    end
-  catch
-    :throw, :halt -> {:noreply, socket}
   end
 
   def handle_event(

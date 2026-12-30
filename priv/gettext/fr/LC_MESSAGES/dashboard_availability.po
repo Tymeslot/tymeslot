@@ -138,11 +138,6 @@ msgstr "Libellé"
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component.ex
 #, elixir-autogen, elixir-format
-msgid "Quick break added"
-msgstr "Pause rapide ajoutée"
-
-#: lib/tymeslot_web/live/dashboard/availability/list_component.ex
-#, elixir-autogen, elixir-format
 msgid "Settings copied to %{day_names}"
 msgstr "Paramètres copiés vers %{day_names}"
 
@@ -206,21 +201,6 @@ msgstr "Le libellé de la pause ne doit pas dépasser 50 caractères"
 #, elixir-autogen, elixir-format
 msgid "Break label must be text"
 msgstr "Le libellé de la pause doit être du texte"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration cannot exceed 8 hours (480 minutes)"
-msgstr "La durée ne peut pas dépasser 8 heures (480 minutes)"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration must be a valid number of minutes"
-msgstr "La durée doit être un nombre de minutes valide"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration must be greater than 0 minutes"
-msgstr "La durée doit être supérieure à 0 minute"
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component/break_helpers.ex
 #, elixir-autogen, elixir-format
