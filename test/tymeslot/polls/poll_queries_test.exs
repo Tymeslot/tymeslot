@@ -45,6 +45,17 @@ defmodule Tymeslot.Polls.PollQueriesTest do
     end
   end
 
+  describe "list_for_user/1" do
+    test "returns the user's own polls, newest first, and nobody else's" do
+      user = insert(:user)
+      older = insert(:poll, user: user, inserted_at: ~U[2026-01-01 09:00:00Z])
+      newer = insert(:poll, user: user, inserted_at: ~U[2026-01-02 09:00:00Z])
+      insert(:poll, user: insert(:user))
+
+      assert user.id |> PollQueries.list_for_user() |> Enum.map(& &1.id) == [newer.id, older.id]
+    end
+  end
+
   describe "upsert_votes/1" do
     test "inserts then replaces on conflict" do
       poll = insert(:poll)

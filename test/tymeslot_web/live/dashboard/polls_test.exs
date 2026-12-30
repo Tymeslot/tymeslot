@@ -93,13 +93,17 @@ defmodule TymeslotWeb.Dashboard.PollsTest do
              |> Enum.count() == 1
     end
 
-    test "does not list polls belonging to other users", %{conn: conn} do
-      other = insert(:user)
-      insert(:poll, user: other, title: "Someone else's poll")
+    test "lists the host's own polls and none belonging to other users", %{
+      conn: conn,
+      user: user
+    } do
+      insert(:poll, user: user, title: "Team sync")
+      insert(:poll, user: insert(:user), title: "Board retreat")
 
       {:ok, _view, html} = live(conn, ~p"/dashboard/polls")
 
-      refute html =~ "Someone else's poll"
+      assert html =~ "Team sync"
+      refute html =~ "Board retreat"
     end
   end
 
