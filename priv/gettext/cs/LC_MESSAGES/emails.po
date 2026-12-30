@@ -444,7 +444,7 @@ msgstr "Poznámka od organizátora"
 #: lib/tymeslot/meetings/booking_title.ex
 #, elixir-autogen, elixir-format
 msgid "%{meeting_type} with %{name}"
-msgstr "%{meeting_type} s %{name}"
+msgstr "%{meeting_type} – %{name}"
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format

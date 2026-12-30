@@ -64,7 +64,7 @@ msgstr "Jméno hosta je povinné"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting with %{name}"
-msgstr "Schůzka s %{name}"
+msgstr "Schůzka – %{name}"
 
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format

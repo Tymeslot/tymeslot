@@ -119,12 +119,12 @@ msgstr "<<Dobrý den|Ahoj>>, %{guest}, jako hosta <<vás|tě>> na tuto schůzku 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to has been moved to a new time."
-msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla přesunuta na nový čas."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s hostitelem %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla přesunuta na nový čas."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to is coming up."
-msgstr "<<Dobrý den|Ahoj>>, %{guest}, blíží se schůzka s %{organizer}, na kterou <<vás|tě>> zve %{booker}."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, blíží se schůzka s hostitelem %{organizer}, na kterou <<vás|tě>> zve %{booker}."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
@@ -344,7 +344,7 @@ msgstr "Připomínka"
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Reminder: the meeting with %{name} is in %{time_until}"
-msgstr "Připomenutí: schůzka s %{name} začíná za %{time_until}"
+msgstr "Připomenutí: schůzka s hostitelem %{name} začíná za %{time_until}"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
@@ -420,12 +420,12 @@ msgstr "Schůzka se blíží"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to has been moved to a new time."
-msgstr "Schůzka s %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla přesunuta na nový čas."
+msgstr "Schůzka s hostitelem %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla přesunuta na nový čas."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to is coming up."
-msgstr "Blíží se schůzka s %{organizer}, na kterou <<vás|tě>> zve %{booker}."
+msgstr "Blíží se schůzka s hostitelem %{organizer}, na kterou <<vás|tě>> zve %{booker}."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
@@ -583,7 +583,7 @@ msgstr "<<Dobrý den|Ahoj>>, %{name}, <<vaše|tvoje>> místo bylo přesunuto na 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Spot moved - %{date} with %{name}"
-msgstr "Místo přesunuto - %{date} s %{name}"
+msgstr "Místo přesunuto: %{date} – %{name}"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
@@ -603,7 +603,7 @@ msgstr "<<Vaše|Tvoje>> místo bylo přesunuto."
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} now ends at %{to} instead of %{from}. It still starts at the same time, so your answer stands."
-msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s %{organizer} nyní končí v %{to} místo v %{from}. Začíná stále ve stejný čas, <<vaše|tvoje>> odpověď proto platí dál."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s hostitelem %{organizer} nyní končí v %{to} místo v %{from}. Začíná stále ve stejný čas, <<vaše|tvoje>> odpověď proto platí dál."
 
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
@@ -809,4 +809,4 @@ msgstr "<<Váš|Tvůj>> odkaz na videoschůzku se změnil."
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} now ends at %{to} instead of %{from}. It still starts at the same time."
-msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s %{organizer} nyní končí v %{to} místo v %{from}. Začíná stále ve stejný čas."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s hostitelem %{organizer} nyní končí v %{to} místo v %{from}. Začíná stále ve stejný čas."

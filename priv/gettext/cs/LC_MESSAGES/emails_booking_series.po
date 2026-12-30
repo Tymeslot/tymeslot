@@ -209,7 +209,7 @@ msgstr "Všechny termíny zůstávají rezervované, dokud neodpovíte. Bez odpo
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Every session stays held for %{name} until you answer."
-msgstr "Všechny termíny zůstávají rezervované pro %{name}, dokud neodpovíte."
+msgstr "Všechny termíny zůstávají rezervované pro účastníka %{name}, dokud neodpovíte."
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format

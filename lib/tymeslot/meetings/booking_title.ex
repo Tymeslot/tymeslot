@@ -85,7 +85,7 @@ defmodule Tymeslot.Meetings.BookingTitle do
   # translation of the template changes, its old wording belongs here, or the
   # titles built from it are taken for renamed ones and shown untranslated.
   defp retired_titles(meeting_type, attendee_name),
-    do: ["#{meeting_type} z #{attendee_name}"]
+    do: ["#{meeting_type} z #{attendee_name}", "#{meeting_type} s #{attendee_name}"]
 
   defp built_from_catalogue?(title, meeting_type, attendee_name) do
     TymeslotWeb.Gettext

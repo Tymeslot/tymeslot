@@ -40,7 +40,7 @@ msgstr "%{name}, <<vaše|tvoje>> žádost byla odeslána."
 #: lib/tymeslot_web/themes/shared/confirmation_text.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}, your request to %{organizer_name} has been sent."
-msgstr "%{name}, <<vaše|tvoje>> žádost pro %{organizer_name} byla odeslána."
+msgstr "%{name}, <<vaše|tvoje>> žádost byla odeslána hostiteli %{organizer_name}."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex

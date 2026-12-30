@@ -120,7 +120,7 @@ msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka, na kterou <<vás|tě>> zve %{or
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to has been cancelled."
-msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla zrušena."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s hostitelem %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla zrušena."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -300,7 +300,7 @@ msgstr "Místo zrušeno"
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Spot cancelled - %{date} with %{name}"
-msgstr "Místo zrušeno - %{date} s %{name}"
+msgstr "Místo zrušeno: %{date} – %{name}"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -325,7 +325,7 @@ msgstr "Pro ostatní schůzka proběhne podle plánu."
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to has been cancelled."
-msgstr "Schůzka s %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla zrušena."
+msgstr "Schůzka s hostitelem %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla zrušena."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format

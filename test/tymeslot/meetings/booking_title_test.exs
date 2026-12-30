@@ -41,6 +41,14 @@ defmodule Tymeslot.Meetings.BookingTitleTest do
       assert BookingTitle.localise(stored, "pl") == "IRIS Demo – Jane Doe"
     end
 
+    # So do stored Czech titles with "s".
+    test "renders a stored Czech title in its retired wording in the reader's language" do
+      stored = booking("IRIS Demo s Jane Doe")
+
+      assert BookingTitle.localise(stored, "de") == "IRIS Demo mit Jane Doe"
+      refute BookingTitle.localise(stored, "cs") == "IRIS Demo s Jane Doe"
+    end
+
     test "renders a title built in Polish in the reader's language" do
       assert BookingTitle.localise(booking("IRIS Demo – Jane Doe"), "de") ==
                "IRIS Demo mit Jane Doe"

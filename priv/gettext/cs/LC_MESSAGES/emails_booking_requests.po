@@ -29,7 +29,7 @@ msgstr "<<Vaše|Tvoje>> žádost nebyla hostitelem %{organizer} včas zodpověze
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} didn't get to your reschedule request in time. Your previous time had already been given up for it, so your booking has been cancelled. The attached calendar file removes it from your calendar."
-msgstr "<<Vaše|Tvoje>> žádost o přesunutí nebyla ze strany %{organizer} včas vyřízena. <<Váš|Tvůj>> předchozí termín byl kvůli ní již uvolněn, proto byla <<vaše|tvoje>> rezervace zrušena. Přiložený soubor kalendáře ji z <<vašeho|tvého>> kalendáře odstraní."
+msgstr "<<Vaše|Tvoje>> žádost o přesunutí nebyla hostitelem %{organizer} včas vyřízena. <<Váš|Tvůj>> předchozí termín byl kvůli ní již uvolněn, proto byla <<vaše|tvoje>> rezervace zrušena. Přiložený soubor kalendáře ji z <<vašeho|tvého>> kalendáře odstraní."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -370,7 +370,7 @@ msgstr "<<Vaše|Tvoje>> rezervace ještě není potvrzená. <<Potvrďte|Potvrď>
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} asked you to pick a new time for this meeting, and that request has now lapsed. The original time had already been cancelled, so nothing is booked. If you'd still like to meet, you can book a new time from the booking page."
-msgstr "Žádost ze strany <<%{organizer}, abyste pro tuto schůzku vybrali nový termín,|%{organizer} o výběr nového termínu pro tuto schůzku>> nyní propadla. Původní termín už byl zrušen, takže teď není nic rezervováno. Pokud se stále <<chcete|chceš>> sejít, <<můžete|můžeš>> si na rezervační stránce zarezervovat nový termín."
+msgstr "Žádost hostitele %{organizer} o výběr nového termínu pro tuto schůzku nyní propadla. Původní termín už byl zrušen, takže teď není nic rezervováno. Pokud se stále <<chcete|chceš>> sejít, <<můžete|můžeš>> si na rezervační stránce zarezervovat nový termín."
 
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format

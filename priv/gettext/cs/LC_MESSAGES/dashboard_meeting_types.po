@@ -595,7 +595,7 @@ msgstr "Schůzka zrušena"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format
 msgid "Copy link for %{name}"
-msgstr "Kopírovat odkaz pro %{name}"
+msgstr "Kopírovat odkaz pro hosta %{name}"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format
@@ -615,7 +615,7 @@ msgstr "Znovu otevřít odkaz"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format
 msgid "Reopen link for %{name}"
-msgstr "Znovu otevřít odkaz pro %{name}"
+msgstr "Znovu otevřít odkaz pro hosta %{name}"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format
@@ -625,7 +625,7 @@ msgstr "Znovu použitelný po zrušení"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format
 msgid "Revoke link for %{name}"
-msgstr "Zrušit platnost odkazu pro %{name}"
+msgstr "Zrušit platnost odkazu pro hosta %{name}"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format

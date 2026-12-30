@@ -14,7 +14,7 @@ msgstr ""
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} invited you to help pick a time for %{title}. Your vote is still outstanding."
-msgstr "<<Máte|Máš>> pozvánku od %{host} k výběru termínu pro %{title}. <<Váš|Tvůj>> hlas zatím chybí."
+msgstr "%{host} <<vás|tě>> zve k výběru termínu pro %{title}. <<Váš|Tvůj>> hlas zatím chybí."
 
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
@@ -98,7 +98,7 @@ msgstr "Tento e-mail <<nečekáte|nečekáš>>? Pak ho <<můžete|můžeš>> ign
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Here is your link to vote on %{title} for %{host}. Your responses count once you save them through it."
-msgstr "Zde je <<váš|tvůj>> odkaz k hlasování v anketě %{title} od %{host}. <<Vaše|Tvoje>> odpovědi se započítají, jakmile je přes něj <<uložíte|uložíš>>."
+msgstr "Zde je <<váš|tvůj>> odkaz k hlasování v anketě %{title}, kterou pořádá %{host}. <<Vaše|Tvoje>> odpovědi se započítají, jakmile je přes něj <<uložíte|uložíš>>."
 
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
@@ -286,7 +286,7 @@ msgstr "Tento e-mail <<nečekáte|nečekáš>>? Pak ho <<můžete|můžeš>> ign
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Here is your link to vote on %{title} for %{host} again. The responses you saved already count, and you can change them through it at any time."
-msgstr "Zde je znovu <<váš|tvůj>> odkaz k hlasování v anketě %{title} od %{host}. <<Vaše|Tvoje>> již uložené odpovědi se započítávají a přes tento odkaz je <<můžete|můžeš>> kdykoli změnit."
+msgstr "Zde je znovu <<váš|tvůj>> odkaz k hlasování v anketě %{title}, kterou pořádá %{host}. <<Vaše|Tvoje>> již uložené odpovědi se započítávají a přes tento odkaz je <<můžete|můžeš>> kdykoli změnit."
 
 #: lib/tymeslot/emails/templates/poll_cancelled.ex
 #, elixir-autogen, elixir-format
