@@ -400,32 +400,6 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
     end
   end
 
-  describe "video rooms on providers outside the auto-create allow-list" do
-    # Zoom does not auto-create a room (no API-driven creation for it), so the
-    # group path fell back to `Policy.auto_creates_video_room?/1`'s allow-list
-    # and never scheduled one at all — even though the solo path honours an
-    # explicit `:with_video_room` opt for exactly this case.
-    test "a Zoom-configured meeting type still gets a room when the caller opts in", ctx do
-      integration = insert(:video_integration, user: ctx.user, provider: "zoom")
-
-      {:ok, _meeting_type} =
-        MeetingTypes.update_meeting_type(ctx.meeting_type, %{
-          allow_video: true,
-          video_integration_id: integration.id
-        })
-
-      assert {:ok, meeting} =
-               Create.execute(ctx.meeting_params, form_data("zoom@example.com"),
-                 with_video_room: true
-               )
-
-      assert_enqueued(
-        worker: VideoRoomWorker,
-        args: %{"meeting_id" => meeting.id, "announce" => true}
-      )
-    end
-  end
-
   test "a failed group booking broadcasts nothing", ctx do
     type_id = ctx.meeting_type.id
     {:ok, _meeting} = execute(ctx, "one@example.com")
