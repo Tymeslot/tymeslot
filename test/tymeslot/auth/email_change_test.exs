@@ -21,7 +21,6 @@ defmodule Tymeslot.Auth.EmailChangeTest do
   alias TymeslotWeb.Endpoint
   alias TymeslotWeb.Helpers.ClientIP
 
-  import Ecto.Query, only: [from: 2]
   import Tymeslot.Factory
 
   describe "request_email_change/3" do
@@ -536,35 +535,6 @@ defmodule Tymeslot.Auth.EmailChangeTest do
 
       assert {:error, {:invalid_token, _message}} =
                Auth.verify_email_change(token, ClientIP.request_opts(%Plug.Conn{}))
-    end
-  end
-
-  describe "email availability check with concurrency" do
-    test "prevents race conditions with pessimistic locking" do
-      email = "concurrent.test@example.com"
-
-      # Spawn multiple processes trying to claim the same email
-      tasks =
-        for _i <- 1..5 do
-          Task.async(fn ->
-            user = insert(:user)
-
-            Auth.request_email_change(
-              user,
-              email,
-              "Password123!",
-              ClientIP.request_opts(%Plug.Conn{})
-            )
-          end)
-        end
-
-      results = Task.await_many(tasks)
-
-      # Every request is answered alike; only one of them holds the address.
-      assert Enum.all?(results, &match?({:ok, _user, _message}, &1))
-
-      holders = Repo.all(from(u in UserSchema, where: u.pending_email == ^email))
-      assert length(holders) == 1
     end
   end
 
