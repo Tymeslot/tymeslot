@@ -29,7 +29,6 @@ defmodule TymeslotWeb.StripeConnectWebhookTest do
     conn
     |> put_req_header("content-type", "application/json")
     |> put_req_header("stripe-signature", signature)
-    |> assign(:raw_body, payload)
     |> post("/webhooks/stripe/connect", payload)
   end
 

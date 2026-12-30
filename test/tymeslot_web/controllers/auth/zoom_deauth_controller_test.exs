@@ -29,7 +29,6 @@ defmodule TymeslotWeb.ZoomDeauthControllerTest do
       conn =
         conn
         |> put_req_header("content-type", "application/json")
-        |> assign(:raw_body, payload)
         |> post(@path, payload)
 
       assert %{"error" => "invalid_signature"} = json_response(conn, 401)
@@ -46,7 +45,6 @@ defmodule TymeslotWeb.ZoomDeauthControllerTest do
         |> put_req_header("content-type", "application/json")
         |> put_req_header("x-zm-signature", signature)
         |> put_req_header("x-zm-request-timestamp", timestamp)
-        |> assign(:raw_body, tampered)
         |> post(@path, tampered)
 
       assert %{"error" => "invalid_signature"} = json_response(conn, 401)
@@ -63,7 +61,6 @@ defmodule TymeslotWeb.ZoomDeauthControllerTest do
         |> put_req_header("content-type", "application/json")
         |> put_req_header("x-zm-signature", signature)
         |> put_req_header("x-zm-request-timestamp", timestamp)
-        |> assign(:raw_body, payload)
         |> post(@path, payload)
 
       assert %{"error" => "invalid_signature"} = json_response(conn, 401)
@@ -95,7 +92,6 @@ defmodule TymeslotWeb.ZoomDeauthControllerTest do
         |> put_req_header("content-type", "application/json")
         |> put_req_header("x-zm-signature", signature)
         |> put_req_header("x-zm-request-timestamp", timestamp)
-        |> assign(:raw_body, payload)
         |> post(@path, payload)
 
       assert %{"error" => "invalid_signature"} = json_response(conn, 401)
@@ -118,7 +114,6 @@ defmodule TymeslotWeb.ZoomDeauthControllerTest do
         |> put_req_header("content-type", "application/json")
         |> put_req_header("x-zm-signature", signature)
         |> put_req_header("x-zm-request-timestamp", timestamp)
-        |> assign(:raw_body, payload)
         |> post(@path, payload)
 
       expected_encrypted =
@@ -162,7 +157,6 @@ defmodule TymeslotWeb.ZoomDeauthControllerTest do
         |> put_req_header("content-type", "application/json")
         |> put_req_header("x-zm-signature", signature)
         |> put_req_header("x-zm-request-timestamp", timestamp)
-        |> assign(:raw_body, payload)
         |> post(@path, payload)
 
       assert %{"status" => "ok"} = json_response(conn, 200)
@@ -190,7 +184,6 @@ defmodule TymeslotWeb.ZoomDeauthControllerTest do
         |> put_req_header("content-type", "application/json")
         |> put_req_header("x-zm-signature", signature)
         |> put_req_header("x-zm-request-timestamp", timestamp)
-        |> assign(:raw_body, payload)
         |> post(@path, payload)
 
       assert %{"status" => "ok"} = json_response(conn, 200)
@@ -226,7 +219,6 @@ defmodule TymeslotWeb.ZoomDeauthControllerTest do
         |> put_req_header("content-type", "application/json")
         |> put_req_header("x-zm-signature", signature)
         |> put_req_header("x-zm-request-timestamp", timestamp)
-        |> assign(:raw_body, payload)
         |> post(@path, payload)
 
       assert %{"status" => "ok"} = json_response(conn, 200)
