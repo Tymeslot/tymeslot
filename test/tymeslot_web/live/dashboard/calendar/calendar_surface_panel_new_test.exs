@@ -13,9 +13,11 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelNewTest do
   @moduletag :live
 
   import Mox
+  import Tymeslot.Factory, only: [insert: 2]
   import TymeslotWeb.CalendarSurfaceHelpers
   import Phoenix.LiveView, only: [send_update: 3]
 
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.Dashboard.Calendar.CalendarSurface
 
@@ -425,11 +427,21 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelNewTest do
 
     test "Duplicate of a repeating event with a call makes a single event without it", %{
       conn: conn,
+      user: user,
       integration: integration
     } do
+      # A room could be made for the copy; none must be.
+      video = insert(:video_integration, user: user, is_active: true)
+
+      stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        body = ~s({"room_id": "copy", "meeting_url": "https://meet.example.com/copy"})
+        {:ok, %Req.Response{status: 200, body: body}}
+      end)
+
       weekly =
         event(integration, "work", "Weekly", ~U[2026-10-14 11:00:00Z], 60,
           recurrence_rule: "FREQ=WEEKLY",
+          video_integration_id: video.id,
           video_link: "https://meet.example.com/weekly"
         )
 
@@ -440,7 +452,11 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelNewTest do
       payload = await_create(lv)
       assert payload.summary == "Weekly"
       assert payload.recurrence_rule == nil
-      assert Map.get(payload, :video_integration_id) == nil
+      refute (payload.description || "") =~ "https://meet.example.com"
+
+      {:ok, copy} = ProviderCalendarEventQueries.get_by_uid(integration.id, payload.uid)
+      assert copy.video_integration_id == nil
+      assert copy.video_link == nil
     end
 
     test "Duplicate keeps the notes but not the old call's join line", %{

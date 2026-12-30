@@ -32,7 +32,6 @@ defmodule TymeslotWeb.Dashboard.CalendarHomeTest do
       {:ok, lv, html} = live(conn, ~p"/dashboard")
 
       assert has_element?(lv, "#calendar-surface")
-      refute html =~ "calendar-grid"
 
       assert [{"a", attrs, _children}] =
                html
@@ -49,12 +48,29 @@ defmodule TymeslotWeb.Dashboard.CalendarHomeTest do
       assert has_element?(lv, "#dashboard-top-nav[data-compact='true'] nav.brand-nav-compact")
     end
 
-    test "the calendar keeps the standard sidebar rather than a rail", %{conn: conn} do
-      {:ok, _lv, html} = live(conn, ~p"/dashboard")
+    test "the calendar narrows the sidebar to an icon rail, which its toggle opens and closes", %{
+      conn: conn
+    } do
+      {:ok, lv, _html} = live(conn, ~p"/dashboard")
+      rail = "#dashboard-sidebar.dashboard-sidebar--rail"
+      toggle = element(lv, "#dashboard-sidebar-rail-toggle")
 
-      assert html =~ ~s(id="dashboard-sidebar")
-      refute html =~ ~s(data-testid="calendar-rail")
-      refute html =~ "mode-tab-bar"
+      assert has_element?(lv, rail)
+
+      render_click(toggle)
+      assert has_element?(lv, "#dashboard-sidebar")
+      refute has_element?(lv, rail)
+
+      render_click(toggle)
+      assert has_element?(lv, rail)
+    end
+
+    test "every other page keeps the full sidebar, with no toggle", %{conn: conn} do
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/overview")
+
+      assert has_element?(lv, "#dashboard-sidebar")
+      refute has_element?(lv, "#dashboard-sidebar.dashboard-sidebar--rail")
+      refute has_element?(lv, "#dashboard-sidebar-rail-toggle")
     end
 
     test "the sidebar reaches every scheduling section from the calendar", %{conn: conn} do

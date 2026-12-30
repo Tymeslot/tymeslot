@@ -143,16 +143,18 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
           {"baikal", "Baikal"}
         ] do
       @provider provider
-      @label label
 
-      test "selecting the #{label} provider navigates to its config form", %{conn: conn} do
+      test "selecting the #{label} provider opens its config form", %{conn: conn} do
         {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+        config_form = "#calendar-discovery-form-#{@provider}"
+        refute has_element?(view, config_form)
 
         view
         |> element("button[phx-click='connect_provider'][phx-value-provider='#{@provider}']")
         |> render_click()
 
-        assert render(view) =~ @label
+        assert has_element?(view, config_form)
       end
     end
 
