@@ -76,8 +76,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
         :create_checkout_session,
         StripeFixtures.object("checkout_session_payment", %{
           "id" => "cs_TEST",
-          "url" => "https://checkout.stripe.com/cs_TEST",
-          "payment_intent" => "pi_TEST"
+          "url" => "https://checkout.stripe.com/cs_TEST"
         })
       )
 
@@ -113,9 +112,8 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       assert bp.provider == :stripe
       assert bp.provider_account_id == "acct_HOST"
       assert bp.provider_checkout_id == "cs_TEST"
-      # Captured at creation so charge-based webhooks have a join key before the
-      # checkout.session.completed handler backfills the charge id.
-      assert bp.provider_payment_id == "pi_TEST"
+      # Stripe makes the PaymentIntent only once the booker submits the session.
+      assert bp.provider_payment_id == nil
       assert bp.status == :pending
     end
 
