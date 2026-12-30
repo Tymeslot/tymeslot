@@ -92,6 +92,36 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.SchedulingRulesLiveTest do
     refute has_element?(view, "[data-testid='closed-window-warning']")
   end
 
+  # The type stores a 60-day window and two weeks' notice; its schedule's window
+  # is 14 days, which that notice would close.
+  for {field, refused} <- [
+        {"advance_booking_days", "2.5"},
+        {"advance_booking_days", "0"},
+        {"min_advance_hours", "9999"}
+      ] do
+    test "warns by the stored rule while #{field} holds the refused #{refused}", %{
+      conn: conn,
+      user: user,
+      default: default
+    } do
+      {:ok, _default} = Schedules.update_policy(default, %{advance_booking_days: 14})
+
+      meeting_type =
+        insert(:meeting_type, user: user, advance_booking_days: 60, min_advance_hours: 336)
+
+      view = open_editor(conn, meeting_type)
+      change_rule(view, unquote(field), unquote(refused))
+
+      assert has_element?(view, "#meeting-type-scheduling-rules-#{unquote(field)}-error")
+      refute has_element?(view, "[data-testid='closed-window-warning']")
+
+      # Clearing the window hands it back to the schedule, which closes it.
+      change_rule(view, "min_advance_hours", "336")
+      change_rule(view, "advance_booking_days", "")
+      assert has_element?(view, "[data-testid='closed-window-warning']")
+    end
+  end
+
   test "a value typed in is saved as this meeting type's own rule", %{
     conn: conn,
     user: user,
