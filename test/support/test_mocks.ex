@@ -137,7 +137,7 @@ defmodule Tymeslot.TestMocks do
 
   ## Options
 
-  - `:send_result` - Result returned by every send_* function (default: `:ok`)
+  - `:send_result` - Result returned by every send_* function (default: `{:ok, :sent}`)
   """
   @spec setup_email_mocks(keyword()) :: term()
   defdelegate setup_email_mocks(opts \\ []), to: Mocks.Email, as: :setup
