@@ -27,6 +27,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift do
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Format
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
+  alias Tymeslot.Integrations.Calendar.Recurrence.RRule.Until
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.DateTimeUtils.Duration
 
@@ -96,7 +97,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift do
   defp shift_instant(naive, seconds, series_zone) do
     with {:ok, wall} <- in_zone(naive, "Etc/UTC", series_zone),
          {:ok, moved} <- in_zone(NaiveDateTime.add(wall, seconds), series_zone, "Etc/UTC") do
-      {:ok, Format.format_naive_datetime(moved) <> "Z"}
+      {:ok, moved |> DateTime.from_naive!("Etc/UTC") |> Until.format_instant()}
     else
       :error -> {:error, :unreadable_timing}
     end

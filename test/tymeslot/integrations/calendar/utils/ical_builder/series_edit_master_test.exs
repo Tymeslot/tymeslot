@@ -150,6 +150,22 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesEditMasterTest do
 
       assert "RRULE:FREQ=WEEKLY;UNTIL=20260601T093000Z" in master
     end
+
+    # `T235959Z` would be read as a local date, and the last occurrence of a
+    # series moved past midnight would fall after it.
+    test "an UNTIL moved onto the last second of a UTC day stays an instant" do
+      document =
+        String.replace(
+          berlin_series(),
+          "RRULE:FREQ=WEEKLY",
+          "RRULE:FREQ=WEEKLY;UNTIL=20260601T215959Z"
+        )
+
+      changes = %{start_time: ~U[2026-05-04 10:00:00Z], end_time: ~U[2026-05-04 10:30:00Z]}
+
+      master = master_of(edit!(document, "20260504T100000", changes, nil))
+      assert "RRULE:FREQ=WEEKLY;UNTIL=20260601T235958Z" in master
+    end
   end
 
   describe "edit_master/4 moving an all-day series" do

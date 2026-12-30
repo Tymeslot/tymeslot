@@ -55,6 +55,21 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule.Until do
     do: date |> NaiveDateTime.new!(@end_of_day) |> NaiveDateTime.to_iso8601(:basic)
 
   @doc """
+  Writes `instant`, a bound no occurrence starts at, as an `UNTIL` value in
+  UTC. The last second of a UTC day is written as the second before it, since
+  `T235959Z` would be read as a local date (see `local_date/2`): west of UTC,
+  that date still holds the occurrences of the evening the series ends before.
+  """
+  @spec format_instant(DateTime.t()) :: String.t()
+  def format_instant(%DateTime{} = instant) do
+    value = instant |> DateTime.shift_zone!(@utc) |> DateTime.truncate(:second)
+
+    if DateTime.to_time(value) == @end_of_day,
+      do: value |> DateTime.add(-1, :second) |> DateTime.to_iso8601(:basic),
+      else: DateTime.to_iso8601(value, :basic)
+  end
+
+  @doc """
   The date the organiser picked: the date a UTC `UNTIL` falls on in
   `timezone`, or the date any other form spells. `:error` when the value
   holds no date.

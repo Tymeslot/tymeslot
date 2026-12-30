@@ -103,8 +103,6 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
   @freq_to_token %{daily: "DAILY", weekly: "WEEKLY", monthly: "MONTHLY", yearly: "YEARLY"}
   @token_to_freq Map.new(@freq_to_token, fn {freq, token} -> {token, freq} end)
 
-  @utc "Etc/UTC"
-
   @weekday_tokens ~w(MO TU WE TH FR SA SU)
   @token_to_iso @weekday_tokens |> Enum.with_index(1) |> Map.new()
   @iso_to_token Map.new(@token_to_iso, fn {token, iso} -> {iso, token} end)
@@ -370,7 +368,8 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
 
     * a `Date`, for an all-day event: the day before, `YYYYMMDD`;
     * a `DateTime`, for a timed event whose `DTSTART` is zoned or UTC: the
-      instant a second earlier, in UTC, `YYYYMMDDTHHMMSSZ`;
+      instant a second earlier, in UTC, `YYYYMMDDTHHMMSSZ` (two seconds
+      earlier for midnight, see `RRule.Until.format_instant/1`);
     * a `NaiveDateTime`, for a floating event: the wall clock a second
       earlier, `YYYYMMDDTHHMMSS`.
 
@@ -397,13 +396,8 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
 
   defp until_before(%Date{} = date), do: date |> Date.add(-1) |> Date.to_iso8601(:basic)
 
-  defp until_before(%DateTime{} = instant) do
-    instant
-    |> DateTime.add(-1, :second)
-    |> DateTime.shift_zone!(@utc)
-    |> DateTime.truncate(:second)
-    |> DateTime.to_iso8601(:basic)
-  end
+  defp until_before(%DateTime{} = instant),
+    do: instant |> DateTime.add(-1, :second) |> Until.format_instant()
 
   defp until_before(%NaiveDateTime{} = wall) do
     wall

@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitTest do
   @moduletag :integrations
   @moduletag :unit
 
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
   import Tymeslot.Test.ICalSeriesFixtures
 
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series
@@ -425,6 +426,18 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitTest do
         |> Enum.uniq()
 
       assert berlin_times == [~T[10:00:00]]
+    end
+
+    # 19:00 in New York in winter is midnight UTC, and the head ends a moment
+    # before it.
+    test "an occurrence at midnight UTC is in the tail alone" do
+      freeze_clock(~U[2027-01-15 12:00:00Z])
+      document = calendar(master("DTSTART;TZID=America/New_York:20270107T190000"))
+
+      {head, tail, _uid} = split!(document, "20270114T190000", %{summary: "Renamed"})
+
+      assert starts(normalised_events(head)) == [~U[2027-01-08 00:00:00Z]]
+      assert hd(starts(normalised_events(tail))) == ~U[2027-01-15 00:00:00Z]
     end
   end
 end
