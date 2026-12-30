@@ -541,3 +541,18 @@ msgstr "Das Passwort muss mindestens ein Sonderzeichen enthalten"
 #, elixir-autogen, elixir-format
 msgid "Password must contain at least one uppercase letter"
 msgstr "Das Passwort muss mindestens einen Großbuchstaben enthalten"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum length (%{max_length} characters)"
+msgstr "Eingabe überschreitet die maximale Länge (%{max_length} Zeichen)"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
+msgstr "Eingabe überschreitet die maximale Größe (%{max_input_bytes} Byte)"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Invalid text encoding"
+msgstr "Ungültige Textkodierung"

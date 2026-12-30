@@ -407,21 +407,6 @@ msgstr "Typ schůzky s tímto názvem už <<máte|máš>>"
 msgid "group bookings cannot offer more than one duration"
 msgstr "skupinové rezervace mohou nabízet jen jednu délku"
 
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum length (%{max_length} characters)"
-msgstr "Zadaný text překračuje maximální počet znaků (%{max_length})"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
-msgstr "Zadaný text překračuje maximální velikost (%{max_input_bytes} B)"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Invalid text encoding"
-msgstr "Neplatné kódování textu"
-
 #: lib/tymeslot/security/security.ex
 #, elixir-autogen, elixir-format
 msgid "Invalid domain"

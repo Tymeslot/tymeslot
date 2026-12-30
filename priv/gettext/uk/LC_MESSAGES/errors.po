@@ -400,21 +400,6 @@ msgstr "У <<вас уже|тебе вже>> є тип зустрічі з та�
 msgid "group bookings cannot offer more than one duration"
 msgstr "групові бронювання можуть пропонувати лише одну тривалість"
 
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum length (%{max_length} characters)"
-msgstr "Введений текст перевищує максимальну кількість символів (%{max_length})"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
-msgstr "Введений текст перевищує максимальний розмір (%{max_input_bytes} Б)"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Invalid text encoding"
-msgstr "Некоректне кодування тексту"
-
 #: lib/tymeslot/security/security.ex
 #, elixir-autogen, elixir-format
 msgid "Invalid domain"

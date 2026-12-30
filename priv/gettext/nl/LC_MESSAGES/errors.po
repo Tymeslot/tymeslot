@@ -393,21 +393,6 @@ msgstr "<<Je|U>> hebt al een soort afspraak met deze naam"
 msgid "group bookings cannot offer more than one duration"
 msgstr "groepsboekingen kunnen niet meer dan één duur aanbieden"
 
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum length (%{max_length} characters)"
-msgstr "Invoer is te lang (maximaal %{max_length} tekens)"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
-msgstr "Invoer is te groot (maximaal %{max_input_bytes} bytes)"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Invalid text encoding"
-msgstr "Ongeldige tekencodering"
-
 #: lib/tymeslot/security/security.ex
 #, elixir-autogen, elixir-format
 msgid "Invalid domain"

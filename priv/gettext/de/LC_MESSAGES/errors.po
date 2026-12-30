@@ -384,21 +384,6 @@ msgstr "<<Sie haben|Du hast>> bereits einen Termintyp mit diesem Namen"
 msgid "group bookings cannot offer more than one duration"
 msgstr "Gruppenbuchungen können nur eine Dauer anbieten"
 
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum length (%{max_length} characters)"
-msgstr "Eingabe überschreitet die maximale Länge (%{max_length} Zeichen)"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
-msgstr "Eingabe überschreitet die maximale Größe (%{max_input_bytes} Byte)"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Invalid text encoding"
-msgstr "Ungültige Textkodierung"
-
 #: lib/tymeslot/security/security.ex
 #, elixir-autogen, elixir-format
 msgid "Invalid domain"

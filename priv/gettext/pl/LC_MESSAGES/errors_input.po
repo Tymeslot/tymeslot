@@ -548,3 +548,18 @@ msgstr "Hasło musi zawierać co najmniej jeden znak specjalny"
 #, elixir-autogen, elixir-format
 msgid "Password must contain at least one uppercase letter"
 msgstr "Hasło musi zawierać co najmniej jedną wielką literę"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum length (%{max_length} characters)"
+msgstr "Wpisany tekst przekracza maksymalną liczbę znaków (%{max_length})"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
+msgstr "Wpisany tekst przekracza maksymalny rozmiar (%{max_input_bytes} B)"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Invalid text encoding"
+msgstr "Nieprawidłowe kodowanie tekstu"
