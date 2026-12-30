@@ -59,7 +59,12 @@ defmodule Tymeslot.Emails.EmailServiceTest do
 
   describe "send_appointment_reminder_to_organizer/2 and send_appointment_reminder_to_attendee/2" do
     test "a custom time_until reaches both subjects" do
-      details = Map.put(build_appointment_details(), :time_until, "1 hour")
+      details =
+        build_appointment_details(%{
+          time_until: "1 hour",
+          time_until_friendly: "in 1 hour",
+          reminder_raw: %{value: 1, unit: "hours"}
+        })
 
       assert {:ok, _response} =
                EmailService.send_appointment_reminder_to_organizer(

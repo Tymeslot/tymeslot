@@ -5,6 +5,7 @@ defmodule Tymeslot.Emails.AppointmentBuilderTest do
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.Templates.AppointmentReminder
+  alias Tymeslot.EmailTestHelpers
   alias Tymeslot.Locales
   alias Tymeslot.Profiles
   alias TymeslotWeb.Endpoint
@@ -57,6 +58,28 @@ defmodule Tymeslot.Emails.AppointmentBuilderTest do
       assert %DateTime{time_zone: "America/New_York"} = result.end_time_attendee_tz
       assert DateTime.compare(result.start_time_owner_tz, meeting.start_time) == :eq
       assert DateTime.compare(result.end_time_attendee_tz, meeting.end_time) == :eq
+    end
+
+    # A template tested on a key no payload has, or without one every payload
+    # has, says nothing about the email that is sent.
+    test "carries exactly the keys the template tests build their details with" do
+      %{user: user} = create_user_with_profile()
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          location: nil,
+          location_kind: :video,
+          meeting_url: "https://meet.example.com/room",
+          reminders: [%{value: 30, unit: "minutes"}]
+        })
+
+      details = AppointmentBuilder.from_meeting(meeting)
+      test_details = EmailTestHelpers.build_appointment_details()
+
+      assert Enum.sort(Map.keys(test_details)) == Enum.sort(Map.keys(details))
+      assert test_details.location == details.location
+      assert test_details.location_type == details.location_type
+      assert test_details.reminder_raw == details.reminder_raw
     end
 
     test "carries the organizer's own locale, independent of the attendee's" do
