@@ -3,7 +3,8 @@ defmodule TymeslotWeb.Live.Scheduling.CustomQuestionUntickTest do
   A booker who unticks a custom question's checkbox takes the answer back, on
   every shipped theme, with the params a browser sends
   (`BookingDriver.untick/3`). `TymeslotWeb.E2E.CustomQuestionUntickTest` walks
-  the same journeys in a browser.
+  the same journeys in a browser. Clicks that arrive together, before the page
+  has answered the first, all count.
   """
 
   use TymeslotWeb.LiveCase, async: true
@@ -16,12 +17,14 @@ defmodule TymeslotWeb.Live.Scheduling.CustomQuestionUntickTest do
   import Mox
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers
+  import Tymeslot.TestHelpers.Eventually
 
   alias Tymeslot.CustomFields
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
+  alias TymeslotWeb.BookingDriver.Page
   alias TymeslotWeb.ThemeTestMatrix
 
   setup :verify_on_exit!
@@ -69,6 +72,18 @@ defmodule TymeslotWeb.Live.Scheduling.CustomQuestionUntickTest do
         book(view)
 
         assert booked_answers() == %{"cf-topics" => ["pricing"]}
+      end
+
+      test "two options ticked before the page answers are both booked",
+           %{conn: conn, theme_id: theme_id} do
+        %{profile: profile} = seed(theme_id, @topics)
+
+        view = open_question(conn, profile, "cf-topics")
+        click_together(view, "cf-topics", ["design", "pricing"])
+        book(view)
+
+        assert %{"cf-topics" => booked} = booked_answers()
+        assert Enum.sort(booked) == ["design", "pricing"]
       end
 
       test "an optional note unticked again does not hold the booking up",
@@ -128,6 +143,34 @@ defmodule TymeslotWeb.Live.Scheduling.CustomQuestionUntickTest do
     unless has_element?(view, "[data-question='#{question}']"), do: BookingDriver.continue(view)
 
     view
+  end
+
+  # Clicks each choice while the page is held up, so that every click waits in
+  # its mailbox before it handles the first. The clicks go to LiveViewTest's
+  # client as its own message, because `render_click/1` waits for the page to
+  # answer before it sends the click, so two of them never wait together.
+  defp click_together(view, question, choices) do
+    %{proxy: {_ref, _topic, client}} = view
+    # As every `BookingDriver` click does, for its `continue/1` to follow.
+    Page.remember(view)
+    :ok = :sys.suspend(view.pid)
+    {:message_queue_len, waiting} = Process.info(view.pid, :message_queue_len)
+
+    clicks =
+      for choice <- choices do
+        element = element(view, "[data-question='#{question}'][data-value='#{choice}']")
+        click = make_ref()
+        send(client, {:sync_render_event, element, :click, %{}, {self(), click}})
+        click
+      end
+
+    eventually(fn ->
+      {:message_queue_len, queued} = Process.info(view.pid, :message_queue_len)
+      queued >= waiting + length(choices)
+    end)
+
+    :ok = :sys.resume(view.pid)
+    for click <- clicks, do: assert_receive({^click, {:ok, _html}}, 5_000)
   end
 
   defp book(view) do

@@ -123,6 +123,46 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.EngineTest do
     assert {:error, ^s} = Engine.next(s)
   end
 
+  describe "toggle/3" do
+    test "adds an option to a multiple choice and takes it off again" do
+      s = Engine.init([build_def("multi_select", %{id: "m"})])
+
+      s = Engine.toggle(s, "m", "x")
+      assert s.answers["m"] == ["x"]
+
+      s = Engine.toggle(s, "m", "y")
+      assert Enum.sort(s.answers["m"]) == ["x", "y"]
+
+      s = Engine.toggle(s, "m", "x")
+      assert s.answers["m"] == ["y"]
+    end
+
+    test "leaves a note unanswered, which a further click acknowledges again" do
+      acknowledgement = %{"confirmed" => true, "confirmed_at" => "2024-01-01T00:00:00Z"}
+      s = Engine.init([build_def("note", %{id: "n"})])
+
+      s = Engine.toggle(s, "n", acknowledgement)
+      assert s.answers["n"] == acknowledgement
+
+      s = Engine.toggle(s, "n", acknowledgement)
+      assert s.answers == %{"n" => nil}
+
+      assert Engine.toggle(s, "n", acknowledgement).answers["n"] == acknowledgement
+    end
+
+    test "changes nothing for a question it does not have, or one without checkboxes" do
+      s = Engine.answer(Engine.init([build_def("short_text", %{id: "t"})]), "t", "Acme")
+
+      assert Engine.toggle(s, "zz", "x") == s
+      assert Engine.toggle(s, "t", "x") == s
+    end
+
+    test "unconfirms the answers" do
+      s = Engine.confirm(Engine.init([build_def("multi_select", %{id: "m"})]))
+      refute Engine.confirmed?(Engine.toggle(s, "m", "x"))
+    end
+  end
+
   describe "prefill/2" do
     test "shows carried-over answers without marking them touched" do
       [d1, d2] = [build_def("short_text"), build_def("short_text")]
