@@ -268,6 +268,22 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
       assert_received {:requested, "https://mirotalk.example.com:8443/api/v1/join", ^key}
     end
 
+    # Port 443 may be another service's, which the API key is not for.
+    test "is the named port over HTTPS alone where private addresses are not allowed" do
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, nil)
+      config = %{api_key: "test_key", base_url: "http://mirotalk.example.com:3000"}
+      test_pid = self()
+
+      expect(Tymeslot.HTTPClientMock, :post, 1, fn url, _body, _headers, _http_opts ->
+        send(test_pid, {:requested, url})
+        {:error, %Req.TransportError{reason: :closed}}
+      end)
+
+      assert {:error, {:unreachable, _message}} = MiroTalkProvider.perform_connection_test(config)
+      assert_received {:requested, "https://mirotalk.example.com:3000/api/v1/meeting"}
+    end
+
     test "is only ever the named port, over HTTPS first, for a plain http address" do
       with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
       config = %{api_key: "test_key", base_url: "http://mirotalk.internal:3000"}
