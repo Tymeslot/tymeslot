@@ -13,10 +13,12 @@ defmodule Tymeslot.Meetings.EmailVerificationTokenTest do
   @moduletag :meetings
 
   alias Ecto.Changeset
+  alias Phoenix.Token
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Meetings.EmailVerificationToken
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Security.SecretKeyBase
   alias Tymeslot.SignedToken
 
   defp held_meeting(user_attrs \\ %{}) do
@@ -28,6 +30,16 @@ defmodule Tymeslot.Meetings.EmailVerificationTokenTest do
       organizer_user_id: user.id,
       verification_deadline_at: DateTime.add(DateTime.utc_now(:second), 30, :minute)
     })
+  end
+
+  # `EmailVerificationToken.sign/1` signs as of now, so an older token is signed
+  # as `SignedToken` signs this purpose.
+  defp token_aged(payload, hours: hours) do
+    signed_at = System.system_time(:second) - hours * 3600
+
+    Token.sign(SecretKeyBase.fetch!(), "booking email verification", payload,
+      signed_at: signed_at
+    )
   end
 
   test "a token verifies for its meeting" do
@@ -88,12 +100,14 @@ defmodule Tymeslot.Meetings.EmailVerificationTokenTest do
     assert {:error, :invalid} = EmailVerificationToken.verify("not-a-token")
   end
 
-  test "a token older than two days has expired" do
+  test "a token lives two days" do
     meeting = held_meeting()
-    token = EmailVerificationToken.sign(meeting)
+    payload = {meeting.id, DateTime.to_unix(meeting.verification_deadline_at)}
+
+    assert {:ok, _meeting} = payload |> token_aged(hours: 47) |> EmailVerificationToken.verify()
 
     assert {:error, :expired} =
-             SignedToken.verify(:booking_email_verification, token, max_age: -1)
+             payload |> token_aged(hours: 49) |> EmailVerificationToken.verify()
   end
 
   test "a payload of another shape is invalid" do
