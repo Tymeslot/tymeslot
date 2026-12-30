@@ -499,24 +499,6 @@ defmodule Tymeslot.ThemeCustomizations do
     do: dgettext("dashboard_appearance", "This option is not available for this theme.")
 
   @doc """
-  Gets a theme customization for a user, falling back to defaults.
-  """
-  @spec get_for_user(user_id(), theme_id()) :: ThemeCustomizationSchema.t() | nil
-  def get_for_user(user_id, theme_id) do
-    profile = get_profile_by_user_id(user_id)
-
-    case profile do
-      nil -> nil
-      profile -> get_by_profile_and_theme(profile.id, theme_id)
-    end
-  end
-
-  @spec get_profile_by_user_id(user_id()) :: ProfileSchema.t() | nil
-  defp get_profile_by_user_id(user_id) do
-    ThemeCustomizationQueries.get_profile_by_user_id(user_id)
-  end
-
-  @doc """
   Gives a new booking page copies of its profile's customizations.
 
   Each theme's settings are copied as the profile's page shows them

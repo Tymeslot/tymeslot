@@ -32,7 +32,8 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationBackgroundUpload
   alias Tymeslot.Test.MediaFixtures
   alias Tymeslot.Test.UploadRoot
   alias Tymeslot.ThemeCustomizations
-  alias Tymeslot.ThemeCustomizations.Presets
+  alias Tymeslot.ThemeCustomizations.Presets.Images
+  alias Tymeslot.ThemeCustomizations.Presets.Videos
   alias Tymeslot.ThemeCustomizations.Specs
   alias Tymeslot.Workers.VideoTranscoder
   alias TymeslotWeb.ThemeTestMatrix
@@ -310,7 +311,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationBackgroundUpload
             "background_video_path" => video
           })
 
-        [choice | _others] = Presets.get_image_presets() |> Map.keys() |> Enum.sort()
+        [choice | _others] = Images.all() |> Map.keys() |> Enum.sort()
         view = open_tab(conn, theme_id, "image")
 
         view |> element(preset_button("image", choice)) |> render_click()
@@ -345,7 +346,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationBackgroundUpload
 
         # A preset other than the theme's default, so the save is observable.
         [choice | _others] =
-          Presets.get_video_presets()
+          Videos.all()
           |> Map.keys()
           |> Enum.reject(&(&1 == Specs.for_theme(theme_id).defaults()[:background_value]))
           |> Enum.sort()
@@ -634,7 +635,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationBackgroundUpload
 
       # A preset image is shown; both uploads stay served.
       view |> element(tab_button("image")) |> render_click()
-      [preset | _others] = Presets.get_image_presets() |> Map.keys() |> Enum.sort()
+      [preset | _others] = Images.all() |> Map.keys() |> Enum.sort()
       view |> element(preset_button("image", preset)) |> render_click()
 
       assert served?(image_path)

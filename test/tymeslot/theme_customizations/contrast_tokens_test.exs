@@ -7,13 +7,13 @@ defmodule Tymeslot.ThemeCustomizations.ContrastTokensTest do
 
   alias Tymeslot.ThemeCustomizations.ContrastTokens
   alias Tymeslot.ThemeCustomizations.PaletteDerivation
-  alias Tymeslot.ThemeCustomizations.Presets
+  alias Tymeslot.ThemeCustomizations.Presets.ColourSchemes
   alias Tymeslot.Utils.Colour
 
   # WCAG 2.2 SC 1.4.3, normal-size text.
   @aa 4.5
 
-  defp presets, do: Presets.get_color_schemes()
+  defp presets, do: ColourSchemes.all()
 
   # Every pairing the booking page actually paints: the ink sits on both stops
   # of the primary gradient, and on the accent fill.

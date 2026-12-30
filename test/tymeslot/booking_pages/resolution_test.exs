@@ -8,7 +8,7 @@ defmodule Tymeslot.BookingPages.ResolutionTest do
 
   alias Tymeslot.BookingPages
   alias Tymeslot.Profiles
-  alias Tymeslot.ThemeCustomizations.Presets
+  alias Tymeslot.ThemeCustomizations.Presets.ColourSchemes
   alias TymeslotWeb.Themes.Shared.Customization.Helpers
 
   setup do
@@ -140,8 +140,8 @@ defmodule Tymeslot.BookingPages.ResolutionTest do
 
     resolved = BookingPages.apply_to_profile(profile, page)
 
-    assert primary_colour(resolved) == Presets.get_color_schemes()["rose"].colors.primary
-    assert primary_colour(profile) == Presets.get_color_schemes()["ocean"].colors.primary
+    assert primary_colour(resolved) == ColourSchemes.all()["rose"].colors.primary
+    assert primary_colour(profile) == ColourSchemes.all()["ocean"].colors.primary
   end
 
   defp primary_colour(profile) do

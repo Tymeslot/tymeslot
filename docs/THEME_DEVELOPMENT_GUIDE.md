@@ -1409,7 +1409,7 @@ A theme's own `scheduling-theme-<slug>.css` and the `<slug>-theme` class on the 
 
 Themes can offer users four types of backgrounds:
 
-1. **Gradients** - CSS gradients defined in `Tymeslot.ThemeCustomizations.Presets.get_gradient_presets/0`
+1. **Gradients** - CSS gradients defined in `Tymeslot.ThemeCustomizations.Presets.Gradients.all/0`
 2. **Solid Colors** - User-selected hex colors
 3. **Preset Images/Videos** - Pre-defined options stored in `/priv/static/`
 4. **Custom Uploads**: user-uploaded images, videos or captions, for the fields the spec's option groups declare (`asset_fields/1`). `ThemeCustomizations.attach_asset/4` checks the file by its bytes (a WebVTT file must start with `WEBVTT`), stores it under a name of its own (`images/`, `videos/` or `captions/`) with an extension decided on the server (captions are always `.vtt`; an image or a video keeps the client's extension only when its kind takes it, and is refused otherwise), saves the owning group's `upload_changes/3` and, for a video, marks its field `pending` and queues its transcoding; the dashboard declares upload inputs only for declared fields, limited per kind by `UploadConstraints` (`.vtt` and 200 KB for captions).

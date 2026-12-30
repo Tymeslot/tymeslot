@@ -10,7 +10,8 @@ defmodule TymeslotWeb.Live.Themes.ThemeCustomizationIntegrationTest do
   alias Tymeslot.TestMocks
   alias Tymeslot.ThemeCustomizations
   alias Tymeslot.ThemeCustomizations.Options.Palette
-  alias Tymeslot.ThemeCustomizations.Presets
+  alias Tymeslot.ThemeCustomizations.Presets.ColourSchemes
+  alias Tymeslot.ThemeCustomizations.Presets.Gradients
   alias Tymeslot.ThemeCustomizations.Specs
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -33,7 +34,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeCustomizationIntegrationTest do
 
       # Create customization with a specific color scheme
       color_scheme = "purple"
-      scheme_def = Presets.get_color_schemes()[color_scheme]
+      scheme_def = ColourSchemes.all()[color_scheme]
       primary_color = scheme_def.colors.primary
 
       {:ok, _customization} =
@@ -64,7 +65,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeCustomizationIntegrationTest do
 
       # Create customization with a gradient
       gradient_id = "gradient_2"
-      gradient_val = Presets.get_gradient_presets()[gradient_id].value
+      gradient_val = Gradients.all()[gradient_id].value
 
       {:ok, _customization} =
         ThemeCustomizations.upsert_theme_customization(profile.id, "2", %{
