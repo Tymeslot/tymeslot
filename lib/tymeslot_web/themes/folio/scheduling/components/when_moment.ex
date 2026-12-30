@@ -307,18 +307,27 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.WhenMoment do
   # What a month with no free day says: nothing while it loads or while a
   # day of its own can be picked; `:elsewhere` when the page landed on a
   # free day in another month (the button goes there); `:none_free` at the
-  # end of the booking window, where the next-month arrow is disabled and
-  # no later month can have a free day; `:booked` otherwise, since a later
-  # month may have one the page did not land on (a `?date=` link, a language
-  # switch, a first free day beyond the landing's search).
+  # end of the booking window, where no later month can have a free day, once
+  # the page has looked through the earlier ones; `:booked` otherwise, since
+  # another month may have one the page did not land on. A later one may, after
+  # a `?date=` link, a language switch or a first free day beyond the landing's
+  # search; an earlier one, when the visitor had moved on, or come by such a
+  # link, before the page looked there.
   defp month_notice(days, assigns) do
     cond do
       not month_empty?(days, assigns.availability_status) -> nil
       landed_elsewhere?(assigns) -> :elsewhere
-      window_ends_here?(assigns) -> :none_free
+      window_ends_here?(assigns) and not past_landing?(assigns) -> :none_free
       true -> :booked
     end
   end
+
+  # Whether the month on show is later than the one the page left the calendar
+  # on, which is as far as it has looked for a free day.
+  defp past_landing?(%{calendar_landing: %{current_year: year, current_month: month}} = assigns),
+    do: {year, month} < {assigns.current_year, assigns.current_month}
+
+  defp past_landing?(_assigns), do: false
 
   defp window_ends_here?(assigns) do
     CalendarNavigation.next_month_disabled?(
