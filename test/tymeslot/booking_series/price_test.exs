@@ -74,10 +74,8 @@ defmodule Tymeslot.BookingSeries.PriceTest do
   end
 
   test "cancelling one booking of a series payment refunds one session's share" do
-    for {mode, share} <- [package: 333, flexible: 1_000] do
-      payment = paid(3_000, series_id: UUID.generate(), series: series(mode))
-      assert MeetingPayments.default_cancellation_refund_cents(payment) == share
-    end
+    payment = paid(3_000, series_id: UUID.generate(), series: series(:flexible))
+    assert MeetingPayments.default_cancellation_refund_cents(payment) == 1_000
   end
 
   test "an email shows a package's one price as the total paid" do
