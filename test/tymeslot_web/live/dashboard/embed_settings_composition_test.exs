@@ -66,12 +66,12 @@ defmodule TymeslotWeb.Dashboard.EmbedSettingsCompositionTest do
 
       assert Repo.reload!(profile).booking_theme == "2"
 
-      # Fresh mount — the view re-reads the profile, so a regression
-      # in how the theme page derives "selected" from the DB would
-      # surface as a missing "Current style" badge on the fresh mount.
-      {:ok, fresh_view, html} = live(conn, ~p"/dashboard/pages")
-      assert html =~ "Current style"
-      assert has_element?(fresh_view, "[phx-value-theme='2']")
+      # Fresh mount: the view re-reads the profile, so the badge names the
+      # stored theme, and only that one.
+      {:ok, fresh_view, _html} = live(conn, ~p"/dashboard/pages")
+      card = &"[phx-click='select_theme'][phx-value-theme='#{&1}']"
+      assert has_element?(fresh_view, card.("2"), "Current style")
+      refute has_element?(fresh_view, card.("1"), "Current style")
     end
 
     @tag :capture_log

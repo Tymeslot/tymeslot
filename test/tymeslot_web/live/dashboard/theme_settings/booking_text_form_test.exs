@@ -39,12 +39,18 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextFormTest do
     end
 
     test "shows the fields greyed out rather than hidden while switched off", %{conn: conn} do
-      {:ok, _view, html} = live(conn, ~p"/dashboard/pages")
+      {:ok, view, html} = live(conn, ~p"/dashboard/pages")
 
       # Present but inert: the organiser can read what the switch controls
       # without turning it on, and a disabled input posts nothing.
       assert html =~ "Your heading replaces:"
-      assert html =~ "disabled"
+
+      for field <- ~w(booking_heading booking_greeting booking_instruction) do
+        assert has_element?(
+                 view,
+                 "#booking-text-form-form input[name='profile_schema[#{field}]'][disabled]"
+               )
+      end
     end
 
     test "names the other themes' defaults, not only the current theme's", %{conn: conn} do
