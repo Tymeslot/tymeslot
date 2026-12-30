@@ -21,6 +21,15 @@ defmodule Tymeslot.Workers.EmailWorkerExecutionTest do
 
   setup :verify_on_exit!
 
+  # An ordinary failure: the provider could not be reached, which says nothing
+  # about the recipient, so the job retries rather than waiting it out.
+  @unreachable %Finch.TransportError{reason: :econnrefused, phase: :connect}
+
+  # What `Tymeslot.Emails.Delivery` answers for an address the provider refuses
+  # for good.
+  defp rejection(reason),
+    do: {:recipient_rejected, %{reason: reason, recipients_masked: "j***@example.com"}}
+
   # A job already in the queue is never rebuilt, so one whose args the
   # current `EmailWorker.new/2` would refuse (inserted by older code) still
   # reaches `perform/1`; `perform_job/2` would refuse it first.
@@ -187,7 +196,7 @@ defmodule Tymeslot.Workers.EmailWorkerExecutionTest do
 
       expect(Tymeslot.EmailServiceMock, :send_cancellation_email_to_organizer, 1, fn _email,
                                                                                      _details ->
-        {:error, {:recipient_rejected, "550 no such user"}}
+        {:error, rejection("550 no such user")}
       end)
 
       expect(Tymeslot.EmailServiceMock, :send_guest_cancellation, 1, fn "guest@example.com",
@@ -213,12 +222,12 @@ defmodule Tymeslot.Workers.EmailWorkerExecutionTest do
 
       expect(Tymeslot.EmailServiceMock, :send_cancellation_email_to_organizer, 1, fn _email,
                                                                                      _details ->
-        {:error, :delivery_failed}
+        {:error, @unreachable}
       end)
 
       expect(Tymeslot.EmailServiceMock, :send_cancellation_email_to_attendee, 1, fn _email,
                                                                                     _details ->
-        {:error, :delivery_failed}
+        {:error, @unreachable}
       end)
 
       expect(Tymeslot.EmailServiceMock, :send_cancellation_email_to_organizer, 1, fn _email,
@@ -254,7 +263,7 @@ defmodule Tymeslot.Workers.EmailWorkerExecutionTest do
 
       expect(Tymeslot.EmailServiceMock, :send_cancellation_email_to_attendee, 1, fn _email,
                                                                                     _details ->
-        {:error, :delivery_failed}
+        {:error, @unreachable}
       end)
 
       expect(Tymeslot.EmailServiceMock, :send_cancellation_email_to_attendee, 1, fn _email,
@@ -316,12 +325,12 @@ defmodule Tymeslot.Workers.EmailWorkerExecutionTest do
 
       Mox.expect(Tymeslot.EmailServiceMock, :send_cancellation_email_to_organizer, fn _email,
                                                                                       _details ->
-        {:error, :delivery_failed}
+        {:error, @unreachable}
       end)
 
       Mox.expect(Tymeslot.EmailServiceMock, :send_cancellation_email_to_attendee, fn _email,
                                                                                      _details ->
-        {:error, :delivery_failed}
+        {:error, @unreachable}
       end)
 
       assert {:error, _reason} =
@@ -342,12 +351,12 @@ defmodule Tymeslot.Workers.EmailWorkerExecutionTest do
 
       Mox.expect(Tymeslot.EmailServiceMock, :send_cancellation_email_to_organizer, fn _email,
                                                                                       _details ->
-        {:error, {:recipient_rejected, {422, %{"ErrorCode" => 406}}}}
+        {:error, rejection({422, %{"ErrorCode" => 406}})}
       end)
 
       Mox.expect(Tymeslot.EmailServiceMock, :send_cancellation_email_to_attendee, fn _email,
                                                                                      _details ->
-        {:error, :delivery_failed}
+        {:error, @unreachable}
       end)
 
       assert {:error, _reason} =
@@ -521,7 +530,7 @@ defmodule Tymeslot.Workers.EmailWorkerExecutionTest do
                                                                   _severity,
                                                                   _message,
                                                                   _metadata ->
-        {:error, {:recipient_rejected, {422, %{"ErrorCode" => 406}}}}
+        {:error, rejection({422, %{"ErrorCode" => 406}})}
       end)
 
       assert {:discard, "Recipient permanently undeliverable"} =
@@ -535,7 +544,7 @@ defmodule Tymeslot.Workers.EmailWorkerExecutionTest do
       user = insert(:user)
 
       Mox.expect(Tymeslot.EmailServiceMock, :send_email_verification, fn _user, _url ->
-        {:error, {:recipient_rejected, {422, %{"ErrorCode" => 300}}}}
+        {:error, rejection({422, %{"ErrorCode" => 300}})}
       end)
 
       assert {:discard, "Recipient permanently undeliverable"} =

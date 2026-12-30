@@ -51,10 +51,10 @@ defmodule Tymeslot.Workers.EmailWorkerOutcomeTest do
 
   test "an error reason with no rule of its own is kept, not replaced by \"Unknown error\"",
        %{meeting: meeting} do
-    setup_config(:tymeslot, :test_delivery_error, {:http_error, 500, "provider down"})
+    setup_config(:tymeslot, :test_delivery_error, {503, "provider down"})
 
     assert {:error, reason} = perform_lapsed_notice(meeting)
-    assert reason == ~s({:http_error, 500, "provider down"})
+    assert reason == ~s({503, "provider down"})
   end
 
   # Recorded on the job, so an address in a provider's error body is masked.
@@ -62,13 +62,13 @@ defmodule Tymeslot.Workers.EmailWorkerOutcomeTest do
     setup_config(
       :tymeslot,
       :test_delivery_error,
-      {422, %{"Message" => "Invalid 'To' address: jane@example.com"}}
+      {401, %{"message" => "Invalid credentials for jane@example.com"}}
     )
 
     assert {:error, reason} = perform_lapsed_notice(meeting)
 
-    assert reason =~ "422"
-    assert reason =~ "Invalid 'To' address"
+    assert reason =~ "401"
+    assert reason =~ "Invalid credentials"
     refute reason =~ "jane@example.com"
   end
 
