@@ -84,11 +84,6 @@ defmodule Tymeslot.Factory do
     end)
   end
 
-  @spec meeting_with_status(String.t()) :: term()
-  def meeting_with_status(status) do
-    build(:meeting, status: status)
-  end
-
   @doc """
   A booking held for email verification, its 30-minute hold just begun.
   Pass `verification_deadline_at` to place the deadline elsewhere.

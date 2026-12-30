@@ -172,28 +172,6 @@ defmodule Tymeslot.EmailTestHelpers do
   end
 
   @doc """
-  Builds minimal appointment details for simpler tests.
-  """
-  @spec build_minimal_appointment_details(map()) :: map()
-  def build_minimal_appointment_details(overrides \\ %{}) do
-    Map.merge(
-      %{
-        uid: "minimal-#{System.unique_integer([:positive])}",
-        organizer_name: "Organizer",
-        organizer_email: "organizer@test.com",
-        attendee_name: "Attendee",
-        attendee_email: "attendee@test.com",
-        attendee_locale: "en",
-        date: ~D[2026-01-15],
-        start_time: ~U[2026-01-15 14:00:00Z],
-        end_time: ~U[2026-01-15 15:00:00Z],
-        duration: 60
-      },
-      overrides
-    )
-  end
-
-  @doc """
   Formats a date for test assertions, in the locale the assertion expects.
   """
   @spec format_date_short(Date.t(), String.t()) :: String.t()
@@ -222,38 +200,6 @@ defmodule Tymeslot.EmailTestHelpers do
       username: "testuser",
       email_verified: false,
       email_verified_at: nil
-    }
-
-    Map.merge(defaults, overrides)
-  end
-
-  @doc """
-  Builds verification data for email verification tests.
-  """
-  @spec build_verification_data(map()) :: map()
-  def build_verification_data(overrides \\ %{}) do
-    token = "test-verification-token-#{System.unique_integer([:positive])}"
-
-    defaults = %{
-      token: token,
-      email: "verify@example.com",
-      verification_url: "https://tymeslot.example.com/verify/#{token}"
-    }
-
-    Map.merge(defaults, overrides)
-  end
-
-  @doc """
-  Builds password reset data for password reset email tests.
-  """
-  @spec build_password_reset_data(map()) :: map()
-  def build_password_reset_data(overrides \\ %{}) do
-    token = "test-reset-token-#{System.unique_integer([:positive])}"
-
-    defaults = %{
-      token: token,
-      email: "reset@example.com",
-      reset_url: "https://tymeslot.example.com/password-reset/#{token}"
     }
 
     Map.merge(defaults, overrides)
@@ -301,23 +247,6 @@ defmodule Tymeslot.EmailTestHelpers do
       organizer_name: "Test Organiser",
       organizer_email: "organiser@example.com",
       changes: [{:location, "Room A", "Room B"}]
-    }
-
-    Map.merge(defaults, overrides)
-  end
-
-  @doc """
-  Builds email change data for email change email tests.
-  """
-  @spec build_email_change_data(map()) :: map()
-  def build_email_change_data(overrides \\ %{}) do
-    token = "test-change-token-#{System.unique_integer([:positive])}"
-
-    defaults = %{
-      token: token,
-      old_email: "old@example.com",
-      new_email: "new@example.com",
-      verification_url: "https://tymeslot.example.com/email-change/verify/#{token}"
     }
 
     Map.merge(defaults, overrides)

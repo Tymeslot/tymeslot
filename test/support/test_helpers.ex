@@ -14,7 +14,6 @@ defmodule Tymeslot.TestHelpers do
       import Tymeslot.TestFixtures
       import Tymeslot.AuthTestHelpers
       import Tymeslot.TestMocks
-      import Tymeslot.TestAssertions
       import Tymeslot.ConfigTestHelpers
       import Tymeslot.TestHelpers.Eventually
 
@@ -29,7 +28,6 @@ defmodule Tymeslot.TestHelpers do
   - **Factory** - ExMachina factories for creating test data (`insert/1`, `build/1`)
   - **TestFixtures** - Complex scenario builders with business logic
   - **TestMocks** - Centralized mock setup functions for Mox
-  - **TestAssertions** - Behavioral assertions for LiveView and forms
   - **ConfigTestHelpers** - Temporary config changes with automatic cleanup
   - **Eventually** - Deterministic polling helper replacing `Process.sleep`
 
@@ -41,7 +39,7 @@ defmodule Tymeslot.TestHelpers do
 
       use Tymeslot.TestHelpers  # auth: true is default
 
-  Provides: `log_in_user/2`, `create_oauth_state/1`, `assert_email_sent/1`, etc.
+  Provides: `log_in_user/2`, `create_oauth_state/1`, etc.
 
   To exclude:
 
@@ -90,7 +88,7 @@ defmodule Tymeslot.TestHelpers do
 
           # Use eventually for async operations
           eventually(fn ->
-            assert_email_sent(to: user.email)
+            assert_received {:email, %{to: [{_name, "guest@example.com"}]}}
           end)
         end
       end
@@ -104,8 +102,7 @@ defmodule Tymeslot.TestHelpers do
   3. ConfigTestHelpers (config management)
   4. TestMocks (mock setup)
   5. Eventually (polling helper)
-  6. TestAssertions (assertions that might override ExUnit)
-  7. Domain-specific helpers last (auth, payment, email, etc.)
+  6. Domain-specific helpers last (auth, payment, email, etc.)
 
   ## Customization
 
@@ -131,9 +128,6 @@ defmodule Tymeslot.TestHelpers do
       import Tymeslot.TestMocks
       import Tymeslot.ConfigTestHelpers
       import Tymeslot.TestHelpers.Eventually
-
-      # TestAssertions last to avoid conflicts with ExUnit assertions
-      import Tymeslot.TestAssertions
 
       # Conditionally import domain-specific helpers
       if unquote(auth) do
