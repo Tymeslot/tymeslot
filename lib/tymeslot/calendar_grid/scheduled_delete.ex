@@ -79,9 +79,11 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Workers.CalendarEventDeleteWorker
+  alias Tymeslot.Workers.RetryHelpers
 
   @undo_delay 12
   @default_snooze 60
+  @max_snooze 600
 
   @max_snoozes 5
 
@@ -456,7 +458,11 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
     end
   end
 
-  defp snooze(seconds) when is_integer(seconds) and seconds > 0, do: seconds
+  # The wait a rate limit asks for, bounded: the event stays hidden from the
+  # grid, though it is still on the calendar, for as long as its delete waits.
+  defp snooze(seconds) when is_integer(seconds) and seconds > 0,
+    do: RetryHelpers.clamp_retry_after(seconds, max: @max_snooze, default: @default_snooze)
+
   defp snooze(_other), do: @default_snooze
 
   defp transient?(reason) when reason in @transient, do: true
