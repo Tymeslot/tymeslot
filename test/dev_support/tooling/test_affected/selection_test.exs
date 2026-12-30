@@ -114,8 +114,8 @@ defmodule Tymeslot.TestAffected.SelectionTest do
       assert Selection.classify("priv/repo/migrations/20240101_add_users.exs") ==
                {:migrations, "priv/repo/migrations/20240101_add_users.exs"}
 
-      assert Selection.classify("README.md") == :ignore
-      assert Selection.classify("assets/css/app.css") == :ignore
+      assert Selection.classify("README.md") == {:named, "README.md"}
+      assert Selection.classify("assets/css/app.css") == {:named, "assets/css/app.css"}
     end
 
     test "sorts files that are not code by what happens when nothing names them" do
@@ -190,7 +190,7 @@ defmodule Tymeslot.TestAffected.SelectionTest do
       assert plan.files == []
     end
 
-    test "ignored paths alone leave nothing to run" do
+    test "prose and assets nothing names leave nothing to run" do
       plan = Selection.plan(["README.md", "assets/js/app.js"], index())
 
       assert plan.scope == :nothing
@@ -304,6 +304,94 @@ defmodule Tymeslot.TestAffected.SelectionTest do
 
       assert plan.scope == :full_suite
       assert Enum.any?(plan.reasons, &(&1 =~ "lib/tymeslot/orphan.ex"))
+    end
+  end
+
+  # Readers of files that are resolved as "named or nothing": tests naming a
+  # file, its directory or a glob over it, a module with a mirror test, one
+  # that only a test names, and one nobody names.
+  defp readers_index do
+    tags =
+      Map.new(
+        ~w[embed app styles glob words posts_page extra_a extra_b],
+        &{"test/#{&1}_test.exs", [:auth]}
+      )
+
+    sources = %{
+      "test/embed_test.exs" => ~s|File.read!("../../assets/js/embed.js")|,
+      "test/styles_test.exs" => ~S|File.read!("assets/css/themes/#{theme}/base.css")|,
+      "test/glob_test.exs" => ~s|Path.wildcard("assets/css/themes/*/theme.css")|,
+      "test/app_test.exs" => ~s|File.read!("docs/README.md")|,
+      "test/posts_page_test.exs" => "alias Tymeslot.Blog",
+      "lib/words.ex" => ~s|@external_resource "priv/words.json"|,
+      "lib/blog.ex" => ~s|defmodule Tymeslot.Blog do\n  use Posts, from: "priv/blog/*.md"\nend|,
+      "lib/unnamed.ex" => ~s|defmodule Tymeslot.Unnamed do\n  @path "priv/unnamed.json"\nend|
+    }
+
+    %{
+      test_files: tags |> Map.keys() |> MapSet.new(),
+      tags: Map.new(tags, fn {file, list} -> {file, MapSet.new(list)} end),
+      domain_tags: MapSet.new([:auth]),
+      sources: Map.merge(Map.new(tags, fn {file, _tags} -> {file, ""} end), sources),
+      config: %{}
+    }
+  end
+
+  describe "plan/3 files selected by name or not at all" do
+    test "select the tests naming them, without sweeping those tests' domain" do
+      plan = Selection.plan(["assets/js/embed.js"], readers_index())
+
+      assert plan.scope == :selection
+      assert plan.files == ["test/embed_test.exs"]
+      assert plan.tags == []
+    end
+
+    test "are not named by a source naming a sibling" do
+      assert Selection.plan(["assets/js/app.js"], readers_index()).scope == :nothing
+      assert Selection.plan(["README.md"], readers_index()).scope == :nothing
+    end
+
+    test "are named by a source computing or globbing the rest of their path" do
+      plan = Selection.plan(["assets/css/themes/quill/theme.css"], readers_index())
+
+      assert plan.files == ["test/glob_test.exs", "test/styles_test.exs"]
+    end
+
+    test "run the mirror test of a module compiling them in" do
+      plan = Selection.plan(["priv/words.json"], readers_index())
+
+      assert plan.files == ["test/words_test.exs"]
+    end
+
+    test "run the tests naming a module that compiles them in and has no mirror test" do
+      plan = Selection.plan(["priv/blog/first.md", "priv/blog/second.md"], readers_index())
+
+      assert plan.files == ["test/posts_page_test.exs"]
+      assert plan.reasons == ["priv/blog/ (2 files): named by 1 module, 1 test file in all"]
+    end
+
+    test "never widen, not even for a module nothing tests" do
+      plan = Selection.plan(["priv/unnamed.json"], readers_index())
+
+      assert plan.scope == :nothing
+    end
+
+    test "do not count the paths the gate's own tests make up" do
+      own_test = "test/dev_support/tooling/test_affected/selection_test.exs"
+      index = put_in(readers_index().sources[own_test], ~s|classify("assets/js/app.js")|)
+      index = %{index | test_files: MapSet.put(index.test_files, own_test)}
+
+      assert Selection.plan(["assets/js/app.js"], index).scope == :nothing
+    end
+
+    test "never reach a repository consuming this one, whoever reads them here" do
+      plan =
+        Selection.plan([], downstream_index(),
+          upstream: {["priv/words.json", "assets/js/embed.js"], readers_index()},
+          upstream_tests: "test/cross_repo/"
+        )
+
+      assert plan.scope == :nothing
     end
   end
 

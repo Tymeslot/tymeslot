@@ -19,6 +19,9 @@ defmodule Tymeslot.TestAffected.Workspace do
   @comment_line ~r/^\s*#.*$/m
   @multi_alias ~r/alias\s+([A-Z][\w.]*)\.\{([^}]*)\}/
 
+  @priv_dir ~r/:code\.priv_dir\(:\w+\)/
+  @joined_literals ~r/"[\w.*\/\-]+"(?:\s*,\s*"[\w.*\/\-]+")+/
+
   # What the suite runs under: a test-support module named here runs wherever
   # the suite does, whoever names it in code.
   @config_globs ["config/**/*.exs", "test/test_helper.exs"]
@@ -149,6 +152,7 @@ defmodule Tymeslot.TestAffected.Workspace do
     |> String.replace(@doc_heredoc, "")
     |> String.replace(@comment_line, "")
     |> expand_aliases()
+    |> expand_paths()
   end
 
   @doc """
@@ -204,6 +208,26 @@ defmodule Tymeslot.TestAffected.Workspace do
       expanded -> source <> "\n" <> Enum.join(expanded, "\n")
     end
   end
+
+  @doc """
+  Appends each run of string literals joined into one path, one per line, so
+  that `Path.join([__DIR__, "..", "priv", "words.json"])` and
+  `Path.join(:code.priv_dir(:tymeslot), "words.json")` are both found by a
+  search for `priv/words.json`. A list of other strings is joined as well, into
+  a path no file has.
+  """
+  @spec expand_paths(String.t()) :: String.t()
+  def expand_paths(source) do
+    code = String.replace(source, @priv_dir, ~s("priv"))
+
+    case Regex.scan(@joined_literals, code) do
+      [] -> source
+      runs -> source <> "\n" <> Enum.map_join(runs, "\n", fn [run] -> join_literals(run) end)
+    end
+  end
+
+  defp join_literals(run),
+    do: ~r/"([^"]+)"/ |> Regex.scan(run) |> Enum.map_join("/", &List.last/1)
 
   # Core compiles the taxonomy into `:test` only, and the SaaS build never does,
   # because a path dependency is compiled without its owner's test paths. Load
