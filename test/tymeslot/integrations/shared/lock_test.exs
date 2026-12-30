@@ -134,24 +134,5 @@ defmodule Tymeslot.Integrations.Shared.LockTest do
 
       assert :ok = Lock.with_lock(key, fn -> :ok end)
     end
-
-    test "supports backward compatibility for calendar integrations" do
-      assert :ok = Lock.with_lock(:google, 999, fn -> :ok end)
-
-      # Should also block the tuple key
-      test_pid = self()
-
-      holder =
-        spawn_link(fn ->
-          Lock.with_lock({:google, 999}, fn ->
-            send(test_pid, :locked)
-            receive do: (:release -> :ok)
-          end)
-        end)
-
-      assert_receive :locked
-      assert {:error, :refresh_in_progress} = Lock.with_lock(:google, 999, fn -> :ok end)
-      send(holder, :release)
-    end
   end
 end

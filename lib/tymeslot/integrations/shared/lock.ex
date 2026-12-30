@@ -41,18 +41,18 @@ defmodule Tymeslot.Integrations.Shared.Lock do
     - :timeout - max time to wait in :blocking mode (default 30_000ms); this
       bounds the wait, never the holder
   """
-  @spec with_lock(atom(), integer(), (-> any())) :: any()
   @spec with_lock(any(), (-> any()), keyword()) :: any()
-  def with_lock(key, fun, opts \\ [])
+  def with_lock(key, fun, opts \\ []) when is_function(fun) and is_list(opts) do
+    mode = Keyword.get(opts, :mode, :non_blocking)
+    timeout = Keyword.get(opts, :timeout, 30_000)
 
-  # Backward compatibility for calendar integrations: with_lock(provider, integration_id, fun)
-  def with_lock(provider, integration_id, fun)
-      when is_atom(provider) and is_integer(integration_id) and is_function(fun) do
-    do_with_lock({provider, integration_id}, fun, [])
-  end
+    case mode do
+      :blocking ->
+        do_with_lock_blocking(key, fun, timeout)
 
-  def with_lock(key, fun, opts) when is_function(fun) and is_list(opts) do
-    do_with_lock(key, fun, opts)
+      :non_blocking ->
+        do_with_lock_non_blocking(key, fun)
+    end
   end
 
   @doc """
@@ -70,19 +70,6 @@ defmodule Tymeslot.Integrations.Shared.Lock do
       {:error, :lock_timeout} -> {:error, :busy}
       {:error, :lock_manager_not_started} -> fun.()
       result -> result
-    end
-  end
-
-  defp do_with_lock(key, fun, opts) do
-    mode = Keyword.get(opts, :mode, :non_blocking)
-    timeout = Keyword.get(opts, :timeout, 30_000)
-
-    case mode do
-      :blocking ->
-        do_with_lock_blocking(key, fun, timeout)
-
-      :non_blocking ->
-        do_with_lock_non_blocking(key, fun)
     end
   end
 
@@ -141,7 +128,6 @@ defmodule Tymeslot.Integrations.Shared.Lock do
 
   @impl GenServer
   def handle_call({:acquire, key}, {from_pid, _tag}, state) do
-    ensure_table_exists()
     now = System.monotonic_time(:millisecond)
 
     case :ets.lookup(@table, key) do
@@ -172,8 +158,6 @@ defmodule Tymeslot.Integrations.Shared.Lock do
 
   @impl GenServer
   def handle_call({:test_put_lock, key, timestamp, pid}, _from, state) do
-    ensure_table_exists()
-
     state =
       case :ets.lookup(@table, key) do
         [{^key, _timestamp, old_pid}] -> cleanup_monitor(state, key, old_pid)
@@ -186,8 +170,6 @@ defmodule Tymeslot.Integrations.Shared.Lock do
 
   @impl GenServer
   def handle_cast({:release, key, pid}, state) do
-    ensure_table_exists()
-
     case :ets.lookup(@table, key) do
       [{^key, _timestamp, ^pid}] ->
         :ets.delete(@table, key)
@@ -201,8 +183,6 @@ defmodule Tymeslot.Integrations.Shared.Lock do
 
   @impl GenServer
   def handle_info({:DOWN, ref, :process, pid, _reason}, state) do
-    ensure_table_exists()
-
     case Map.pop(state.monitors, ref) do
       {{key, ^pid}, next_monitors} ->
         case :ets.lookup(@table, key) do
@@ -253,12 +233,6 @@ defmodule Tymeslot.Integrations.Shared.Lock do
     })
 
     {:reply, :ok, new_state}
-  end
-
-  defp ensure_table_exists do
-    if :ets.info(@table) == :undefined do
-      :ets.new(@table, [:set, :protected, :named_table, {:read_concurrency, true}])
-    end
   end
 
   defp cleanup_monitor(state, key, pid) do

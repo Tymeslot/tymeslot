@@ -20,15 +20,6 @@ defmodule Tymeslot.Integrations.Calendar.Auth.TokensRobustnessTest do
   alias Tymeslot.TestHelpers.Eventually
 
   describe "Lock lifecycle" do
-    test "works even if init() wasn't called (table auto-created)" do
-      # Ensure it's started if not already
-      if !Process.whereis(Lock) do
-        start_supervised!({Lock, []})
-      end
-
-      assert :ok = Lock.with_lock(:google, unique_id(), fn -> :ok end)
-    end
-
     test "releases lock automatically if process crashes" do
       # Ensure it's started
       if !Process.whereis(Lock) do
@@ -40,7 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.Auth.TokensRobustnessTest do
 
       {pid, ref} =
         spawn_monitor(fn ->
-          Lock.with_lock(:google, id, fn ->
+          Lock.with_lock({:google, id}, fn ->
             send(parent, :locked)
             # Intentional sleep: Hold lock indefinitely to test cleanup
             # when the process is killed - verifies that monitor-based
@@ -57,7 +48,7 @@ defmodule Tymeslot.Integrations.Calendar.Auth.TokensRobustnessTest do
 
       # Verify it's locked
       assert {:error, :refresh_in_progress} =
-               Lock.with_lock(:google, id, fn -> :ok end)
+               Lock.with_lock({:google, id}, fn -> :ok end)
 
       # Kill the process
       Process.exit(pid, :kill)
@@ -67,7 +58,7 @@ defmodule Tymeslot.Integrations.Calendar.Auth.TokensRobustnessTest do
       end
 
       # A refused acquire changes nothing, so polling it is safe.
-      Eventually.eventually(fn -> assert :ok = Lock.with_lock(:google, id, fn -> :ok end) end)
+      Eventually.eventually(fn -> assert :ok = Lock.with_lock({:google, id}, fn -> :ok end) end)
     end
   end
 
