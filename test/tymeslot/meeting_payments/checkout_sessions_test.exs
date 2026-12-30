@@ -376,7 +376,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       assert [%{form: %{"expires_at" => expires_at}}] =
                StripeStub.requests(:create_checkout_session)
 
-      assert String.to_integer(expires_at) > System.os_time(:second) + 30 * 60
+      assert_outlives_stripes_minimum(expires_at)
     end
 
     test "a series' session outlives Stripe's minimum when the call arrives", %{
@@ -414,8 +414,16 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
                StripeStub.requests(:create_checkout_session)
 
       assert [%{"quantity" => "2"}] = line_items
-      assert String.to_integer(expires_at) > System.os_time(:second) + 30 * 60
+      assert_outlives_stripes_minimum(expires_at)
     end
+  end
+
+  # Above Stripe's 30-minute minimum, and below the 35 minutes after which a
+  # retired account is revoked, which must not cut off a checkout still open.
+  defp assert_outlives_stripes_minimum(expires_at) do
+    seconds = String.to_integer(expires_at) - System.os_time(:second)
+    assert seconds > 30 * 60
+    assert seconds < 35 * 60
   end
 
   describe "payment methods that take days to settle" do

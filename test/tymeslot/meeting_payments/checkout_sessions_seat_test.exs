@@ -159,6 +159,8 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsSeatTest do
 
       assert {{:ok, _result}, %{form: %{"expires_at" => expires_at}}} = checkout_request(hold)
       assert String.to_integer(expires_at) > System.os_time(:second) + 30 * 60
+      # A retired account is revoked after 35 minutes, with no checkout left open.
+      assert String.to_integer(expires_at) < System.os_time(:second) + 35 * 60
       assert String.to_integer(expires_at) < DateTime.to_unix(hold_expires_at)
     end
 
