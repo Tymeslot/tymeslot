@@ -3,7 +3,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormFixedDatesGuardsTest do
   The meeting-type form's fixed dates against what the page on screen
   cannot be trusted with: events forged with another host's date, a date
   booked after the page rendered, and local times a clock change skips or
-  repeats.
+  repeats, typed or already planned.
   """
 
   use TymeslotWeb.LiveCase, async: true
@@ -22,6 +22,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormFixedDatesGuardsTest do
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.EmailWorker
 
   # The form component's root, which events of its own are sent to.
   @form "[id^='meeting-type-form-wrapper-']"
@@ -79,6 +80,14 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormFixedDatesGuardsTest do
         },
         %{"name" => "Booker", "email" => "booker@example.com"}
       )
+  end
+
+  # The next day on which 02:30 in Berlin is skipped (`:gap`) or happens
+  # twice (`:ambiguous`).
+  defp clock_change_day(kind) do
+    1..400
+    |> Stream.map(&Date.add(Date.utc_today(), &1))
+    |> Enum.find(&(elem(DateTime.new(&1, ~T[02:30:00], "Europe/Berlin"), 0) == kind))
   end
 
   describe "events forged with another host's date" do
@@ -193,14 +202,6 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormFixedDatesGuardsTest do
       :ok
     end
 
-    # The next day on which 02:30 in Berlin is skipped (`:gap`) or happens
-    # twice (`:ambiguous`).
-    defp clock_change_day(kind) do
-      1..400
-      |> Stream.map(&Date.add(Date.utc_today(), &1))
-      |> Enum.find(&(elem(DateTime.new(&1, ~T[02:30:00], "Europe/Berlin"), 0) == kind))
-    end
-
     defp plan_at(view, date) do
       fields = %{"date" => Date.to_iso8601(date), "time" => "02:30"}
       forge(view, "update_session_input", %{"session" => fields})
@@ -229,6 +230,93 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormFixedDatesGuardsTest do
       assert [session] = PlannedSessions.list(ctx.meeting_type)
       # 02:30 still on summer time, before the clocks go back.
       assert session.start_time == DateTime.new!(date, ~T[00:30:00], "Etc/UTC")
+    end
+  end
+
+  # A date planned in another zone may fall in the second of the two hours the
+  # host's clocks repeat, whose local time reads back as the first.
+  describe "a date in the second of the repeated hours" do
+    setup %{profile: profile, meeting_type: meeting_type} do
+      profile |> Changeset.change(timezone: "Europe/Berlin") |> Repo.update!()
+      # 02:30 back on winter time, and 02:15 for the close.
+      date = clock_change_day(:ambiguous)
+      starts_at = DateTime.new!(date, ~T[01:30:00], "Etc/UTC")
+      closes_at = DateTime.new!(date, ~T[01:15:00], "Etc/UTC")
+
+      {:ok, session} =
+        PlannedSessions.add(meeting_type, meeting_type.user_id, starts_at,
+          registration_closes_at: closes_at
+        )
+
+      insert(:participant, meeting: session)
+      %{session: session, date: date, starts_at: starts_at, closes_at: closes_at}
+    end
+
+    defp save_edit(ctx, fields) do
+      view = edit(ctx.conn, ctx.meeting_type)
+      forge(view, "edit_session", %{"id" => ctx.session.id})
+      assert has_element?(view, "input[name='session_edit[time]'][value='02:30']")
+
+      forge(view, "update_session_edit", %{"session_edit" => fields})
+      view |> element("[data-testid='save-session-edit']") |> render_click()
+
+      refute has_element?(view, "[data-testid='edit-session']")
+      view
+    end
+
+    defp move_notices(session) do
+      all_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_seat_session_moved", "meeting_id" => session.id}
+      )
+    end
+
+    test "stays put when saved untouched, and nobody is emailed", ctx do
+      view = save_edit(ctx, %{})
+
+      saved = Repo.reload!(ctx.session)
+      assert saved.start_time == ctx.starts_at
+      assert saved.registration_closes_at == ctx.closes_at
+      assert move_notices(ctx.session) == []
+      refute has_element?(view, "[data-testid='session-clock-change']")
+    end
+
+    test "keeps its start and close when only its length changes", ctx do
+      view = save_edit(ctx, %{"length" => "120"})
+
+      saved = Repo.reload!(ctx.session)
+      assert saved.start_time == ctx.starts_at
+      assert saved.end_time == DateTime.add(ctx.starts_at, 120, :minute)
+      assert saved.registration_closes_at == ctx.closes_at
+      assert [_notice] = move_notices(ctx.session)
+      refute has_element?(view, "[data-testid='session-clock-change']")
+    end
+
+    test "keeps its start when only its close is typed", ctx do
+      save_edit(ctx, %{"closes_at" => "#{ctx.date}T02:10"})
+
+      saved = Repo.reload!(ctx.session)
+      assert saved.start_time == ctx.starts_at
+      # Typed, so the first 02:10, on summer time.
+      assert saved.registration_closes_at == DateTime.new!(ctx.date, ~T[00:10:00], "Etc/UTC")
+      assert move_notices(ctx.session) == []
+    end
+
+    test "keeps its close when only its start is typed", ctx do
+      save_edit(ctx, %{"time" => "04:00"})
+
+      saved = Repo.reload!(ctx.session)
+      assert saved.start_time == DateTime.new!(ctx.date, ~T[03:00:00], "Etc/UTC")
+      assert saved.registration_closes_at == ctx.closes_at
+    end
+
+    test "retyped, resolves to the first occurrence and says so", ctx do
+      view = save_edit(ctx, %{"time" => "02:45", "closes_at" => ""})
+
+      saved = Repo.reload!(ctx.session)
+      assert saved.start_time == DateTime.new!(ctx.date, ~T[00:45:00], "Etc/UTC")
+      assert saved.registration_closes_at == nil
+      assert has_element?(view, "[data-testid='session-clock-change']", "happens twice")
     end
   end
 end

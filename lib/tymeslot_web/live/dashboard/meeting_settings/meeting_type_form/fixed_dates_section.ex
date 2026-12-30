@@ -81,7 +81,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
   attr :editing_session, :map,
     default: nil,
     doc:
-      "the date being edited: `%{id, input, error}`, `input` as the form posts it, with its zone (`InputZone`)"
+      "the date being edited: `%{id, input, filled, error}`, `input` as the form posts it, with its zone (`InputZone`), and `filled` what the row was opened with"
 
   attr :form_id, :string, required: true
   attr :myself, :any, required: true

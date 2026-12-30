@@ -286,6 +286,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
 
   # Opens a row for editing, prefilled with its length and, in the host's time
   # zone, its date, time and registration close (an empty close: at the start).
+  # The row keeps that text and the instants it stands for (`filled`).
   defp edit(id, socket) do
     timezone = socket.assigns.host_timezone
 
@@ -305,7 +306,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
             timezone
           )
 
-        Component.assign(socket, :editing_session, %{id: id, input: input, error: nil})
+        filled = %{input: input, starts_at: start_time, closes_at: closes_at}
+        editing = %{id: id, input: input, filled: filled, error: nil}
+        Component.assign(socket, :editing_session, editing)
 
       nil ->
         socket
@@ -318,15 +321,16 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     %{current_user: %{id: user_id}, host_timezone: host_timezone} = socket.assigns
     timezone = InputZone.zone(input, host_timezone)
 
-    with {:ok, starts_at} <- InputTimes.parse_start(input, timezone),
+    with {:ok, starts_at} <- edited_start(editing, timezone),
          {:ok, length} <- parse_length(input["length"]),
-         {:ok, closes_at} <- InputTimes.parse_close(input["closes_at"], timezone),
+         {:ok, closes_at} <- edited_close(editing, timezone),
          %{} = session <- owned_session(socket, id),
          {:ok, _session} <- apply_edit(session, user_id, {starts_at, length}, closes_at) do
       socket
       |> Component.assign(
         editing_session: nil,
-        session_notice: InputTimes.clock_change_notice(input, timezone)
+        session_notice:
+          if(start_typed?(editing), do: InputTimes.clock_change_notice(input, timezone))
       )
       |> assign_sessions()
     else
@@ -339,6 +343,26 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   end
 
   defp save_edit(socket), do: socket
+
+  # A field left as it was filled in keeps its stored instant. Its text is not
+  # read again: in the hour a clock change repeats it names two instants, and
+  # reading it always gives the first.
+  defp edited_start(editing, timezone) do
+    if start_typed?(editing),
+      do: InputTimes.parse_start(editing.input, timezone),
+      else: {:ok, editing.filled.starts_at}
+  end
+
+  defp edited_close(editing, timezone) do
+    if typed?(editing, ["closes_at"]),
+      do: InputTimes.parse_close(editing.input["closes_at"], timezone),
+      else: {:ok, editing.filled.closes_at}
+  end
+
+  defp start_typed?(editing), do: typed?(editing, ["date", "time"])
+
+  defp typed?(%{input: input, filled: filled}, fields),
+    do: Map.take(input, fields) != Map.take(filled.input, fields)
 
   defp apply_edit(session, user_id, {starts_at, length}, closes_at) do
     new_length? = length not in [nil, length_in_minutes(session)]
