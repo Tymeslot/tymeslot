@@ -22,6 +22,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
   alias Tymeslot.Repo
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.TelemetryCapture
 
   @connect_event [:tymeslot, :meeting_payments, :connect]
@@ -267,6 +268,34 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
         args: %{stripe_account_id: "acct_LEG"},
         scheduled_at: {DateTime.add(DateTime.utc_now(:second), 35 * 60), delta: 60}
       )
+    end
+
+    # An account removed with no revocation scheduled would leave Tymeslot
+    # holding access the host believes is gone.
+    test "an account whose revocation cannot be scheduled stays connected" do
+      user = insert(:user)
+      insert(:connect_account, user: user, provider_account_id: "acct_KEPT")
+      meeting = insert(:meeting, status: :awaiting_payment, organizer_user_id: user.id)
+      payment = insert(:booking_payment, host_user_id: user.id, meeting: meeting)
+      ref = TelemetryCapture.attach([@connect_event])
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.worker(DeauthorizeConnectAccount),
+        :queue_not_available,
+        fn ->
+          assert {:error, {:revocation_not_scheduled, :queue_not_available}} =
+                   ConnectAccountRetirement.disconnect(user)
+        end
+      )
+
+      assert ConnectAccountQueries.live_for_user(user.id).provider_account_id == "acct_KEPT"
+      assert BookingPaymentQueries.get(payment.id).status == :pending
+      assert {:ok, %{status: :awaiting_payment}} = MeetingQueries.get_meeting(meeting.id)
+      refute_received {@connect_event, ^ref, _measurements, _metadata}
+
+      assert {:ok, %{cancelled_count: 1}} = ConnectAccountRetirement.disconnect(user)
+      refute ConnectAccountQueries.live_for_user(user.id)
+      assert_enqueued(worker: DeauthorizeConnectAccount, args: %{stripe_account_id: "acct_KEPT"})
     end
 
     test "reconnecting the same account before revocation keeps it" do

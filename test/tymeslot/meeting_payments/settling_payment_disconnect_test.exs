@@ -38,6 +38,7 @@ defmodule Tymeslot.MeetingPayments.SettlingPaymentDisconnectTest do
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.SendBookingPaymentRefunded
   alias Tymeslot.Workers.SendSettlingPaymentsCutOff
@@ -529,6 +530,44 @@ defmodule Tymeslot.MeetingPayments.SettlingPaymentDisconnectTest do
       assert email.text_body =~ "€50.00"
       assert email.text_body =~ "Mentoring"
       assert email.html_body =~ "Ada Lovelace"
+    end
+
+    # Stripe sends the event again, so the host is told by a later delivery.
+    test "keeps the account until the email about its payments can be queued", context do
+      assert :ok = finish_checkout()
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.worker(SendSettlingPaymentsCutOff),
+        :queue_not_available,
+        fn ->
+          assert {:error, :retry_later, {:cut_off_email_not_queued, :queue_not_available}} =
+                   AccountDeauthorized.handle(deauthorized())
+        end
+      )
+
+      assert ConnectAccountQueries.live_for_user(context.host.id)
+      assert Repo.reload!(context.payment).status == :pending
+
+      assert :ok = AccountDeauthorized.handle(deauthorized())
+      refute ConnectAccountQueries.live_for_user(context.host.id)
+      assert [_job] = all_enqueued(worker: SendSettlingPaymentsCutOff)
+    end
+
+    # With the account disconnected here already, the pending revocation is
+    # what the event would drop.
+    test "keeps an earlier disconnect's revocation until that email can be queued", context do
+      disconnect_while_settling(context.host)
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.worker(SendSettlingPaymentsCutOff),
+        :queue_not_available,
+        fn ->
+          assert {:error, :retry_later, {:cut_off_email_not_queued, :queue_not_available}} =
+                   AccountDeauthorized.handle(deauthorized())
+        end
+      )
+
+      assert [_waiting] = all_enqueued(worker: DeauthorizeConnectAccount)
     end
 
     test "is told of the payments an earlier disconnect was waiting for", context do
