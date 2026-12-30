@@ -26,27 +26,23 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTableTest do
     )
   end
 
-  defp active_account, do: %{deleted_at: nil}
-  defp deleted_account, do: %{deleted_at: DateTime.utc_now()}
-
-  defp render_table(payments, account) do
+  defp render_table(payments) do
     render_component(&PaymentsTable.payments_table/1,
       payments: payments,
-      account: account,
       myself: nil
     )
   end
 
   describe "payments_table/1" do
     test "renders an empty state when there are no payments" do
-      html = render_table([], active_account())
+      html = render_table([])
 
       assert html =~ "No payments yet."
       refute html =~ "<table"
     end
 
     test "renders a row with the formatted amount and status label" do
-      html = render_table([payment(%{})], active_account())
+      html = render_table([payment(%{})])
 
       assert html =~ "alice@example.com"
       assert html =~ "Consult"
@@ -65,7 +61,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTableTest do
       }
 
       for {status, label} <- statuses do
-        html = render_table([payment(%{status: status, paid_at: nil})], active_account())
+        html = render_table([payment(%{status: status, paid_at: nil})])
         assert html =~ label
       end
     end
@@ -78,31 +74,25 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTableTest do
         seat_hold: nil
       }
 
-      single = render_table([payment(seat)], active_account())
+      single = render_table([payment(seat)])
       assert single =~ ~r/Consult · .*2 Mar/
       refute single =~ "package"
 
       booked = %{seat | participant: %{series_id: "9a1b2c3d-0000-4000-8000-000000000001"}}
 
-      assert render_table([payment(booked)], active_account()) =~
+      assert render_table([payment(booked)]) =~
                ~r/Consult · package, first date .*2 Mar/
     end
 
-    test "shows the refund button for a refundable payment when the account is active" do
-      doc = Floki.parse_document!(render_table([payment(%{})], active_account()))
+    test "shows the refund button for a refundable payment" do
+      doc = Floki.parse_document!(render_table([payment(%{})]))
 
       assert [_button] = Floki.find(doc, "button[phx-click=open_refund_modal]")
     end
 
     test "hides the refund button for a non-refundable payment" do
-      html = render_table([payment(%{status: :pending, paid_at: nil})], active_account())
+      html = render_table([payment(%{status: :pending, paid_at: nil})])
       doc = Floki.parse_document!(html)
-
-      assert [] = Floki.find(doc, "button[phx-click=open_refund_modal]")
-    end
-
-    test "hides the refund button when the connect account is soft-deleted" do
-      doc = Floki.parse_document!(render_table([payment(%{})], deleted_account()))
 
       assert [] = Floki.find(doc, "button[phx-click=open_refund_modal]")
     end

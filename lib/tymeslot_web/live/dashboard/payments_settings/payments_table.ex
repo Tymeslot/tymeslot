@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTable do
 
   Stateless function component rendered by `PaymentsSettingsComponent`. Lists
   the host's payments with amount and status, and shows a Refund button for
-  each refundable payment while the connect account is not soft-deleted. A
+  each refundable payment. A
   seat payment of a group session names the session, and how many seats it
   paid for when more than one, or the package it paid for. The button
   dispatches `open_refund_modal` back to the parent component (`@myself`).
@@ -23,7 +23,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTable do
   import TymeslotWeb.Components.PaymentHelpers, only: [format_amount: 2]
 
   attr :payments, :list, required: true
-  attr :account, :map, required: true
   attr :timezone, :string, default: "Etc/UTC", doc: "the host's, for a session's start"
   attr :time_format, :string, default: "24h", doc: "the host's clock format"
   attr :myself, :any, required: true
@@ -65,7 +64,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTable do
               <td class="p-2 text-token-sm">{format_status(p.status)}</td>
               <td class="p-2 text-right">
                 <.action_button
-                  :if={MeetingPayments.refundable?(p) and not connect_account_deleted?(@account)}
+                  :if={MeetingPayments.refundable?(p)}
                   variant={:secondary}
                   size={:sm}
                   phx-click="open_refund_modal"
@@ -116,9 +115,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTable do
 
   defp seats(%{seat_payment: true, seats: seats}) when is_integer(seats), do: seats
   defp seats(_payment), do: 1
-
-  defp connect_account_deleted?(%{deleted_at: %DateTime{}}), do: true
-  defp connect_account_deleted?(_account), do: false
 
   defp format_payment_date(inserted_at) do
     LocaleFormat.format_short_date_with_year(inserted_at, Gettext.get_locale(TymeslotWeb.Gettext))

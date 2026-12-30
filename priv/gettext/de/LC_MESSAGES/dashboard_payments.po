@@ -120,11 +120,6 @@ msgstr "Trennen Sie Ihr Stripe-Konto von Tymeslot. Bestehende Zahlungen bleiben 
 msgid "Disconnect your Stripe account from Tymeslot? Existing payments remain visible, but new paid bookings will fail until you reconnect."
 msgstr "Ihr Stripe-Konto von Tymeslot trennen? Bestehende Zahlungen bleiben sichtbar, aber neue kostenpflichtige Buchungen schlagen fehl, bis Sie erneut verbinden."
 
-#: lib/tymeslot_web/live/dashboard/payments_settings/status_card.ex
-#, elixir-autogen, elixir-format
-msgid "Disconnected"
-msgstr "Getrennt"
-
 #: lib/tymeslot_web/components/dashboard/meetings/participant_payment_pill.ex
 #: lib/tymeslot_web/live/dashboard/payments_settings/payments_table.ex
 #, elixir-autogen, elixir-format
@@ -339,11 +334,6 @@ msgstr "Diese Zahlung wird angefochten und muss in Ihrem Stripe-Dashboard bearbe
 #, elixir-autogen, elixir-format
 msgid "Total received"
 msgstr "Insgesamt erhalten"
-
-#: lib/tymeslot_web/live/dashboard/payments_settings/status_card.ex
-#, elixir-autogen, elixir-format
-msgid "Your Stripe account is disconnected. Reconnect to accept payments again."
-msgstr "Ihr Stripe-Konto ist getrennt. Verbinden Sie es erneut, um wieder Zahlungen anzunehmen."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/refund_modal.ex
 #, elixir-autogen, elixir-format

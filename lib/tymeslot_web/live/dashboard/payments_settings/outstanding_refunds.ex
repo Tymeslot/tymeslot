@@ -212,11 +212,8 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.OutstandingRefunds do
 
   # Nil is the live case, not an oversight: `disconnect/1` nulls `user_id` on
   # the row it soft-deletes, so after a disconnect nothing user-scoped can
-  # find the account and the parent has nothing to pass. The soft-deleted
-  # shape is matched too, for the reconnect window where a stale assign could
-  # still carry one.
+  # find the account and the parent has nothing to pass.
   defp connected_for_refunds?(nil), do: false
-  defp connected_for_refunds?(%{deleted_at: %DateTime{}}), do: false
   defp connected_for_refunds?(_account), do: true
 
   # Which explanation a row needs: a seat refused at checkout, a booking

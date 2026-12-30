@@ -130,7 +130,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCard do
   # ── Display mapping (state → tone/title/message) ───────────────────
 
   # Waiting on the host (`:incomplete`) or on Stripe (`:pending_review`) are
-  # both amber; a closed or absent account is simply off.
+  # both amber; an absent account is simply off.
   defp status_tone(:ready), do: :success
   defp status_tone(:pending_review), do: :warning
   defp status_tone(:unsupported_currency), do: :warning
@@ -150,7 +150,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCard do
     do: dgettext("dashboard_payments", "Currency not supported")
 
   defp state_title(:restricted), do: dgettext("dashboard_payments", "Restricted")
-  defp state_title(:deleted), do: dgettext("dashboard_payments", "Disconnected")
   defp state_title(:incomplete), do: dgettext("dashboard_payments", "Finish connecting Stripe")
   defp state_title(:not_connected), do: dgettext("dashboard_payments", "Not connected")
 
@@ -188,13 +187,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCard do
       )
     end
   end
-
-  defp state_message(_account, :deleted),
-    do:
-      dgettext(
-        "dashboard_payments",
-        "Your Stripe account is disconnected. Reconnect to accept payments again."
-      )
 
   defp state_message(_account, :not_connected),
     do: dgettext("dashboard_payments", "Connect Stripe to start charging for meetings.")
