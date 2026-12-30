@@ -23,7 +23,7 @@ defmodule Tymeslot.Factory.IntegrationDeliveryFactories do
           url: sequence(:webhook_url, &"https://example.com/webhook/#{&1}"),
           events: ["meeting.created", "meeting.cancelled"],
           is_active: true,
-          webhook_token_encrypted: <<1, 2, 3>>,
+          webhook_token_encrypted: Encryption.encrypt(WebhookSchema.generate_secure_token()),
           user: build(:user)
         }
       end
