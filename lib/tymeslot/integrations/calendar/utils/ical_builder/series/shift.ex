@@ -63,8 +63,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift do
   which `days` whole dates, so it bounds the same occurrences as before:
 
     * a date moves by `days`, and stays a date;
+    * `T235959Z` is a date too, marked as a timed series' end
+      (`RRule.Until.local_date/2`): it moves by `days` and keeps its marker;
     * a wall clock (floating) moves by `seconds`;
-    * a UTC value moves by `seconds` on the series' wall clock, as its
+    * any other UTC value moves by `seconds` on the series' wall clock, as its
       occurrences do, so it stays level with the last of them when the move
       crosses a change of the clocks.
 
@@ -82,7 +84,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift do
         {:ok, naive |> NaiveDateTime.add(seconds) |> Format.format_naive_datetime()}
 
       {:ok, {:date_time, naive, true}} ->
-        shift_instant(naive, seconds, series_zone)
+        if Until.date_marker?(value),
+          do: {:ok, Format.format_naive_datetime(NaiveDateTime.add(naive, days, :day)) <> "Z"},
+          else: shift_instant(naive, seconds, series_zone)
 
       :error ->
         {:error, :unsupported_value}

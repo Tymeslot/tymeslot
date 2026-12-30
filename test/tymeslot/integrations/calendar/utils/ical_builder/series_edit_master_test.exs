@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesEditMasterTest do
   @moduletag :integrations
   @moduletag :unit
 
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
   import Tymeslot.Test.ICalSeriesFixtures
 
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series
@@ -165,6 +166,49 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesEditMasterTest do
 
       master = master_of(edit!(document, "20260504T100000", changes, nil))
       assert "RRULE:FREQ=WEEKLY;UNTIL=20260601T235958Z" in master
+    end
+  end
+
+  # `T235959Z` marks a date as the end of a timed series. Moved as an instant,
+  # it would end the series a date early west of UTC, and a date late east of it.
+  describe "edit_master/4 moving a series whose UNTIL is a marked date" do
+    for {zone, rule, first, last_until, moves} <- [
+          {"America/Los_Angeles", "FREQ=WEEKLY", ~N[2026-05-11 19:00:00], "20260601",
+           [{1, :day, "20260602"}, {1, :hour, "20260601"}, {6, :hour, "20260602"}]},
+          {"Asia/Tokyo", "FREQ=DAILY", ~N[2026-05-11 08:00:00], "20260520",
+           [{1, :day, "20260521"}, {1, :hour, "20260520"}, {-9, :hour, "20260519"}]}
+        ],
+        {amount, unit, until} <- moves do
+      test "an UNTIL written T235959Z stays a date in #{zone}, moved by #{amount} #{unit}" do
+        freeze_clock(~U[2026-05-01 12:00:00Z])
+        zone = unquote(zone)
+        first = unquote(Macro.escape(first))
+        key = Calendar.strftime(first, "%Y%m%dT%H%M%S")
+
+        document =
+          "DTSTART;TZID=#{zone}:#{key}"
+          |> master()
+          |> String.replace(
+            "RRULE:FREQ=WEEKLY",
+            "RRULE:#{unquote(rule)};UNTIL=#{unquote(last_until)}T235959Z"
+          )
+          |> calendar()
+
+        start =
+          first
+          |> NaiveDateTime.add(unquote(amount), unquote(unit))
+          |> DateTime.from_naive!(zone)
+          |> DateTime.shift_zone!("Etc/UTC")
+
+        changes = %{start_time: start, end_time: DateTime.add(start, 30, :minute)}
+        moved = edit!(document, key, changes, nil)
+
+        assert "RRULE:#{unquote(rule)};UNTIL=#{unquote(until)}T235959Z" in master_of(moved)
+
+        before = normalised_events(document)
+        assert before != []
+        assert length(normalised_events(moved)) == length(before)
+      end
     end
   end
 
