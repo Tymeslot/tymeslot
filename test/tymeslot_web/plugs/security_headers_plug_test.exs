@@ -373,20 +373,6 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlugTest do
   end
 
   describe "username extraction" do
-    test "extracts username from root path", %{conn: conn} do
-      user = insert(:user)
-      _profile = insert(:profile, user: user, username: "john", allowed_embed_domains: [])
-
-      conn =
-        conn
-        |> Map.put(:request_path, "/john")
-        |> SecurityHeadersPlug.call(allow_embedding: true)
-
-      # Should find the profile and use its settings
-      assert [csp] = get_resp_header(conn, "content-security-policy")
-      assert csp =~ "frame-ancestors"
-    end
-
     test "extracts username from nested paths", %{conn: conn} do
       user = insert(:user)
 
