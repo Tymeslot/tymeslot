@@ -284,6 +284,30 @@ defmodule Tymeslot.Webhooks.PayloadBuilderTest do
              ]
     end
 
+    @company %{"id" => "company", "type" => "short_text", "label" => "Company"}
+    @topics %{
+      "id" => "topics",
+      "type" => "multi_select",
+      "label" => "Topics",
+      "options" => [%{"key" => "design", "label" => "Design"}]
+    }
+
+    test "reports a question touched and then cleared as null" do
+      assert [%{value: nil, display: ""}] = answers_for(@topics, [])
+      assert [%{value: nil, display: ""}] = answers_for(@company, "")
+      assert [%{value: nil, display: ""}] = answers_for(@company, " \n ")
+    end
+
+    test "passes a given answer through unchanged, false and zero included" do
+      first_call = %{"id" => "first", "type" => "yes_no", "label" => "First call?"}
+      team_size = %{"id" => "size", "type" => "number", "label" => "Team size"}
+
+      assert [%{value: false, display: "No"}] = answers_for(first_call, false)
+      assert [%{value: 0, display: "0"}] = answers_for(team_size, 0)
+      assert [%{value: ["design"], display: "Design"}] = answers_for(@topics, ["design"])
+      assert [%{value: " Acme "}] = answers_for(@company, " Acme ")
+    end
+
     test "states what kind of place the location is" do
       meeting = build(:meeting, location: "1 High Street", location_kind: :in_person)
 
@@ -471,5 +495,15 @@ defmodule Tymeslot.Webhooks.PayloadBuilderTest do
                "This is a test webhook from Tymeslot. " <>
                  "If you receive this, your webhook is configured correctly!"
     end
+  end
+
+  defp answers_for(question, answer) do
+    meeting =
+      build(:meeting,
+        custom_fields_snapshot: [question],
+        custom_field_answers: %{question["id"] => answer}
+      )
+
+    PayloadBuilder.build_payload("meeting.created", meeting, "1").data.meeting.attendee.custom_field_answers
   end
 end
