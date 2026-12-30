@@ -461,11 +461,23 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitTest do
 
       assert Enum.uniq(lengths) == [8 * 3600]
     end
+
+    for zone <- ["America/New_York", "Europe/Berlin"] do
+      test "a tail after the clocks change still ends on the date after, in #{zone}" do
+        document =
+          "DTSTART;TZID=#{unquote(zone)}:20270305T220000"
+          |> master()
+          |> String.replace("DURATION:PT30M", "DTEND;VALUE=DATE:20270306")
+          |> calendar()
+
+        {_head, tail, _uid} = split!(document, "20270402T220000", %{summary: "Late"})
+
+        assert "DTEND;VALUE=DATE:20270403" in master_of(tail)
+      end
+    end
   end
 
-  # From Saturday 2 October 2027, 22:00 to 03:00. The clocks go back in the night
-  # of the 30th, so the five hours of that shift end at 02:00 for the second
-  # time, which a time with a zone cannot say: it means the first.
+  # RFC 5545 §3.2.19 rules the zone out, and some programs write it.
   describe "split/5 at the night shift that ends in the hour the clocks repeat" do
     setup do
       freeze_clock(~U[2027-08-15 12:00:00Z])

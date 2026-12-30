@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Length do
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Utils.DateTimeUtils.Duration
 
   @day 86_400
@@ -50,10 +51,29 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Length do
     end
   end
 
-  defp between(start, finish, {zone, fallback}) do
+  defp between(start, finish, {zone, fallback} = zones) do
     with {:ok, from} <- Shift.instant(start, zone, fallback),
-         {:ok, to} <- Shift.instant(finish, zone, fallback),
+         {:ok, to} <- end_instant(start, finish, zones),
          do: {:ok, {0, DateTime.diff(to, from)}}
+  end
+
+  # A timed event may end on a date, which is midnight on the event's own clock
+  # as the sync reads it.
+  defp end_instant(start, finish, {zone, fallback}) do
+    if Timing.date?(finish) and not Timing.date?(start) do
+      with {:ok, midnight} <- Shift.wall(finish, zone, fallback),
+           do:
+             {:ok,
+              Expansion.midnight(NaiveDateTime.to_date(midnight), clock(start, zone, fallback))}
+    else
+      Shift.instant(finish, zone, fallback)
+    end
+  end
+
+  defp clock(start, zone, fallback) do
+    if Timing.utc?(start),
+      do: "Etc/UTC",
+      else: Timing.zone(start, fallback) || zone || "Etc/UTC"
   end
 
   defp stated_length(line, date?) do

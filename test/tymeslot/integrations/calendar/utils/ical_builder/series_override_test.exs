@@ -197,6 +197,30 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesOverrideTest do
       refute Enum.any?(override, &String.starts_with?(&1, "DTEND"))
     end
 
+    # From Friday 5 March 2027, 22:00 to midnight, which the end states as a date.
+    # The clocks have gone forward in both zones by 2 April.
+    for zone <- ["America/New_York", "Europe/Berlin"] do
+      test "a new override without its timing still ends on the date after, in #{zone}" do
+        dtstart = "DTSTART;TZID=#{unquote(zone)}:20270305T220000"
+
+        document =
+          String.replace(
+            calendar(master(dtstart)),
+            "DURATION:PT30M",
+            "DTEND;VALUE=DATE:20270306"
+          )
+
+        assert {:ok, result} =
+                 Series.put_override(document, "20270402T220000", %{summary: "X"}, nil)
+
+        override = override_in(result, "RECURRENCE-ID;TZID=#{unquote(zone)}:20270402T220000")
+        assert "DTSTART;TZID=#{unquote(zone)}:20270402T220000" in override
+        assert "DTEND;VALUE=DATE:20270403" in override
+      end
+    end
+
+    # The shift of five hours, begun half an hour later, ends at 02:30 for the
+    # second time, and so does one an override already moved.
     test "a new override with only one end of its timing is refused" do
       assert Series.put_override(
                berlin_series(),

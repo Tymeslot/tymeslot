@@ -96,6 +96,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
     form(reference, name_and_params, value) == :floating
   end
 
+  @doc "Whether `reference`, a `DTSTART` line, is a UTC instant: a value ending in `Z`."
+  @spec utc?(String.t()) :: boolean()
+  def utc?(reference) do
+    {name_and_params, value} = ContentLines.split_value(reference)
+    form(reference, name_and_params, value) == :utc
+  end
+
   @doc """
   The property `name` with `value` (a `Date` or a UTC `DateTime`) written in
   the form of `reference`, a wall clock in `zone/2` of it. `timezone` is the

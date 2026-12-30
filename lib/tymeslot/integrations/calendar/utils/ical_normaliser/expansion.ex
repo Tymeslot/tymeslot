@@ -428,9 +428,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   midnight on the event's own clock, and anything else is returned as it is.
 
   A DATE-valued DTEND carries no zone. Reading it as UTC would end the event
-  early anywhere west of Greenwich, freeing time the owner is still busy. A DST
-  transition can leave that midnight ambiguous or missing; both take the later
-  instant, which keeps the longer of the two readings blocked.
+  early anywhere west of Greenwich, freeing time the owner is still busy.
   """
   @spec timed_end(map(), term()) :: term()
   def timed_end(raw, %Date{} = date) do
@@ -442,7 +440,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
 
   def timed_end(_raw, finish), do: finish
 
-  defp midnight(date, timezone) do
+  @doc """
+  Midnight at the start of `date` in `timezone`, in UTC when no time zone
+  database knows it. A DST transition can leave that midnight ambiguous or
+  missing; both take the later instant, which keeps the longer of the two
+  readings of an event's end blocked.
+  """
+  @spec midnight(Date.t(), String.t()) :: DateTime.t()
+  def midnight(date, timezone) do
     case DateTime.new(date, ~T[00:00:00], timezone) do
       {:ok, midnight} -> midnight
       {:ambiguous, _first, second} -> second
