@@ -45,7 +45,7 @@ defmodule Tymeslot.Infrastructure.IndexHealthQueries do
   #
   # The one state that genuinely is transient, a build running right now on
   # this or another node, is excluded by `pg_stat_progress_create_index`
-  # (PostgreSQL 12+; this project requires 14+), which carries exactly one row
+  # (PostgreSQL 12+; this project requires 17+), which carries exactly one row
   # per in-flight `CREATE INDEX` / `REINDEX` keyed by the index OID. That is
   # the purpose-built signal for "mid-build", where the catalogue flags are
   # ambiguous. Its one limitation is visibility: an unprivileged role sees only
