@@ -32,6 +32,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # of them, and none says when an event takes place.
   @lower_case_name ~r/^(?:(?i:begin|end):(?=[A-Z0-9-]*+[a-z])[A-Za-z0-9-]++|(?!X-|x-)[A-Z0-9-]*+[a-z][A-Za-z0-9-]*+(?=[;:]))/m
 
+  # The lines an event stands between. Whole lines: a description may well hold
+  # the same words, when somebody pastes an invitation into one.
+  @event_begin ~r/^BEGIN:VEVENT[ \t]*$/m
+  @event_end ~r/^END:VEVENT[ \t]*$/m
+
   @doc """
   Parses iCal content and returns a list of events.
 
@@ -155,7 +160,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # 5545, but what most publishers write, among the calendar's own properties
   # ahead of its components.
   defp calendar_timezone(content) do
-    [properties | _events] = String.split(content, "BEGIN:VEVENT", parts: 2)
+    [properties | _events] = String.split(content, @event_begin, parts: 2)
 
     with [_line, name] <- Regex.run(~r/^X-WR-TIMEZONE(?:;[^:\n]*)?:(.+)$/mi, properties),
          zone when is_binary(zone) <- Timezones.sanitize(name),
@@ -208,10 +213,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
   defp extract_vevent_blocks(content) do
     content
-    |> String.split("BEGIN:VEVENT")
+    |> String.split(@event_begin)
     |> Enum.drop(1)
     |> Enum.map(fn block ->
-      case String.split(block, "END:VEVENT", parts: 2) do
+      case String.split(block, @event_end, parts: 2) do
         [event_content | _rest] -> "BEGIN:VEVENT\n" <> event_content <> "\nEND:VEVENT"
         [] -> nil
       end
