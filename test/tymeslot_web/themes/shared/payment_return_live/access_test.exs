@@ -5,7 +5,8 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.AccessTest do
 
   Locks in:
     * authorisation: rejecting a session_id that doesn't match the
-      stored Checkout Session id (cross-meeting probing),
+      stored Checkout Session id, or one naming no session at all
+      (cross-meeting probing),
     * authorisation: rejecting a request whose URL slug doesn't match
       the host's configured booking_theme,
     * the default theme's slug serving a host whose stored theme is
@@ -48,6 +49,34 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.AccessTest do
 
     assert {:error, {:redirect, %{to: "/"}}} =
              live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}?session_id=cs_FAKE")
+  end
+
+  test "rejects a visitor naming no session", %{conn: conn, user: user} do
+    meeting = insert(:meeting, organizer_user_id: user.id, status: :confirmed)
+
+    insert(:booking_payment,
+      meeting: meeting,
+      host_user_id: user.id,
+      status: :paid,
+      provider_checkout_id: "cs_ACCESS_REAL"
+    )
+
+    assert {:error, {:redirect, %{to: "/"}}} =
+             live(conn, ~p"/themes/quill/payment-processing/#{meeting.id}")
+  end
+
+  # A payment has no session until its checkout has been opened, and nothing a
+  # visitor sends, or leaves out, may match that absence.
+  test "rejects every visitor to a payment with no session attached", %{conn: conn, user: user} do
+    meeting = insert(:meeting, organizer_user_id: user.id, status: :awaiting_payment)
+
+    insert(:booking_payment, meeting: meeting, host_user_id: user.id, provider_checkout_id: nil)
+
+    path = ~p"/themes/quill/payment-processing/#{meeting.id}"
+
+    for query <- ["", "?session_id=", "?session_id=cs_GUESS"] do
+      assert {:error, {:redirect, %{to: "/"}}} = live(conn, path <> query)
+    end
   end
 
   test "rejects mismatched theme slug (host uses Rhythm)", %{conn: conn, user: user} do

@@ -323,11 +323,17 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
     end
 
     @tag :capture_log
-    test "the seat return page refuses a wrong session id", %{conn: conn, profile: profile} do
+    test "the seat return page refuses a wrong or missing session id", %{
+      conn: conn,
+      profile: profile
+    } do
       %{hold_id: hold_id} = book_seat_to_checkout(conn, profile)
 
       assert {:error, {:redirect, %{to: "/"}}} =
                live(conn, "/themes/quill/payment-processing/seat/#{hold_id}?session_id=cs_OTHER")
+
+      assert {:error, {:redirect, %{to: "/"}}} =
+               live(conn, "/themes/quill/payment-processing/seat/#{hold_id}")
 
       assert {:error, {:redirect, %{to: "/"}}} =
                live(conn, "/themes/quill/payment-processing/seat/not-a-hold?session_id=cs_OTHER")
