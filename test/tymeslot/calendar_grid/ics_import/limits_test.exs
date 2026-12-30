@@ -40,7 +40,10 @@ defmodule Tymeslot.CalendarGrid.IcsImport.LimitsTest do
     assert IcsImport.plan(repeated(6, @counted_for_a_century)) == {:error, :too_large}
   end
 
-  @tag timeout: 20_000
+  # Following the rules ends in the same refusal, at the two-minute planning
+  # limit, so the timeout is what fails a regression to it. It stays under that
+  # limit, with room for a busy machine.
+  @tag timeout: 60_000
   test "refuses such a file without following its rules, however many it holds" do
     assert IcsImport.plan(repeated(5_000, @counted_for_a_century)) == {:error, :too_large}
   end

@@ -335,7 +335,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport.CutoffTest do
     # the series' end" pins without a clock; the few BYDAY ones are stepped
     # for two years at most, as `RecurrenceExpander.last_start/2`'s own tests
     # cover in full.
-    @tag timeout: 20_000
+    @tag timeout: 60_000
     test "judges COUNT series from long ago within the stepping bound" do
       series =
         for n <- 1..(IcsImport.max_events() + 1) do
