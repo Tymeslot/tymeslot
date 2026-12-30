@@ -151,8 +151,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitPropertyTest do
     gen all(
           form <- member_of([:utc, :date, :floating | @zoned]),
           day <- integer(0..90),
-          # From 05:00, so that no start or end falls in an hour the clocks skip
-          # or repeat, which a wall clock cannot tell apart.
+          # From 05:00, so that no start falls in an hour the clocks skip.
           quarter <- integer(0..75),
           start = NaiveDateTime.add(~N[2026-10-15 05:00:00], (day * 96 + quarter) * 15, :minute),
           length <- length_of(form),
@@ -186,6 +185,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitPropertyTest do
       member_of([
         :none,
         {:end, 50},
+        # Into the hours after midnight, when the clocks change.
+        {:end, 300},
         {:end, 1450},
         {:duration, 0, "PT1H30M"},
         {:duration, 1, "PT36H"}

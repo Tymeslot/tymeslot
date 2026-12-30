@@ -20,13 +20,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   alias Tymeslot.Integrations.Calendar.CalDAV.Scheduling
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Length
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Uid
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
-  alias Tymeslot.Utils.DateTimeUtils
 
   # The master's lines that list slots of the series, divided between the
   # two halves value by value.
@@ -85,7 +85,6 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
          {:ok, start} <- read(Shift.wall(dtstart, elem(zones, 0), timezone)) do
       {:ok,
        %{
-         dtstart: dtstart,
          slot: slot,
          shift: NaiveDateTime.diff(slot, start),
          zones: zones,
@@ -124,8 +123,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   # head's end agree with what the sync shows. Exceptions are not left out:
   # RFC 5545 counts an excluded occurrence towards COUNT all the same.
   defp count_before(dtstart, rule, start, slot, zone) do
-    first = if Timing.date?(dtstart), do: NaiveDateTime.to_date(start), else: instant(start, zone)
-    RecurrenceExpander.count_before(rule, first, instant(slot, zone))
+    first =
+      if Timing.date?(dtstart), do: NaiveDateTime.to_date(start), else: Shift.placed(start, zone)
+
+    RecurrenceExpander.count_before(rule, first, Shift.placed(slot, zone))
   end
 
   # The tail's COUNT is the one value the count is written into, so a split
@@ -147,18 +148,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
     cond do
       Timing.date?(dtstart) -> NaiveDateTime.to_date(slot)
       Timing.floating?(dtstart) -> slot
-      true -> instant(slot, zone)
+      true -> Shift.placed(slot, zone)
     end
-  end
-
-  # A wall clock on the series' clock as the instant the sync reads it as; a
-  # UTC series has no zone and is read in UTC.
-  defp instant(wall, zone) do
-    DateTimeUtils.create_datetime_safe(
-      NaiveDateTime.to_date(wall),
-      NaiveDateTime.to_time(wall),
-      zone || "Etc/UTC"
-    )
   end
 
   # --- The head: the original resource, ended before the slot ---
@@ -200,7 +191,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
     |> Document.map_ok(fn
       {:vevent, items} = vevent ->
         if Document.master?(vevent),
-          do: map_items(items, &tail_master_line(&1, plan)),
+          do: tail_master(items, plan),
           else: {:ok, vevent}
 
       line ->
@@ -208,30 +199,20 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
     end)
   end
 
+  # Every occurrence of a series lasts exactly as long as its first (RFC 5545
+  # §3.8.5.3), so the tail's first one has to last as long as the series'.
+  defp tail_master(items, plan) do
+    with {:ok, {:vevent, moved}} <- map_items(items, &tail_master_line(&1, plan)),
+         {:ok, moved} <- Length.keep(moved, items, plan.zones),
+         do: {:ok, {:vevent, moved}}
+  end
+
   defp tail_master_line(line, plan) do
     case ContentLines.property_name(line) do
-      "DTSTART" -> Shift.shift_line(line, plan.shift)
-      "DTEND" -> tail_end(line, plan)
+      name when name in ["DTSTART", "DTEND"] -> Shift.shift_line(line, plan.shift)
       "RRULE" -> {:ok, map_value(line, &RRule.reduce_count(&1, plan.before))}
       name when name in @slot_lists -> keep_values(line, plan.slot, plan.zones, :from)
       _other -> {:ok, line}
-    end
-  end
-
-  # Every occurrence of a series lasts exactly as long as its first (RFC 5545
-  # §3.8.5.3), so the tail's first one has to last as long as the series'.
-  # Moved on the wall clock like DTSTART, the end of an occurrence that a
-  # change of the clocks falls into would be an hour out, and every later
-  # occurrence with it.
-  defp tail_end(line, %{dtstart: dtstart, slot: slot, zones: {zone, timezone}} = plan) do
-    if Timing.date?(dtstart) do
-      Shift.shift_line(line, plan.shift)
-    else
-      with {:ok, start} <- read(Shift.wall(dtstart, zone, timezone)),
-           {:ok, finish} <- read(Shift.wall(line, zone, timezone)) do
-        lasts = DateTime.diff(instant(finish, zone), instant(start, zone))
-        Timing.line("DTEND", DateTime.add(instant(slot, zone), lasts), line, timezone)
-      end
     end
   end
 

@@ -462,4 +462,64 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitTest do
       assert Enum.uniq(lengths) == [8 * 3600]
     end
   end
+
+  # From Saturday 2 October 2027, 22:00 to 03:00. The clocks go back in the night
+  # of the 30th, so the five hours of that shift end at 02:00 for the second
+  # time, which a time with a zone cannot say: it means the first.
+  describe "split/5 at the night shift that ends in the hour the clocks repeat" do
+    setup do
+      freeze_clock(~U[2027-08-15 12:00:00Z])
+
+      document =
+        "DTSTART;TZID=Europe/Berlin:20271002T220000"
+        |> master()
+        |> String.replace("DURATION:PT30M", "DTEND;TZID=Europe/Berlin:20271003T030000")
+        |> then(&calendar(@vtimezone <> &1))
+
+      %{document: document}
+    end
+
+    defp lengths(document) do
+      for event <- normalised_events(document),
+          uniq: true,
+          do: DateTime.diff(event.end_at, event.start_at, :minute)
+    end
+
+    defp timing_of(document),
+      do: document |> master_of() |> Enum.filter(&(&1 =~ ~r/^(DTSTART|DTEND|DURATION)/))
+
+    test "states the length instead of the end", %{document: document} do
+      {_head, tail, _uid} = split!(document, "20271030T220000", %{summary: "Night shift"})
+
+      assert timing_of(tail) == ["DTSTART;TZID=Europe/Berlin:20271030T220000", "DURATION:PT5H"]
+      assert lengths(tail) == [300]
+    end
+
+    for {move, start} <- [
+          {"half an hour later", ~U[2027-10-30 20:30:00Z]},
+          {"to the next night", ~U[2027-10-31 21:00:00Z]}
+        ] do
+      test "keeps the length when moved #{move}", %{document: document} do
+        changes = %{start_time: unquote(Macro.escape(start))}
+        changes = Map.put(changes, :end_time, DateTime.add(changes.start_time, 5, :hour))
+
+        {_head, tail, _uid} = split!(document, "20271030T220000", changes)
+
+        assert hd(starts(normalised_events(tail))) == changes.start_time
+        assert lengths(tail) == [300]
+      end
+    end
+
+    test "takes a new length", %{document: document} do
+      changes = %{start_time: ~U[2027-10-30 20:00:00Z], end_time: ~U[2027-10-31 02:30:00Z]}
+      {_head, tail, _uid} = split!(document, "20271030T220000", changes)
+
+      assert timing_of(tail) == [
+               "DTSTART;TZID=Europe/Berlin:20271030T220000",
+               "DTEND;TZID=Europe/Berlin:20271031T033000"
+             ]
+
+      assert lengths(tail) == [390]
+    end
+  end
 end

@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
 
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Length
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
@@ -121,8 +122,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
       start: start(dtstart, timezone),
       rule: rule(ContentLines.find("RRULE", properties), dtstart, zone),
       exceptions: exceptions(properties, zone, timezone),
-      duration: Shift.duration(properties, zone, timezone)
+      duration: duration(dtstart, properties, {zone, timezone})
     }
+  end
+
+  defp duration(nil, _properties, _zones), do: nil
+
+  # In seconds, since a server may store a DURATION as the DTEND it comes to.
+  defp duration(dtstart, properties, {zone, timezone} = zones) do
+    with {:ok, length} <- Length.of(properties, zones),
+         {:ok, start} <- Shift.wall(dtstart, zone, timezone),
+         do: Length.seconds_from(length, start, zone)
   end
 
   defp master(document, timezone) do
