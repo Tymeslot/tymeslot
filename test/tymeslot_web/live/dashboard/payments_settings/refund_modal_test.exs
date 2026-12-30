@@ -65,9 +65,13 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.RefundModalTest do
         pending_refund_cents: 0
       }
 
-      html = render_modal(payment)
+      icon =
+        payment
+        |> render_modal()
+        |> Floki.parse_fragment!()
+        |> Floki.find("div:has(> input[name='amount']) > div > span")
 
-      assert html =~ "£"
+      assert icon |> Floki.text() |> String.trim() == "£"
     end
   end
 

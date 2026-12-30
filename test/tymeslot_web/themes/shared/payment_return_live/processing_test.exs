@@ -338,6 +338,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       )
 
     assert html =~ "Booking not accepted"
+    assert html =~ "Your payment is being refunded."
     refute html =~ "Booking confirmed"
   end
 
