@@ -180,42 +180,19 @@ defmodule TymeslotWeb.DashboardExtensionsTest do
     end
 
     test "extension navigation items have correct paths", %{conn: conn} do
-      {:ok, _view, html} = live(conn, ~p"/dashboard/overview")
-
-      # Check that links have correct hrefs (Phoenix renders navigate as data-phx-link="redirect")
-      assert html =~ "/dashboard/test-extension"
-      assert html =~ "/dashboard/another-feature"
-      assert html =~ "data-phx-link=\"redirect\""
-    end
-
-    test "clicking extension navigation item updates current action", %{conn: conn} do
-      # Mock the test component to avoid errors
-      defmodule TymeslotWeb.DashboardExtensionsTest.TestComponent do
-        use Phoenix.LiveComponent
-
-        @impl Phoenix.LiveComponent
-        def update(assigns, socket) do
-          {:ok, assign(socket, assigns)}
-        end
-
-        @impl Phoenix.LiveComponent
-        def render(assigns) do
-          ~H"""
-          <div data-test="test-extension">
-            <h1>Test Extension Component</h1>
-          </div>
-          """
-        end
-      end
-
       {:ok, view, _html} = live(conn, ~p"/dashboard/overview")
 
-      # Verify sidebar is rendered
-      assert has_element?(view, "aside#dashboard-sidebar")
+      assert has_element?(
+               view,
+               "#dashboard-sidebar a[href='/dashboard/test-extension']",
+               "Test Extension"
+             )
 
-      # Note: Actual navigation would require the route to be registered
-      # We can verify the link exists with correct attributes (Phoenix uses href for patch)
-      assert has_element?(view, ~s(a[href="/dashboard/test-extension"]))
+      assert has_element?(
+               view,
+               "#dashboard-sidebar a[href='/dashboard/another-feature']",
+               "Another Feature"
+             )
     end
   end
 
@@ -399,20 +376,20 @@ defmodule TymeslotWeb.DashboardExtensionsTest do
              )
     end
 
-    test "extensions appear in Account section of sidebar", %{conn: conn} do
+    test "extensions appear in the sidebar's Account section", %{conn: conn} do
       {:ok, _view, html} = live(conn, ~p"/dashboard/overview")
 
-      # Check that extension appears after the Account section marker
-      # The sidebar code places extensions in the Account section
-      assert html =~ "Account"
-      assert html =~ "Integrated Feature"
+      sections =
+        for section <-
+              html |> Floki.parse_document!() |> Floki.find("#dashboard-sidebar nav > div"),
+            Floki.find(section, "a[href='/dashboard/integrated']") != [],
+            do:
+              section
+              |> Floki.find(".dashboard-nav-section-title")
+              |> Floki.text()
+              |> String.trim()
 
-      # Verify it's in the right section by checking HTML structure
-      # Extensions are rendered via the for loop in the Account section
-      account_section_start = elem(:binary.match(html, "Account"), 0)
-      extension_pos = elem(:binary.match(html, "Integrated Feature"), 0)
-
-      assert extension_pos > account_section_start
+      assert sections == ["Account"]
     end
   end
 end
