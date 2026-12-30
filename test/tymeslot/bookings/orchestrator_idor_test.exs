@@ -101,8 +101,7 @@ defmodule Tymeslot.Bookings.OrchestratorIdorTest do
         organizer_user_id: attacker.id
       ]
 
-      # The orchestrator must reject the cross-organizer attempt
-      assert {:error, _reason} = Orchestrator.submit_booking(params, opts)
+      assert {:error, :meeting_not_found} = Orchestrator.submit_booking(params, opts)
     end
 
     test "returns a clean error when organizer_user_id is nil (profile resolution failed)" do
