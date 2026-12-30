@@ -219,12 +219,12 @@ msgstr "за межами вікна завчасного бронювання"
 msgid "inside the minimum notice"
 msgstr "раніше за мінімальний час до бронювання"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_times.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} does not exist on %{on_date} because the clocks go forward, so the time was saved as %{saved}."
 msgstr "Часу %{time} %{on_date} не існує, бо годинники переводять уперед, тож час збережено як %{saved}."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_times.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} happens twice on %{on_date} because the clocks go back, so the earlier one (%{zone}) was saved."
 msgstr "Час %{time} %{on_date} настає двічі, бо годинники переводять назад, тож збережено перший із них (%{zone})."

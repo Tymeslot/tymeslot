@@ -217,12 +217,12 @@ msgstr ""
 msgid "inside the minimum notice"
 msgstr ""
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_times.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} does not exist on %{on_date} because the clocks go forward, so the time was saved as %{saved}."
 msgstr ""
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_times.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} happens twice on %{on_date} because the clocks go back, so the earlier one (%{zone}) was saved."
 msgstr ""

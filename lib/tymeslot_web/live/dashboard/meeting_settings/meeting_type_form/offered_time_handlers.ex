@@ -16,8 +16,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.OfferedTimeHandl
   alias Phoenix.Component
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.OfferedTimes
+  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.InputTimes
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.InputZone
-  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers
 
   @doc "Assigns the type's offered times and the input row's state."
   @spec assign_offered_times(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
@@ -88,13 +88,13 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.OfferedTimeHandl
     timezone = InputZone.zone(input, socket.assigns.host_timezone)
 
     with %{} = type <- type && MeetingTypes.get_meeting_type(type.id, user_id),
-         {:ok, starts_at} <- SessionHandlers.parse_start(input, timezone),
+         {:ok, starts_at} <- InputTimes.parse_start(input, timezone),
          {:ok, _offered_time} <- OfferedTimes.add(type, user_id, starts_at) do
       socket
       |> Component.assign(
         new_offered_time: %{},
         offered_time_error: nil,
-        offered_time_notice: SessionHandlers.clock_change_notice(input, timezone)
+        offered_time_notice: InputTimes.clock_change_notice(input, timezone)
       )
       |> assign_offered_times()
     else

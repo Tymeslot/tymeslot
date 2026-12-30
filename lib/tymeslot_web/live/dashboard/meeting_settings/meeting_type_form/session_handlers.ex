@@ -21,13 +21,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.Profiles
-  alias Tymeslot.Utils.DateTimeUtils
-  alias Tymeslot.Utils.LocaleFormat
   alias Tymeslot.Validation.Constraints
-  alias TymeslotWeb.Components.CoreComponents.DateTimePicker.Value
 
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.{
     Autosave,
+    InputTimes,
     InputZone,
     OfferedTimeHandlers,
     PackageChoice,
@@ -36,7 +34,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   }
 
   alias TymeslotWeb.Live.Shared.Flash
-  alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
   @doc "Assigns the type's planned dates, the host's time zone and the input row's state."
   @spec assign_sessions(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
@@ -189,9 +186,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
 
     with %{} = type <- type && MeetingTypes.get_meeting_type(type.id, user_id),
          true <- FixedDates.sessions?(type) || {:error, :not_fixed_dates},
-         {:ok, starts_at} <- parse_start(input, timezone),
+         {:ok, starts_at} <- InputTimes.parse_start(input, timezone),
          {:ok, length} <- parse_length(input["length"]),
-         {:ok, closes_at} <- parse_close(input["closes_at"], timezone),
+         {:ok, closes_at} <- InputTimes.parse_close(input["closes_at"], timezone),
          {:ok, _session} <-
            PlannedSessions.add(type, user_id, starts_at,
              duration_minutes: length || type.duration_minutes,
@@ -201,7 +198,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
       |> Component.assign(
         new_session: %{},
         session_error: nil,
-        session_notice: clock_change_notice(input, timezone)
+        session_notice: InputTimes.clock_change_notice(input, timezone)
       )
       |> assign_sessions()
     else
@@ -294,8 +291,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
 
     case Enum.find(socket.assigns[:session_rows] || [], &(&1.id == id and not &1.past?)) do
       %{start_time: start_time, length: length, registration_closes_at: closes_at} ->
-        [date, time] = start_time |> local_input(timezone) |> String.split("T")
-        closes = if closes_at, do: local_input(closes_at, timezone), else: ""
+        [date, time] = start_time |> InputTimes.to_input(timezone) |> String.split("T")
+        closes = if closes_at, do: InputTimes.to_input(closes_at, timezone), else: ""
 
         input =
           InputZone.put(
@@ -321,15 +318,15 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     %{current_user: %{id: user_id}, host_timezone: host_timezone} = socket.assigns
     timezone = InputZone.zone(input, host_timezone)
 
-    with {:ok, starts_at} <- parse_start(input, timezone),
+    with {:ok, starts_at} <- InputTimes.parse_start(input, timezone),
          {:ok, length} <- parse_length(input["length"]),
-         {:ok, closes_at} <- parse_close(input["closes_at"], timezone),
+         {:ok, closes_at} <- InputTimes.parse_close(input["closes_at"], timezone),
          %{} = session <- owned_session(socket, id),
          {:ok, _session} <- apply_edit(session, user_id, {starts_at, length}, closes_at) do
       socket
       |> Component.assign(
         editing_session: nil,
-        session_notice: clock_change_notice(input, timezone)
+        session_notice: InputTimes.clock_change_notice(input, timezone)
       )
       |> assign_sessions()
     else
@@ -357,78 +354,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     end
   end
 
-  defp local_input(datetime, timezone),
-    do: datetime |> DateTime.shift_zone!(timezone) |> Calendar.strftime("%Y-%m-%dT%H:%M")
-
-  @doc """
-  The instant (UTC) a `"date"` and `"time"` the host entered in `timezone`
-  name. A local time the clock change skips or repeats resolves as
-  everywhere else in the app (`DateTimeUtils.resolve_local/3`): to the end
-  of the gap, or to its first occurrence.
-  """
-  @spec parse_start(map(), String.t()) :: {:ok, DateTime.t()} | {:error, :invalid_start}
-  def parse_start(%{"date" => date, "time" => time}, timezone)
-      when is_binary(date) and is_binary(time) do
-    with {:ok, date} <- Date.from_iso8601(date),
-         {:ok, time} <- Time.from_iso8601(pad_seconds(time)),
-         {:ok, local} <- DateTimeUtils.resolve_local(date, time, timezone) do
-      {:ok, DateTime.shift_zone!(local, "Etc/UTC")}
-    else
-      _invalid -> {:error, :invalid_start}
-    end
-  end
-
-  def parse_start(_input, _timezone), do: {:error, :invalid_start}
-
-  @doc """
-  What to tell the host when the `"date"` and `"time"` they entered in
-  `timezone` is not a plain local time, or nil when it is: a time a
-  spring-forward gap skips, which `parse_start/2` saved at the end of the
-  gap, or a time a fall-back overlap repeats, which it saved at the first
-  occurrence. The rule itself is `DateTimeUtils.resolve_local/3`'s; this only
-  reports it.
-  """
-  @spec clock_change_notice(map(), String.t()) :: String.t() | nil
-  def clock_change_notice(%{"date" => date, "time" => time}, timezone)
-      when is_binary(date) and is_binary(time) do
-    with {:ok, date} <- Date.from_iso8601(date),
-         {:ok, time} <- Time.from_iso8601(pad_seconds(time)) do
-      date |> DateTime.new(time, timezone) |> notice(date, time)
-    else
-      _invalid -> nil
-    end
-  end
-
-  def clock_change_notice(_input, _timezone), do: nil
-
-  defp notice({:gap, _just_before, just_after}, date, time),
-    do:
-      dgettext(
-        "dashboard_meeting_fixed_dates",
-        "%{time} does not exist on %{on_date} because the clocks go forward, so the time was saved as %{saved}.",
-        time: LocalizationHelpers.format_time_by_locale(time),
-        on_date: on_date(date),
-        saved: LocalizationHelpers.format_time_by_locale(just_after)
-      )
-
-  defp notice({:ambiguous, first, _second}, date, time),
-    do:
-      dgettext(
-        "dashboard_meeting_fixed_dates",
-        "%{time} happens twice on %{on_date} because the clocks go back, so the earlier one (%{zone}) was saved.",
-        time: LocalizationHelpers.format_time_by_locale(time),
-        on_date: on_date(date),
-        zone: first.zone_abbr
-      )
-
-  defp notice(_plain_or_invalid, _date, _time), do: nil
-
-  defp on_date(date) do
-    date
-    |> LocalizationHelpers.format_date()
-    |> LocaleFormat.with_article(:none, Gettext.get_locale(TymeslotWeb.Gettext))
-  end
-
   # Left empty, a new date takes the type's own length, and one being edited
   # keeps the length it has.
   defp parse_length(value) when value in [nil, ""], do: {:ok, nil}
@@ -441,29 +366,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   end
 
   defp parse_length(_value), do: {:error, :invalid_duration}
-
-  defp parse_close(value, _timezone) when value in [nil, ""], do: {:ok, nil}
-
-  defp parse_close(value, timezone) when is_binary(value) do
-    if Value.unfinished(value), do: {:error, :unfinished_close}, else: read_close(value, timezone)
-  end
-
-  defp read_close(value, timezone) do
-    with [date, time] <- String.split(value, "T", parts: 2),
-         {:ok, date} <- Date.from_iso8601(date),
-         {:ok, time} <- Time.from_iso8601(pad_seconds(time)),
-         {:ok, local} <- DateTimeUtils.resolve_local(date, time, timezone) do
-      {:ok, DateTime.shift_zone!(local, "Etc/UTC")}
-    else
-      _invalid -> {:error, :invalid_registration_close}
-    end
-  end
-
-  # A time input posts "18:00"; a browser set to show seconds posts
-  # "18:00:00".
-  defp pad_seconds(time) do
-    if String.length(time) == 5, do: time <> ":00", else: time
-  end
 
   # Reads the package's lock as the rows were just read with it: people
   # booked, or someone booking who may yet give up.

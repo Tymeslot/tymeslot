@@ -52,7 +52,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
 
   attr :offered_time_notice, :string,
     default: nil,
-    doc: "`SessionHandlers.clock_change_notice/2` for the time just added"
+    doc: "`InputTimes.clock_change_notice/2` for the time just added"
 
   attr :package, :boolean, default: false, doc: "whether the dates are booked as one package"
   attr :dates_lock, :atom, default: nil, doc: "`PackageDates.lock/2`'s answer"
@@ -70,7 +70,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
 
   attr :session_notice, :string,
     default: nil,
-    doc: "`SessionHandlers.clock_change_notice/2` for the date just planned or moved"
+    doc: "`InputTimes.clock_change_notice/2` for the date just planned or moved"
 
   attr :confirming_session_id, :string, default: nil
 

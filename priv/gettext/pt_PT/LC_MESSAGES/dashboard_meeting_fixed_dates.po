@@ -217,12 +217,12 @@ msgstr "além do limite de antecedência"
 msgid "inside the minimum notice"
 msgstr "dentro da antecedência mínima"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_times.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} does not exist on %{on_date} because the clocks go forward, so the time was saved as %{saved}."
 msgstr "%{time} não existe em %{on_date} porque os relógios avançam, por isso a hora foi guardada como %{saved}."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_times.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} happens twice on %{on_date} because the clocks go back, so the earlier one (%{zone}) was saved."
 msgstr "%{time} ocorre duas vezes em %{on_date} porque os relógios recuam, por isso foi guardada a primeira ocorrência (%{zone})."
