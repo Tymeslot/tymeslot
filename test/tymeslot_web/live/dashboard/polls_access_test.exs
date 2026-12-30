@@ -21,6 +21,8 @@ defmodule TymeslotWeb.Dashboard.PollsAccessTest do
     user = insert(:user, onboarding_completed_at: DateTime.utc_now())
     profile = insert(:profile, user: user, username: "host#{System.unique_integer([:positive])}")
     insert(:calendar_integration, user: user, provider: "debug")
+    # The page reads the host's calendar for the times a poll offers.
+    TestMocks.setup_calendar_mocks(events: [])
     {:ok, conn: log_in(build_conn(), user), user: user, profile: profile}
   end
 
