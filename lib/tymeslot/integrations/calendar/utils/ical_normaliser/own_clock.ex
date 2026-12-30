@@ -50,7 +50,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock do
   """
   @spec occurrences(t(), map(), DateTime.t(), DateTime.t()) :: [occurrence()]
   def occurrences(%__MODULE__{} = clock, raw, range_start, range_end) do
-    length = DateTime.diff(finish(clock, raw[:end_time]), clock.first)
+    length =
+      raw[:nominal_length] || {0, DateTime.diff(finish(clock, raw[:end_time]), clock.first)}
+
     {days, instants} = Enum.split_with(raw[:exdates] || [], &is_struct(&1, Date))
     excluded = MapSet.new(instants, &DateTime.to_unix/1)
     from = DateTime.add(range_start, -@margin_days, :day)
@@ -70,7 +72,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock do
 
     %{
       start_time: first,
-      end_time: DateTime.add(first, length),
+      end_time: first,
+      nominal_length: length,
       recurrence_rule: rule_on_clock(clock, raw[:recurrence_rule])
     }
   end
@@ -169,9 +172,15 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock do
 
   defp former_offsets(clock), do: Enum.uniq([clock.offset | clock.zone.offsets] ++ [0])
 
-  defp occurrence(clock, wall, length) do
-    start = VTimezone.to_utc(clock.zone, wall)
-    %{start: start, finish: DateTime.add(start, length), wall: wall}
+  # The days are counted on the clock, and the seconds as elapsed time.
+  defp occurrence(clock, wall, {days, seconds}) do
+    finish = VTimezone.to_utc(clock.zone, NaiveDateTime.add(wall, days, :day))
+
+    %{
+      start: VTimezone.to_utc(clock.zone, wall),
+      finish: DateTime.add(finish, seconds),
+      wall: wall
+    }
   end
 
   # As `RecurrenceExpander` takes one to be in its range.

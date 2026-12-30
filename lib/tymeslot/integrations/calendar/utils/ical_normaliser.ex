@@ -335,14 +335,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
         do: {"#{raw[:uid]}_#{suffix}", held}
   end
 
-  # Stored as JSON, which a zone's definition is not. The keys of the dates a
+  # Stored as JSON, which a zone's definition and a length are not. The keys of the dates a
   # series lists cannot be told without it, so they are kept instead.
   defp metadata(raw) do
     kept =
       Map.drop(
         raw,
         [:raw_ical, :href, :partly_read, :duration_defaulted, :rdate_gap, :zone_gap, :vtimezone] ++
-          [:_former_uid | FloatingTimes.marker_keys()]
+          [:nominal_length, :_former_uid | FloatingTimes.marker_keys()]
       )
 
     case {raw[:rdates], OwnClock.of(raw)} do

@@ -240,14 +240,16 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     # Occurrences added beside the rule's (RFC 5545 §3.8.5.2).
     rdates = list_dates.("RDATE")
 
-    {end_time, duration_defaulted} =
+    {{end_time, duration_defaulted}, nominal_length} =
       case parse_datetime_property(dtend, vtimezones) do
         nil ->
           duration = extract_property(lines, "DURATION")
-          calculate_end_time(start_time, duration, dtstart, vtimezones)
+
+          {calculate_end_time(start_time, duration, dtstart, vtimezones),
+           nominal_length(start_time, duration)}
 
         dtend_time ->
-          {dtend_time, false}
+          {{dtend_time, false}, nil}
       end
 
     lines
@@ -265,6 +267,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       rdates: dates(rdates),
       start_time: start_time,
       end_time: end_time,
+      # A DURATION with whole days, which each occurrence of a series counts on
+      # the clock for itself; `nil` for a length that is the same everywhere.
+      nominal_length: nominal_length,
       # A DURATION that could not be read or an end before the start, so
       # `end_time` is the default length instead: an hour for a timed event,
       # a day for an all-day one. The normaliser reports it, as it reports
@@ -751,6 +756,15 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
         {Date.add(start_time, 1), true}
     end
   end
+
+  defp nominal_length(%DateTime{}, duration_str) when is_binary(duration_str) do
+    case Duration.parse_nominal(duration_str) do
+      {:ok, {days, _seconds} = length} when days > 0 -> length
+      _exact_or_unreadable -> nil
+    end
+  end
+
+  defp nominal_length(_start_time, _duration), do: nil
 
   defp add_nominal_days(start_time, 0, _dtstart, _vtimezones), do: start_time
 

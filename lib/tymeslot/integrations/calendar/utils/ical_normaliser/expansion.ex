@@ -95,13 +95,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   defp with_occurrence_times(%{_recurring: true} = raw) do
     raw
     |> Map.merge(%{start_time: in_utc(raw._occ_start), end_time: in_utc(raw._occ_end)})
-    |> Map.drop([:vtimezone | @expansion_keys])
+    |> Map.drop([:vtimezone, :nominal_length | @expansion_keys])
   end
 
   defp with_occurrence_times(%{start_time: %DateTime{}, end_time: %Date{} = date} = raw),
     do: with_occurrence_times(%{raw | end_time: in_utc(timed_end(raw, date))})
 
-  defp with_occurrence_times(raw), do: Map.drop(raw, [:vtimezone | @expansion_keys])
+  defp with_occurrence_times(raw),
+    do: Map.drop(raw, [:vtimezone, :nominal_length | @expansion_keys])
 
   defp in_utc(%DateTime{} = datetime), do: DateTime.shift_zone!(datetime, "Etc/UTC")
   defp in_utc(value), do: value
@@ -379,6 +380,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
     expander_event = %{
       start_time: first,
       end_time: raw |> end_like(finish, first) |> in_event_zone(timezone),
+      nominal_length: raw[:nominal_length],
       recurrence_rule: rule(raw)
     }
 

@@ -46,6 +46,12 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
   `:rdates` either is returned as it is, in a single-element list (fail-open:
   better to show the master event than silently drop it).
 
+  Every occurrence lasts as long as the event does from its `:start_time` to
+  its `:end_time`, to the second (RFC 5545 §3.8.5.3). An event whose length is
+  given in days (`DURATION:P1D`) carries it as `:nominal_length`, those days and
+  the seconds beside them, and each occurrence then ends at the same time of day
+  that many days later, whatever the clocks do between (§3.3.6).
+
   ## Options
 
     * `:exdates` - occurrences to exclude: `DateTime`s, or `Date`s, which
@@ -175,7 +181,9 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
     horizon = DateTime.add(start_dt, @max_last_start_days, :day)
 
     starts =
-      start_dt |> occurrence_starts(rule, {start_dt, horizon}, 0, :uncapped) |> Enum.to_list()
+      start_dt
+      |> occurrence_starts(rule, {start_dt, horizon}, {0, 0}, :uncapped)
+      |> Enum.to_list()
 
     until_first? = is_struct(rule.until, DateTime) and DateTime.before?(rule.until, horizon)
 
@@ -226,26 +234,35 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
     all_day? = is_struct(event.start_time, Date) and not is_struct(event.start_time, DateTime)
     start_dt = step_datetime(event.start_time)
     end_dt = step_datetime(event.end_time) || DateTime.add(start_dt, 30, :minute)
-    duration = DateTime.diff(end_dt, start_dt, :second)
+    length = event[:nominal_length] || {0, DateTime.diff(end_dt, start_dt, :second)}
     range = {step_datetime(range_start), step_datetime(range_end)}
     exclusions = exclusions(dates.exdates, all_day?)
 
     start_dt
-    |> starts_in_range(rule, range, duration, limits)
+    |> starts_in_range(rule, range, length, limits)
     |> Stream.reject(&excluded?(&1, exclusions))
     |> within_occurrence_cap(limits, elem(range, 0), elem(range, 1))
     |> with_rdates(
       listed_starts(dates.rdates, start_dt, all_day?),
-      &(overlaps?(&1, duration, range) and not excluded?(&1, exclusions))
+      &(overlaps?(&1, length, range) and not excluded?(&1, exclusions))
     )
-    |> Enum.map(&build_occurrence(event, &1, duration, all_day?))
+    |> Enum.map(&build_occurrence(event, &1, length, all_day?))
   end
 
-  defp starts_in_range(start_dt, nil, range, duration, _limits),
-    do: Enum.filter([start_dt], &overlaps?(&1, duration, range))
+  defp starts_in_range(start_dt, nil, range, length, _limits),
+    do: Enum.filter([start_dt], &overlaps?(&1, length, range))
 
-  defp starts_in_range(start_dt, rule, range, duration, limits),
-    do: occurrence_starts(start_dt, stepping(rule, start_dt.time_zone), range, duration, limits)
+  defp starts_in_range(start_dt, rule, range, length, limits),
+    do: occurrence_starts(start_dt, stepping(rule, start_dt.time_zone), range, length, limits)
+
+  # When an occurrence of `length` starting at `start` ends.
+  defp ends_at(start, {0, seconds}), do: DateTime.add(start, seconds, :second)
+
+  defp ends_at(start, {days, seconds}) do
+    start
+    |> rebuild_in_zone(start |> DateTime.to_date() |> Date.add(days))
+    |> DateTime.add(seconds, :second)
+  end
 
   # EXDATE names an occurrence by its start, or, as some clients write it for
   # a timed series, by its day alone (`EXDATE;VALUE=DATE`): every occurrence
@@ -301,11 +318,11 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
   # and a date the rule makes on that day is not made twice. COUNT counts the
   # starts so made from the first start, before the range and EXDATE are
   # applied.
-  defp occurrence_starts(start_dt, rule, {range_start_dt, range_end_dt} = range, duration, limits) do
+  defp occurrence_starts(start_dt, rule, {range_start_dt, range_end_dt} = range, length, limits) do
     first_date = DateTime.to_date(start_dt)
     first_period = period_start(first_date, rule)
 
-    {skip, max_periods} = stepping_bounds(first_period, rule, range_start_dt, duration, limits)
+    {skip, max_periods} = stepping_bounds(first_period, rule, range_start_dt, length, limits)
 
     last_date = last_period_date(rule, range_end_dt)
 
@@ -323,18 +340,23 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
     |> Stream.concat(rule_starts)
     |> take_at_most(rule.count)
     |> Stream.take_while(&before_end?(&1, rule, range_end_dt))
-    |> Stream.filter(&overlaps?(&1, duration, range))
+    |> Stream.filter(&overlaps?(&1, length, range))
   end
 
   # Where stepping starts and how far it may go. An occurrence still running
   # when the range starts belongs to it, so the skip stops short of the
-  # earliest start that can still be running.
-  defp stepping_bounds(first_period, rule, range_start_dt, duration, {:capped, _most}) do
-    earliest_running = DateTime.add(range_start_dt, -duration, :second)
+  # earliest start that can still be running. A clock change can lengthen a
+  # length in days, which one day more covers.
+  defp stepping_bounds(first_period, rule, range_start_dt, {days, seconds}, {:capped, _most}) do
+    longest_days = if days > 0, do: days + 1, else: 0
+
+    earliest_running =
+      range_start_dt |> DateTime.add(-seconds, :second) |> DateTime.add(-longest_days, :day)
+
     {periods_to_skip(first_period, rule, earliest_running), @max_steps}
   end
 
-  defp stepping_bounds(_first_period, _rule, _range_start_dt, _duration, :uncapped), do: {0, nil}
+  defp stepping_bounds(_first_period, _rule, _range_start_dt, _length, :uncapped), do: {0, nil}
 
   # Passes on at most `budget` periods, and warns when the range still
   # reaches a period beyond them: the series is then cut short, and its
@@ -578,17 +600,17 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
   defp take_at_most(occurrences, nil), do: occurrences
   defp take_at_most(occurrences, most), do: Stream.take(occurrences, most)
 
-  defp build_occurrence(event, occ_start, duration, true = _all_day?) do
+  defp build_occurrence(event, occ_start, length, true = _all_day?) do
     Map.merge(event, %{
       start_time: DateTime.to_date(occ_start),
-      end_time: DateTime.to_date(DateTime.add(occ_start, duration, :second))
+      end_time: occ_start |> ends_at(length) |> DateTime.to_date()
     })
   end
 
-  defp build_occurrence(event, occ_start, duration, false = _all_day?) do
+  defp build_occurrence(event, occ_start, length, false = _all_day?) do
     Map.merge(event, %{
       start_time: occ_start,
-      end_time: DateTime.add(occ_start, duration, :second)
+      end_time: ends_at(occ_start, length)
     })
   end
 
@@ -636,10 +658,10 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
   # An occurrence belongs to the range when it starts inside it, or started
   # before it and is still running when it begins: a two-day occurrence read
   # over its second day still holds that day.
-  defp overlaps?(dt, duration, {range_start, range_end}) do
+  defp overlaps?(dt, length, {range_start, range_end}) do
     DateTime.compare(dt, range_end) != :gt and
       (DateTime.compare(dt, range_start) != :lt or
-         DateTime.compare(DateTime.add(dt, duration, :second), range_start) == :gt)
+         DateTime.compare(ends_at(dt, length), range_start) == :gt)
   end
 
   defp excluded?(dt, %{days: days, instants: instants}) do
