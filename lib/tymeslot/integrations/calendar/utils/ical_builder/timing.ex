@@ -66,6 +66,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
       :floating ->
         blank_to_nil(fallback)
 
+      # A date can stand beside a `TZID` all the same, against RFC 5545 §3.2.19.
+      :date ->
+        nil
+
       _named_or_none ->
         case ContentLines.tzid(name_and_params) do
           nil -> nil

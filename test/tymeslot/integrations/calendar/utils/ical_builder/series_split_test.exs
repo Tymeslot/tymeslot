@@ -478,6 +478,33 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitTest do
   end
 
   # RFC 5545 §3.2.19 rules the zone out, and some programs write it.
+  describe "split/5 on an all-day series that names a time zone" do
+    for zone <- ["Europe/Berlin", "America/New_York"] do
+      test "splits it at any later date, in #{zone}" do
+        document =
+          "DTSTART;VALUE=DATE;TZID=#{unquote(zone)}:20270104"
+          |> master()
+          |> String.replace("DURATION:PT30M\n", "")
+          |> String.replace("RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY;COUNT=20")
+          |> calendar()
+
+        {_head, tail, _uid} = split!(document, "20270111", %{summary: "Renamed"})
+        assert "DTSTART;VALUE=DATE;TZID=#{unquote(zone)}:20270111" in master_of(tail)
+        assert rrule_of(tail) == "RRULE:FREQ=WEEKLY;COUNT=19"
+
+        # In summer time as well.
+        {_head, tail, _uid} = split!(document, "20270405", %{summary: "Renamed"})
+        assert rrule_of(tail) == "RRULE:FREQ=WEEKLY;COUNT=7"
+
+        assert Series.split(document, "20270104", %{summary: "Renamed"}, nil) ==
+                 :first_occurrence
+      end
+    end
+  end
+
+  # From Saturday 2 October 2027, 22:00 to 03:00. The clocks go back in the night
+  # of the 30th, so the five hours of that shift end at 02:00 for the second
+  # time, which a time with a zone cannot say: it means the first.
   describe "split/5 at the night shift that ends in the hour the clocks repeat" do
     setup do
       freeze_clock(~U[2027-08-15 12:00:00Z])
