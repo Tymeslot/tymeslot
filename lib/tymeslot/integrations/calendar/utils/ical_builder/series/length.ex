@@ -120,41 +120,58 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Length do
 
   @doc """
   Ends the `VEVENT` made of `items` `seconds` after its `DTSTART`, in place of
-  the end it states: by a `DTEND` in the form of its `DTSTART`, or by a
-  `DURATION` where a `DTEND` would name another instant, since a time the clocks
-  repeat is always read as the first of the two. The `DURATION` holds no days,
-  which would not be elapsed time.
+  the end it states, in the form of its `DTSTART` (`end_line/4`).
   """
   @spec put([Document.item()], integer(), zones()) ::
           {:ok, [Document.item()]} | {:error, term()}
   def put(items, seconds, zones) do
     start = ContentLines.find("DTSTART", Document.properties(items))
 
-    with {:ok, line} <- end_line(start, seconds, zones),
+    with {:ok, line} <- line_after(start, seconds, zones),
          do: {:ok, Document.replace_properties(items, ["DTEND", "DURATION"], line)}
   end
 
-  defp end_line(start, seconds, {zone, fallback} = zones) do
+  defp line_after(start, seconds, {zone, fallback} = zones) do
     if Timing.date?(start) do
       with {:ok, moved} <- Shift.shift_line(start, seconds),
            do: {:ok, "DTEND" <> String.slice(moved, 7..-1//1)}
     else
       case Shift.instant(start, zone, fallback) do
-        {:ok, from} -> {:ok, timed_end(start, DateTime.add(from, seconds), seconds, zones)}
+        {:ok, from} -> timed_line_after(start, DateTime.add(from, seconds), seconds, zones)
         :error -> {:error, :unreadable_timing}
       end
     end
   end
 
-  defp timed_end(start, finish, seconds, {zone, fallback}) do
-    with {:ok, line} <- Timing.line("DTEND", finish, start, fallback || zone),
-         {:ok, read} <- Shift.instant(line, zone, fallback),
-         :eq <- DateTime.compare(read, finish) do
-      line
-    else
-      _another_instant -> "DURATION:" <> stated(max(seconds, 0))
+  # A length can be written in a zone no end can be.
+  defp timed_line_after(start, finish, seconds, zones) do
+    with {:error, _unplaceable} <- end_line(start, finish, start, zones),
+         do: {:ok, length_line(seconds)}
+  end
+
+  @doc """
+  The line that ends at `finish` the event whose `DTSTART` line is `start`: a
+  `DTEND` in the form of `reference` (`Timing.line/4`, whose refusals it
+  returns), or a `DURATION` where a `DTEND` would name another instant, since a
+  time the clocks repeat is always read as the first of the two. The `DURATION`
+  holds no days, which would not be elapsed time.
+  """
+  @spec end_line(String.t(), Date.t() | DateTime.t(), String.t(), zones()) ::
+          {:ok, String.t()} | {:error, :value_type_change | :unknown_timezone}
+  def end_line(start, finish, reference, {zone, fallback}) do
+    with {:ok, line} <- Timing.line("DTEND", finish, reference, fallback || zone) do
+      with %DateTime{} <- finish,
+           {:ok, read} <- Shift.instant(line, zone, fallback),
+           true <- DateTime.compare(read, finish) != :eq,
+           {:ok, from} <- Shift.instant(start, zone, fallback) do
+        {:ok, length_line(DateTime.diff(finish, from))}
+      else
+        _same_or_unreadable -> {:ok, line}
+      end
     end
   end
+
+  defp length_line(seconds), do: "DURATION:" <> stated(max(seconds, 0))
 
   defp stated(0), do: "PT0S"
 

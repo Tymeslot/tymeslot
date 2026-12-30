@@ -221,6 +221,43 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesOverrideTest do
 
     # The shift of five hours, begun half an hour later, ends at 02:30 for the
     # second time, and so does one an override already moved.
+    test "an override moved in the night the clocks go back keeps its length" do
+      document =
+        String.replace(
+          berlin_series_from("DTSTART;TZID=Europe/Berlin:20271002T220000"),
+          "DURATION:PT30M",
+          "DTEND;TZID=Europe/Berlin:20271003T030000"
+        )
+
+      changes = %{start_time: ~U[2027-10-30 20:30:00Z], end_time: ~U[2027-10-31 01:30:00Z]}
+
+      once = put!(document, "20271030T220000", changes, "Europe/Berlin")
+      twice = put!(once, "20271030T220000", changes, "Europe/Berlin")
+
+      for result <- [once, twice] do
+        override = override_in(result, "RECURRENCE-ID;TZID=Europe/Berlin:20271030T220000")
+
+        assert Enum.filter(override, &(&1 =~ ~r/^(DTSTART|DTEND|DURATION)/)) == [
+                 "DTSTART;TZID=Europe/Berlin:20271030T223000",
+                 "DURATION:PT5H"
+               ]
+      end
+    end
+
+    test "an override inside the second of the two repeated hours keeps its length" do
+      # 02:15 to 02:45, which can only be written as the first.
+      changes = %{start_time: ~U[2027-10-31 01:15:00Z], end_time: ~U[2027-10-31 01:45:00Z]}
+      document = berlin_series_from("DTSTART;TZID=Europe/Berlin:20271002T220000")
+
+      override =
+        document
+        |> put!("20271030T220000", changes, "Europe/Berlin")
+        |> override_in("RECURRENCE-ID;TZID=Europe/Berlin:20271030T220000")
+
+      assert "DTSTART;TZID=Europe/Berlin:20271031T021500" in override
+      assert "DTEND;TZID=Europe/Berlin:20271031T024500" in override
+    end
+
     test "a new override with only one end of its timing is refused" do
       assert Series.put_override(
                berlin_series(),
