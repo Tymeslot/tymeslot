@@ -79,6 +79,25 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChangedTest do
 
       refute german.subject == english.subject
     end
+
+    # German goes on in lower case after "Hallo Ada,"; the preview line stands
+    # on its own.
+    test "starts the German lead in lower case after the greeting, not in the preview" do
+      german = %{@user | locale: "de"}
+
+      for {change, rest} <- [
+            {"updated", "er eigene Absender für Ihre Buchungs-E-Mails"},
+            {"purged", "us Sicherheitsgründen hat der Betreiber"},
+            {"purged_google", "us Sicherheitsgründen hat der Betreiber"}
+          ] do
+        email = CustomSenderChanged.render(german, change, @at)
+        initial = if change == "updated", do: "d", else: "a"
+
+        assert email.text_body =~ "Hallo Ada,\n\n#{initial}#{rest}"
+        assert email.html_body =~ "#{initial}#{rest}"
+        assert email.html_body =~ "#{String.upcase(initial)}#{rest}"
+      end
+    end
   end
 
   describe "the changed notice job" do

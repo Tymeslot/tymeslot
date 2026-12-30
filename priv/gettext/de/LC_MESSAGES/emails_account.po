@@ -825,27 +825,27 @@ msgstr "Einstellungen für den E-Mail-Versand öffnen"
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "The custom sender for your booking emails was added on %{date}."
-msgstr "Der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} hinzugefügt."
+msgstr "der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} hinzugefügt."
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "The custom sender for your booking emails was deleted on %{date}."
-msgstr "Der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} gelöscht."
+msgstr "der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} gelöscht."
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "The custom sender for your booking emails was disabled on %{date}."
-msgstr "Der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} deaktiviert."
+msgstr "der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} deaktiviert."
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "The custom sender for your booking emails was enabled on %{date}."
-msgstr "Der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} aktiviert."
+msgstr "der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} aktiviert."
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "The custom sender for your booking emails was updated on %{date}."
-msgstr "Der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} aktualisiert."
+msgstr "der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} aktualisiert."
 
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
@@ -915,7 +915,7 @@ msgstr "die Adresse des Servers gehört zu keinem öffentlichen Mailserver"
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "As a security precaution, the operator of this Tymeslot instance removed the stored credentials for your custom sender."
-msgstr "Aus Sicherheitsgründen hat der Betreiber dieser Tymeslot-Instanz die gespeicherten Zugangsdaten Ihres eigenen Absenders entfernt."
+msgstr "aus Sicherheitsgründen hat der Betreiber dieser Tymeslot-Instanz die gespeicherten Zugangsdaten Ihres eigenen Absenders entfernt."
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
@@ -1005,7 +1005,7 @@ msgstr "die gespeicherten Zugangsdaten konnten nicht gelesen werden"
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "As a security precaution, the operator of this Tymeslot instance removed its stored access to the %{provider} account that sends your booking emails."
-msgstr "Aus Sicherheitsgründen hat der Betreiber dieser Tymeslot-Instanz den gespeicherten Zugriff auf das %{provider}-Konto entfernt, über das Ihre Buchungs-E-Mails gesendet werden."
+msgstr "aus Sicherheitsgründen hat der Betreiber dieser Tymeslot-Instanz den gespeicherten Zugriff auf das %{provider}-Konto entfernt, über das Ihre Buchungs-E-Mails gesendet werden."
 
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
