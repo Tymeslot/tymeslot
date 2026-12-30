@@ -12,8 +12,6 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistry do
 
   use Tymeslot.Integrations.Shared.ProviderRegistry,
     provider_type_name: "provider",
-    default_provider: :caldav,
-    metadata_fields: [],
     providers: %{
       caldav: Tymeslot.Integrations.Calendar.CalDAV.Provider,
       radicale: Tymeslot.Integrations.Calendar.Radicale.Provider,

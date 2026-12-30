@@ -231,10 +231,6 @@ defmodule Tymeslot.Integrations.Calendar.CrossProviderTest do
     test "all production providers are registered correctly" do
       assert_providers_registered_correctly(ProviderRegistry, @production_providers)
     end
-
-    test "provider metadata is accessible through registry" do
-      assert_provider_metadata_accessible(ProviderRegistry, @production_providers)
-    end
   end
 
   defp presented({:error, message}, _provider) when is_binary(message), do: message

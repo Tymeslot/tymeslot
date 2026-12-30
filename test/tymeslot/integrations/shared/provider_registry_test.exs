@@ -2,43 +2,15 @@ defmodule Tymeslot.Integrations.Shared.ProviderRegistryTest do
   use ExUnit.Case, async: true
   @moduletag :integrations
 
-  # Mock provider modules for testing the macro
   defmodule MockGoogleProvider do
-    @spec provider_type() :: :google
-    def provider_type, do: :google
-
-    @spec display_name() :: String.t()
-    def display_name, do: "Google"
-
-    @spec config_schema() :: map()
-    def config_schema, do: %{key: :string}
-
-    @spec validate_config(map()) :: :ok | {:error, String.t()}
-    def validate_config(_arg), do: :ok
-
-    @spec capabilities() :: [atom()]
-    def capabilities, do: [:events]
   end
 
   defmodule MockOutlookProvider do
-    @spec provider_type() :: :outlook
-    def provider_type, do: :outlook
-
-    @spec display_name() :: String.t()
-    def display_name, do: "Outlook"
-
-    @spec config_schema() :: map()
-    def config_schema, do: %{key: :string}
-
-    @spec validate_config(map()) :: :ok | {:error, String.t()}
-    def validate_config(_arg), do: :ok
   end
 
   defmodule TestRegistry do
     use Tymeslot.Integrations.Shared.ProviderRegistry,
       provider_type_name: "test provider",
-      default_provider: :google,
-      metadata_fields: [:capabilities],
       providers: %{
         google: MockGoogleProvider,
         outlook: MockOutlookProvider
@@ -58,21 +30,6 @@ defmodule Tymeslot.Integrations.Shared.ProviderRegistryTest do
     test "get_provider!/1 returns module or raises" do
       assert TestRegistry.get_provider!(:google) == MockGoogleProvider
       assert_raise ArgumentError, fn -> TestRegistry.get_provider!(:invalid) end
-    end
-
-    test "list_providers_with_metadata/0 returns full info" do
-      metadata = TestRegistry.list_providers_with_metadata()
-      google = Enum.find(metadata, &(&1.type == :google))
-
-      assert google.display_name == "Google"
-      assert google.capabilities == [:events]
-
-      outlook = Enum.find(metadata, &(&1.type == :outlook))
-      assert outlook.capabilities == nil
-    end
-
-    test "default_provider/0 returns default" do
-      assert TestRegistry.default_provider() == :google
     end
   end
 end

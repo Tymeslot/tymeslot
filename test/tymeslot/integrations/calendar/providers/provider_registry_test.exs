@@ -174,34 +174,6 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistryTest do
     end
   end
 
-  describe "list_providers_with_metadata/0" do
-    test "returns metadata for all providers" do
-      providers = ProviderRegistry.list_providers_with_metadata()
-
-      assert length(providers) == length(ProviderRegistry.list_providers())
-
-      # Check metadata structure
-      assert provider = Enum.find(providers, fn p -> p.type == :caldav end)
-      assert provider.module == Tymeslot.Integrations.Calendar.CalDAV.Provider
-      assert provider.display_name == "CalDAV"
-
-      assert %{
-               base_url: %{type: :string, required: true},
-               username: %{type: :string, required: true},
-               password: %{type: :string, required: true}
-             } = provider.config_schema
-    end
-
-    test "includes config schema for each provider" do
-      providers = ProviderRegistry.list_providers_with_metadata()
-
-      Enum.each(providers, fn provider ->
-        # Each provider should have at least one field in the schema
-        assert map_size(provider.config_schema) > 0
-      end)
-    end
-  end
-
   describe "create_client/3" do
     # `validate_config/1` is structural only and never performs network I/O,
     # so a structurally complete config passes validation and the client is
@@ -250,12 +222,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistryTest do
     # forgotten in the other would be accepted as a row with no module to
     # run it, or run by a module no provider list offers.
     test "list the same providers, each with a module" do
-      registry_types =
-        ProviderRegistry.list_providers_with_metadata()
-        |> Enum.map(& &1.type)
-        |> Enum.sort()
-
-      assert registry_types == Enum.sort(config_providers())
+      assert Enum.sort(ProviderRegistry.list_providers()) == Enum.sort(config_providers())
 
       for provider <- config_providers() do
         assert {:ok, _module} = ProviderRegistry.get_provider(provider)
