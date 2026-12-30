@@ -5,6 +5,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AssessorTest do
   import Mox
 
   alias Tymeslot.Integrations.HealthCheck.Assessor
+  alias Tymeslot.Test.TelemetryCapture
 
   setup :verify_on_exit!
 
@@ -311,18 +312,31 @@ defmodule Tymeslot.Integrations.HealthCheck.AssessorTest do
   end
 
   describe "telemetry recording" do
-    test "records telemetry for successful checks" do
-      user = insert(:user)
-      integration = insert(:calendar_integration, user: user, provider: "google")
+    for {outcome, answer, success} <- [
+          {"passed", {:ok, []}, true},
+          {"failed", {:error, :unauthorized}, false}
+        ] do
+      test "reports a check that #{outcome}, with the integration it was of" do
+        ref = TelemetryCapture.attach([[:tymeslot, :integration, :health_check]])
+        integration = insert(:calendar_integration, provider: "google")
 
-      expect(GoogleCalendarAPIMock, :list_primary_events, 1, fn _int, _start, _end ->
-        {:ok, []}
-      end)
+        expect(GoogleCalendarAPIMock, :list_primary_events, 1, fn _int, _start, _end ->
+          unquote(Macro.escape(answer))
+        end)
 
-      # Telemetry is recorded internally
-      {result, _duration} = Assessor.assess(:calendar, integration)
+        {_result, duration} = Assessor.assess(:calendar, integration)
 
-      assert {:ok, _result} = result
+        assert_received {[:tymeslot, :integration, :health_check], ^ref, %{duration: ^duration},
+                         metadata}
+
+        assert metadata == %{
+                 type: :calendar,
+                 provider: "google",
+                 integration_id: integration.id,
+                 user_id: integration.user_id,
+                 success: unquote(success)
+               }
+      end
     end
   end
 end
