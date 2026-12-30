@@ -121,7 +121,6 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
     headers = build_api_headers(api_key)
     options = [timeout: 5_000] ++ SsrfOptions.request_options()
 
-    # Always try HTTPS first; if it fails due to network/connection, fall back to HTTP
     base_url
     |> HttpHelpers.try_https_then_http("/api/v1/meeting", fn url ->
       Config.http_client_module().post(url, "", headers, options)
@@ -295,7 +294,6 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
       {"Content-Type", "application/json"}
     ]
 
-    # Try HTTPS first, then HTTP
     response =
       HttpHelpers.try_https_then_http(base_url, "/api/v1/meeting", fn url ->
         Config.http_client_module().post(url, "", headers, SsrfOptions.request_options())
