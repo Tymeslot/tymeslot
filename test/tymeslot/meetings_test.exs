@@ -84,21 +84,24 @@ defmodule Tymeslot.MeetingsTest do
       # Use setup_all_mocks to configure Mox correctly
       TestMocks.setup_all_mocks()
 
-      # Stub HTTP client to return Req.Response struct
-      stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:ok,
-         %Req.Response{
-           status: 200,
-           body:
-             "{\"room_id\": \"test-room\", \"meeting_url\": \"https://test.mirotalk.com/join/test-room\", \"join\": \"https://test.mirotalk.com/join/test-room\"}"
-         }}
+      # MiroTalk names a new room by its address alone.
+      room_url = "https://test.mirotalk.com/join/test-room"
+
+      stub(Tymeslot.HTTPClientMock, :post, fn url, _body, _headers, _opts ->
+        answer =
+          if String.ends_with?(url, "/api/v1/join"),
+            do: %{"join" => room_url <> "?token=minted"},
+            else: %{"meeting" => room_url}
+
+        {:ok, %Req.Response{status: 200, body: Jason.encode!(answer)}}
       end)
 
       assert {:ok, %MeetingSchema{} = updated_meeting} =
                Meetings.add_video_room_to_meeting(meeting.id)
 
-      assert updated_meeting.video_room_id == "test-room"
-      assert updated_meeting.meeting_url == "https://test.mirotalk.com/join/test-room"
+      assert updated_meeting.video_room_id == room_url
+      assert updated_meeting.meeting_url == room_url
+      assert updated_meeting.attendee_video_url == room_url <> "?token=minted"
       assert updated_meeting.video_room_enabled == true
       assert updated_meeting.id == meeting.id
     end
