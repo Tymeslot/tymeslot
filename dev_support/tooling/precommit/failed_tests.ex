@@ -29,7 +29,8 @@ defmodule Tymeslot.Precommit.FailedTests do
   gate had, and each is reported as having passed or failed alone. A test that
   passes alone is likely load-sensitive; one that fails again is likely a real
   failure. Either way the suite stays failed: the rerun is evidence for the
-  reader, never a retry that could turn a failure into a pass.
+  reader, never a retry that could turn a failure into a pass. Those that
+  passed alone are also kept in a ledger, `Tymeslot.Precommit.FlakyTests`.
 
   The rerun is skipped when more than #{@max_rerun} tests failed, since that many
   failures at once point at something broken rather than at load, and when
@@ -136,13 +137,29 @@ defmodule Tymeslot.Precommit.FailedTests do
     do: Path.type(path) == :relative and String.ends_with?(path, "_test.exs")
 
   @doc """
+  The partition each failed test failed in, given how many partitions wrote a
+  manifest.
+  """
+  @spec partitions(Path.t(), pos_integer()) :: %{test_id() => pos_integer()}
+  def partitions(manifest, count) do
+    for index <- 1..count,
+        failures = read(partition_manifest(manifest, index)),
+        is_map(failures),
+        {id, _file} <- failures,
+        into: %{},
+        do: {id, index}
+  end
+
+  @doc """
   Reruns `failures` alone and returns the summary's lines about them along with
   the rerun's output (empty when it did not run). `capture` runs a mix command
   as `Tymeslot.Precommit.Runner.capture/3` does; `command` and `tag_filters`
   (`--include migrations` and the like) are the step's own, so the rerun
   selects the suites the step did; `switch` is the value of
   `#{@rerun_switch}`, read by the caller; `timeout` replaces the
-  #{@rerun_timeout_minutes}-minute bound, in milliseconds.
+  #{@rerun_timeout_minutes}-minute bound, in milliseconds. `on_passed_alone`
+  is given each test that passed alone with its file, and returns lines to add
+  to the summary's.
   """
   @spec rerun(failures(), keyword()) :: {[String.t()], String.t()}
   def rerun(failures, opts) do
@@ -189,11 +206,21 @@ defmodule Tymeslot.Precommit.FailedTests do
 
     case bounded(capture, timeout) do
       {:ok, {output, code}} ->
-        {verdicts(failures, read(manifest), output, code), output}
+        after_rerun = read(manifest)
+        lines = verdicts(failures, after_rerun, output, code)
+        {lines ++ report_passed_alone(failures, after_rerun, output, opts), output}
 
       :timeout ->
         {["failed tests rerun alone: the rerun did not finish within #{format_ms(timeout)}"], ""}
     end
+  end
+
+  defp report_passed_alone(failures, after_rerun, output, opts) do
+    on_passed_alone = Keyword.get(opts, :on_passed_alone, fn _tests -> [] end)
+
+    if completed?(after_rerun, output),
+      do: failures |> Map.drop(Map.keys(after_rerun)) |> Enum.sort() |> on_passed_alone.(),
+      else: []
   end
 
   # Killing the task closes the port to `mix test`, which the rerun's own

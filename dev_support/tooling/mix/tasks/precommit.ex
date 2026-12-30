@@ -83,6 +83,8 @@ defmodule Mix.Tasks.Precommit do
   which passed alone and so are likely load-sensitive; the gate stays failed
   either way. `PRECOMMIT_RERUN_FAILED=0` skips that rerun, and it never runs for
   more than twenty failures. `Tymeslot.Precommit.FailedTests` has the details.
+  A test that passes alone is recorded, and named in the summary once it has
+  done so three times (`Tymeslot.Precommit.FlakyTests`).
 
   ## Why each step is a separate process
 

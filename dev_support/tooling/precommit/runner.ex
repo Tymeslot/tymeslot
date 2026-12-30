@@ -101,7 +101,9 @@ defmodule Tymeslot.Precommit.Runner do
   (see `Tymeslot.Precommit.TestDurations`), and its notes (a CPU-throttled
   run, failed tests rerun alone) follow the summary without changing the
   result. `:rerun_switch` is the value of `PRECOMMIT_RERUN_FAILED`, which `mix
-  precommit` reads; left out, the failed tests are rerun. `:failures_manifest`
+  precommit` reads; left out, the failed tests are rerun. `:flaky_ledger` is the
+  file those that pass alone are recorded in (see
+  `Tymeslot.Precommit.FlakyTests`); left out, they are not. `:failures_manifest`
   and `:cpu_sample` replace the manifest `mix test --failed` reads and the
   CPU-quota sampler, `:durations_dir` the directory the file durations are kept
   under, and `:suite_marker` the file that exists while the suite runs (see
@@ -195,6 +197,7 @@ defmodule Tymeslot.Precommit.Runner do
         Keyword.get_lazy(opts, :failures_manifest, &FailedTests.default_manifest/0),
       cpu_sample: Keyword.get(opts, :cpu_sample, &Throttle.sample/0),
       rerun_switch: Keyword.get(opts, :rerun_switch),
+      flaky_ledger: Keyword.get(opts, :flaky_ledger),
       # Where the suite's file durations are kept; see TestDurations.
       durations_dir: Keyword.get_lazy(opts, :durations_dir, &File.cwd!/0),
       marker: Keyword.get_lazy(opts, :suite_marker, &suite_marker/0)

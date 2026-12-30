@@ -19,6 +19,9 @@ defmodule Tymeslot.Precommit.Timings do
   off. Once the file passes 5 MB it is moved to `<file>.1`, replacing the
   previous one, and a new file is started.
 
+  The tests that failed in a run and then passed alone are kept in a file of
+  their own beside this one; see `Tymeslot.Precommit.FlakyTests`.
+
   Each run appends its line in a single write to a file opened for appending,
   so gates finishing at the same moment cannot interleave. Recording never
   fails the gate: a run that cannot write its line says so and carries on.
@@ -48,6 +51,7 @@ defmodule Tymeslot.Precommit.Timings do
   """
 
   alias Mix.Project
+  alias Tymeslot.Precommit.FlakyTests
   alias Tymeslot.Precommit.Runner
 
   @rotate_bytes 5_000_000
@@ -112,8 +116,9 @@ defmodule Tymeslot.Precommit.Timings do
 
   @doc """
   Wraps `Tymeslot.Precommit.Runner.run/3`'s options so every step is timed and
-  the run's line is written when its results are in. With recording off, the
-  options come back unchanged.
+  the run's line is written when its results are in, and names the ledger of
+  flaky tests kept beside the timings. With recording off, the options come
+  back unchanged.
   """
   @spec instrument(t() | nil, [Runner.step()], keyword()) :: keyword()
   def instrument(nil, _steps, opts), do: opts
@@ -132,6 +137,7 @@ defmodule Tymeslot.Precommit.Timings do
     on_results = Keyword.get(opts, :on_results, fn _results, _failed_files -> :ok end)
 
     Keyword.merge(opts,
+      flaky_ledger: FlakyTests.path(timings.path),
       cmd: fn args, env -> time(timings, {names, suites}, args, [], fn -> cmd.(args, env) end) end,
       capture: fn args, env, extra_env ->
         time(timings, {names, suites}, args, extra_env, fn -> capture.(args, env, extra_env) end)
