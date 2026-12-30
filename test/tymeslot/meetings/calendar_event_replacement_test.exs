@@ -142,6 +142,21 @@ defmodule Tymeslot.Meetings.CalendarEventReplacementTest do
       assert Repo.get!(MeetingSchema, meeting.id).provider_event_id == "teams-event"
     end
 
+    test "deletes the new event when the meeting is deleted while it is written", %{
+      meeting: meeting
+    } do
+      expect(Tymeslot.CalendarMock, :create_event, fn _data, _ctx ->
+        {:ok, _deleted} = Repo.delete(meeting)
+        {:ok, CreatedEvent.provider_minted("replacement-event")}
+      end)
+
+      # Once, for the new event: the old one stays with the meeting's deletion.
+      expect(Tymeslot.CalendarMock, :delete_event, fn "replacement-event", _ctx, _opts -> :ok end)
+
+      assert {:error, :meeting_not_found} =
+               CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
+    end
+
     # Two replacements of one event, the second queued behind the first: the
     # second finds the meeting on the first's new event and has nothing left
     # to write, and the old event it deletes is already gone.
