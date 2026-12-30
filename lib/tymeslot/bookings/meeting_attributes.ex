@@ -16,7 +16,6 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
   alias Tymeslot.CustomFields.Snapshot
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
-  alias Tymeslot.Integrations.Video
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.BookingTitle
@@ -151,7 +150,7 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
 
     # Resolve meeting type details
     {meeting_type_name, resolved_meeting_type_id, video_integration_id} =
-      resolve_meeting_type_details(meeting_type_record, params, organizer_user_id)
+      meeting_type_details(meeting_type_record)
 
     params
     |> base_attributes(meeting_type_record, {meeting_type_name, resolved_meeting_type_id}, {
@@ -374,19 +373,9 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
     end
   end
 
-  # Resolves meeting type name, ID, and video integration
-  defp resolve_meeting_type_details(meeting_type_record, params, organizer_user_id) do
-    case meeting_type_record do
-      nil ->
-        {"General Meeting", nil, resolve_video_integration_id(params, organizer_user_id)}
-
-      type ->
-        resolved_video_id =
-          resolve_video_integration_id(params, organizer_user_id) || type.video_integration_id
-
-        {type.name, type.id, resolved_video_id}
-    end
-  end
+  # The meeting type's name, id and video integration.
+  defp meeting_type_details(nil), do: {"General Meeting", nil, nil}
+  defp meeting_type_details(type), do: {type.name, type.id, type.video_integration_id}
 
   # Gets reminder configuration from meeting type or returns defaults
   defp get_meeting_reminders(meeting_type_record) do
@@ -447,36 +436,9 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
   # whether a room is created and where: an in-person or phone location
   # resolves to no integration, and must *not* inherit the meeting type's,
   # which would open a video room for a meeting nobody is attending online.
-  # The meeting-type-level id survives only for ad-hoc bookings, which have
-  # no location list to choose from.
+  # The meeting type's own id stands only where no location was resolved.
   defp video_integration_for(%{location_option_id: nil}, fallback_id), do: fallback_id
   defp video_integration_for(%{video_integration_id: id}, _fallback_id), do: id
-
-  defp resolve_video_integration_id(params, organizer_user_id) do
-    video_integration_id =
-      case params.video_integration_id do
-        id when is_integer(id) ->
-          id
-
-        id when is_binary(id) ->
-          case Integer.parse(id) do
-            {int, ""} -> int
-            _other -> nil
-          end
-
-        _other ->
-          nil
-      end
-
-    if is_nil(video_integration_id) or is_nil(organizer_user_id) do
-      nil
-    else
-      case Video.fetch_integration_for_user(video_integration_id, organizer_user_id) do
-        {:ok, %{is_active: true}} -> video_integration_id
-        _other -> nil
-      end
-    end
-  end
 
   defp default_locale, do: Locales.booking_default_locale()
 end
