@@ -478,28 +478,14 @@ defmodule TymeslotWeb.OnboardingValidationTest do
   end
 
   describe "real-time validation" do
-    test "form validates on change and shows inline errors", %{conn: conn} do
-      {:ok, view, _html, _user} = setup_onboarding(conn)
-
-      # Type invalid username and trigger validation
-      fill_basic_settings(view, "Valid Name", "ab")
-
-      # Note: Username errors are not shown during typing (only on submit)
-      # So we just verify the form processed the change
-      assert has_element?(view, "#profile-form")
-    end
-
     test "errors clear when input becomes valid", %{conn: conn} do
       {:ok, view, _html, _user} = setup_onboarding(conn)
 
-      # First, invalid input
-      fill_basic_settings(view, "", "validuser")
+      html = fill_basic_settings(view, "Valid Name", "ab")
+      assert link_error(html) == "Your link needs 3 to 30 characters."
 
-      # Then, fix it
-      fill_basic_settings(view, "Valid Name", "validuser")
-
-      # Should have cleared errors
-      refute render(view) =~ "error"
+      html = fill_basic_settings(view, "Valid Name", "validuser")
+      assert link_error(html) == nil
     end
   end
 end

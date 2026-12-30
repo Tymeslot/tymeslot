@@ -124,13 +124,6 @@ defmodule TymeslotWeb.OnboardingLive.ChooseThemeStepTest do
       refute html =~ "show_all_themes"
     end
 
-    test "offers no separate preview: the stage shows the page" do
-      html = render_step(@choices)
-
-      refute html =~ ~s(phx-click="preview_booking_page")
-      refute html =~ "Preview booking page"
-    end
-
     test "leaves the colour row below it" do
       html = render_step(@choices)
 

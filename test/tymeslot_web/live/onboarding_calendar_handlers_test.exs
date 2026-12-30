@@ -174,7 +174,8 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
 
       continue_with_google(view)
 
-      assert render(view) =~ "Google"
+      assert view |> element("#app-flash-group-error") |> render() =~
+               "Google OAuth is not configured. Please set GOOGLE_CLIENT_ID environment variable."
     end
 
     test "forwards the Google account as login_hint for Google-signup users", %{conn: conn} do
@@ -247,6 +248,61 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
 
       assert URI.decode_query(URI.parse(url).query)["return_to"] ==
                "/dev/onboarding/connect_calendar"
+    end
+  end
+
+  describe "connect_outlook_calendar" do
+    # Microsoft's address, carrying the options the context was given (bar
+    # the PKCE flow it adds).
+    defp stub_outlook_helper do
+      Mox.stub(Tymeslot.OutlookOAuthHelperMock, :authorization_url, fn _user_id, _uri, opts ->
+        query = opts |> Keyword.take([:return_to]) |> URI.encode_query()
+        "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?" <> query
+      end)
+    end
+
+    defp assert_microsoft_sign_in(url, return_to) do
+      uri = URI.parse(url)
+      assert uri.host == "login.microsoftonline.com"
+      assert URI.decode_query(uri.query)["return_to"] == return_to
+    end
+
+    test "the tile goes out to Microsoft's sign-in and back to the calendar step", %{conn: conn} do
+      stub_outlook_helper()
+
+      {:ok, view, _html, _user} = setup_onboarding(conn)
+      view = navigate_to_calendar_step(view)
+
+      assert {:error, {:redirect, %{to: url}}} =
+               view |> element(~s{button[phx-value-option="outlook"]}) |> render_click()
+
+      assert_microsoft_sign_in(url, "/onboarding/connect_calendar")
+    end
+
+    test "a paused calendar's Reconnect goes out to Microsoft's sign-in", %{conn: conn} do
+      stub_outlook_helper()
+      {view, calendar} = mount_with_paused(conn, %{provider: "outlook"})
+
+      assert {:error, {:redirect, %{to: url}}} =
+               view
+               |> element(
+                 ~s{button[phx-click="reconnect_calendar"][phx-value-id="#{calendar.id}"]}
+               )
+               |> render_click()
+
+      assert_microsoft_sign_in(url, "/onboarding/connect_calendar")
+    end
+
+    test "asks a host whose sign-in has lapsed to confirm who they are first", %{conn: conn} do
+      stub_outlook_helper()
+
+      {:ok, view, _html, user} = setup_onboarding(conn)
+      view = navigate_to_calendar_step(view)
+      age_sessions(user)
+
+      view |> element(~s{button[phx-value-option="outlook"]}) |> render_click()
+
+      assert has_element?(view, "#confirm-identity-modal", "Confirm it's you")
     end
   end
 
@@ -507,6 +563,17 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
 
       assert has_element?(view, "#caldav-form", "Reconnect")
       assert has_element?(view, ~s{#caldav-form input[name="url"][value="#{calendar.base_url}"]})
+    end
+
+    test "a paused Apple calendar reconnects from its row in the Apple form", %{conn: conn} do
+      {view, calendar} = mount_with_paused(conn, %{provider: "apple"})
+
+      view
+      |> element(~s{button[phx-click="reconnect_calendar"][phx-value-id="#{calendar.id}"]})
+      |> render_click()
+
+      assert has_element?(view, "#apple-form", "Reconnect")
+      refute has_element?(view, "#caldav-form")
     end
 
     test "reconnecting to a server that does not answer says why", %{conn: conn} do
