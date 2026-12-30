@@ -381,7 +381,7 @@ defmodule TymeslotWeb.OAuthControllerTest do
         email: "new@example.com",
         name: "New User",
         email_from_provider: true,
-        github_user_id: "12345",
+        provider_uid: "12345",
         created_at: System.system_time(:second)
       }
 
