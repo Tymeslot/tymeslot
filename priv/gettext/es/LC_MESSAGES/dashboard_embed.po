@@ -476,12 +476,12 @@ msgstr "El formulario de reserva se abre con estos datos ya completados, y el vi
 #: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} (unlisted)"
-msgstr "%{name} (oculto)"
+msgstr "%{name} (fuera de la página)"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
-msgstr "Oculto"
+msgstr "Fuera de la página"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
 #, elixir-autogen, elixir-format

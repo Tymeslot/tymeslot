@@ -45,7 +45,7 @@ msgstr "Зберегти посилання"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
-msgstr "Прихований"
+msgstr "Поза списком"
 
 #: lib/tymeslot_web/components/dashboard/meeting_types/booking_link_modal.ex
 #, elixir-autogen, elixir-format

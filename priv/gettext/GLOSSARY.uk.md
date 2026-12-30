@@ -163,7 +163,7 @@ Names cannot be declined. Keep `%{name}` in the nominative where the sentence al
 | **lifetime** (a one-off perpetual licence) | **довічний** / **довічно** **[DECIDED]**; never `пожиттєво` |
 | forever (free forever) | **назавжди**, a different idea from *lifetime*; keep both |
 | **Live Preview** | **Перегляд наживо** **[DECIDED]**, distinct from plain *Preview* → **Попередній перегляд** |
-| **Unlisted** | **Прихований** |
+| **Unlisted** (a meeting type on no booking page, still bookable through its link) | **Поза списком**, invariable, also mid-sentence (`%{name} (поза списком)`); never `прихований`, which is only for *Hidden* (switched off, nobody can book it) |
 | Default (a badge / option label) | **Стандартний** |
 | by default (adverbial) | **за замовчуванням**; see §4 |
 | Failed (a status) | **Помилка** |

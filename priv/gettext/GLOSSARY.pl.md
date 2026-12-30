@@ -200,7 +200,7 @@ fragment: read how the code uses it.
 | location (of a meeting) | lokalizacja |
 | localisation (language settings) | język i region |
 | recommended | zalecane |
-| unlisted (meeting type) | ukryty |
+| unlisted (meeting type: on no booking page, but anyone with its link can book it) | poza listą (invariable: badge "Poza listą", "%{name} (poza listą)", in a sentence "znajdzie się poza listą"). Never "ukryty", which is only for *hidden* |
 | permissive / strict | mniej / bardziej restrykcyjny |
 | browser notification | powiadomienie w przeglądarce |
 | test (a connection) | przetestuj |

@@ -41,7 +41,7 @@ msgstr "Zapisz link"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
-msgstr "Ukryty"
+msgstr "Poza listą"
 
 #: lib/tymeslot_web/components/dashboard/meeting_types/booking_link_modal.ex
 #, elixir-autogen, elixir-format

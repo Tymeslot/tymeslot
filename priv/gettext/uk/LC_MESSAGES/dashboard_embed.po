@@ -476,12 +476,12 @@ msgstr "Форма бронювання відкриється з уже зап�
 #: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} (unlisted)"
-msgstr "%{name} (прихований)"
+msgstr "%{name} (поза списком)"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
-msgstr "Прихований"
+msgstr "Поза списком"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
 #, elixir-autogen, elixir-format

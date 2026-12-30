@@ -473,12 +473,12 @@ msgstr "Formularz rezerwacji otworzy się z tymi danymi już wpisanymi, a gość
 #: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} (unlisted)"
-msgstr "%{name} (ukryty)"
+msgstr "%{name} (poza listą)"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
-msgstr "Ukryty"
+msgstr "Poza listą"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
 #, elixir-autogen, elixir-format
