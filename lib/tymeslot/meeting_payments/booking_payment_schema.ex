@@ -188,22 +188,6 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
     |> check_constraint(:disputed_lost_cents, name: :disputed_lost_within_refunded)
   end
 
-  @doc "Moves a seat payment to another meeting (a rescheduled seat) and its participant."
-  @spec move_seat_changeset(t(), map()) :: Ecto.Changeset.t()
-  def move_seat_changeset(%__MODULE__{seat_payment: seat_payment} = schema, attrs) do
-    changeset =
-      schema
-      |> cast(attrs, [:meeting_id, :participant_id])
-      |> validate_required([:meeting_id, :participant_id])
-      |> foreign_key_constraint(:meeting_id)
-      |> foreign_key_constraint(:participant_id)
-      |> unique_participant()
-
-    if seat_payment,
-      do: changeset,
-      else: add_error(changeset, :seat_payment, "is not a seat payment")
-  end
-
   @doc """
   Links a seat payment to the participant its hold became, and to that
   participant's meeting: a hold whose meeting lapsed before its payment
