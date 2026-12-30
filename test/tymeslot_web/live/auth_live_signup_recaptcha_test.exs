@@ -9,11 +9,9 @@ defmodule TymeslotWeb.AuthLiveSignupRecaptchaTest do
   alias Tymeslot.Captcha.RecaptchaHelpers
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Repo
-  alias Tymeslot.Test.SuiteConfig
 
   @moduletag :recaptcha_signup_test
   @moduletag backup_tests: true
-  @moduletag skip: SuiteConfig.unless_included(:backup_tests)
   @moduletag :auth
   @moduletag :security
 

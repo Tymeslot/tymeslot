@@ -13,10 +13,8 @@ defmodule TymeslotWeb.Integration.GoogleOAuthIntegrationTest do
   alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Security.Encryption
-  alias Tymeslot.Test.SuiteConfig
 
   @moduletag :oauth_integration
-  @moduletag skip: SuiteConfig.unless_included(:oauth_integration)
   @moduletag :auth
   @moduletag :integrations
 

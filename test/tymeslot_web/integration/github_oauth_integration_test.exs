@@ -10,10 +10,8 @@ defmodule TymeslotWeb.Integration.GitHubOAuthIntegrationTest do
 
   alias Phoenix.Flash
   alias Tymeslot.AppEnv
-  alias Tymeslot.Test.SuiteConfig
 
   @moduletag :oauth_integration
-  @moduletag skip: SuiteConfig.unless_included(:oauth_integration)
   @moduletag :auth
   @moduletag :integrations
 

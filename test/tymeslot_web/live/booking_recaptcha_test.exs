@@ -12,11 +12,9 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Test.SuiteConfig
   alias Tymeslot.TestMocks
 
   @moduletag backup_tests: true
-  @moduletag skip: SuiteConfig.unless_included(:backup_tests)
   @moduletag :bookings
   @moduletag :security
 
