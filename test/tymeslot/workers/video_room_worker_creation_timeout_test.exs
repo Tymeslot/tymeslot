@@ -19,6 +19,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerCreationTimeoutTest do
   @moduletag sync: :mox_global
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Integrations.Video
@@ -26,6 +27,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerCreationTimeoutTest do
   alias Tymeslot.Integrations.Video.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Video.Providers.TeamsProvider
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.VideoRoomWorker
 
   @server "https://slow.talk.example.com"
@@ -63,6 +65,44 @@ defmodule Tymeslot.Workers.VideoRoomWorkerCreationTimeoutTest do
     # A later run finds the room recorded and asks Nextcloud for nothing.
     assert :ok = perform_job(VideoRoomWorker, %{"meeting_id" => meeting.id})
     assert Repo.get!(MeetingSchema, meeting.id).video_room_id == @token
+  end
+
+  describe "a provider that never answers" do
+    setup %{user: user} do
+      with_scoped_config(:tymeslot, :video_room_creation_timeout_ms, 200)
+
+      stub(HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
+        receive do
+          :never_sent -> :ok
+        end
+      end)
+
+      meeting =
+        insert_meeting(user, insert(:talk_video_integration, user: user, base_url: @server))
+
+      %{meeting: meeting, args: %{"meeting_id" => meeting.id, "announce" => true}}
+    end
+
+    test "is asked again, and the booking not yet announced", %{meeting: meeting, args: args} do
+      assert {:error, "Video room creation timed out"} = perform_job(VideoRoomWorker, args)
+
+      assert %{announced_at: nil, video_room_id: nil} = Repo.reload!(meeting)
+      refute_enqueued(worker: EmailWorker)
+    end
+
+    test "has the booking announced without a link once the retries are spent", %{
+      meeting: meeting,
+      args: args
+    } do
+      assert {:snooze, _seconds} = perform_job(VideoRoomWorker, args, attempt: 5)
+
+      assert %{announced_at: %DateTime{}, video_room_id: nil} = Repo.reload!(meeting)
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_confirmation_emails", "meeting_id" => meeting.id}
+      )
+    end
   end
 
   describe "creation_timeout_ms/1" do

@@ -45,6 +45,7 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
     priority: 0
 
   alias Ecto.Changeset
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -246,8 +247,11 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
           optional(any()) => any()
         }) :: pos_integer()
   def creation_timeout_ms(meeting) do
-    Video.room_creation_budget_ms(meeting.organizer_user_id, meeting.video_integration_id) +
-      @local_work_margin_ms
+    # Overridable at runtime so that a test of a provider that never answers
+    # need not wait out its whole budget.
+    AppEnv.get_env(:tymeslot, :video_room_creation_timeout_ms, nil) ||
+      Video.room_creation_budget_ms(meeting.organizer_user_id, meeting.video_integration_id) +
+        @local_work_margin_ms
   end
 
   # The provider call runs in a supervised task so a hung connection cannot pin
