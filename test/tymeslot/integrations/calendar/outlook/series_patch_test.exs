@@ -54,6 +54,24 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesPatchTest do
 
   defp tuesday, do: %{start_time: ~U[2026-11-03 08:00:00Z], end_time: ~U[2026-11-03 09:00:00Z]}
 
+  # The same series as whole days, which Graph states as midnights.
+  @all_day_master %{
+    @master
+    | "isAllDay" => true,
+      "start" => %{"dateTime" => "2026-06-01T00:00:00.0000000", "timeZone" => "UTC"},
+      "end" => %{"dateTime" => "2026-06-02T00:00:00.0000000", "timeZone" => "UTC"}
+  }
+
+  defp all_day_edit(changes) do
+    %{
+      scope: :all,
+      master_id: "master-1",
+      start: ~D[2026-11-02],
+      end: ~D[2026-11-03],
+      changes: Map.merge(%{start_time: ~D[2026-11-02], end_time: ~D[2026-11-03]}, changes)
+    }
+  end
+
   describe "a move of the occurrence" do
     test "moves the master an hour on the wall clock of the zone it was created in" do
       edit = edit(%{start_time: ~U[2026-11-02 09:00:00Z], end_time: ~U[2026-11-02 10:00:00Z]})
@@ -121,6 +139,23 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesPatchTest do
       }
 
       assert SeriesPatch.build(master, edit) == {:error, :rule_pins_occurrences}
+    end
+
+    test "an all-day series moves by whole days, from midnight to midnight" do
+      edit = all_day_edit(%{start_time: ~D[2026-11-03], end_time: ~D[2026-11-04]})
+
+      assert {:ok, body} = SeriesPatch.build(@all_day_master, edit)
+      assert body["start"] == %{"dateTime" => "2026-06-02T00:00:00", "timeZone" => "UTC"}
+      assert body["end"] == %{"dateTime" => "2026-06-03T00:00:00", "timeZone" => "UTC"}
+      assert body["recurrence"]["pattern"]["daysOfWeek"] == ["tuesday"]
+
+      assert body["recurrence"]["range"] ==
+               %{@range | "startDate" => "2026-06-02", "endDate" => "2027-01-01"}
+    end
+
+    test "turning a timed series all-day is refused" do
+      edit = edit(%{start_time: ~D[2026-11-02], end_time: ~D[2026-11-03]})
+      assert SeriesPatch.build(@master, edit) == {:error, :value_type_change}
     end
 
     test "a series in a zone that cannot be read refuses a move" do
@@ -222,6 +257,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesPatchTest do
     test "patches only the changed keys" do
       assert SeriesPatch.build(@master, edit(%{summary: "Standup", location: "Room 2"})) ==
                {:ok, %{"subject" => "Standup", "location" => %{"displayName" => "Room 2"}}}
+    end
+
+    test "a new title on an all-day series leaves its timing out" do
+      assert SeriesPatch.build(@all_day_master, all_day_edit(%{summary: "Release day"})) ==
+               {:ok, %{"subject" => "Release day"}}
     end
 
     test "free and busy are sent as Graph's showAs" do
