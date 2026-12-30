@@ -17,6 +17,7 @@ defmodule TymeslotWeb.UserAuth do
 
   @user_token_key :user_token
   @sign_in_provider_key :sign_in_provider
+  @signed_out_key :signed_out
 
   # How long the verify-email screen remembers what `put_unverified_user/3` or
   # `put_emailed_signup/4` stored for it.
@@ -77,6 +78,7 @@ defmodule TymeslotWeb.UserAuth do
     |> put_session(@sign_in_provider_key, provider)
     |> put_session(:live_socket_id, Session.live_socket_id(token))
     |> delete_session(:emailed_signup)
+    |> delete_session(@signed_out_key)
     |> configure_session(renew: true)
   end
 
@@ -100,7 +102,7 @@ defmodule TymeslotWeb.UserAuth do
 
   The session is cleared and renewed rather than dropped so that a flash put
   after this call still reaches the page the response redirects to; a dropped
-  session discards it.
+  session discards it. All it then holds is the mark `signed_out?/1` reads.
   """
   @spec delete_session(Plug.Conn.t()) :: Plug.Conn.t()
   def delete_session(conn) do
@@ -111,7 +113,16 @@ defmodule TymeslotWeb.UserAuth do
     conn
     |> configure_session(renew: true)
     |> clear_session()
+    |> put_session(@signed_out_key, true)
   end
+
+  @doc """
+  Whether the last thing this browser did was sign out: true from
+  `delete_session/1` until the next sign-in, in every tab. A session that
+  expired or was revoked does not count, since nobody asked to leave.
+  """
+  @spec signed_out?(Plug.Conn.t()) :: boolean()
+  def signed_out?(conn), do: get_session(conn, @signed_out_key) == true
 
   @doc """
   Resolves the signed-in user from a session map: a Plug session

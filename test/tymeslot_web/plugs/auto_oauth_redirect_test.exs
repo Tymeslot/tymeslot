@@ -11,7 +11,9 @@ defmodule TymeslotWeb.AutoOAuthRedirectTest do
 
   alias Phoenix.Flash
   alias Tymeslot.AppEnv
+  alias Tymeslot.Auth.UserSessionSchema
   alias Tymeslot.AuthTestHelpers
+  alias Tymeslot.Repo
 
   setup :setup_providers
 
@@ -127,6 +129,49 @@ defmodule TymeslotWeb.AutoOAuthRedirectTest do
     landing = redirected_to(conn)
     assert landing == "/auth/login?signed_out=1"
     assert conn |> recycle() |> get(landing) |> html_response(200)
+  end
+
+  describe "after signing out" do
+    setup %{conn: conn} do
+      user =
+        insert(:user,
+          provider: "oauth",
+          provider_uid: "sso-sign-out-#{System.unique_integer([:positive])}",
+          verified_at: ~U[2026-01-01 00:00:00Z]
+        )
+
+      stub_sso(%{"sub" => user.provider_uid, "email" => user.email, "email_verified" => true})
+      signed_in = sign_in(conn, "oauth")
+      assert get_session(signed_in, :user_token)
+
+      {:ok, signed_out: signed_in |> recycle() |> delete(~p"/auth/logout")}
+    end
+
+    test "another tab reloading a guarded page waits on the login page", %{signed_out: conn} do
+      conn = conn |> recycle() |> get(~p"/dashboard/calendar")
+      login = redirected_to(conn)
+
+      assert login ==
+               "/auth/login?" <> URI.encode_query(%{"redirect_to" => "/dashboard/calendar"})
+
+      conn = conn |> recycle() |> get(login)
+      assert html_response(conn, 200)
+
+      # Later visits wait too: any tab may reload long after the sign-out.
+      conn = conn |> recycle() |> get(~p"/auth/login")
+      assert html_response(conn, 200)
+    end
+
+    test "signing in returns to the page and lets SSO start by itself again", %{signed_out: conn} do
+      login = "/auth/login?" <> URI.encode_query(%{"redirect_to" => "/dashboard/calendar"})
+      signed_in = conn |> recycle() |> get(login) |> recycle() |> sign_in("oauth")
+
+      assert redirected_to(signed_in) == "/dashboard/calendar"
+
+      # The session ends without a sign-out.
+      Repo.delete_all(UserSessionSchema)
+      assert signed_in |> recycle() |> get(login) |> redirected_to() == ~p"/auth/oauth"
+    end
   end
 
   test "an OAuth callback failure lands on a stable error page", %{conn: conn} do
