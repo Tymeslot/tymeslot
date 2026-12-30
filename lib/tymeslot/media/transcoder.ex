@@ -58,9 +58,30 @@ defmodule Tymeslot.Media.Transcoder do
   # the height alone does not bound.
   @max_aspect_ratio 4
 
-  # Reading the source's length takes ffmpeg a moment; a probe that takes
+  # Reading what the source is takes ffmpeg a moment; a probe that takes
   # longer is not going to answer.
   @probe_timeout :timer.seconds(30)
+
+  # What every variant is encoded in: 8 bits a sample and 4:2:0, the only form
+  # of H.264 and VP9 a phone's decoder has to play. ffmpeg would otherwise keep
+  # the source's own, such as the 10 bits a recent phone records in.
+  @pixel_format "yuv420p"
+
+  # Brings HDR footage into the range and colours of an ordinary screen
+  # (BT.709), which a change of pixel format alone leaves pale and flat. 203
+  # is the brightness of white in HDR footage, in nits (ITU-R BT.2408); taken
+  # as the ordinary screen's white, it keeps most of the picture about as
+  # bright as it was, and only the highlights are compressed.
+  @tone_map Enum.join(
+              [
+                "zscale=t=linear:npl=203",
+                "format=gbrpf32le",
+                "zscale=p=bt709",
+                "tonemap=mobius:desat=0",
+                "zscale=t=bt709:m=bt709:r=tv"
+              ],
+              ","
+            )
 
   @variant_definitions [
     %{
@@ -107,31 +128,31 @@ defmodule Tymeslot.Media.Transcoder do
   cannot read gets the floor. Override per call with the `:timeout` option.
   """
   @spec variant_timeout(String.t()) :: pos_integer()
-  def variant_timeout(source_path) do
-    case source_duration_ms(source_path) do
-      nil ->
-        @variant_timeout_floor
+  def variant_timeout(source_path),
+    do: source_path |> probe() |> Map.fetch!(:duration_ms) |> encode_timeout()
 
-      duration_ms ->
-        (duration_ms * @encode_time_factor)
-        |> max(@variant_timeout_floor)
-        |> min(@variant_timeout_ceiling)
-    end
+  defp encode_timeout(nil), do: @variant_timeout_floor
+
+  defp encode_timeout(duration_ms) do
+    (duration_ms * @encode_time_factor)
+    |> max(@variant_timeout_floor)
+    |> min(@variant_timeout_ceiling)
   end
 
-  # ffmpeg given an input and no output describes the input, length included
-  # (`Duration: 00:13:02.40`), and exits non-zero. Read from ffmpeg itself
-  # rather than ffprobe, so the transcoder needs no second executable.
-  defp source_duration_ms(source_path) do
+  # ffmpeg given an input and no output describes the input, length and
+  # streams included, and exits non-zero. Read from ffmpeg itself rather than
+  # ffprobe, so the transcoder needs no second executable.
+  defp probe(source_path) do
     case run_ffmpeg_bounded(
            ["-nostdin", "-hide_banner"] ++ @input_limits ++ ["-i", source_path],
            @probe_timeout
          ) do
-      {:exit, _status, output} -> parse_duration_ms(output)
-      _timeout_or_not_found -> nil
+      {:exit, _status, output} -> %{duration_ms: parse_duration_ms(output), hdr?: hdr?(output)}
+      _timeout_or_not_found -> %{duration_ms: nil, hdr?: false}
     end
   end
 
+  # `Duration: 00:13:02.40`
   defp parse_duration_ms(output) do
     case Regex.run(~r/Duration: (\d+):(\d{2}):(\d{2}(?:\.\d+)?)/, output) do
       [_match, hours, minutes, seconds] ->
@@ -143,6 +164,16 @@ defmodule Tymeslot.Media.Transcoder do
 
       nil ->
         nil
+    end
+  end
+
+  # `Stream #0:0(und): Video: hevc (Main 10), yuv420p10le(tv, bt2020nc/bt2020/smpte2084), ...`
+  # The first one listed is the one encoded (`-map 0:v:0`), and the last of its
+  # colours is the transfer function: these two are HDR10's and HLG's.
+  defp hdr?(output) do
+    case Regex.run(~r/^\s*Stream #0:\d.*?: Video: .*$/m, output) do
+      [stream] -> stream =~ ~r{/(?:smpte2084|arib-std-b67)[,)]}
+      nil -> false
     end
   end
 
@@ -167,15 +198,10 @@ defmodule Tymeslot.Media.Transcoder do
   end
 
   defp run_ffmpeg(source_path, output_path, opts) do
-    codec = Keyword.fetch!(opts, :codec)
-    max_height = Keyword.fetch!(opts, :max_height)
-    format = Keyword.fetch!(opts, :format)
+    source = probe(source_path)
+    timeout = Keyword.get_lazy(opts, :timeout, fn -> encode_timeout(source.duration_ms) end)
 
-    timeout = Keyword.get_lazy(opts, :timeout, fn -> variant_timeout(source_path) end)
-
-    args = build_ffmpeg_args(source_path, output_path, codec, max_height, format)
-
-    case run_ffmpeg_bounded(args, timeout) do
+    case encode(source_path, output_path, source, opts, timeout) do
       {:exit, 0, _output} ->
         :ok
 
@@ -195,6 +221,29 @@ defmodule Tymeslot.Media.Transcoder do
         {:error, "ffmpeg not available"}
     end
   end
+
+  # A build of ffmpeg without the zimg library has no `zscale`, and footage that
+  # says it is HDR without saying in which colours cannot be mapped. A paler
+  # background is better than none, so such a video is encoded unmapped, in
+  # what is left of the same time.
+  defp encode(source_path, output_path, %{hdr?: true}, opts, timeout) do
+    deadline = System.monotonic_time(:millisecond) + timeout
+    args = &build_ffmpeg_args(source_path, output_path, &1, opts)
+
+    with {:exit, status, output} when status != 0 <-
+           run_ffmpeg_bounded(args.([@tone_map]), timeout) do
+      Logger.warning("ffmpeg could not tone map an HDR video, encoding it as it is",
+        exit_code: status,
+        source: source_path,
+        ffmpeg_output: ffmpeg_error_excerpt(output)
+      )
+
+      run_ffmpeg_bounded(args.([]), max(deadline - System.monotonic_time(:millisecond), 0))
+    end
+  end
+
+  defp encode(source_path, output_path, _sdr, opts, timeout),
+    do: source_path |> build_ffmpeg_args(output_path, [], opts) |> run_ffmpeg_bounded(timeout)
 
   # As `System.find_executable/1`, with the PATH read through `AppEnv`.
   defp find_ffmpeg do
@@ -316,7 +365,12 @@ defmodule Tymeslot.Media.Transcoder do
     |> String.slice(-@error_excerpt_chars, @error_excerpt_chars)
   end
 
-  defp build_ffmpeg_args(source, output, codec, max_height, format) do
+  # `colour_filters` run on the picture once it has its final size.
+  defp build_ffmpeg_args(source, output, colour_filters, opts) do
+    codec = Keyword.fetch!(opts, :codec)
+    max_height = Keyword.fetch!(opts, :max_height)
+    format = Keyword.fetch!(opts, :format)
+
     # ffmpeg copies the source's metadata into its output by default, so
     # without `-map_metadata -1` a variant would republish the location and
     # capture time the upload was stripped of.
@@ -344,12 +398,17 @@ defmodule Tymeslot.Media.Transcoder do
     # sides, which H.264 requires.
     max_width = max_height * @max_aspect_ratio
 
-    scale_args = [
-      "-vf",
+    scale =
       "scale='min(#{max_width},iw)':'min(#{max_height},ih)'" <>
         ":force_original_aspect_ratio=decrease:force_divisible_by=2"
+
+    picture_args = [
+      "-vf",
+      Enum.join([scale | colour_filters], ","),
+      "-pix_fmt",
+      @pixel_format
     ]
 
-    base_args ++ codec_args ++ scale_args ++ [output]
+    base_args ++ codec_args ++ picture_args ++ [output]
   end
 end
