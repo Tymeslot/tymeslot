@@ -378,6 +378,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
 
           <.limits_section
             booking_limits={@booking_limits}
+            form_errors={@form_errors}
             week_start={@week_start}
             package={@package}
             series_notes={

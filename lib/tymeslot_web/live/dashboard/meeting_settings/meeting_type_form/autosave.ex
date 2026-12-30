@@ -104,8 +104,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
   # not a fault. Genuine persistence failures (unexpected changeset errors,
   # unknown context errors) are logged and shown as :error.
   #
-  # A participant limit or a redirect address the host is still typing is
-  # not part of the save (`Submission` keeps the stored one), so its error
+  # A participant limit, a redirect address, a booking limit or a scheduling
+  # rule that is not valid as typed is not part of the save (`Submission` keeps the stored one), so its error
   # outlives a save of the other fields, whether that save goes through (which
   # leaves the form "unsaved") or is refused.
   defp apply_result({:ok, updated}, socket) do
@@ -202,7 +202,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
 
     redirect? = Submission.pending_redirect_url_invalid?(assigns[:redirect_url])
 
-    if(limit?, do: [:max_participants], else: []) ++ if(redirect?, do: [:redirect_url], else: [])
+    if(limit?, do: [:max_participants], else: []) ++
+      if(redirect?, do: [:redirect_url], else: []) ++
+      Submission.pending_invalid_numbers(assigns)
   end
 
   defp with_pending_errors(errors, socket) do

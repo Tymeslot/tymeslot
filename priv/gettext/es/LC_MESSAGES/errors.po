@@ -1076,3 +1076,8 @@ msgstr "Solo los tipos de reunión de grupo con fechas fijas se pueden reservar 
 #, elixir-autogen, elixir-format
 msgid "People are booked on these dates, so how they are booked cannot be changed."
 msgstr "Estas fechas ya tienen reservas, así que no se puede cambiar la forma de reservarlas."
+
+#: lib/tymeslot/meeting_types/optional_number.ex
+#, elixir-autogen, elixir-format
+msgid "must be a whole number"
+msgstr "debe ser un número entero"

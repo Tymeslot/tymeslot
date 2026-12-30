@@ -1084,3 +1084,8 @@ msgstr "Alleen groepsafspraken met vaste datums kunnen als één pakket worden g
 #, elixir-autogen, elixir-format
 msgid "People are booked on these dates, so how they are booked cannot be changed."
 msgstr "Er is al geboekt op deze datums, dus de manier waarop ze worden geboekt, kan niet worden gewijzigd."
+
+#: lib/tymeslot/meeting_types/optional_number.ex
+#, elixir-autogen, elixir-format
+msgid "must be a whole number"
+msgstr "moet een geheel getal zijn"

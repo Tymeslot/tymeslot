@@ -140,6 +140,36 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.SchedulingRulesLiveTest do
     assert html =~ "must be less than or equal to 120"
   end
 
+  test "a value that is not a whole number is refused, and the stored rule kept", %{
+    conn: conn,
+    user: user
+  } do
+    meeting_type = insert(:meeting_type, user: user, min_advance_hours: 48)
+    view = open_editor(conn, meeting_type)
+    notice = "#meeting-type-scheduling-rules-min_advance_hours"
+
+    change_rule(view, "min_advance_hours", "2.5")
+
+    assert MeetingTypes.get_meeting_type(meeting_type.id, user.id).min_advance_hours == 48
+    assert has_element?(view, ~s|#{notice}[value="2.5"]|)
+    assert has_element?(view, "#{notice}-error", "must be a whole number")
+    assert render(view) =~ "Unsaved changes"
+
+    # The refused rule stays marked while another one is saved.
+    change_rule(view, "buffer_before_minutes", "10")
+
+    saved = MeetingTypes.get_meeting_type(meeting_type.id, user.id)
+    assert {saved.buffer_before_minutes, saved.min_advance_hours} == {10, 48}
+    assert has_element?(view, "#{notice}-error", "must be a whole number")
+    assert render(view) =~ "Unsaved changes"
+
+    change_rule(view, "min_advance_hours", "")
+
+    assert MeetingTypes.get_meeting_type(meeting_type.id, user.id).min_advance_hours == nil
+    refute has_element?(view, "#{notice}-error")
+    assert render(view) =~ "All changes saved"
+  end
+
   for field <-
         ~w(buffer_before_minutes buffer_after_minutes min_advance_hours advance_booking_days) do
     test "ties a refused #{field} to its input for screen readers, beside its hint", %{

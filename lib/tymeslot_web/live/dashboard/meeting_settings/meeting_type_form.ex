@@ -27,6 +27,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
     Init,
     LengthsField,
     LengthsHandlers,
+    NumberHandlers,
     RedirectHandlers,
     SeriesHandlers,
     SessionHandlers,
@@ -419,46 +420,16 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
   end
 
   @impl Phoenix.LiveComponent
-  def handle_event("update_booking_limits", params, socket) do
-    # Each input sends its own change event, which carries that input's value
-    # alone, so a limit the event does not name keeps its current value.
-    type_params = Map.get(params, "meeting_type", %{})
-
-    limits =
-      Map.new(socket.assigns.booking_limits, fn
-        {key, _current} when is_map_key(type_params, key) ->
-          {key, parse_booking_limit(type_params[key])}
-
-        unchanged ->
-          unchanged
-      end)
-
-    {:noreply,
-     socket
-     |> assign(:booking_limits, limits)
-     |> Autosave.maybe_run()}
-  end
+  def handle_event("update_booking_limits", params, socket),
+    do: {:noreply, NumberHandlers.update(socket, :booking_limits, params)}
 
   @impl Phoenix.LiveComponent
   def handle_event("update_series", params, socket),
     do: {:noreply, SeriesHandlers.apply_event(params, socket)}
 
   @impl Phoenix.LiveComponent
-  def handle_event("update_scheduling_rules", params, socket) do
-    # Kept as typed: the mapper parses them, and an out-of-range value stays in
-    # the input next to the changeset's error rather than vanishing.
-    type_params = Map.get(params, "meeting_type", %{})
-
-    rules =
-      Map.new(socket.assigns.scheduling_rules, fn {key, current} ->
-        {key, Map.get(type_params, key, current)}
-      end)
-
-    {:noreply,
-     socket
-     |> assign(:scheduling_rules, rules)
-     |> Autosave.maybe_run()}
-  end
+  def handle_event("update_scheduling_rules", params, socket),
+    do: {:noreply, NumberHandlers.update(socket, :scheduling_rules, params)}
 
   @impl Phoenix.LiveComponent
   def handle_event("toggle_show_as_free", _params, socket) do
@@ -564,20 +535,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
   end
 
   defp parse_schedule_id(_value), do: nil
-
-  # Blank clears the limit; anything unparseable is treated as blank (the
-  # number input constrains typing, and the changeset enforces the range).
-  # Blank is a real choice here: it means "use the application default", which
-  # the domain resolves at read time. So a cleared field stores nil rather than
-  # reverting to whatever the default happened to be when it was cleared.
-  defp parse_booking_limit(nil), do: nil
-
-  defp parse_booking_limit(value) when is_binary(value) do
-    case Integer.parse(String.trim(value)) do
-      {limit, ""} when limit > 0 -> limit
-      _other -> nil
-    end
-  end
 
   # Picking anything other than "Custom…" from the dropdown closes the number
   # input, which is the only way back out of custom mode. A value the dropdown

@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesHandlers d
 
   import Phoenix.Component, only: [assign: 3]
 
+  alias Tymeslot.MeetingTypes.OptionalNumber
   alias Tymeslot.MeetingTypes.SeriesSettings
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave
 
@@ -218,17 +219,25 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesHandlers d
 
   @doc """
   The booking limits too low for one series of this type, worded for the
-  form. `booking_limits` is the form's string-keyed limits.
+  form. `booking_limits` is the form's limits as typed, by param name; one that
+  is refused is left out, since its input already says what is wrong with it.
   """
   @spec limit_notes(map(), map()) :: [String.t()]
   def limit_notes(series, booking_limits) do
     series
     |> Map.merge(%{
-      max_bookings_per_week: booking_limits["max_bookings_per_week"],
-      max_bookings_per_month: booking_limits["max_bookings_per_month"]
+      max_bookings_per_week: limit(booking_limits, :max_bookings_per_week),
+      max_bookings_per_month: limit(booking_limits, :max_bookings_per_month)
     })
     |> SeriesSettings.limit_conflicts()
     |> Enum.map(&limit_note/1)
+  end
+
+  defp limit(booking_limits, field) do
+    case OptionalNumber.check(field, booking_limits[Atom.to_string(field)]) do
+      {:ok, limit} -> limit
+      {:error, _error} -> nil
+    end
   end
 
   defp limit_note({:per_week, limit, needed}),

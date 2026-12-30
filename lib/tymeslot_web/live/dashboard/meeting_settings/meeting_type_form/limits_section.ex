@@ -19,10 +19,13 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.LimitsSection do
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Validation.Constraints
   alias TymeslotWeb.Dashboard.MeetingSettings.Components.BookingLimitFields
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesSection
+  alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
   attr :booking_limits, :map, required: true
+  attr :form_errors, :map, default: %{}
   attr :week_start, :atom, required: true, values: [:monday, :sunday]
   attr :series_notes, :list, default: [], doc: "The series' booking-limit conflicts, worded"
 
@@ -57,6 +60,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.LimitsSection do
           week={@booking_limits["max_bookings_per_week"]}
           month={@booking_limits["max_bookings_per_month"]}
           week_start={@week_start}
+          errors={errors(@form_errors)}
           phx-change="update_booking_limits"
           phx-debounce="500"
           phx-target={@myself}
@@ -79,5 +83,12 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.LimitsSection do
       </SeriesSection.note>
     </section>
     """
+  end
+
+  defp errors(form_errors) do
+    Map.new(
+      Constraints.booking_limit_fields(),
+      &{&1, FormValidationHelpers.field_errors(form_errors, &1)}
+    )
   end
 end

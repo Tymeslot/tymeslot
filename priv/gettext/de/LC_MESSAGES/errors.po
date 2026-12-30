@@ -1069,3 +1069,8 @@ msgstr "Nur ein Gruppen-Termintyp mit festen Terminen kann als Terminpaket gebuc
 #, elixir-autogen, elixir-format
 msgid "People are booked on these dates, so how they are booked cannot be changed."
 msgstr "Für diese Termine sind bereits Personen angemeldet, daher lässt sich nicht mehr ändern, wie sie gebucht werden."
+
+#: lib/tymeslot/meeting_types/optional_number.ex
+#, elixir-autogen, elixir-format
+msgid "must be a whole number"
+msgstr "muss eine ganze Zahl sein"
