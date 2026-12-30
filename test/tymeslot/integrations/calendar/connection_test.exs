@@ -14,19 +14,24 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
   setup :verify_on_exit!
 
   describe "test_connection/1" do
-    test "tests CalDAV provider connection" do
-      integration = %{
-        provider: "caldav",
-        base_url: "http://localhost:1",
-        username: "user",
-        password: "pass",
-        calendar_paths: []
-      }
+    for {provider, path, message} <- [
+          {"caldav", "/calendars/alice/", "CalDAV connection successful"},
+          {"nextcloud", "/remote.php/dav/calendars/alice/", "Nextcloud connection successful"}
+        ] do
+      test "asks a #{provider} server for the account's calendars, signed in as its owner" do
+        test_pid = self()
 
-      result = Connection.test_connection(integration)
+        stub(Tymeslot.HTTPClientMock, :request, fn :propfind, url, _body, headers, _opts ->
+          send(test_pid, {:probed, URI.parse(url).path, Map.new(headers)["Authorization"]})
+          {:ok, %Req.Response{status: 207, body: ""}}
+        end)
 
-      # Will fail without real server
-      assert {:error, _reason} = result
+        integration = server_integration(insert(:user), unquote(provider), [])
+
+        assert Connection.test_connection(integration) == {:ok, unquote(message)}
+        assert_received {:probed, unquote(path), "Basic " <> credentials}
+        assert Base.decode64!(credentials) == "alice:secret"
+      end
     end
 
     # The owner learns it was the address, in their language: the reason
@@ -69,20 +74,6 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
       result = Connection.test_connection(integration)
 
       assert {:ok, "Google Calendar connection successful"} = result
-    end
-
-    test "tests Nextcloud provider connection" do
-      integration = %{
-        provider: "nextcloud",
-        base_url: "http://localhost:1",
-        username: "user",
-        password: "pass",
-        calendar_paths: []
-      }
-
-      result = Connection.test_connection(integration)
-
-      assert match?({:error, _reason}, result)
     end
 
     test "gives an interactive caller copy for refused credentials" do
