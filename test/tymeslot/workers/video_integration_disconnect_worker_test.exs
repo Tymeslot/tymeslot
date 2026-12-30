@@ -471,6 +471,30 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerTest do
     assert still_there.is_active
   end
 
+  # Every call to Zoom would be refused, so none is made (no HTTP expectation
+  # is set) and the row does not wait out the retries.
+  test "purges a row whose credentials cannot be read at once, leaving its rooms behind" do
+    %{user: user} = create_user_with_profile()
+    unreadable = :crypto.strong_rand_bytes(40)
+    integration = insert(:zoom_video_integration, user: user, access_token_encrypted: unreadable)
+
+    meeting =
+      insert_meeting_for_user(user, %{
+        video_integration_id: integration.id,
+        video_provider: "zoom",
+        video_room_id: "left-behind"
+      })
+
+    {:ok, _soft} = VideoIntegrationQueries.soft_delete(integration)
+    assert {:error, :requires_reencryption, _row} = VideoIntegrationQueries.get(integration.id)
+
+    assert :ok =
+             perform_job(VideoIntegrationDisconnectWorker, %{"integration_id" => integration.id})
+
+    assert Repo.reload(integration) == nil
+    assert Repo.reload!(meeting).video_room_id == "left-behind"
+  end
+
   test "keeps a reconnect that lands mid-drain, even though the purge acted on a stale read" do
     %{user: user} = create_user_with_profile()
     integration = insert(:zoom_video_integration, user: user, oauth_scope: @zoom_scope)
