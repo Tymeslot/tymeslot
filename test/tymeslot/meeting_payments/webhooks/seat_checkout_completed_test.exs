@@ -18,12 +18,17 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedTest do
   import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
 
   alias Tymeslot.MeetingPayments.Checkout
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreated
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefunded
   alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.RefundSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Repo
+  alias Tymeslot.StripeFixtures
+  alias Tymeslot.StripeStub
+  alias Tymeslot.StripeWebhookFixtures
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.WebhookWorker
@@ -147,6 +152,70 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedTest do
     end
   end
 
+  # Before the completion names the seat's charge or payment intent, only the
+  # intent's own metadata ties a refund or a dispute to the seat.
+  describe "a charge event overtaking its seat's completion" do
+    test "a full refund is recorded, and the completion then books no seat", ctx do
+      meeting = slot(ctx)
+      {hold, payment} = held_seat(ctx, meeting, email: "payer@example.com")
+      stub_seat_intent(payment)
+      StripeStub.stub(:list_refunds, StripeFixtures.list([]))
+
+      assert :ok =
+               ChargeRefunded.handle(
+                 charge_event("charge.refunded", payment, %{
+                   "id" => "ch_early",
+                   "amount" => seat_price(),
+                   "amount_captured" => seat_price(),
+                   "amount_refunded" => seat_price(),
+                   "currency" => payment.currency,
+                   "refunds" => nil
+                 })
+               )
+
+      assert %{status: :refunded, refunded_amount_cents: 2500, paid_at: nil} =
+               Repo.reload!(payment)
+
+      assert SeatHolds.get(hold.id).status == :held
+
+      assert :ok = CheckoutSessionCompleted.handle(completed_event("evt_after_refund", payment))
+
+      assert %{status: :refunded, paid_at: %DateTime{}, participant_id: nil} =
+               Repo.reload!(payment)
+
+      assert %{status: :released, released_reason: :failed} = SeatHolds.get(hold.id)
+      assert ParticipantQueries.list_live_for_meeting(meeting.id) == []
+      assert refunds_for(payment) == []
+    end
+
+    test "a dispute is recorded, and the seat is then booked as disputed", ctx do
+      meeting = slot(ctx)
+      {hold, payment} = held_seat(ctx, meeting, email: "payer@example.com")
+      stub_seat_intent(payment)
+
+      assert :ok =
+               ChargeDisputeCreated.handle(
+                 charge_event("charge.dispute.created", payment, %{
+                   "id" => "dp_early",
+                   "charge" => "ch_early",
+                   "amount" => seat_price()
+                 })
+               )
+
+      assert %{status: :disputed, provider_dispute_id: "dp_early", paid_at: nil} =
+               Repo.reload!(payment)
+
+      assert :ok = CheckoutSessionCompleted.handle(completed_event("evt_after_dispute", payment))
+
+      assert [%{id: participant_id}] = ParticipantQueries.list_live_for_meeting(meeting.id)
+
+      assert %{status: :disputed, paid_at: %DateTime{}, participant_id: ^participant_id} =
+               Repo.reload!(payment)
+
+      assert SeatHolds.get(hold.id).status == :converted
+    end
+  end
+
   # A refund made at Stripe can be reported while the seat's payment is still
   # pending, so the completion finds it refunded already.
   describe "a seat refunded before its completion" do
@@ -235,5 +304,31 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedTest do
       assert length(ParticipantQueries.list_live_for_meeting(meeting.id)) == 2
       assert [%{status: :failed, failure_code: "under_dispute"}] = refunds_for(paid)
     end
+  end
+
+  # The intent as Stripe holds it for a seat: its metadata is what the
+  # checkout session was opened with, naming the seat's meeting too.
+  defp stub_seat_intent(payment) do
+    StripeStub.stub(
+      :retrieve_payment_intent,
+      StripeFixtures.object("payment_intent_with_latest_charge", %{
+        "id" => "pi_#{payment.seat_hold_id}",
+        "metadata" => %{
+          "seat_hold_id" => payment.seat_hold_id,
+          "meeting_id" => payment.meeting_id
+        }
+      })
+    )
+  end
+
+  defp charge_event(type, payment, object) do
+    type
+    |> StripeWebhookFixtures.event()
+    |> Map.merge(%{"id" => "evt_early", "account" => account()})
+    |> update_in(["data", "object"], fn recorded ->
+      recorded
+      |> Map.merge(%{"payment_intent" => "pi_#{payment.seat_hold_id}"})
+      |> Map.merge(object)
+    end)
   end
 end
