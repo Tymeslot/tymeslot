@@ -17,6 +17,7 @@ defmodule Tymeslot.Meetings.CalendarEventSyncTest do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Test.CalDAVAccountStub
+  alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.Themes.Core.MeetingManagement
 
   setup :verify_on_exit!
@@ -114,9 +115,13 @@ defmodule Tymeslot.Meetings.CalendarEventSyncTest do
         :ok
       end)
 
-      # Final attempt: EmailServiceMock has no expectation, so an owner
-      # sync-error notification would fail the test.
+      # The final attempt, on which a failure would be reported to the owner.
       assert :ok = CalendarEventSync.create(meeting.id, 5)
+
+      refute_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_calendar_sync_error", "meeting_id" => meeting.id}
+      )
     end
   end
 
@@ -499,6 +504,6 @@ defmodule Tymeslot.Meetings.CalendarEventSyncTest do
   defp assert_sync_error_enqueued(meeting_id, reason) do
     action = "send_calendar_sync_error"
     args = %{"action" => action, "meeting_id" => meeting_id, "error_reason" => reason}
-    assert_enqueued(worker: Tymeslot.Workers.EmailWorker, args: args)
+    assert_enqueued(worker: EmailWorker, args: args)
   end
 end
