@@ -89,6 +89,8 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.Attendee
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.EventCopies
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarResourceQueries
@@ -290,7 +292,9 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   provider has no scoped delete, with `:unaddressable_occurrence` or
   `:unaddressable_series` when its cached row does not say which occurrence
   or series it is, and with `:unconfirmed` when the calendar answered 404
-  but could not say whether the event is gone (see the moduledoc).
+  but could not say whether the event is gone (see the moduledoc). Any event
+  is refused with `:another_copy` when the row cached under its uid has come to
+  stand for another copy of the same meeting (`EventCopies.same_event?/3`).
   """
   @spec delete_event(pos_integer(), event(), scope(), [option()]) ::
           {:ok, deleted()} | {:error, failure()}
@@ -305,6 +309,33 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   defp delete_allowed(user_id, event, scope, notify?) do
     stored = Occurrence.cached_row(event)
 
+    if same_event?(event, stored),
+      do: delete_stored(user_id, event, stored, scope, notify?),
+      else: {:error, %{reason: :another_copy, retry: :not_queued}}
+  end
+
+  # A date of a series is deleted at the address its row gives, and either way
+  # the row goes with the event, so it has to stand for the event given. The
+  # integration is read only for an event with another id than before.
+  defp same_event?(event, stored) do
+    {_calendar, id} = before = place(event)
+
+    case place(stored) do
+      {_filed, now_id} when id == nil or now_id == id ->
+        true
+
+      now ->
+        case CalendarIntegrationQueries.get(event.calendar_integration_id) do
+          {:ok, integration} -> EventCopies.same_event?(integration, before, now)
+          _gone_or_unreadable -> false
+        end
+    end
+  end
+
+  defp place(event),
+    do: {Map.get(event, :provider_calendar_id), Map.get(event, :provider_event_id)}
+
+  defp delete_stored(user_id, event, stored, scope, notify?) do
     case Occurrence.series_family(stored) do
       :single -> delete_single_event(user_id, event, stored, notify?)
       :unsupported -> {:error, %{reason: :recurring_event, retry: :not_queued}}

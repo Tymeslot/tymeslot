@@ -112,6 +112,20 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedDateCopiesTest do
       assert [%{provider_uid: @uid, colour: "sage"}] = Repo.all(ColourOverride)
     end
 
+    for scope <- [:occurrence, :series] do
+      test "and a waiting delete of Pat's #{scope} leaves it alone", ctx do
+        %{integration: integration} = ctx
+        pat = row(integration, @uid)
+        {:ok, token} = Changes.schedule_delete(integration.user_id, pat, unquote(scope), [])
+
+        change_host(integration)
+
+        # Pat's is still there, so nothing says it was deleted.
+        assert {[], {:failed, :not_found}} = run_delete_outcome(integration, token)
+        assert [%{provider_event_id: "host-occ"}] = date_rows(integration)
+      end
+    end
+
     test "with its own waiting delete", %{integration: integration} do
       host = row(integration, "host-occ")
       {:ok, token} = Changes.schedule_delete(integration.user_id, host, :occurrence, [])
@@ -239,7 +253,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedDateCopiesTest do
 
   # Runs the delete `token` and answers the ids of the events, or of the series,
   # it had the provider delete.
-  defp run_delete(integration, token) do
+  defp run_delete(integration, token), do: elem(run_delete_outcome(integration, token), 0)
+
+  defp run_delete_outcome(integration, token) do
     test_pid = self()
     stub(Tymeslot.CalendarMock, :fetch_event, fn _ref, _context -> {:ok, %{}} end)
 
@@ -250,8 +266,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedDateCopiesTest do
 
     Phoenix.PubSub.subscribe(Tymeslot.PubSub, "calendar_events:#{integration.user_id}")
     Oban.drain_queue(queue: :calendar_events, with_scheduled: true)
-    assert_receive {:calendar_delete_result, _user_id, ^token, _outcome}
-    deleted_ids()
+    assert_receive {:calendar_delete_result, _user_id, ^token, outcome}
+    {deleted_ids(), outcome}
   end
 
   defp deleted_ids do
