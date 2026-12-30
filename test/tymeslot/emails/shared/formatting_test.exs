@@ -200,6 +200,17 @@ defmodule Tymeslot.Emails.Shared.FormattingTest do
     end
   end
 
+  describe "format_time_until/2" do
+    test "inflects the lead time as it reads after \"in\"" do
+      two_days = %{value: 2, unit: "days"}
+
+      assert Formatting.format_time_until(two_days, "de") == "2 Tagen"
+      assert Formatting.format_reminder_label(two_days, "de") == "2 Tage"
+      assert Formatting.format_time_until(%{value: 1, unit: "hours"}, "uk") == "1 годину"
+      assert Formatting.format_time_until(%{value: 30, unit: "minutes"}, "en") == "30 minutes"
+    end
+  end
+
   describe "format_duration/2" do
     test "formats durations in English" do
       assert Formatting.format_duration(1, "en") == "1 minute"

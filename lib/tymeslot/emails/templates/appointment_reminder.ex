@@ -38,7 +38,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
       meeting_details = TemplateHelper.attendee_meeting_details(appointment_details, :attendee)
 
       mjml_content = """
-      #{MeetingComponents.time_alert_badge(@intent, appointment_details.time_until)}
+      #{MeetingComponents.time_alert_badge(@intent, appointment_details.reminder_time)}
 
       #{MeetingComponents.meeting_details_table(meeting_details, locale)}
 
@@ -104,7 +104,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
       intro_copy = guest_intro(appointment_details, guest_name)
 
       mjml_content = """
-      #{MeetingComponents.time_alert_badge(@intent, appointment_details.time_until)}
+      #{MeetingComponents.time_alert_badge(@intent, appointment_details.reminder_time)}
 
       #{Text.centered_text(intro_copy, padding: "8px 0 16px 0")}
 
@@ -407,7 +407,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
   # language, so the organiser's copy is formatted again in theirs. A payload
   # without the raw reminder (a legacy free-text label) keeps its own.
   defp organizer_time_until(%{reminder_raw: %{value: _value, unit: _unit} = raw} = details),
-    do: Formatting.format_reminder_label(raw, organizer_locale(details))
+    do: Formatting.format_time_until(raw, organizer_locale(details))
 
   defp organizer_time_until(details), do: details.time_until
 

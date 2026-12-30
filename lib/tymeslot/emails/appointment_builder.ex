@@ -523,13 +523,14 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
 
   defp build_reminder_details_from_interval(%{value: value, unit: unit}) do
     reminder_label = localized_reminder_label(value, unit)
+    time_until = localized_time_until(value, unit)
 
     %{
       reminder_time: reminder_label,
       reminder_raw: %{value: value, unit: unit},
       default_reminder_time: reminder_label,
-      time_until: reminder_label,
-      time_until_friendly: dgettext("emails", "in %{label}", label: reminder_label),
+      time_until: time_until,
+      time_until_friendly: dgettext("emails", "in %{label}", label: time_until),
       reminders_enabled: true,
       reminders_summary:
         dgettext("emails", "Reminder %{label} before the appointment.", label: reminder_label)
@@ -550,13 +551,14 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
 
   defp handle_normalized_reminders([reminder], _meeting) do
     reminder_label = localized_reminder_label(reminder.value, reminder.unit)
+    time_until = localized_time_until(reminder.value, reminder.unit)
 
     %{
       reminder_time: reminder_label,
       reminder_raw: %{value: reminder.value, unit: reminder.unit},
       default_reminder_time: reminder_label,
-      time_until: reminder_label,
-      time_until_friendly: dgettext("emails", "in %{label}", label: reminder_label),
+      time_until: time_until,
+      time_until_friendly: dgettext("emails", "in %{label}", label: time_until),
       reminders_enabled: true,
       reminders_summary:
         dgettext("emails", "I'll send you a reminder %{label} before our appointment.",
@@ -572,13 +574,14 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       end)
 
     reminder_label = localized_reminder_label(closest.value, closest.unit)
+    time_until = localized_time_until(closest.value, closest.unit)
 
     %{
       reminder_time: reminder_label,
       reminder_raw: %{value: closest.value, unit: closest.unit},
       default_reminder_time: reminder_label,
-      time_until: reminder_label,
-      time_until_friendly: dgettext("emails", "in %{label}", label: reminder_label),
+      time_until: time_until,
+      time_until_friendly: dgettext("emails", "in %{label}", label: time_until),
       reminders_enabled: true,
       reminders_summary:
         dngettext(
@@ -646,6 +649,14 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   # attendee's); see `Formatting.format_reminder_label/2`.
   defp localized_reminder_label(value, unit) do
     Formatting.format_reminder_label(
+      %{value: value, unit: unit},
+      Gettext.get_locale(TymeslotWeb.Gettext)
+    )
+  end
+
+  # The same time as it reads after "in"; see `Formatting.format_time_until/2`.
+  defp localized_time_until(value, unit) do
+    Formatting.format_time_until(
       %{value: value, unit: unit},
       Gettext.get_locale(TymeslotWeb.Gettext)
     )
