@@ -97,6 +97,7 @@ defmodule TymeslotWeb.Live.Scheduling.ApprovalBookingJourneyTest do
 
     meeting_type
     |> Changeset.change(allow_video: true, video_integration_id: video.id)
+    |> Changeset.put_embed(:locations, [video_location(video)])
     |> Repo.update!()
 
     # Step 1: the attendee books on the public page.

@@ -280,8 +280,9 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
 
       {:ok, meeting_type} =
         MeetingTypes.update_meeting_type(ctx.meeting_type, %{
-          allow_video: true,
-          video_integration_id: integration.id
+          locations: [
+            %{kind: :video, label: "Video call", video_integration_ids: [integration.id]}
+          ]
         })
 
       %{meeting_type: meeting_type}

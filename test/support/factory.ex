@@ -226,8 +226,15 @@ defmodule Tymeslot.Factory do
     }
   end
 
-  @spec meeting_type_factory() :: Tymeslot.MeetingTypes.MeetingTypeSchema.t()
-  def meeting_type_factory do
+  @doc """
+  A meeting type held somewhere, as every saved one is: at the `locations`
+  given, else on the video call its video fields describe, else in person, or,
+  for a group, which has to say in advance where that is, at a place written
+  out. The video fields follow the locations as the changeset has them do,
+  unless given too. `locations: []` is a row without a stored list.
+  """
+  @spec meeting_type_factory(map()) :: Tymeslot.MeetingTypes.MeetingTypeSchema.t()
+  def meeting_type_factory(attrs) do
     %MeetingTypeSchema{
       name: sequence(:meeting_type_name, &"Meeting Type #{&1}"),
       description: sequence(:meeting_type_description, &"Description for meeting type #{&1}"),
@@ -238,6 +245,42 @@ defmodule Tymeslot.Factory do
       sort_order: 0,
       user: build(:user)
     }
+    |> merge_attributes(attrs)
+    |> evaluate_lazy_attributes()
+    |> put_locations(attrs)
+  end
+
+  defp put_locations(meeting_type, %{locations: locations} = attrs) do
+    with false <-
+           Enum.any?(
+             [:allow_video, :video_integration, :video_integration_id],
+             &is_map_key(attrs, &1)
+           ),
+         %{video_integration_ids: [id | _rest]} <- Enum.find(locations, &(&1.kind == :video)) do
+      %{meeting_type | allow_video: true, video_integration_id: id}
+    else
+      _given_or_no_video -> meeting_type
+    end
+  end
+
+  defp put_locations(meeting_type, attrs) do
+    integration =
+      case meeting_type do
+        %{video_integration: %{id: _id} = integration} -> integration
+        %{video_integration_id: nil} -> nil
+        %{video_integration_id: id} -> %{id: id}
+      end
+
+    cond do
+      Map.get(attrs, :allow_video, integration != nil) ->
+        %{meeting_type | allow_video: true, locations: [video_location(List.wrap(integration))]}
+
+      meeting_type.max_participants > 1 ->
+        %{meeting_type | locations: [in_person_location([], kind: :custom, label: "Main hall")]}
+
+      true ->
+        %{meeting_type | locations: [in_person_location()]}
+    end
   end
 
   @doc """
