@@ -522,4 +522,94 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitTest do
       assert lengths(tail) == [390]
     end
   end
+
+  # The clocks go forward at 02:00 on Sunday 28 March 2027, so a 02:30 series
+  # shows at 03:00 on that date alone.
+  describe "split/5 at an occurrence whose time the clocks skip" do
+    setup do
+      freeze_clock(~U[2027-01-15 12:00:00Z])
+
+      document =
+        calendar(
+          @vtimezone <>
+            master(
+              "DTSTART;TZID=Europe/Berlin:20270307T023000",
+              "EXDATE;TZID=Europe/Berlin:20270411T023000\n"
+            )
+        )
+
+      %{document: document}
+    end
+
+    defp berlin_clock(document) do
+      for event <- Enum.take(normalised_events(document), 3) do
+        start = DateTime.shift_zone!(event.start_at, "Europe/Berlin")
+        {DateTime.to_naive(start), DateTime.diff(event.end_at, event.start_at, :minute)}
+      end
+    end
+
+    test "keeps the later occurrences at the time of the series", %{document: document} do
+      {head, tail, _uid} = split!(document, "20270328T030000", %{summary: "Renamed"})
+
+      assert "DTSTART;TZID=Europe/Berlin:20270328T023000" in master_of(tail)
+
+      assert berlin_clock(tail) == [
+               {~N[2027-03-28 03:00:00], 30},
+               {~N[2027-04-04 02:30:00], 30},
+               {~N[2027-04-18 02:30:00], 30}
+             ]
+
+      assert length(normalised_events(head)) == 3
+    end
+
+    test "leaves them there when the edit states the time shown", %{document: document} do
+      changes = %{start_time: ~U[2027-03-28 01:00:00Z], end_time: ~U[2027-03-28 01:30:00Z]}
+      {_head, tail, _uid} = split!(document, "20270328T030000", changes)
+
+      assert "DTSTART;TZID=Europe/Berlin:20270328T023000" in master_of(tail)
+      assert "DURATION:PT30M" in master_of(tail)
+    end
+
+    test "moves them to the time the event was given, exceptions and all", ctx do
+      # From the 03:00 shown to 05:00.
+      changes = %{start_time: ~U[2027-03-28 03:00:00Z], end_time: ~U[2027-03-28 03:30:00Z]}
+      {_head, tail, _uid} = split!(ctx.document, "20270328T030000", changes)
+
+      assert berlin_clock(tail) == [
+               {~N[2027-03-28 05:00:00], 30},
+               {~N[2027-04-04 05:00:00], 30},
+               {~N[2027-04-18 05:00:00], 30}
+             ]
+    end
+
+    test "keeps the length of a series that states its end", %{document: document} do
+      document =
+        String.replace(document, "DURATION:PT30M", "DTEND;TZID=Europe/Berlin:20270307T030000")
+
+      {_head, tail, _uid} = split!(document, "20270328T030000", %{summary: "Renamed"})
+      assert for({_start, minutes} <- berlin_clock(tail), do: minutes) == [30, 30, 30]
+    end
+
+    test "can be split again further on", %{document: document} do
+      {_head, tail, _uid} = split!(document, "20270328T030000", %{summary: "Renamed"})
+      {head, _tail, _uid} = split!(tail, "20270418T023000", %{summary: "Again"})
+
+      assert berlin_clock(head) == [
+               {~N[2027-03-28 03:00:00], 30},
+               {~N[2027-04-04 02:30:00], 30}
+             ]
+    end
+
+    test "is told by the date before when the hour skipped ends at midnight" do
+      # The clocks go from 23:00 to midnight on Saturday 27 March in Nuuk.
+      document = calendar(master("DTSTART;TZID=America/Nuuk:20270306T233000"))
+      {_head, tail, _uid} = split!(document, "20270328T000000", %{summary: "Renamed"})
+
+      assert "DTSTART;TZID=America/Nuuk:20270327T233000" in master_of(tail)
+
+      # The following Saturday, half past eleven in summer time (UTC-1).
+      assert [~U[2027-03-28 01:00:00Z], ~U[2027-04-04 00:30:00Z] | _later] =
+               starts(normalised_events(tail))
+    end
+  end
 end

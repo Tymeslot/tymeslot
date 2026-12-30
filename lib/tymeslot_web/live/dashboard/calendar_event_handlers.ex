@@ -201,6 +201,13 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
     )
   end
 
+  defp update_failed_message(:start_skipped) do
+    dgettext(
+      "dashboard_calendar_events",
+      "The clocks change at the time of this event, so the events after it cannot be changed from here. Please start from the next event of the series."
+    )
+  end
+
   defp update_failed_message(:unknown_timezone) do
     dgettext(
       "dashboard_calendar_events",

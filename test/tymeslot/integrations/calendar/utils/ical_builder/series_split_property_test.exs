@@ -151,9 +151,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitPropertyTest do
     gen all(
           form <- member_of([:utc, :date, :floating | @zoned]),
           day <- integer(0..90),
-          # From 05:00, so that no start falls in an hour the clocks skip.
-          quarter <- integer(0..75),
-          start = NaiveDateTime.add(~N[2026-10-15 05:00:00], (day * 96 + quarter) * 15, :minute),
+          quarter <- quarter(),
+          start = NaiveDateTime.add(~N[2026-10-15 00:00:00], (day * 96 + quarter) * 15, :minute),
           length <- length_of(form),
           rule <- rule(form, start)
         ) do
@@ -161,6 +160,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitPropertyTest do
       Map.merge(timing, %{excluded: [], added: [], moved: []})
     end
   end
+
+  # The quarter of the day a series starts at, often in the hours the clocks
+  # skip or repeat.
+  defp quarter, do: one_of([integer(0..95), integer(4..12)])
 
   # A slot some days into the series, whether the rule makes it or not.
   defp later(%{start: start, form: form}, days),
@@ -189,7 +192,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitPropertyTest do
         {:end, 300},
         {:end, 1450},
         {:duration, 0, "PT1H30M"},
-        {:duration, 1, "PT36H"}
+        {:duration, 1, "PT36H"},
+        {:duration, 1, "P1D"}
       ])
 
   defp rule(form, start) do

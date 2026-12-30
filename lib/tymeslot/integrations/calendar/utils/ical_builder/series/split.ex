@@ -7,8 +7,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   module is their implementation.
 
   The split is made at the edited occurrence's slot, its original start on
-  the wall clock of the series' zone (the occurrence key). Every value is
-  compared with it on that wall clock, whatever form it is written in.
+  the wall clock of the series' zone: the occurrence key, or the time the clocks
+  skipped to show it there (`Series.Shift.slot/3`). Every value is compared with
+  it on that wall clock, whatever form it is written in.
 
   The tail is a series whose first occurrence is the slot, so an edit of
   "this and every following occurrence" of the original is an edit of every
@@ -81,8 +82,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
          properties = Document.properties(master),
          dtstart = ContentLines.find("DTSTART", properties),
          {:ok, rule} <- find_rule(properties),
-         {:ok, slot} <- read(Shift.key_wall(key)),
+         {:ok, shown} <- read(Shift.key_wall(key)),
          {:ok, start} <- read(Shift.wall(dtstart, elem(zones, 0), timezone)) do
+      slot = Shift.slot(shown, start, elem(zones, 0))
+
       {:ok,
        %{
          slot: slot,
@@ -126,7 +129,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
     first =
       if Timing.date?(dtstart), do: NaiveDateTime.to_date(start), else: Shift.placed(start, zone)
 
-    RecurrenceExpander.count_before(rule, first, Shift.placed(slot, zone))
+    RecurrenceExpander.count_before(rule, first, Shift.placed(slot, zone), start)
   end
 
   # The tail's COUNT is the one value the count is written into, so a split

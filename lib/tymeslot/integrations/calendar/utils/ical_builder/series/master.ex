@@ -72,18 +72,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
     own = Enum.find(components, &Document.override_for?(&1, key, slots))
 
     with {:ok, master_length} <- Length.of(master, zones),
-         {:ok, from} <- occurrence_start(own, key, zones),
-         {:ok, to} <- Shift.wall_of(start, zone),
+         {:ok, shown} <- occurrence_start(own, key, zones),
+         {:ok, shift} <- moved_by(own, shown, start, master, zones),
          {:ok, length} <- occurrence_length(own, master_length, zones),
-         {:ok, wanted} <- wanted_duration(changes) do
-      current = Length.seconds_from(length, from, zone)
-
-      {:ok,
-       %{
-         shift: NaiveDateTime.diff(to, from),
-         master_length: master_length,
-         duration: if(wanted in [nil, current], do: nil, else: wanted)
-       }}
+         {:ok, duration} <- new_duration(changes, Length.seconds_from(length, shown, zone)) do
+      {:ok, %{shift: shift, master_length: master_length, duration: duration}}
     else
       :error -> {:error, :unreadable_timing}
     end
@@ -101,8 +94,35 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
     end
   end
 
+  defp moved_by(own, shown, start, master, {zone, _timezone} = zones) do
+    with {:ok, to} <- Shift.wall_of(start, zone),
+         {:ok, from} <- moved_from(own, shown, to, master, zones),
+         do: {:ok, NaiveDateTime.diff(to, from)}
+  end
+
+  # An occurrence shown later than its slot, because the clocks skip the slot
+  # (`Shift.slot/3`), has not moved while it stays where it shows. One that has
+  # is measured from the slot, so the series lands where the organiser put it.
+  defp moved_from(nil, shown, to, master, {zone, timezone}) do
+    if NaiveDateTime.compare(shown, to) == :eq do
+      {:ok, shown}
+    else
+      dtstart = ContentLines.find("DTSTART", Document.properties(master))
+
+      with {:ok, first} <- Shift.wall(dtstart, zone, timezone),
+           do: {:ok, Shift.slot(shown, first, zone)}
+    end
+  end
+
+  defp moved_from(_own, shown, _to, _master, _zones), do: {:ok, shown}
+
   defp occurrence_length(nil, master_length, _zones), do: {:ok, master_length}
   defp occurrence_length({:vevent, items}, _master_length, zones), do: Length.of(items, zones)
+
+  defp new_duration(changes, current) do
+    with {:ok, wanted} <- wanted_duration(changes),
+         do: {:ok, if(wanted != current, do: wanted)}
+  end
 
   defp wanted_duration(%{end_time: finish, start_time: start}) when is_struct(finish),
     do: Length.span(start, Timing.end_boundary(finish, start))

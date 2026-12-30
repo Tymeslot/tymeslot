@@ -110,7 +110,8 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   though the join details in its description are. A repeat count the grid
   cannot count as the provider does, such as the second Monday of the month
   for ten months, is refused (`:unsupported_rule`) before anything is
-  written.
+  written, and so is an occurrence whose time the clocks skip on its date
+  (`:start_skipped`), which neither provider could start a series at.
 
   Occurrences from the split on that were edited or cancelled on their own
   are read before anything is written and carried to the new series once

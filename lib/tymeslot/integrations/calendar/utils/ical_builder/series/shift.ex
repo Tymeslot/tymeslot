@@ -154,6 +154,24 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift do
   end
 
   @doc """
+  The slot of the occurrence shown at `shown`, on the wall clock of
+  `series_zone`, of a series whose first start is `first`.
+
+  The two differ only where the clocks skip the series' time of day: a 02:30
+  series shows at 03:00 on that date, while the slot it repeats from is 02:30.
+  The hour skipped can end on the next date.
+  """
+  @spec slot(NaiveDateTime.t(), NaiveDateTime.t(), String.t() | nil) :: NaiveDateTime.t()
+  def slot(shown, first, series_zone) do
+    at = placed(shown, series_zone)
+    time = NaiveDateTime.to_time(first)
+
+    [0, -1]
+    |> Enum.map(&(shown |> NaiveDateTime.to_date() |> Date.add(&1) |> NaiveDateTime.new!(time)))
+    |> Enum.find(shown, &(DateTime.compare(placed(&1, series_zone), at) == :eq))
+  end
+
+  @doc """
   `datetime` (a UTC instant) as a wall clock in `series_zone`, UTC when
   `nil`; a `Date` as its midnight.
   """

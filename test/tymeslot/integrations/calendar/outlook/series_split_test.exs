@@ -353,6 +353,23 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesSplitTest do
       assert SeriesSplit.build(master, edit()) == {:error, :unsupported_rule}
     end
 
+    # The clocks go forward at 02:00 on Sunday 28 March 2027 in Berlin.
+    test "a slot the clocks skip is refused" do
+      master =
+        @master
+        |> Map.merge(%{
+          "start" => %{"dateTime" => "2027-03-07T01:30:00.0000000", "timeZone" => "UTC"},
+          "end" => %{"dateTime" => "2027-03-07T02:30:00.0000000", "timeZone" => "UTC"}
+        })
+        |> put_in(["recurrence"], %{
+          "pattern" => %{@pattern | "daysOfWeek" => ["sunday"]},
+          "range" => %{"type" => "noEnd", "startDate" => "2027-03-07"}
+        })
+
+      assert SeriesSplit.build(master, edit(%{}, ~U[2027-03-28 01:00:00Z])) ==
+               {:error, :start_skipped}
+    end
+
     test "a timed series in a zone that cannot be read is refused" do
       master = %{@master | "originalStartTimeZone" => "Somewhere Standard Time"}
 
