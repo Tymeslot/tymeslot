@@ -211,10 +211,27 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   defp tail_master_line(line, plan) do
     case ContentLines.property_name(line) do
       "DTSTART" -> Shift.shift_line(line, plan.shift)
-      "DTEND" -> Shift.shift_line(line, plan.shift)
+      "DTEND" -> tail_end(line, plan)
       "RRULE" -> {:ok, map_value(line, &RRule.reduce_count(&1, plan.before))}
       name when name in @slot_lists -> keep_values(line, plan.slot, plan.zones, :from)
       _other -> {:ok, line}
+    end
+  end
+
+  # Every occurrence of a series lasts exactly as long as its first (RFC 5545
+  # §3.8.5.3), so the tail's first one has to last as long as the series'.
+  # Moved on the wall clock like DTSTART, the end of an occurrence that a
+  # change of the clocks falls into would be an hour out, and every later
+  # occurrence with it.
+  defp tail_end(line, %{dtstart: dtstart, slot: slot, zones: {zone, timezone}} = plan) do
+    if Timing.date?(dtstart) do
+      Shift.shift_line(line, plan.shift)
+    else
+      with {:ok, start} <- read(Shift.wall(dtstart, zone, timezone)),
+           {:ok, finish} <- read(Shift.wall(line, zone, timezone)) do
+        lasts = DateTime.diff(instant(finish, zone), instant(start, zone))
+        Timing.line("DTEND", DateTime.add(instant(slot, zone), lasts), line, timezone)
+      end
     end
   end
 

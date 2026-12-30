@@ -439,5 +439,27 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitTest do
       assert starts(normalised_events(head)) == [~U[2027-01-08 00:00:00Z]]
       assert hd(starts(normalised_events(tail))) == ~U[2027-01-15 00:00:00Z]
     end
+
+    # The clocks go forward in the night of 27 March, so the eight hours of
+    # that shift end at 07:00. Ended at 06:00 it would last seven, and so would
+    # every one after it.
+    test "a tail starting in the night the clocks change keeps the length of the series" do
+      freeze_clock(~U[2027-01-15 12:00:00Z])
+
+      document =
+        "DTSTART;TZID=Europe/Berlin:20270306T220000"
+        |> master()
+        |> String.replace("DURATION:PT30M", "DTEND;TZID=Europe/Berlin:20270307T060000")
+        |> then(&calendar(@vtimezone <> &1))
+
+      {_head, tail, _uid} = split!(document, "20270327T220000", %{summary: "Night shift"})
+
+      assert "DTEND;TZID=Europe/Berlin:20270328T070000" in master_of(tail)
+
+      lengths =
+        for event <- normalised_events(tail), do: DateTime.diff(event.end_at, event.start_at)
+
+      assert Enum.uniq(lengths) == [8 * 3600]
+    end
   end
 end
