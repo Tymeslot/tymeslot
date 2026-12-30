@@ -628,30 +628,37 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     end
   end
 
+  # The "||" between the two parts of the account key.
+  @account_id_separator_length 2
+
   # A connection made with a login is keyed on its address and username joined
   # together, in a varchar(255) of its own that two values within their limits
-  # can still overflow. The longer of the two is the one to shorten, and the
-  # limit named is what the other leaves room for.
+  # can still overflow. The longer of the two is the one to shorten, to what the
+  # other leaves room for, or to half the room when both are over that.
   defp validate_account_id_length(%{errors: errors} = changeset) do
     validate_change(changeset, :provider_account_id, fn :provider_account_id, account_id ->
-      excess = codepoint_count(account_id) - 255
+      length = codepoint_count(account_id)
 
-      if excess > 0 and not Keyword.has_key?(errors, :base_url),
-        do: [too_long_part(changeset, excess)],
+      if length > 255 and not Keyword.has_key?(errors, :base_url),
+        do: [too_long_part(changeset, length)],
         else: []
     end)
   end
 
-  defp too_long_part(changeset, excess) do
-    {field, length} =
-      [:base_url, :username]
-      |> Enum.map(&{&1, codepoint_count(get_field(changeset, &1) || "")})
-      |> Enum.max_by(&elem(&1, 1))
+  # The address joined is the one entered, which `base_url` may hold a shorter
+  # form of, so its length is what the username leaves of the whole.
+  defp too_long_part(changeset, account_id_length) do
+    room = 255 - @account_id_separator_length
+    username = codepoint_count(get_field(changeset, :username) || "")
+    address = account_id_length - @account_id_separator_length - username
+
+    {field, other} =
+      if address >= username, do: {:base_url, username}, else: {:username, address}
 
     # Worded as `validate_length/3` words it, so it shares that translation.
     {field,
      {"should be at most %{count} character(s)",
-      count: length - excess, validation: :length, kind: :max, type: :string}}
+      count: max(room - other, div(room, 2)), validation: :length, kind: :max, type: :string}}
   end
 
   defp codepoint_count(text), do: text |> String.codepoints() |> length()
