@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Live.Scheduling.CustomFieldsBookingFlowTest do
   dispatcher routes a booker to whichever theme the organiser picked, so the
   walk runs once per theme rather than on the default theme alone.
 
-  Two scenarios:
+  The main scenarios:
 
   1. Booker walks the full wizard with a `short_text` and a `note` field.
      Verifies: Questions step renders, required-field validation blocks
@@ -21,6 +21,10 @@ defmodule TymeslotWeb.Live.Scheduling.CustomFieldsBookingFlowTest do
 
   2. Meeting type with no custom fields uses the 4-step flow (no
      Questions step).
+
+  3. Phone, link and time questions, on one theme, since every theme renders
+     the same shared inputs: each refuses an answer of the wrong kind and
+     takes a right one through to the booking.
 
   The step counter ("Question 1 of 2") is visible text in some themes and only
   an `aria-label` in others; the assertions match either, so a theme that
@@ -446,6 +450,66 @@ defmodule TymeslotWeb.Live.Scheduling.CustomFieldsBookingFlowTest do
 
         assert :sys.get_state(view.pid).socket.assigns.current_state == :overview
       end
+    end
+  end
+
+  describe "phone, link and time questions" do
+    @describetag theme_id: "1"
+
+    setup %{user: user} do
+      meeting_type = insert(:meeting_type, user: user, duration_minutes: 30, is_active: true)
+
+      questions = [
+        %{"id" => "cf-phone", "type" => "phone", "label" => "Mobile"},
+        %{"id" => "cf-url", "type" => "url", "label" => "Website"},
+        %{
+          "id" => "cf-time",
+          "type" => "time",
+          "label" => "Call me at",
+          "min" => "09:00",
+          "max" => "17:00"
+        }
+      ]
+
+      {:ok, _meeting_type} =
+        MeetingTypes.update_meeting_type(meeting_type, %{
+          "custom_fields" =>
+            for {question, position} <- Enum.with_index(questions) do
+              Map.merge(question, %{"required" => true, "position" => position})
+            end
+        })
+
+      :ok
+    end
+
+    @tag :capture_log
+    test "refuse an answer of the wrong kind and carry a right one to the booking",
+         %{conn: conn, profile: profile} do
+      view = navigate_to_booking_form_with_questions(conn, profile)
+
+      for {id, wrong, right} <- [
+            {"cf-phone", "call me", "+44 7700 900123"},
+            {"cf-url", "my website", "https://example.com/cv"},
+            {"cf-time", "18:30", "14:30"}
+          ] do
+        BookingDriver.answer(view, id, wrong)
+        press_continue(view)
+        assert has_element?(view, "form[data-fact='answer'][data-question='#{id}']")
+
+        BookingDriver.answer(view, id, right)
+        BookingDriver.continue(view)
+        refute has_element?(view, "form[data-fact='answer'][data-question='#{id}']")
+      end
+
+      BookingDriver.submit(view, %{name: "Jane Doe", email: "jane.kinds@example.com"})
+
+      assert [meeting] = Repo.all_by(MeetingSchema, attendee_email: "jane.kinds@example.com")
+
+      assert meeting.custom_field_answers == %{
+               "cf-phone" => "+44 7700 900123",
+               "cf-url" => "https://example.com/cv",
+               "cf-time" => "14:30"
+             }
     end
   end
 
