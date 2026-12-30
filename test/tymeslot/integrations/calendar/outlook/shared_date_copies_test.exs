@@ -112,6 +112,17 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedDateCopiesTest do
       assert [%{provider_uid: @uid, colour: "sage"}] = Repo.all(ColourOverride)
     end
 
+    test "without the colour or free choice made for Pat's", %{integration: integration} do
+      keep(integration, @uid, "grape", "https://video.example/pat")
+      :ok = Bookability.set(integration.user_id, integration.id, @uid, false)
+
+      change_host(integration)
+
+      assert [%{provider_event_id: "host-occ"}] = date_rows(integration)
+      assert Repo.all(ColourOverride) == []
+      assert choices(integration) == %{}
+    end
+
     for scope <- [:occurrence, :series] do
       test "and a waiting delete of Pat's #{scope} leaves it alone", ctx do
         %{integration: integration} = ctx
@@ -150,6 +161,24 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SharedDateCopiesTest do
       )
 
       assert [%{uid: @uid, provider_event_id: "pat-occ"}] = date_rows(integration)
+    end
+
+    test "and takes what was chosen for it along when it is removed", ctx do
+      %{integration: integration} = ctx
+      change_host(integration)
+      :ok = Bookability.set(integration.user_id, integration.id, @uid, false)
+
+      sync(
+        integration,
+        %{
+          {:link, "default"} => page([removed("host-occ")], "default"),
+          {:link, "p2"} => page([], "p2")
+        },
+        %{"/me/calendars/pat-cal/events/pat-occ" => ok(changed("pat"))}
+      )
+
+      assert [%{provider_event_id: "pat-occ"}] = date_rows(integration)
+      assert choices(integration) == %{}
     end
   end
 

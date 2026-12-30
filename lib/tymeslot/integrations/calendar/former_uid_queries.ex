@@ -134,6 +134,22 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
          do: :ok
   end
 
+  @doc """
+  Forgets the colour and the busy or free choice kept under `uids`, the rows of
+  which are about to stand for another copy of the same meeting than the one
+  the choices were made for.
+  """
+  @spec forget_choices(pos_integer(), [String.t()]) :: :ok
+  def forget_choices(_integration_id, []), do: :ok
+
+  def forget_choices(integration_id, uids) do
+    Enum.each(@choices, fn schema ->
+      schema
+      |> where([c], c.calendar_integration_id == ^integration_id and c.provider_uid in ^uids)
+      |> Repo.delete_all()
+    end)
+  end
+
   @doc "The uids beginning with `prefix` that rows of the integration are cached under."
   @spec cached_from(pos_integer(), String.t()) :: MapSet.t(String.t())
   def cached_from(integration_id, prefix) do
