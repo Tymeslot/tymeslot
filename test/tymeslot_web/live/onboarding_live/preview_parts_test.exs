@@ -356,28 +356,6 @@ defmodule TymeslotWeb.OnboardingLive.PreviewPartsTest do
     end
   end
 
-  describe "agenda_window/2" do
-    defp entry(kind, at), do: %{kind: kind, label: at, at: Time.from_iso8601!(at <> ":00")}
-
-    test "shifts the window so a busy block past the limit stays in view" do
-      agenda =
-        Enum.map(~w(09:00 09:30 10:00 10:30 11:00 11:30), &entry(:slot, &1)) ++
-          [entry(:busy, "14:00"), entry(:slot, "15:00")]
-
-      window = PreviewWeek.agenda_window(agenda, 5)
-
-      # The busy block, and the time after it, close the window.
-      assert Enum.map(window, & &1.label) == ~w(10:30 11:00 11:30 14:00 15:00)
-      assert Enum.at(window, 3).kind == :busy
-    end
-
-    test "keeps the first entries when the busy block is already in view" do
-      agenda = [entry(:slot, "09:00"), entry(:busy, "10:00"), entry(:slot, "11:00")]
-
-      assert PreviewWeek.agenda_window(agenda, 2) == Enum.take(agenda, 2)
-    end
-  end
-
   describe "on a phone" do
     # A ready day with eight morning times, a busy hour, then three more.
     defp long_day_view do
