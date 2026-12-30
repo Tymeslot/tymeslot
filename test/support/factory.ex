@@ -47,15 +47,21 @@ defmodule Tymeslot.Factory do
   # Like a meeting created through its changeset, the calendar is known to show
   # the meeting's own end until a sync says otherwise; pass
   # `seen_calendar_end_time: nil` for a meeting that predates that record.
+  #
+  # Every booking has a host, so one is made up unless the attrs name one; pass
+  # `organizer_user_id: nil` for a meeting without.
   def meeting_factory(attrs) do
+    host =
+      if not is_map_key(attrs, :organizer_user) and not is_map_key(attrs, :organizer_user_id),
+        do: build(:user)
+
     start_time = DateTime.utc_now() |> DateTime.add(1, :day) |> DateTime.truncate(:second)
     end_time = DateTime.add(start_time, 60, :minute)
 
     %MeetingSchema{
       uid: UUID.generate(),
       calendar_uid: UUID.generate(),
-      organizer_user: nil,
-      organizer_user_id: nil,
+      organizer_user: host,
       title: "Test Meeting",
       summary: "Test Meeting Summary",
       description: sequence(:description, &"Meeting description #{&1}"),
@@ -65,7 +71,8 @@ defmodule Tymeslot.Factory do
       location: "Test Location",
       meeting_type: "General Meeting",
       organizer_name: "Test Organizer",
-      organizer_email: sequence(:organizer_email, &"organizer#{&1}@test.com"),
+      organizer_email:
+        if(host, do: host.email, else: sequence(:organizer_email, &"organizer#{&1}@test.com")),
       attendee_name: "Test Attendee",
       attendee_email: sequence(:attendee_email, &"attendee#{&1}@test.com"),
       attendee_message: "Looking forward to our meeting!",
@@ -91,61 +98,53 @@ defmodule Tymeslot.Factory do
   """
   @spec awaiting_verification_meeting_factory(map()) :: Tymeslot.Meetings.MeetingSchema.t()
   def awaiting_verification_meeting_factory(attrs) do
-    %{
+    meeting_with(attrs, %{
       status: :awaiting_verification,
       verification_deadline_at: DateTime.add(DateTime.utc_now(:second), 30, :minute)
-    }
-    |> Map.merge(Map.new(attrs))
-    |> meeting_factory()
+    })
   end
 
-  @spec past_meeting_factory() :: Tymeslot.Meetings.MeetingSchema.t()
-  def past_meeting_factory do
+  @spec past_meeting_factory(map()) :: Tymeslot.Meetings.MeetingSchema.t()
+  def past_meeting_factory(attrs) do
     start_time = DateTime.utc_now() |> DateTime.add(-1, :day) |> DateTime.truncate(:second)
-    end_time = DateTime.add(start_time, 60, :minute)
 
-    build(:meeting,
+    meeting_with(attrs, %{
       start_time: start_time,
-      end_time: end_time,
+      end_time: DateTime.add(start_time, 60, :minute),
       status: :completed
-    )
+    })
   end
 
-  @spec future_meeting_factory() :: Tymeslot.Meetings.MeetingSchema.t()
-  def future_meeting_factory do
+  @spec future_meeting_factory(map()) :: Tymeslot.Meetings.MeetingSchema.t()
+  def future_meeting_factory(attrs) do
     start_time = DateTime.utc_now() |> DateTime.add(7, :day) |> DateTime.truncate(:second)
-    end_time = DateTime.add(start_time, 60, :minute)
 
-    build(:meeting,
+    meeting_with(attrs, %{
       start_time: start_time,
-      end_time: end_time,
+      end_time: DateTime.add(start_time, 60, :minute),
       status: :confirmed
-    )
+    })
   end
 
-  @spec cancelled_meeting_factory() :: Tymeslot.Meetings.MeetingSchema.t()
-  def cancelled_meeting_factory do
-    build(:meeting, status: :cancelled)
-  end
+  @spec cancelled_meeting_factory(map()) :: Tymeslot.Meetings.MeetingSchema.t()
+  def cancelled_meeting_factory(attrs), do: meeting_with(attrs, %{status: :cancelled})
 
-  @spec pending_meeting_factory() :: Tymeslot.Meetings.MeetingSchema.t()
-  def pending_meeting_factory do
-    build(:meeting, status: :pending)
-  end
-
-  @spec group_meeting_factory() :: Tymeslot.Meetings.MeetingSchema.t()
+  @spec group_meeting_factory(map()) :: Tymeslot.Meetings.MeetingSchema.t()
   # A group meeting's people are its participant rows; its own attendee
   # columns are always empty.
-  def group_meeting_factory do
-    build(:meeting,
+  def group_meeting_factory(attrs) do
+    meeting_with(attrs, %{
       capacity: 2,
       attendee_name: nil,
       attendee_email: nil,
       attendee_message: nil,
       attendee_timezone: nil,
       attendee_locale: nil
-    )
+    })
   end
+
+  # Hands the attrs on to `meeting_factory/1`, which reads the host from them.
+  defp meeting_with(attrs, defaults), do: defaults |> Map.merge(attrs) |> meeting_factory()
 
   @spec participant_factory(map()) :: Tymeslot.Meetings.ParticipantSchema.t()
   def participant_factory(attrs) do

@@ -15,6 +15,7 @@ defmodule Tymeslot.Meetings.MeetingTransitionRaceTest do
   import Ecto.Query, only: [from: 2]
   import Tymeslot.Test.RaceConductor, only: [overlapping: 3, unboxed: 1]
 
+  alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingTransitionQueries
   alias Tymeslot.Test.RaceConductor
@@ -23,7 +24,10 @@ defmodule Tymeslot.Meetings.MeetingTransitionRaceTest do
     held = unboxed(fn -> insert(:meeting, status: :awaiting_verification) end)
 
     on_exit(fn ->
-      unboxed(fn -> Repo.delete_all(from(m in MeetingSchema, where: m.id == ^held.id)) end)
+      unboxed(fn ->
+        Repo.delete_all(from(m in MeetingSchema, where: m.id == ^held.id))
+        Repo.delete_all(from(u in UserSchema, where: u.id == ^held.organizer_user_id))
+      end)
     end)
 
     RaceConductor.attach_parking()
