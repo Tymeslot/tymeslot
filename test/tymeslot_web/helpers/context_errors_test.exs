@@ -12,8 +12,8 @@ defmodule TymeslotWeb.Helpers.ContextErrorsTest do
     end
 
     test "formats known error atoms" do
-      assert ContextErrors.format_context_error(:video_integration_required) ==
-               %{video_integration: ["Please select a video provider for video meetings"]}
+      assert ContextErrors.format_context_error(:invalid_video_integration) ==
+               %{video_integration: ["Selected video provider is invalid or inactive"]}
 
       assert ContextErrors.format_context_error(:invalid_duration) ==
                %{duration: ["Duration must be a valid number"]}

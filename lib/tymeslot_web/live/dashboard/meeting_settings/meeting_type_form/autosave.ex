@@ -93,8 +93,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
   # latest persisted state. Invalid-form failures leave `form_errors` to the
   # per-field validators that already drive inline display.
   #
-  # Companion-field-not-yet-set errors (:video_integration_required,
-  # :target_calendar_required, :no_writable_calendars) and a price_cents error
+  # Companion-field-not-yet-set errors (:target_calendar_required,
+  # :no_writable_calendars) and a price_cents error
   # while no price has been entered after enabling payment are expected
   # incomplete states: the form is
   # legitimately in progress and no alarming error indicator should show.
@@ -122,16 +122,12 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
     assign(socket, :save_status, :unsaved)
   end
 
-  # Companion-field missing — video provider not yet chosen after switching to
-  # video mode, or target calendar not yet chosen after changing the integration
-  # (or not choosable, the new account having none Tymeslot can write to).
+  # Companion-field missing: target calendar not yet chosen after changing the
+  # integration (or not choosable, the new account having none Tymeslot can
+  # write to).
   # Surface as :incomplete (guidance), not :error.
   defp apply_result({:error, reason}, socket)
-       when reason in [
-              :video_integration_required,
-              :target_calendar_required,
-              :no_writable_calendars
-            ] do
+       when reason in [:target_calendar_required, :no_writable_calendars] do
     assign(socket, :save_status, :incomplete)
   end
 
