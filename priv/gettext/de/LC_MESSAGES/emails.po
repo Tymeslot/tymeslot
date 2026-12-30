@@ -163,11 +163,6 @@ msgid_plural "minutes"
 msgstr[0] "Minute"
 msgstr[1] "Minuten"
 
-#: lib/tymeslot/emails/appointment_builder.ex
-#, elixir-autogen, elixir-format
-msgid "reply to this email"
-msgstr "auf diese E-Mail antworten"
-
 #: lib/tymeslot/emails/shared/text.ex
 #, elixir-autogen, elixir-format
 msgid "Having trouble with the button? Copy and paste this link into your browser:"
@@ -612,3 +607,8 @@ msgstr[1] "Gruppentermin: <<Sie haben|Du hast>> %{taken} von %{count} Plätzen."
 #, elixir-autogen, elixir-format
 msgid "Manage your package:"
 msgstr "Terminpaket verwalten:"
+
+#: lib/tymeslot/emails/appointment_builder.ex
+#, elixir-autogen, elixir-format
+msgid "Reply to this email."
+msgstr "<<Antworten Sie|Antworte>> auf diese E-Mail."

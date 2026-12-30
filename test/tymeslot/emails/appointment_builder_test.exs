@@ -282,7 +282,7 @@ defmodule Tymeslot.Emails.AppointmentBuilderTest do
 
       result = AppointmentBuilder.from_meeting(meeting)
 
-      assert result.organizer_contact_info == "reply to this email"
+      assert result.organizer_contact_info == "Reply to this email."
     end
 
     test "includes reminder time from meeting reminders" do

@@ -422,7 +422,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       organizer_email: meeting.organizer_email,
       organizer_title: meeting.organizer_title,
       organizer_avatar_url: Profiles.uploaded_avatar_url(organizer_profile),
-      organizer_contact_info: dgettext("emails", "reply to this email"),
+      organizer_contact_info: dgettext("emails", "Reply to this email."),
 
       # Attendee details
       attendee_name: meeting.attendee_name,

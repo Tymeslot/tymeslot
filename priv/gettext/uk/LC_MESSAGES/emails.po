@@ -165,11 +165,6 @@ msgstr[0] "хвилина"
 msgstr[1] "хвилини"
 msgstr[2] "хвилин"
 
-#: lib/tymeslot/emails/appointment_builder.ex
-#, elixir-autogen, elixir-format
-msgid "reply to this email"
-msgstr "відповісти на цей лист"
-
 #: lib/tymeslot/emails/shared/text.ex
 #, elixir-autogen, elixir-format
 msgid "Having trouble with the button? Copy and paste this link into your browser:"
@@ -626,3 +621,8 @@ msgstr[2] "Групова зустріч: у <<вас|тебе>> %{taken} з %{c
 #, elixir-autogen, elixir-format
 msgid "Manage your package:"
 msgstr "Керувати пакетом:"
+
+#: lib/tymeslot/emails/appointment_builder.ex
+#, elixir-autogen, elixir-format
+msgid "Reply to this email."
+msgstr "<<Дайте|Дай>> відповідь на цей лист."

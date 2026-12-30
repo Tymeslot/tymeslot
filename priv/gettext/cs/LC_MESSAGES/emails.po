@@ -164,11 +164,6 @@ msgstr[0] "minuta"
 msgstr[1] "minuty"
 msgstr[2] "minut"
 
-#: lib/tymeslot/emails/appointment_builder.ex
-#, elixir-autogen, elixir-format
-msgid "reply to this email"
-msgstr "<<Odpovězte|Odpověz>> na tento e-mail"
-
 #: lib/tymeslot/emails/shared/text.ex
 #, elixir-autogen, elixir-format
 msgid "Having trouble with the button? Copy and paste this link into your browser:"
@@ -625,3 +620,8 @@ msgstr[2] "Skupinové setkání: <<máte|máš>> %{taken} z %{count} míst."
 #, elixir-autogen, elixir-format
 msgid "Manage your package:"
 msgstr "Spravovat balíček:"
+
+#: lib/tymeslot/emails/appointment_builder.ex
+#, elixir-autogen, elixir-format
+msgid "Reply to this email."
+msgstr "<<Odpovězte|Odpověz>> na tento e-mail."
