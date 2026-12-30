@@ -193,7 +193,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   end
 
   defp times(raw),
-    do: %{start_time: raw[:dtstart] || raw[:start_time], end_time: raw[:dtend] || raw[:end_time]}
+    do: %{start_time: raw[:start_time], end_time: raw[:end_time]}
 
   defp within_budget(raw_events, expand) do
     expanded =
@@ -265,7 +265,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
     do: not override?(raw) and (rule(raw) != nil or raw[:rdates] not in [nil, []])
 
   defp rule(raw) do
-    rrule = raw[:rrule] || raw[:recurrence_rule]
+    rrule = raw[:recurrence_rule]
     if is_binary(rrule) and rrule != "", do: rrule
   end
 
@@ -280,7 +280,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   defp slots(raw) do
     form =
       cond do
-        is_struct(raw[:dtstart] || raw[:start_time], Date) -> :dates
+        is_struct(raw[:start_time], Date) -> :dates
         raw[:floating] -> :as_written
         true -> :in_zone
       end
@@ -382,7 +382,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       recurrence_rule: rule(raw)
     }
 
-    exdates = parse_exdates(raw[:exdate] || raw[:exdates] || [])
+    exdates = parse_exdates(raw[:exdates] || [])
     rdates = parse_exdates(raw[:rdates] || [])
 
     expander_event
@@ -453,7 +453,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
     end
   end
 
-  defp own_suffix(raw), do: occurrence_suffix(raw[:dtstart] || raw[:start_time])
+  defp own_suffix(raw), do: occurrence_suffix(raw[:start_time])
 
   defp parse_exdates(exdates) when is_list(exdates), do: exdates
   defp parse_exdates(_other), do: []

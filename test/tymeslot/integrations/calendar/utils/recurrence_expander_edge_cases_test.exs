@@ -555,9 +555,9 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpanderEdgeCasesTest do
         uid: "old-standup",
         summary: "Standup",
         timezone: "Europe/Berlin",
-        dtstart: DateTime.shift_zone!(berlin(~D[2023-10-02], ~T[09:00:00]), "Etc/UTC"),
-        dtend: DateTime.shift_zone!(berlin(~D[2023-10-02], ~T[09:30:00]), "Etc/UTC"),
-        rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+        start_time: DateTime.shift_zone!(berlin(~D[2023-10-02], ~T[09:00:00]), "Etc/UTC"),
+        end_time: DateTime.shift_zone!(berlin(~D[2023-10-02], ~T[09:30:00]), "Etc/UTC"),
+        recurrence_rule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
       }
 
       {:ok, occurrences} = ICalNormaliser.expand_occurrences([raw], @week_start, @week_end)

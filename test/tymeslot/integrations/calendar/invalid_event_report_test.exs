@@ -26,13 +26,13 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReportTest do
     %{
       uid: uid,
       summary: "Good",
-      dtstart: ~U[2030-06-15 09:00:00Z],
-      dtend: ~U[2030-06-15 10:00:00Z]
+      start_time: ~U[2030-06-15 09:00:00Z],
+      end_time: ~U[2030-06-15 10:00:00Z]
     }
   end
 
   # A timed event with no start: `CalendarEvent.new/1` rejects it.
-  defp ical_invalid(uid), do: %{uid: uid, summary: "Bad", dtend: ~U[2030-06-15 10:00:00Z]}
+  defp ical_invalid(uid), do: %{uid: uid, summary: "Bad", end_time: ~U[2030-06-15 10:00:00Z]}
 
   defp normalise_ical(raw_events) do
     capture_log(fn ->
@@ -206,9 +206,9 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReportTest do
       raw = %{
         uid: "odd-series",
         summary: "Odd series",
-        dtstart: start,
-        dtend: DateTime.add(start, 1, :hour),
-        rrule: "FREQ=DAILY;COUNT=3",
+        start_time: start,
+        end_time: DateTime.add(start, 1, :hour),
+        recurrence_rule: "FREQ=DAILY;COUNT=3",
         duration_defaulted: true
       }
 
