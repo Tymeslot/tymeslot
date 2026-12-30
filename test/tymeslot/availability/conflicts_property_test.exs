@@ -12,6 +12,8 @@ defmodule Tymeslot.Availability.ConflictsPropertyTest do
 
   @moduletag :availability
 
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
+
   alias Tymeslot.Availability.{Calculate, Conflicts, Events}
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Utils.{DateTimeUtils, TimeRange}
@@ -195,10 +197,9 @@ defmodule Tymeslot.Availability.ConflictsPropertyTest do
     end
   end
 
-  property "DST transitions don't break availability or cause crashes" do
-    # This test verifies that calculating availability around DST transition dates
-    # (Spring Forward/Fall Back) across different timezones doesn't crash
-    # and returns consistent results.
+  property "the weekdays of a month with a DST transition stay bookable, in both views" do
+    # The default hours are Mon-Fri 11am-7:30pm, which no transition reaches,
+    # so with nothing booked the weekdays are open and the weekends closed.
 
     check all(
             timezone <- member_of(["Europe/Kyiv", "America/New_York", "Europe/London"]),
@@ -207,6 +208,10 @@ defmodule Tymeslot.Availability.ConflictsPropertyTest do
           ) do
       start_date = Date.new!(year, month, 1)
       end_date = Date.end_of_month(start_date)
+      config = %{min_advance_hours: 0, max_advance_booking_days: 60}
+
+      # Ahead of the month, or its days would count as past or out of reach.
+      freeze_clock(DateTime.new!(Date.add(start_date, -2), ~T[12:00:00], "Etc/UTC"))
 
       for date <- Date.range(start_date, end_date) do
         res_optimized =
@@ -216,7 +221,7 @@ defmodule Tymeslot.Availability.ConflictsPropertyTest do
             timezone,
             [],
             DateTimeUtils.now_in_timezone(timezone),
-            %{min_advance_hours: 0}
+            config
           )
 
         {:ok, slots} =
@@ -226,11 +231,11 @@ defmodule Tymeslot.Availability.ConflictsPropertyTest do
             timezone,
             timezone,
             [],
-            %{min_advance_hours: 0}
+            config
           )
 
-        assert is_boolean(res_optimized)
-        assert is_list(slots)
+        weekday? = Date.day_of_week(date) in 1..5
+        assert {date, res_optimized, slots != []} == {date, weekday?, weekday?}
       end
     end
   end
