@@ -207,7 +207,8 @@ lib/tymeslot/
 # Run all tests
 mix test
 
-# Run with coverage
+# Run with coverage (fails below 80% overall, so a run of only some files
+# exits with an error even when its tests pass)
 mix test --cover
 
 # Run specific test file

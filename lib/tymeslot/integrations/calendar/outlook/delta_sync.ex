@@ -63,9 +63,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   `{:error, :unauthorized}` means Graph refused the stored credentials, and
   `{:error, :oauth_client_rejected}` that Microsoft refused this deployment's
   own OAuth app, which says nothing about them. Any other class distinguishes a
-  remote that is briefly unwell (`:transient`: a 5xx, a rate limit or no answer
-  from Graph or from Microsoft's token endpoint, an open circuit) from one that
-  needs somebody to act (`:hard`: a renewal of the access token refused, a failed
+  failure that may pass (`:transient`: a 5xx, a rate limit or no answer from
+  Graph or from Microsoft's token endpoint, an open circuit, and any answer not
+  known to be permanent, such as a 400, a redirect or a 200 that cannot be
+  decoded) from one that needs somebody to act (`:hard`: a renewal of the access token refused, a failed
   local write). The caller decides what to do with a job that runs out of
   retries; only `:transient` is safe to abandon to the next scheduled sweep.
 
@@ -105,8 +106,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
 
   Microsoft's token endpoint being down or busy passes as Graph's own outage
   does. A renewal it refused, or one this deployment has no app credentials for,
-  is `:hard`: `ErrorAnalysis` does not know those, and would take them for
-  passing.
+  is `:hard`: `ErrorAnalysis` does not know those, and takes whatever it does not
+  know to be permanent for passing.
   """
   @spec failure_class(atom()) :: ErrorAnalysis.error_class()
   def failure_class(type) when type in [:token_refresh_refused, :authentication_error], do: :hard

@@ -64,7 +64,8 @@ defmodule Tymeslot.Auth.AdminUserQueries do
       them.
     * a provider needs the account to carry an identity there:
       `Tymeslot.Auth.OAuth.UserRegistration.find_existing_user/2` never matches
-      an account by its email.
+      an account by its email. `verified_at` is not checked, so an admin whose
+      email was never verified counts here although a sign-in may refuse them.
 
   An admin whose account is pending deletion does not count: signing in leads
   such an account to the restore page alone, and the account is about to go.

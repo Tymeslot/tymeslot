@@ -97,7 +97,8 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
   The week the page landed the booker on when it picked their first free day
   (`land_on/2`, from `NextAvailable`), or nil when it landed on no day: before
   the month's availability arrives, when no day was free, or when the booker
-  had chosen one already (a `?date=` link, an earlier visit).
+  had chosen a day already (a `?date=` link, an earlier visit) or moved to
+  another month or week before it arrived.
   """
   @spec landing_week(map()) :: Date.t() | nil
   def landing_week(%{calendar_landing: %{selected_date: day, current_week_start: %Date{} = week}})
@@ -257,8 +258,9 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
   @doc """
   Handles week navigation (prev/next).
 
-  Advances `current_week_start` by ±7 days. When the week crosses a month
-  boundary, also updates month/year assigns and refetches availability.
+  Advances `current_week_start` by ±7 days. When the week reached is read from
+  a month other than the one loaded (`month_of_week/2`), also updates month/year
+  assigns and refetches availability.
   """
   @spec handle_week_navigation(Phoenix.LiveView.Socket.t(), :prev | :next) ::
           Phoenix.LiveView.Socket.t()
