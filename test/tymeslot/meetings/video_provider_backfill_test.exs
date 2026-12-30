@@ -4,38 +4,23 @@ defmodule Tymeslot.Meetings.VideoProviderBackfillTest do
   surviving integration link and from the join URL of a row whose link was
   already severed by a disconnect.
 
-  Exercises the SQL from 20260805125809_add_video_provider_to_meetings against
-  the data shapes an existing installation can hold.
+  Reruns the migration that adds the column over the data shapes an existing
+  installation can hold.
   """
 
-  use Tymeslot.DataCase, async: true
+  use Tymeslot.DataCase, async: false
 
   @moduletag :meetings
   @moduletag :database
+  @moduletag :migrations
+  @moduletag sync: :migrations
 
   import Tymeslot.MeetingTestHelpers
 
   alias Tymeslot.Repo
+  alias Tymeslot.Test.MigrationRunner
 
-  @from_integration_sql """
-  UPDATE meetings m
-  SET video_provider = v.provider
-  FROM video_integrations v
-  WHERE m.video_integration_id = v.id
-    AND m.video_provider IS NULL
-  """
-
-  @from_url_sql """
-  UPDATE meetings
-  SET video_provider = CASE
-    WHEN COALESCE(organizer_video_url, meeting_url, '') LIKE '%zoom.us%' THEN 'zoom'
-    WHEN COALESCE(organizer_video_url, meeting_url, '') LIKE '%meet.google.com%' THEN 'google_meet'
-    WHEN COALESCE(organizer_video_url, meeting_url, '') LIKE '%teams.microsoft.com%' THEN 'teams'
-    WHEN COALESCE(organizer_video_url, meeting_url, '') LIKE '%teams.live.com%' THEN 'teams'
-  END
-  WHERE video_provider IS NULL
-    AND video_room_id IS NOT NULL
-  """
+  @version 20_260_805_125_809
 
   test "recovers the provider from a surviving integration link" do
     %{user: user} = create_user_with_profile()
@@ -118,10 +103,7 @@ defmodule Tymeslot.Meetings.VideoProviderBackfillTest do
     assert Repo.reload!(self_hosted).video_provider == nil
   end
 
-  defp run_backfill do
-    Repo.query!(@from_integration_sql)
-    Repo.query!(@from_url_sql)
-  end
+  defp run_backfill, do: MigrationRunner.rerun!(@version)
 
   defp insert_orphan(user, hours_out, attrs) do
     start_time =
