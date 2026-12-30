@@ -231,13 +231,13 @@ defmodule TymeslotWeb.BookingDriver.Page do
   def form_params(attrs), do: Map.new(attrs, fn {key, value} -> {to_string(key), value} end)
 
   @doc """
-  Fills an answer `form`. A select posts through a hidden input, which
-  `form/3` will not set to a new value; every other question's field keeps
-  its validation.
+  Fills an answer `form`. A select and the date and time pickers post through
+  a hidden input, which `form/3` will not set to a new value; every other
+  question's field keeps its validation.
   """
   @spec fill_answer_form(Phoenix.LiveViewTest.View.t(), String.t(), term()) :: String.t()
   def fill_answer_form(view, form_selector, value) do
-    if has_element?(view, form_selector <> " input[data-select-value]") do
+    if has_element?(view, "#{form_selector} :is([data-select-value], [data-picker-value])") do
       view |> form(form_selector) |> render_change(%{"value" => value})
     else
       view |> form(form_selector, %{"value" => value}) |> render_change()
