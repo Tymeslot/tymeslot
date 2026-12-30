@@ -89,14 +89,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
          {:ok, start} <- Shift.wall(dtstart, zone, timezone),
          {:ok, slot} <- Shift.key_wall(key) do
       slot = instant(slot, zone)
-
-      first =
-        if Timing.date?(dtstart), do: NaiveDateTime.to_date(start), else: instant(start, zone)
+      first = first_date(dtstart, start, zone)
 
       until_passed?(rule, slot, zone) or count_spent?(rule, rule_value, {first, start}, slot)
     else
       _unreadable -> false
     end
+  end
+
+  defp first_date(dtstart, start, zone) do
+    if Timing.date?(dtstart), do: NaiveDateTime.to_date(start), else: instant(start, zone)
   end
 
   defp until_passed?(rule, slot, zone) do
