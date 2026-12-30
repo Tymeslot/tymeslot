@@ -40,7 +40,7 @@ defmodule TymeslotWeb.Live.Dashboard.Availability.ScheduleSwitcherTest do
 
       html = render(view)
       assert html =~ "Schedule duplicated"
-      refute html =~ "date overrides were not copied"
+      refute html =~ "not copied"
     end
 
     test "warns that date overrides did not come along", %{
@@ -221,6 +221,78 @@ defmodule TymeslotWeb.Live.Dashboard.Availability.ScheduleSwitcherTest do
       {:ok, view, _html} = live(conn, ~p"/dashboard/availability?schedule=999999")
 
       assert has_element?(view, "#schedule-tabs-tab-#{default_schedule.id}[aria-selected='true']")
+    end
+  end
+
+  describe "renaming a schedule" do
+    setup %{conn: conn, profile: profile} do
+      other = insert(:availability_schedule, profile: profile, name: "Evening hours")
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/availability?schedule=#{other.id}")
+      view |> element("[phx-click='toggle_schedule_menu']") |> render_click()
+
+      view
+      |> element("[phx-click='show_schedule_form'][phx-value-mode='rename']")
+      |> render_click()
+
+      %{view: view, other: other}
+    end
+
+    test "opens with the current name, then shows and stores the new one", %{
+      view: view,
+      other: other
+    } do
+      assert has_element?(view, "#schedule-name-input[value='Evening hours']")
+
+      view |> form("#schedule-name-form", %{"name" => "Late shift"}) |> render_submit()
+
+      assert view |> element("#app-flash-group-info") |> render() =~ "Schedule renamed"
+      refute has_element?(view, "#schedule-name-form")
+
+      assert has_element?(
+               view,
+               "#schedule-tabs-tab-#{other.id}[aria-selected='true']",
+               "Late shift"
+             )
+
+      assert Repo.reload!(other).name == "Late shift"
+    end
+
+    test "a name another schedule holds is refused beside the field, with what was typed kept", %{
+      view: view,
+      default_schedule: default_schedule,
+      other: other
+    } do
+      view |> form("#schedule-name-form", %{"name" => default_schedule.name}) |> render_submit()
+
+      assert has_element?(view, "#schedule-name-input-error", "already been taken")
+      assert has_element?(view, "#schedule-name-input[value='#{default_schedule.name}']")
+      assert has_element?(view, "#schedule-tabs-tab-#{other.id}", "Evening hours")
+      assert Repo.reload!(other).name == "Evening hours"
+    end
+  end
+
+  describe "setting the default schedule" do
+    test "moves the default to the selected schedule", %{
+      conn: conn,
+      profile: profile,
+      default_schedule: default_schedule
+    } do
+      other = insert(:availability_schedule, profile: profile, name: "Evening hours")
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/availability?schedule=#{other.id}")
+      view |> element("[phx-click='toggle_schedule_menu']") |> render_click()
+      view |> element("[phx-click='set_default_schedule']") |> render_click()
+
+      assert view |> element("#app-flash-group-info") |> render() =~ "Default schedule updated"
+      assert Repo.reload!(other).is_default
+      refute Repo.reload!(default_schedule).is_default
+
+      # The page stays on the schedule, which no longer offers the action.
+      assert has_element?(view, "#schedule-tabs-tab-#{other.id}[aria-selected='true']")
+      view |> element("[phx-click='toggle_schedule_menu']") |> render_click()
+      assert has_element?(view, "[phx-click='show_schedule_form'][phx-value-mode='rename']")
+      refute has_element?(view, "[phx-click='set_default_schedule']")
     end
   end
 
