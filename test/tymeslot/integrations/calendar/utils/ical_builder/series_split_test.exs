@@ -652,6 +652,18 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesSplitTest do
     end
   end
 
+  test "split/5 counts the dates of a series that starts where the clocks skip" do
+    # Saturdays at 23:30 in Nuuk, the first of which shows on the Sunday.
+    document =
+      "DTSTART;TZID=America/Nuuk:20270327T233000"
+      |> master()
+      |> String.replace("RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY;BYDAY=SA;COUNT=4")
+      |> calendar()
+
+    {_head, tail, _uid} = split!(document, "20270403T233000", %{summary: "Renamed"})
+    assert rrule_of(tail) == "RRULE:FREQ=WEEKLY;BYDAY=SA;COUNT=3"
+  end
+
   describe "split/5 at a date the series lists beside its rule" do
     # Mondays from 4 January 2027, and Thursday 11 February.
     defp listed_document(rule) do

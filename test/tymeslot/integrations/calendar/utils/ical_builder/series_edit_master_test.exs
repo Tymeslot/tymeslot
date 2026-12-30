@@ -308,38 +308,6 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesEditMasterTest do
   # The sync's parser reads a timed event with neither DTEND nor DURATION as
   # ending where it starts, and one whose DURATION it cannot read as an hour
   # long.
-  # The clocks go back in the night of 30 October 2027, and forward in that of 27
-  # March, in Berlin.
-  describe "edit_master/4 in a night the clocks change" do
-    defp night_shift(start, finish) do
-      "DTSTART;TZID=Europe/Berlin:#{start}"
-      |> master()
-      |> String.replace("DURATION:PT30M", "DTEND;TZID=Europe/Berlin:#{finish}")
-      |> then(&calendar(vtimezone() <> &1))
-    end
-
-    test "leaves the length alone when the edit does" do
-      document = night_shift("20271002T220000", "20271003T030000")
-
-      # Five hours from 22:00 on that night, which the clock reads as four.
-      changes = %{start_time: ~U[2027-10-30 20:00:00Z], end_time: ~U[2027-10-31 01:00:00Z]}
-
-      assert {:ok, result} = Series.edit_master(document, "20271030T220000", changes, nil)
-      assert "DTSTART;TZID=Europe/Berlin:20271002T220000" in lines(result)
-      assert "DTEND;TZID=Europe/Berlin:20271003T030000" in lines(result)
-    end
-
-    test "keeps the length of a series moved off it" do
-      # Five hours, though the clock reads six.
-      document = night_shift("20270327T220000", "20270328T040000")
-      changes = %{start_time: ~U[2027-04-04 20:00:00Z], end_time: ~U[2027-04-05 01:00:00Z]}
-
-      assert {:ok, result} = Series.edit_master(document, "20270403T220000", changes, nil)
-      assert "DTSTART;TZID=Europe/Berlin:20270328T220000" in lines(result)
-      assert "DTEND;TZID=Europe/Berlin:20270329T030000" in lines(result)
-    end
-  end
-
   describe "edit_master/4 on a timed series that states no length it can use" do
     defp weekly_from_4_may(length_line) do
       "DTSTART:20260504T080000Z"

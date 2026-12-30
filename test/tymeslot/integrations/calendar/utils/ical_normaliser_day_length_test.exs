@@ -103,4 +103,19 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliserDayLengthTest do
     assert DateTime.compare(finish, ~U[2027-10-31 11:00:00Z]) == :eq
     assert RecurrenceExpander.expand(event, ~U[2027-10-31 11:00:00Z], range_end) == []
   end
+
+  test "dates that overlap are all found where the range starts" do
+    # Three weeks long and repeated weekly, so three are running on any day.
+    event = %{
+      start_time: ~U[2026-01-05 12:00:00Z],
+      end_time: ~U[2026-01-26 12:00:00Z],
+      nominal_length: {21, 0},
+      recurrence_rule: "FREQ=WEEKLY"
+    }
+
+    found = RecurrenceExpander.expand(event, ~U[2027-06-01 00:00:00Z], ~U[2027-06-08 00:00:00Z])
+
+    assert Enum.map(found, &DateTime.to_date(&1.start_time)) ==
+             [~D[2027-05-17], ~D[2027-05-24], ~D[2027-05-31], ~D[2027-06-07]]
+  end
 end
