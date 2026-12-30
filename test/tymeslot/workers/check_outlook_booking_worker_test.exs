@@ -329,11 +329,11 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
       serve(%{}, %{"/me/calendars" => answer(503, "ServiceUnavailable")})
       notify(ctx.integration, "old")
 
-      assert {:snooze, 3600} = check(attempt: 60, inserted_at: hours_ago(71))
+      assert {:snooze, 3600} = check(meta: %{"snoozed" => 75}, inserted_at: hours_ago(71))
       assert cached(ctx.integration) == {"own-default", "old"}
       assert_kept(ctx.meeting, "old", "own-default")
 
-      assert :ok = check(attempt: 60, inserted_at: hours_ago(73))
+      assert :ok = check(meta: %{"snoozed" => 77}, inserted_at: hours_ago(73))
       assert_kept_and_host_told(ctx.meeting, "old", "own-default")
       assert cached(ctx.integration) == nil
     end
