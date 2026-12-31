@@ -9,6 +9,7 @@ defmodule Tymeslot.Webhooks.PayloadBuilder do
   alias Tymeslot.BookingPages.BookingPageSchema
   alias Tymeslot.CustomFields.AnswerRenderer
   alias Tymeslot.Meetings.Approval
+  alias Tymeslot.Meetings.ApprovalToken
   alias Tymeslot.Meetings.HostManaged
   alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingSchema
@@ -228,14 +229,24 @@ defmodule Tymeslot.Webhooks.PayloadBuilder do
          data,
          %MeetingSchema{approval_requested_at: %DateTime{}} = meeting
        ) do
-    Map.put(data, :approval, %{
+    approval = %{
       requested_at: format_datetime(meeting.approval_requested_at),
       deadline_at: format_datetime(meeting.approval_deadline_at),
       resolved_at: format_datetime(meeting.approval_resolved_at)
-    })
+    }
+
+    Map.put(data, :approval, maybe_add_approval_urls(approval, meeting))
   end
 
   defp maybe_add_approval_data(data, _meeting), do: data
+
+  # Where the host answers a request that still waits, as in the request email:
+  # the links open the review page and never answer by themselves.
+  defp maybe_add_approval_urls(approval, %MeetingSchema{status: :awaiting_approval} = meeting) do
+    Map.put(approval, :urls, MeetingLinks.approval_urls(ApprovalToken.sign(meeting)))
+  end
+
+  defp maybe_add_approval_urls(approval, _meeting), do: approval
 
   # A decline and an ordinary cancellation share `status: :cancelled` (see
   # the comment on `MeetingSchema.approval_declined_at`), but they mean
