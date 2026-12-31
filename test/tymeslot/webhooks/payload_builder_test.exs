@@ -7,6 +7,7 @@ defmodule Tymeslot.Webhooks.PayloadBuilderTest do
   import Tymeslot.Factory
 
   alias Ecto.UUID
+  alias Tymeslot.Meetings.ApprovalToken
   alias Tymeslot.Meetings.GuestSchema
   alias Tymeslot.Webhooks.PayloadBuilder
   alias TymeslotWeb.Endpoint
@@ -237,6 +238,40 @@ defmodule Tymeslot.Webhooks.PayloadBuilderTest do
       assert approval.requested_at == "2026-01-14T09:00:00Z"
       assert approval.deadline_at == "2026-01-15T09:00:00Z"
       assert is_nil(approval.resolved_at)
+    end
+
+    test "links a booking request that waits for an answer to its review page" do
+      meeting =
+        insert(:meeting,
+          status: :awaiting_approval,
+          organizer_user_id: insert(:user).id,
+          approval_requested_at: ~U[2026-01-14 09:00:00Z],
+          approval_deadline_at: ~U[2026-01-15 09:00:00Z]
+        )
+
+      payload = PayloadBuilder.build_payload("meeting.requested", meeting, "1")
+
+      urls = payload.data.meeting.approval.urls
+      assert urls.approve_url == urls.review_url <> "?intent=approve"
+      assert urls.decline_url == urls.review_url <> "?intent=decline"
+
+      assert [_base, token] = String.split(urls.review_url, "/meeting-request/")
+      assert {:ok, verified} = ApprovalToken.verify(token)
+      assert verified.id == meeting.id
+    end
+
+    test "leaves the review links out once a request is answered" do
+      meeting =
+        build(:meeting,
+          status: :confirmed,
+          approval_requested_at: ~U[2026-01-14 09:00:00Z],
+          approval_deadline_at: ~U[2026-01-15 09:00:00Z],
+          approval_resolved_at: ~U[2026-01-14 10:00:00Z]
+        )
+
+      payload = PayloadBuilder.build_payload("meeting.created", meeting, "1")
+
+      refute Map.has_key?(payload.data.meeting.approval, :urls)
     end
 
     test "omits approval data for an ordinary booking that never needed approval" do
