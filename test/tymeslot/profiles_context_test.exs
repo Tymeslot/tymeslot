@@ -8,6 +8,7 @@ defmodule Tymeslot.ProfilesContextTest do
   @moduletag :profiles
   @moduletag :unit
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.AppUrl
 
   alias Tymeslot.Availability.Schedules
@@ -483,6 +484,15 @@ defmodule Tymeslot.ProfilesContextTest do
 
       # Saved value is the source of truth — never override with detected
       assert prefilled.timezone == Profiles.get_default_timezone()
+    end
+
+    test "falls back to the deployment's own default when nothing is detected" do
+      with_scoped_config(:tymeslot, default_timezone: "Europe/Prague")
+
+      for detected <- [nil, "", "Not/AZone"] do
+        profile = build(:profile, timezone: nil)
+        assert Profiles.prefill_timezone(profile, detected).timezone == "Europe/Prague"
+      end
     end
 
     test "does not overwrite an already-customised timezone" do

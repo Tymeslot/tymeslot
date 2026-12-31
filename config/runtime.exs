@@ -652,6 +652,14 @@ case System.get_env("MEETING_PAYMENTS_APPLICATION_FEE_BP") do
     end
 end
 
+if default_timezone =
+     Tymeslot.Infrastructure.EnvValue.timezone!(
+       "DEFAULT_TIMEZONE",
+       System.get_env("DEFAULT_TIMEZONE")
+     ) do
+  config :tymeslot, :default_timezone, default_timezone
+end
+
 case System.get_env("VIDEO_ROOM_RETENTION_DAYS") do
   nil ->
     :ok

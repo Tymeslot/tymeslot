@@ -47,12 +47,12 @@ installTooltips()
 // CSRF token
 let csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 
-// Detect user timezone
+// The browser's timezone; empty when it reports none, and the server uses its default
 function getUserTimezone() {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Tallinn"
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || ""
   } catch (e) {
-    return "Europe/Tallinn"
+    return ""
   }
 }
 

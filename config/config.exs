@@ -674,6 +674,11 @@ config :tymeslot, :video_providers, %{
   custom: [enabled: true]
 }
 
+# The timezone of a profile that has none, and of a booking page until the
+# visitor's browser has reported its own. Overridden by DEFAULT_TIMEZONE in
+# config/runtime.exs.
+config :tymeslot, :default_timezone, "Europe/Tallinn"
+
 # Days after a meeting ends before Tymeslot deletes its video room, for
 # providers that otherwise keep the room (Nextcloud Talk, Whereby). Overridden
 # by VIDEO_ROOM_RETENTION_DAYS in config/runtime.exs.
