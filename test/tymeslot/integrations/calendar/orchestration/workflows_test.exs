@@ -113,7 +113,7 @@ defmodule Tymeslot.Integrations.Calendar.Orchestration.WorkflowsTest do
       component_id = "comp_err"
 
       expect(GoogleCalendarAPIMock, :list_calendars, fn _client ->
-        {:error, :api_error}
+        {:error, :server_error, "HTTP 503"}
       end)
 
       {:ok, _pid} = Workflows.refresh_calendar_list_async(integration.id, user.id, component_id)

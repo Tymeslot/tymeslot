@@ -100,7 +100,7 @@ defmodule Tymeslot.Emails.Templates.EventUpdateNotificationTest do
     test "translates the subject, heading and change summary for every supported locale" do
       for {locale, subject_fragment, heading, changed_heading} <- [
             {"en", "Updated:", "Event Updated", "What Changed"},
-            {"de", "Aktualisiert:", "Termin aktualisiert", "Was hat sich geändert"},
+            {"de", "Aktualisiert:", "Termin aktualisiert", "Was sich geändert hat"},
             {"uk", "Оновлено:", "Подію оновлено", "Що змінилося"},
             {"fr", "Mise à jour :", "Événement mis à jour", "Ce qui a changé"},
             {"it", "Aggiornato:", "Evento aggiornato", "Cosa è cambiato"}

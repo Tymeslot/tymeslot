@@ -511,7 +511,6 @@ msgid "Slack integration deleted"
 msgstr "Інтеграцію зі Slack видалено"
 
 #: lib/tymeslot_web/live/dashboard/automation/slack/crud_handlers.ex
-#: lib/tymeslot_web/live/dashboard/automation/slack/form_handlers.ex
 #: lib/tymeslot_web/live/dashboard/automation/slack/modal_handlers.ex
 #: lib/tymeslot_web/live/dashboard/automation/slack/state_handlers.ex
 #, elixir-autogen, elixir-format

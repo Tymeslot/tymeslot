@@ -11,7 +11,7 @@ msgstr ""
 "Language: pt\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: lib/tymeslot_web/live/admin_live.ex
+#: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} updated."
 msgstr "Configuração atualizada: %{name}."
@@ -185,11 +185,6 @@ msgstr "Permite que novos usuários se cadastrem pela página pública de cadast
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
-msgid "Cannot disable this login provider while it is the only working sign-in path for admins. Enable password authentication or another credentialed SSO provider first."
-msgstr "Não é possível desativar este provedor de login enquanto ele for a única forma de entrada que funciona para os administradores. Ative antes a autenticação por senha ou outro provedor SSO com credenciais configuradas."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
 msgid "Email operational alerts (webhook failures, integration health issues, background job errors) to the admin alert recipient. Requires a recipient address to be set below."
 msgstr "Envia alertas operacionais por e-mail (falhas de webhook, problemas de saúde de integrações, erros em tarefas em segundo plano) para o destinatário dos alertas de administração. Exige um endereço definido abaixo."
 
@@ -227,11 +222,6 @@ msgstr "Seu acesso de administrador foi revogado."
 #, elixir-autogen, elixir-format
 msgid "Admin access required."
 msgstr "É preciso ter acesso de administrador."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "Cannot disable password authentication while at least one admin signs in with email and password - doing so would lock them out. Demote those admins or have them switch to an OAuth login first."
-msgstr "Não é possível desativar a autenticação por senha enquanto pelo menos um administrador entrar com e-mail e senha, porque isso bloquearia o acesso dessas pessoas. Rebaixe esses administradores ou peça que passem a usar um login OAuth antes."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -716,22 +706,22 @@ msgstr "Envio de e-mails"
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Let users send booking emails from their own email server"
-msgstr "Permitir que os usuários enviem os e-mails de reservas do seu próprio servidor de e-mail"
+msgstr "Permitir que os usuários enviem os e-mails de agendamento do seu próprio servidor de e-mail"
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Users can connect their own SMTP server for booking, poll and calendar emails. Off hides the option entirely."
-msgstr "Os usuários podem conectar seu próprio servidor SMTP para os e-mails de reservas, enquetes e calendário. Desativado oculta a opção por completo."
+msgstr "Os usuários podem conectar seu próprio servidor SMTP para os e-mails de agendamento, de enquetes e de calendário. Desativado oculta a opção por completo."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Users can no longer send booking emails from their own email server."
-msgstr "Os usuários não podem mais enviar os e-mails de reservas do seu próprio servidor de e-mail."
+msgstr "Os usuários não podem mais enviar os e-mails de agendamento do seu próprio servidor de e-mail."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Users can now send booking emails from their own email server."
-msgstr "Os usuários já podem enviar os e-mails de reservas do seu próprio servidor de e-mail."
+msgstr "Os usuários já podem enviar os e-mails de agendamento do seu próprio servidor de e-mail."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -787,3 +777,43 @@ msgstr "Os usuários não podem mais enviar por uma conta do Google."
 #, elixir-autogen, elixir-format
 msgid "Users can now connect a Google account for sending."
 msgstr "Os usuários já podem conectar uma conta do Google para envio."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Formal"
+msgstr "Formal"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "How guests are addressed"
+msgstr "Forma de tratamento dos convidados"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "How guests are addressed on booking pages and in booking emails, in languages with a formal and an informal form. Hosts can choose their own."
+msgstr "Forma de tratamento usada com os convidados nas páginas de agendamento e nos e-mails de agendamento, nos idiomas que distinguem o tratamento formal do informal. Cada anfitrião pode escolher a sua."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Informal"
+msgstr "Informal"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Usual for each language"
+msgstr "Habitual em cada idioma"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Form of address updated."
+msgstr "Forma de tratamento atualizada."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Cannot disable password authentication: no admin could sign in without it. First give admin access to someone who signs in with an enabled login provider; an existing account cannot be linked to one."
+msgstr "Não é possível desativar a autenticação por senha: nenhum administrador conseguiria entrar sem ela. Primeiro, dê acesso de administrador a alguém que entre com um provedor de login ativado; uma conta já existente não pode ser vinculada a um desses provedores."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Cannot disable this login provider: no admin could sign in without it. First make sure an admin can sign in with a password or another enabled login provider."
+msgstr "Não é possível desativar este provedor de login: nenhum administrador conseguiria entrar sem ele. Primeiro, confirme que um administrador consegue entrar com senha ou com outro provedor de login ativado."

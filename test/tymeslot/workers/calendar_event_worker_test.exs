@@ -73,43 +73,25 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
       assert "fresh" == Cache.get_or_compute(cache_key, fn -> "fresh" end)
     end
 
-    test "handles rate limiting by snoozing with exponential backoff" do
+    # A snooze costs no attempt, so the waits are told apart by how often the
+    # job has snoozed (`meta["snoozed"]`), not by its attempt.
+    test "waits a minute longer each time it is rate limited, up to five" do
       meeting = insert(:meeting)
+      args = %{"action" => "create", "meeting_id" => meeting.id}
 
-      expect(Tymeslot.CalendarMock, :create_event, fn _event_data, _user_id ->
+      stub(Tymeslot.CalendarMock, :create_event, fn _event_data, _user_id ->
         {:error, :rate_limited}
       end)
 
-      # First attempt - should snooze for 60 seconds (60 * attempt 1)
-      assert {:snooze, snooze_seconds} =
-               perform_job(
-                 CalendarEventWorker,
-                 %{
-                   "action" => "create",
-                   "meeting_id" => meeting.id
-                 },
-                 attempt: 1
-               )
+      waits =
+        for snoozed <- [0, 1, 2, 3, 4, 5] do
+          assert {:snooze, seconds} =
+                   perform_job(CalendarEventWorker, args, meta: %{"snoozed" => snoozed})
 
-      # Rate limit snooze is min(300, 60 * attempt)
-      assert snooze_seconds == 60
+          seconds
+        end
 
-      # Third attempt - should snooze for 180 seconds (60 * attempt 3)
-      expect(Tymeslot.CalendarMock, :create_event, fn _event_data, _user_id ->
-        {:error, :rate_limited}
-      end)
-
-      assert {:snooze, snooze_seconds_3} =
-               perform_job(
-                 CalendarEventWorker,
-                 %{
-                   "action" => "create",
-                   "meeting_id" => meeting.id
-                 },
-                 attempt: 3
-               )
-
-      assert snooze_seconds_3 == 180
+      assert waits == [60, 120, 180, 240, 300, 300]
     end
 
     test "snoozes for as long as the provider's rate limit asked" do

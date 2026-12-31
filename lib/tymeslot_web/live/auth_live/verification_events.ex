@@ -17,18 +17,40 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
 
   ## Only a session-bound account is ever sent anything
 
-  The resend goes to the unverified user bound to this session (proved by
-  password at login, or created by this process at sign-up), never to an
+  The resend goes to the unverified user bound to this session (by a sign-in
+  at the account's provider, or by this process at sign-up), never to an
   address typed into a form. Every outcome, sent, unknown, already verified or
   over the account's own allowance, reads "Verification email sent!", so the
-  button cannot be used to learn whether an address has an account.
+  button cannot be used to learn whether an address has an account. The one
+  exception is a visitor whose screen already says that no email went out: they
+  proved the account is theirs at its provider, so they are told how the resend
+  went, too, and sent to sign in once the account is verified.
 
   ## With nothing bound, the answer depends only on the session
 
-  A reload or a direct visit binds no account and follows no sign-up. The
-  resend then sends the visitor to sign in, which binds their account again
-  once the password is proved. A sign-up answered in this process (see below)
-  keeps the "sent" reply instead, since it has to match a genuine one.
+  A direct visit, or a reload after a password sign-up, binds no account and
+  follows no sign-up. The resend then sends the visitor to sign in: a password
+  sign-in to an unverified account sends it a new link, and a provider's binds
+  it here. A sign-up answered in this process (see below) keeps the "sent"
+  reply instead, since it has to match a genuine one. A social sign-up waiting
+  for its emailed link has no resend button at all (see
+  `TymeslotWeb.Registration.VerifyEmailComponent`).
+
+  ## A sign-up outlasts the session it was made in front of
+
+  The session may still remember an account or a social sign-up from before a
+  password sign-up, and this process cannot write it. A sign-up therefore
+  leads to `?signed_up=1`, whatever its outcome, and `note_signed_up/2` sets
+  aside what the session remembers when that address is reloaded.
+
+  ## The screen follows the resend, across a reload too
+
+  The session may say that no email went out when the visitor arrived
+  (`TymeslotWeb.UserAuth.put_unverified_user/3`), and the screen then says so.
+  Once a resend answers "sent" the screen goes back to its usual text. This
+  process cannot write the session, so the address carries `?resent=1` from
+  then on, and `note_resent/2` reads it. It replaces the address without it in
+  the history, or Back would lead to one that denies the email on a reload.
 
   ## Decoyed and duplicate signups have nothing to resend
 
@@ -41,7 +63,7 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb, :verified_routes
 
-  import Phoenix.Component, only: [assign: 3]
+  import Phoenix.Component, only: [assign: 2, assign: 3]
   import Phoenix.LiveView, only: [push_patch: 2, put_flash: 3]
 
   alias Tymeslot.Auth
@@ -68,9 +90,9 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
     end
   end
 
-  # No account is bound and this process answered no sign-up: a reload, or a
-  # direct visit. That is all the answer depends on, so it names no account
-  # and claims no email; signing in with the password binds the account again.
+  # No account is bound and this process answered no sign-up. That is all the
+  # answer depends on, so it names no account and claims no email; signing in
+  # sends an unverified account a new link.
   defp sign_in_first(socket) do
     socket
     |> put_flash(:info, dgettext("auth", "Sign in to receive a new verification link."))
@@ -81,10 +103,47 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
     socket = start_cooldown(socket)
 
     case attempt(socket) do
-      :sent -> {:noreply, done(socket, :info, sent_message())}
-      {:rate_limited, message} -> {:noreply, done(socket, :error, message)}
+      :sent -> {:noreply, socket |> put_flash(:info, sent_message()) |> show_sent()}
+      {:refused, message} -> {:noreply, put_flash(socket, :error, message)}
+      :already_verified -> {:noreply, to_verified_login(socket)}
     end
   end
+
+  # Verified since the screen opened, by the link of an earlier email.
+  defp to_verified_login(socket) do
+    socket
+    |> put_flash(
+      :info,
+      dgettext("auth", "Your email has been successfully verified! Please log in to continue.")
+    )
+    |> push_patch(to: ~p"/auth/login")
+  end
+
+  defp show_sent(%{assigns: %{verification_email_sent: false}} = socket),
+    do: push_patch(socket, to: ~p"/auth/verify-email?resent=1", replace: true)
+
+  defp show_sent(socket), do: socket
+
+  @doc """
+  Shows the usual "we've sent you an email" text again when the address says a
+  resend went through.
+  """
+  @spec note_resent(Phoenix.LiveView.Socket.t(), map()) :: Phoenix.LiveView.Socket.t()
+  def note_resent(socket, %{"resent" => "1"}), do: assign(socket, :verification_email_sent, true)
+  def note_resent(socket, _params), do: socket
+
+  @doc """
+  Sets aside what the session remembers from before a sign-up when the address
+  says one was made since (see the moduledoc). The process that answered the
+  sign-up holds its own account by then, and keeps it.
+  """
+  @spec note_signed_up(Phoenix.LiveView.Socket.t(), map()) :: Phoenix.LiveView.Socket.t()
+  def note_signed_up(%{assigns: %{signed_up_here: true}} = socket, _params), do: socket
+
+  def note_signed_up(socket, %{"signed_up" => "1"}),
+    do: assign(socket, unverified_user: nil, emailed_signup: nil, verification_email_sent: true)
+
+  def note_signed_up(socket, _params), do: socket
 
   @doc """
   Advances the countdown by one second, rescheduling itself until it runs out.
@@ -111,20 +170,23 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
   def cooling_down?(_socket), do: false
 
   # The only address a resend ever goes to is the session-bound unverified
-  # user's: one that proved its password at login, or that this very process
-  # just created at sign-up. Nothing typed into a form reaches here, and with
+  # user's: one signed in to at its provider, or that this very process just
+  # created at sign-up. Nothing typed into a form reaches here, and with
   # no bound user the domain still charges the address bucket and answers as
   # if an email went out, so the reply cannot tell anyone which case applied.
   defp attempt(socket) do
     opts =
       [
         honeypot: socket.assigns[:honeypot_signup] == true,
-        browser: socket.assigns.signup_browser
+        browser: socket.assigns.signup_browser,
+        tell_outcome: not socket.assigns.verification_email_sent
       ] ++ ClientIP.request_opts(socket)
 
     case Auth.resend_verification_email(bound_email(socket), opts) do
       :ok -> :sent
-      {:error, :rate_limited, message} -> {:rate_limited, message}
+      {:error, :rate_limited, message} -> {:refused, message}
+      {:error, :not_sent} -> {:refused, not_sent_message()}
+      {:error, :already_verified} -> :already_verified
     end
   end
 
@@ -140,8 +202,12 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
 
   defp schedule_tick, do: Process.send_after(self(), :resend_cooldown_tick, @tick_ms)
 
-  defp done(socket, level, message) do
-    socket |> assign(:loading, false) |> put_flash(level, message)
+  # The words of the screen that says no email went out (`VerifyEmailComponent`).
+  defp not_sent_message do
+    dgettext(
+      "auth",
+      "We couldn't send you a verification email just now. Please try again later."
+    )
   end
 
   defp sent_message,

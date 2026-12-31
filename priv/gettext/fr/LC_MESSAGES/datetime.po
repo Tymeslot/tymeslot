@@ -274,28 +274,28 @@ msgstr "Se répète chaque jour"
 #, elixir-autogen, elixir-format
 msgid "Repeats every %{count} day"
 msgid_plural "Repeats every %{count} days"
-msgstr[0] "Se répète tous les %{count} jour"
+msgstr[0] "Se répète tous les jours"
 msgstr[1] "Se répète tous les %{count} jours"
 
 #: lib/tymeslot/integrations/calendar/recurrence/summary.ex
 #, elixir-autogen, elixir-format
 msgid "Repeats every %{count} month"
 msgid_plural "Repeats every %{count} months"
-msgstr[0] "Se répète tous les %{count} mois"
+msgstr[0] "Se répète tous les mois"
 msgstr[1] "Se répète tous les %{count} mois"
 
 #: lib/tymeslot/integrations/calendar/recurrence/summary.ex
 #, elixir-autogen, elixir-format
 msgid "Repeats every %{count} week"
 msgid_plural "Repeats every %{count} weeks"
-msgstr[0] "Se répète toutes les %{count} semaine"
+msgstr[0] "Se répète toutes les semaines"
 msgstr[1] "Se répète toutes les %{count} semaines"
 
 #: lib/tymeslot/integrations/calendar/recurrence/summary.ex
 #, elixir-autogen, elixir-format
 msgid "Repeats every %{count} year"
 msgid_plural "Repeats every %{count} years"
-msgstr[0] "Se répète tous les %{count} an"
+msgstr[0] "Se répète tous les ans"
 msgstr[1] "Se répète tous les %{count} ans"
 
 #: lib/tymeslot/integrations/calendar/recurrence/summary.ex

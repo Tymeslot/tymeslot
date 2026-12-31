@@ -279,6 +279,35 @@ defmodule Tymeslot.Integrations.RecentAuthGuardsTest do
                Video.update_integration(user.id, integration.id, %{name: "Renamed"}, auth)
     end
 
+    # Unreadable credentials compare with nothing, so replacing or removing
+    # them must still count as a change of where meetings are held.
+    test "repairing a Jitsi server whose credentials cannot be read is refused", %{user: user} do
+      integration =
+        insert(:video_integration,
+          user: user,
+          provider: "jitsi",
+          base_url: "https://meet.example.com",
+          api_key_encrypted: nil,
+          client_id_encrypted: :crypto.strong_rand_bytes(40),
+          client_secret_encrypted: :crypto.strong_rand_bytes(40),
+          needs_reauth: true
+        )
+
+      auth = lapsed_auth(user)
+
+      for attrs <- [
+            %{client_id: "app", client_secret: String.duplicate("n", 40)},
+            %{remove_token_authentication: true}
+          ] do
+        assert Video.update_integration(user.id, integration.id, attrs, auth) ==
+                 {:error, :reauthentication_required}
+      end
+
+      stored = Repo.get!(VideoIntegrationSchema, integration.id)
+      assert stored.client_secret_encrypted == integration.client_secret_encrypted
+      assert stored.needs_reauth
+    end
+
     # As with calendar OAuth, no helper expectation is set.
     test "oauth_authorization_url/3 starts no flow", %{user: user} do
       for opts <- [lapsed_auth(user), []] do

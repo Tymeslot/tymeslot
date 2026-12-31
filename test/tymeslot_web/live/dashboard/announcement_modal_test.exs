@@ -255,6 +255,30 @@ defmodule TymeslotWeb.Dashboard.AnnouncementModalTest do
     end
   end
 
+  describe "keyboard focus after a step" do
+    setup do
+      with_scoped_config(:tymeslot, :announcement_catalogs, [AnnouncementsMidCtaTestCatalog])
+    end
+
+    test "goes to Next, except while Back has further to go", %{conn: conn} do
+      {:ok, view, _html} = live(log_in(conn, pre_existing_user()), ~p"/dashboard")
+      assert has_element?(view, "button#announcement-modal-next")
+
+      for _step <- 1..2 do
+        view |> element(~s|button[phx-click="next"]|) |> render_click()
+        assert_push_event(view, "focus", %{id: "announcement-modal-next"})
+      end
+
+      # From the third item to the second: Back can be pressed again.
+      view |> element(~s|button[phx-click="back"]|) |> render_click()
+      refute_push_event(view, "focus", %{})
+
+      # From the second to the first, where Back is disabled.
+      view |> element(~s|button[phx-click="back"]|) |> render_click()
+      assert_push_event(view, "focus", %{id: "announcement-modal-next"})
+    end
+  end
+
   describe "non-last item with a CTA — secondary CTA button alongside Next" do
     setup do
       with_scoped_config(:tymeslot, :announcement_catalogs, [AnnouncementsMidCtaTestCatalog])

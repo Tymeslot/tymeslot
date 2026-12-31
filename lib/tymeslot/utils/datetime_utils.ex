@@ -183,33 +183,6 @@ defmodule Tymeslot.Utils.DateTimeUtils do
 
   def convert_to_utc(naive_dt, _other), do: convert_to_utc(naive_dt, nil)
 
-  @doc """
-  Ensures a DateTime is in UTC timezone.
-
-  Returns `{:ok, utc_dt}` on success and `{:error, reason}` when
-  `DateTime.shift_zone/2` fails — typically because the source DateTime's
-  time zone is unknown to the loaded tzdata. A failed shift is never
-  papered over with the original DateTime, which would produce iCal/CalDAV
-  strings in the wrong zone.
-  """
-  @spec ensure_utc(DateTime.t()) :: {:ok, DateTime.t()} | {:error, term()}
-  def ensure_utc(%DateTime{time_zone: "Etc/UTC"} = dt), do: {:ok, dt}
-
-  def ensure_utc(%DateTime{} = dt) do
-    case DateTime.shift_zone(dt, "Etc/UTC") do
-      {:ok, utc_dt} ->
-        {:ok, utc_dt}
-
-      {:error, reason} ->
-        Logger.error("Failed to shift timezone to UTC",
-          reason: reason,
-          datetime: LogFormat.reason(dt)
-        )
-
-        {:error, reason}
-    end
-  end
-
   defp parse_12h_time(time_part, period) do
     with {:ok, hour, minute} <- parse_hour_minute(time_part),
          {:ok, normalized_period} <- normalize_period(period),

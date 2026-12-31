@@ -19,22 +19,22 @@ msgstr "%{amount} vráceno za „%{title}“"
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "%{amount} returned to your card"
-msgstr "%{amount} vráceno na vaši kartu"
+msgstr "%{amount} vráceno na <<vaši|tvou>> kartu"
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has updated an event you're attending."
-msgstr "Uživatel %{name} upravil událost, které se účastníte."
+msgstr "Uživatel %{name} upravil událost, které se <<účastníte|účastníš>>."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has updated every occurrence of a repeating event you're attending."
-msgstr "Uživatel %{name} upravil všechny výskyty opakující se události, které se účastníte."
+msgstr "Uživatel %{name} upravil všechny výskyty opakující se události, které se <<účastníte|účastníš>>."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has updated this and every following occurrence of a repeating event you're attending."
-msgstr "Uživatel %{name} upravil tento a všechny následující výskyty opakující se události, které se účastníte."
+msgstr "Uživatel %{name} upravil tento a všechny následující výskyty opakující se události, které se <<účastníte|účastníš>>."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
@@ -76,6 +76,7 @@ msgstr "ZRUŠENÉ MÍSTO:"
 msgid "Cancelled"
 msgstr "Zrušeno"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelling does not refund anything on its own. Issue or decline the refund under Payments in your dashboard."
@@ -114,87 +115,87 @@ msgstr "Údaj"
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting %{organizer} invited you to has been cancelled."
-msgstr "Dobrý den, %{guest}, schůzka, na kterou vás zve %{organizer}, byla zrušena."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka, na kterou <<vás|tě>> zve %{organizer}, byla zrušena."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to has been cancelled."
-msgstr "Dobrý den, %{guest}, schůzka s %{organizer}, na kterou vás pozval(a) %{booker}, byla zrušena."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s hostitelem %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla zrušena."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest},"
-msgstr "Dobrý den, %{guest},"
+msgstr "<<Dobrý den|Ahoj>>, %{guest},"
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - %{amount} of your %{original} payment has been refunded."
-msgstr "Dobrý den, %{name}, z vaší platby %{original} vám bylo vráceno %{amount}."
+msgstr "<<Dobrý den, %{name}, z vaší platby %{original} vám|Ahoj, %{name}, z tvé platby %{original} ti>> bylo vráceno %{amount}."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - our appointment has been cancelled. I'm sorry for the inconvenience."
-msgstr "Dobrý den, %{name}, naše schůzka byla zrušena. Omlouvám se za komplikace."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, naše schůzka byla zrušena. Omlouvám se za komplikace."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - you've given up your spot in %{meeting} on %{on_date}."
-msgstr "Dobrý den, %{name}, vzdali jste se svého místa na %{meeting} dne %{on_date}."
+msgstr "<<Dobrý den, %{name}, vaše místo na %{meeting} dne %{on_date} jsme podle vašeho|Ahoj, %{name}, tvoje místo na %{meeting} dne %{on_date} jsme podle tvého>> přání zrušili."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - your payment of %{amount} has been refunded in full."
-msgstr "Dobrý den, %{name}, vaše platba %{amount} vám byla vrácena v plné výši."
+msgstr "<<Dobrý den, %{name}, vaše platba %{amount} vám|Ahoj, %{name}, tvoje platba %{amount} ti>> byla vrácena v plné výši."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name},"
-msgstr "Dobrý den, %{name},"
+msgstr "<<Dobrý den|Ahoj>>, %{name},"
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{amount} of your %{original} payment has been refunded."
-msgstr "Dobrý den, %{name}, z vaší platby %{original} vám bylo vráceno %{amount}."
+msgstr "<<Dobrý den, %{name}, z vaší platby %{original} vám|Ahoj, %{name}, z tvé platby %{original} ti>> bylo vráceno %{amount}."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your payment of %{amount} has been refunded in full."
-msgstr "Dobrý den, %{name}, vaše platba %{amount} vám byla vrácena v plné výši."
+msgstr "<<Dobrý den, %{name}, vaše platba %{amount} vám|Ahoj, %{name}, tvoje platba %{amount} ti>> byla vrácena v plné výši."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi - %{amount} of your %{original} payment has been refunded."
-msgstr "Dobrý den, z vaší platby %{original} vám bylo vráceno %{amount}."
+msgstr "<<Dobrý den, z vaší platby %{original} vám|Ahoj, z tvé platby %{original} ti>> bylo vráceno %{amount}."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi - your payment of %{amount} has been refunded in full."
-msgstr "Dobrý den, vaše platba %{amount} vám byla vrácena v plné výši."
+msgstr "<<Dobrý den, vaše platba %{amount} vám|Ahoj, tvoje platba %{amount} ti>> byla vrácena v plné výši."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi, %{amount} of your %{original} payment has been refunded."
-msgstr "Dobrý den, z vaší platby %{original} vám bylo vráceno %{amount}."
+msgstr "<<Dobrý den, z vaší platby %{original} vám|Ahoj, z tvé platby %{original} ti>> bylo vráceno %{amount}."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi, your payment of %{amount} has been refunded in full."
-msgstr "Dobrý den, vaše platba %{amount} vám byla vrácena v plné výši."
+msgstr "<<Dobrý den, vaše platba %{amount} vám|Ahoj, tvoje platba %{amount} ti>> byla vrácena v plné výši."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "If you added the meeting to your calendar, the attached file removes it there."
-msgstr "Pokud jste si schůzku přidali do kalendáře, přiložený soubor ji z něj odstraní."
+msgstr "Pokud <<máte|máš>> schůzku v kalendáři, přiložený soubor ji z něj odstraní."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "If you have any questions, please don't hesitate to reach out."
-msgstr "Máte-li jakékoli dotazy, neváhejte se ozvat."
+msgstr "<<Máte-li|Pokud máš>> jakékoli dotazy, <<neváhejte|neváhej>> se ozvat."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "If you have any questions, please reply to this email and %{name} will be happy to help."
-msgstr "Máte-li jakékoli dotazy, odpovězte prosím na tento e-mail a %{name} vám pomůže."
+msgstr "<<Máte-li jakékoli dotazy, odpovězte prosím na tento e-mail a %{name} vám|Pokud máš jakékoli dotazy, odpověz prosím na tento e-mail a %{name} ti>> pomůže."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
@@ -284,7 +285,7 @@ msgstr "Vrácená částka: %{amount}"
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Refunds typically take 5–10 business days to appear on your original payment method, depending on your bank."
-msgstr "Vrácení platby se na původním platebním prostředku obvykle projeví do 5–10 pracovních dní, podle vaší banky."
+msgstr "Vrácení platby se na původním platebním prostředku obvykle projeví do 5–10 pracovních dní, podle <<vaší|tvé>> banky."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -299,7 +300,7 @@ msgstr "Místo zrušeno"
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Spot cancelled - %{date} with %{name}"
-msgstr "Místo zrušeno - %{date} s %{name}"
+msgstr "Místo zrušeno: %{date} – %{name}"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -314,7 +315,7 @@ msgstr "Účastník byl o zrušení informován."
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting %{organizer} invited you to has been cancelled."
-msgstr "Schůzka, na kterou vás zve %{organizer}, byla zrušena."
+msgstr "Schůzka, na kterou <<vás|tě>> zve %{organizer}, byla zrušena."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -324,7 +325,7 @@ msgstr "Pro ostatní schůzka proběhne podle plánu."
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to has been cancelled."
-msgstr "Schůzka s %{organizer}, na kterou vás pozval(a) %{booker}, byla zrušena."
+msgstr "Schůzka s hostitelem %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla zrušena."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -354,12 +355,12 @@ msgstr "Aktualizováno: %{title} – %{date}"
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Visit:"
-msgstr "Navštivte:"
+msgstr "<<Navštivte|Navštiv>>:"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "We're writing to confirm that your appointment has been cancelled."
-msgstr "Potvrzujeme, že vaše schůzka byla zrušena."
+msgstr "Potvrzujeme, že <<vaše|tvoje>> schůzka byla zrušena."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
@@ -374,18 +375,19 @@ msgstr "Co se změnilo"
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Would you like to book another time?"
-msgstr "Chcete si rezervovat jiný termín?"
+msgstr "<<Chcete|Chceš>> si rezervovat jiný termín?"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Would you like to schedule a new appointment?"
-msgstr "Chcete si naplánovat novou schůzku?"
+msgstr "<<Chcete|Chceš>> si naplánovat novou schůzku?"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "You don't need to do anything. If you added the meeting to your calendar, the attached file marks it as cancelled there."
-msgstr "Nemusíte nic dělat. Pokud jste si schůzku přidali do kalendáře, přiložený soubor ji tam označí jako zrušenou."
+msgstr "<<Nemusíte|Nemusíš>> nic dělat. Pokud <<máte|máš>> schůzku v kalendáři, přiložený soubor ji tam označí jako zrušenou."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "You still hold %{amount} for this booking."
@@ -394,7 +396,7 @@ msgstr "Za tuto rezervaci u vás stále zůstává %{amount}."
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Your payment was refunded."
-msgstr "Vaše platba byla vrácena."
+msgstr "<<Vaše|Tvoje>> platba byla vrácena."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -404,7 +406,7 @@ msgstr "s uživatelem %{name}"
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "your host"
-msgstr "váš hostitel"
+msgstr "<<váš|tvůj>> hostitel"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -416,6 +418,7 @@ msgstr "Schůzka %{title} byla zrušena."
 msgid "Meeting Cancelled - %{date}: %{title}"
 msgstr "Schůzka zrušena: %{date} – %{title}"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Your guests have been notified of the cancellation."
@@ -454,6 +457,7 @@ msgstr "Platby se vracejí"
 msgid "Refunds outstanding"
 msgstr "Platby k vrácení"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "You still hold %{amount} from %{count} participant. Refund it under Payments in your dashboard if you need to."
@@ -462,6 +466,7 @@ msgstr[0] "Stále u vás zůstává %{amount} od %{count} účastníka. Pokud je
 msgstr[1] "Stále u vás zůstává %{amount} od %{count} účastníků. Pokud je to potřeba, vraťte platby v sekci Platby na své nástěnce."
 msgstr[2] "Stále u vás zůstává %{amount} od %{count} účastníků. Pokud je to potřeba, vraťte platby v sekci Platby na své nástěnce."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "%{amount} from %{count} participant can't be refunded automatically: the payment is older than the 60-day refund window. Refund it from your Stripe dashboard."
@@ -473,4 +478,4 @@ msgstr[2] "%{amount} od %{count} účastníků nelze vrátit automaticky, proto�
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "This was one date of your package. The package's page shows the dates that still go ahead."
-msgstr "Byl to jeden z termínů vašeho balíčku. Termíny, které se i nadále konají, najdete na stránce balíčku."
+msgstr "Byl to jeden z termínů <<vašeho|tvého>> balíčku. Termíny, které se i nadále konají, <<najdete|najdeš>> na stránce balíčku."

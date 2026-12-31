@@ -3,8 +3,11 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
 
   @moduletag :infrastructure
 
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
+
   alias Ecto.Changeset
   alias Tymeslot.Infrastructure.BreakerOutcome
+  alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Integrations.Calendar.Google.ApiStatus
   alias Tymeslot.Integrations.Shared.ApiResponse
 
@@ -52,8 +55,29 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
 
     test "classifies transport exception structs as :failure" do
       assert BreakerOutcome.classify({:error, %Req.TransportError{reason: :timeout}}) == :failure
-      assert BreakerOutcome.classify({:error, %Mint.TransportError{reason: :closed}}) == :failure
-      assert BreakerOutcome.classify({:error, %Mint.HTTPError{reason: :closed}}) == :failure
+      assert BreakerOutcome.classify({:error, %Req.TransportError{reason: :closed}}) == :failure
+
+      assert BreakerOutcome.classify({:error, %Req.HTTPError{protocol: :http1, reason: :closed}}) ==
+               :failure
+    end
+
+    # Taken through a real socket, so that the error is the one the client
+    # returns rather than one this test supposes.
+    test "classifies an answer that is not HTTP as :failure" do
+      error = get_from_server_answering("this is not HTTP\r\n\r\n", [])
+
+      assert {:error, %Req.HTTPError{reason: :invalid_status_line}} = error
+      assert BreakerOutcome.classify(error) == :failure
+      assert BreakerOutcome.classify(ApiResponse.handle_tagged(error, label: "Zoom")) == :failure
+    end
+
+    # An API key with a line break in it, for one: every request with it fails
+    # alike, and none of them says anything about the server.
+    test "classifies a request the client refuses to send as :ignore" do
+      error = get_from_server_answering("", [{"authorization", "key\nwith a line break"}])
+
+      assert {:error, %Req.HTTPError{reason: {:invalid_header_value, _name, _value}}} = error
+      assert BreakerOutcome.classify(error) == :ignore
     end
 
     test "classifies {:http_error, status, body} by status" do
@@ -330,5 +354,24 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
       assert BreakerOutcome.failure_summary({:provider_error, "Bearer sk_live_abc failed"}) ==
                "provider error: unclassified"
     end
+  end
+
+  defp get_from_server_answering(answer, headers) do
+    with_scoped_config(:tymeslot, :req_test_plug, nil)
+
+    {:ok, listener} = :gen_tcp.listen(0, [:binary, active: false, ip: {127, 0, 0, 1}])
+    {:ok, port} = :inet.port(listener)
+
+    start_supervised!(
+      {Task,
+       fn ->
+         {:ok, socket} = :gen_tcp.accept(listener)
+         _request = :gen_tcp.recv(socket, 0)
+         :gen_tcp.send(socket, answer)
+         :gen_tcp.close(socket)
+       end}
+    )
+
+    HTTPClient.get("http://127.0.0.1:#{port}/", headers)
   end
 end

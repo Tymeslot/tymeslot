@@ -17,6 +17,7 @@ defmodule Tymeslot.Meetings.CalendarExport do
 
   @type format :: :ics | :google
 
+  alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Meetings.BookingTitle
   alias Tymeslot.Meetings.CalendarText.GoogleCalendarLink
   alias Tymeslot.Meetings.CalendarText.IcsGenerator
@@ -180,8 +181,16 @@ defmodule Tymeslot.Meetings.CalendarExport do
     |> render(format)
   end
 
-  defp render(details, :ics), do: IcsGenerator.generate_ics(details, details.attendee_locale)
-  defp render(details, :google), do: GoogleCalendarLink.url(details, details.attendee_locale)
+  # In the language of the person adding it and the form of address of the
+  # host, as in the emails.
+  defp render(%{attendee_locale: locale} = details, format) do
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(details), fn ->
+      case format do
+        :ics -> IcsGenerator.generate_ics(details, locale)
+        :google -> GoogleCalendarLink.url(details, locale)
+      end
+    end)
+  end
 
   defp ics_export_status(meeting) do
     if MeetingState.awaiting_approval?(meeting), do: "TENTATIVE", else: "CONFIRMED"

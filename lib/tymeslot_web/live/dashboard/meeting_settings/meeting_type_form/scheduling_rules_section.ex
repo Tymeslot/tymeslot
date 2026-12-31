@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
   import TymeslotWeb.Dashboard.Availability.ClosedWindowWarning
 
   alias Tymeslot.Availability.Schedules
+  alias Tymeslot.MeetingTypes.OptionalNumber
   alias Tymeslot.Validation.Constraints
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
@@ -37,6 +38,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
   @id "meeting-type-scheduling-rules"
 
   attr :scheduling_rules, :map, required: true, doc: "Form values keyed by field name"
+  attr :type, :any, default: nil, doc: "The stored meeting type, nil while it is being created"
   attr :schedules, :list, required: true
   attr :selected_availability_schedule_id, :any, default: nil
   attr :form_errors, :map, default: %{}
@@ -58,8 +60,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
     assigns =
       assign(assigns,
         id: @id,
-        notice_hours: rule_in_effect(assigns.scheduling_rules, schedule, :min_advance_hours),
-        window_days: rule_in_effect(assigns.scheduling_rules, schedule, :advance_booking_days),
+        notice_hours:
+          rule_in_effect(assigns.scheduling_rules, assigns.type, schedule, :min_advance_hours),
+        window_days:
+          rule_in_effect(assigns.scheduling_rules, assigns.type, schedule, :advance_booking_days),
         fields:
           Enum.map(Constraints.scheduling_policy_fields(), fn field ->
             %{
@@ -110,6 +114,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
               max={f.range.last}
               step="1"
               placeholder={dgettext("dashboard_meeting_form", "Use schedule")}
+              errors={f.errors}
               aria-describedby={"#{@id}-#{f.field}-hint"}
               phx-change="update_scheduling_rules"
               phx-debounce="500"
@@ -128,7 +133,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
                 "With series booking on, this applies to the first session only."
               )}
             </p>
-            <p :for={error <- f.errors} class="text-token-sm text-red-600">{error}</p>
           </div>
         </div>
       </.card>
@@ -153,26 +157,29 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
   end
 
   @doc """
-  How many days ahead the type's first session may be booked: its own booking
-  window when it sets one, the schedule's otherwise.
+  How many days ahead the first session of `type` may be booked: its own
+  booking window when it sets one, the schedule's otherwise.
   """
-  @spec booking_window_days(map(), list(), integer() | nil) :: pos_integer()
-  def booking_window_days(scheduling_rules, schedules, selected_availability_schedule_id) do
+  @spec booking_window_days(map(), map() | nil, list(), integer() | nil) :: pos_integer()
+  def booking_window_days(scheduling_rules, type, schedules, selected_availability_schedule_id) do
     schedule = inherited_schedule(schedules, selected_availability_schedule_id)
-    rule_in_effect(scheduling_rules, schedule, :advance_booking_days)
+    rule_in_effect(scheduling_rules, type, schedule, :advance_booking_days)
   end
 
   # The value the form holds for `field`, or the schedule's while the field is
-  # empty or not a value the rule can take.
-  defp rule_in_effect(scheduling_rules, schedule, field) do
-    case Integer.parse(Map.get(scheduling_rules, Atom.to_string(field)) || "") do
-      {value, ""} ->
-        if value >= range(field).first, do: value, else: Schedules.policy(schedule, field)
+  # empty. A refused value is not saved, so the stored one stays in force.
+  defp rule_in_effect(scheduling_rules, type, schedule, field) do
+    own =
+      case OptionalNumber.check(field, Map.get(scheduling_rules, Atom.to_string(field))) do
+        {:ok, value} -> value
+        {:error, _error} -> stored_rule(type, field)
+      end
 
-      _empty_or_invalid ->
-        Schedules.policy(schedule, field)
-    end
+    own || Schedules.policy(schedule, field)
   end
+
+  defp stored_rule(nil, _field), do: nil
+  defp stored_rule(type, field), do: Map.get(type, field)
 
   # The schedule this meeting type is booked against: the one picked, or the
   # profile's default while "Default" is selected. Nil before the profile has

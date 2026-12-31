@@ -13,15 +13,14 @@ French decisions are made on French grounds. Do not port a choice across from
 
 ## 1. REGISTER
 
-**Formal *vous* / *votre* everywhere.** Booking flow, emails, dashboard, admin, marketing.
-No exceptions. Never *tu*.
+**Formal *vous* / *votre* is the rule.** Dashboard, admin, account mail and marketing use
+nothing else, and it is the first text of every guest-facing string. The guest catalogues
+carry *tu* as a second text beside it: see *Second form for guests* below. *Tu* stands
+nowhere outside a marker, apart from the share message described next.
 
-The catalogue is currently clean on this: 969 occurrences of *vous / votre / vos*, zero of
-*tu / ton / ta / toi*. Keep it that way.
-
-**One exception: words the host sends, in their own voice, to someone they know.** The
-onboarding share message (`Hi %{name}, you can pick a time with me here: %{url}` and its
-no-name variant) is written in *tu*: *Bonjour %{name}, tu peux choisir un créneau avec moi
+**One exception in the dashboard: words the host sends, in their own voice, to someone they
+know.** The onboarding share message (`Hi %{name}, you can pick a time with me here: %{url}`
+and its no-name variant) is written in *tu*: *Bonjour %{name}, tu peux choisir un créneau avec moi
 ici : %{url}*. The email-signature line (`Book a time with me: %{url}`) reaches strangers
 and stays *vous* (*Réservez un créneau avec moi*); the share subject is an infinitive
 (*Réserver un créneau avec moi*) so it fits either.
@@ -36,6 +35,60 @@ across the catalogue:
 
 **Confirmation dialogs** open with `Voulez-vous vraiment …`, not `Êtes-vous sûr(e) de
 vouloir …`. The first is the house form and the majority.
+
+### Second form for guests
+
+A host can have their guests addressed as *tu* instead of *vous*. In the guest catalogues (the booking pages and guest mail: `booking*`, `common`, `datetime`, `emails`, `emails_booking*`, `emails_polls`, `embed`, `errors`, `errors_input`, and `saas_booking` in the managed overlay) both forms sit in one msgstr, inside a marker: `<<vous text|tu text>>`, always in that order.
+
+**The marker**
+
+- The first text is the *vous* wording, and reading only the first texts must give a complete, correct *vous* sentence. Change it like any other translation, then bring the second text into line.
+- Mark whole words, and the smallest run that differs: `<<Choisissez|Choisis>> une option`. Neighbouring words that both change share one marker: `<<Vérifiez votre|Vérifie ton>> e-mail de confirmation.` Elided forms are whole words too: `<<vous est|t’est>>`, never `t’` alone.
+- At most two markers in a sentence. Beyond that, one marker holds the whole changing stretch.
+- No nesting, one `|` per marker, the same `%{placeholders}`, tags and spacing on both sides.
+- A plural is marked in both `msgstr[0]` and `msgstr[1]`, or in neither.
+- An entry whose English says *you*, *your* or *please* but whose French addresses nobody gets the translator comment `# one form` above it and no marker: *Tout est prêt !*, *Rendez-vous %{time_until} !* (a noun here, so it fits both).
+- An imperative without a pronoun (*Choisissez*, *Rechargez*, *Votez*) needs a marker, and no check finds it: it is the translator's to notice. Infinitive buttons (*Réserver la réunion*) and first-person plurals (*Prenons rendez-vous !*) need none.
+- Text only the host reads, in a guest catalogue, is marked like the rest. The host always gets the first form. Left unmarked, it needs the comment `# host only`.
+
+**The *tu* wording**
+
+- Same terms, tone, punctuation and length as the *vous* text. Nothing chummier: no *salut*, no added exclamation marks, no slang, and *Bonjour %{name}* stays.
+- *Veuillez* + infinitive becomes a plain imperative: *Veuillez réessayer* → *Réessaie*. No *s’il te plaît*, no *merci de*, unless the *vous* text has it. A second infinitive governed by *veuillez* becomes an imperative as well: *Veuillez actualiser la page et réessayer* → *Actualise la page et réessaie*.
+- Imperatives in -er take no -s (*vérifie*, *clique*, *annule*, *réessaie*), except before *en* and *y*: *supprimes-en*, *demandes-en un nouveau*, *sélectionnes-en un autre*. *Réessayer* gives *réessaie*, and *payer* *tu paies*; not *réessaye*, *payes*.
+- Pronouns move behind the verb when *veuillez* goes: *Veuillez l’activer* → *Active-le*, *Veuillez en choisir au moins* → *Choisis-en au moins*. *L’* hides the gender and *-le* / *-la* shows it, so check what is meant: *Cette application nécessite JavaScript …* → *Active-le* (JavaScript, not the application), *Veuillez l’ouvrir en HTTPS* → *Ouvre-la* (the page).
+- *Te* elides before a vowel, with U+2019: *t’envoyer*, *t’appeler*, *nous t’avons envoyé*. *Tu* never elides: *tu as*, not *t’as*.
+- *Ton / ta / tes* agree with the noun, and *ton* stands before a feminine noun starting with a vowel: *ton adresse*, *ton invitation*, *ton absence*, but *ta propre adresse*, *ta dernière action*.
+- Questions keep the inversion of the *vous* text (*Souhaites-tu*, *Peux-tu*, *Quand es-tu disponible ?*).
+- **The guest's gender is unknown.** A participle or adjective that would agree with *vous* or *tu* is rephrased in both texts, with no masculine, *(e)*, slash or middle dot. Epicene words (*disponible*) are fine, and so is a participle with *avoir* and nothing to agree with (*tu as reçu*).
+
+**Worked examples**
+
+| English | msgstr |
+|---|---|
+| Please select a date | `<<Veuillez sélectionner\|Sélectionne>> une date` |
+| Host could not be found. Please refresh and try again. | `Impossible de trouver l’organisateur. <<Veuillez actualiser\|Actualise>> la page et <<réessayer\|réessaie>>.` |
+| Need to reschedule? Check your confirmation email. | `Besoin de reporter ? <<Vérifiez votre\|Vérifie ton>> e-mail de confirmation.` |
+| Let me know what you'd like to discuss... | `<<Dites-moi\|Dis-moi>> de quoi <<vous souhaitez\|tu souhaites>> discuter...` |
+| We'll call you | `Nous <<vous appellerons\|t’appellerons>>` |
+| Your booking is held until %{time}. | `Le créneau <<vous est\|t’est>> réservé jusqu’à %{time}.` |
+| The guest email must differ from your own address | `L’adresse e-mail de l’invité doit être différente de la <<vôtre\|tienne>>` |
+| This voting link is no longer valid. Please ask for a new one on the poll's page. | `Ce lien de vote n’est plus valide. <<Demandez-en\|Demandes-en>> un nouveau sur la page du sondage.` |
+| I'm looking forward to our conversation! | `Au plaisir de discuter avec <<vous\|toi>> !` |
+| If you have any questions, please don't hesitate to reach out. | `<<N’hésitez\|N’hésite>> pas à me contacter si <<vous avez\|tu as>> des questions.` |
+
+Rephrased so that the guest's gender does not show:
+
+| *vous* text | *tu* text |
+|---|---|
+| Voulez-vous vraiment annuler ce rendez-vous ? | Veux-tu vraiment annuler ce rendez-vous ? |
+| SEREZ-VOUS LÀ ? | SERAS-TU LÀ ? |
+| … votre paiement vous est intégralement remboursé. | … ton paiement t’est intégralement remboursé. |
+| … la personne qui vous a envoyé l’invitation ou l’organisateur. | … la personne qui t’a envoyé l’invitation ou l’organisateur. |
+| %{host} vous a proposé d’aider à choisir un horaire … | %{host} t’a proposé d’aider à choisir un horaire … |
+| … ajouter votre propre adresse e-mail à la liste des invités. | … ajouter ta propre adresse e-mail à la liste des invités. |
+
+And three whose *vous* wording has no direct counterpart: *Veuillez excuser ce désagrément.* → *Je te présente mes excuses pour ce désagrément.* (the house apology, §6; *Excuse-moi* is too casual for a cancelled appointment); *Vérification... veuillez patienter.* → *Vérification... un instant.* (*patiente* there reads as an adjective); *Si vous souhaitez toujours vous rencontrer* → *Si tu souhaites toujours que la réunion ait lieu*.
 
 ---
 
@@ -62,7 +115,7 @@ one-way and strict: the same English word gets the same French word everywhere.
 | **availability** | **disponibilités** (plural) for the nav item and the page title **[SETTLED]**; *disponibilité* (singular) only for the abstract concept ("la disponibilité est calculée en direct") |
 | available times | **créneaux disponibles** |
 | **buffer / buffer time** | **marge** / **temps de marge** **[SETTLED]**, never *tampon* |
-| calendar | **calendrier** |
+| calendar | **calendrier** **[SETTLED]**, never *agenda*, also in emails (*mon calendrier est déjà à jour*) and compounds (*invitation de calendrier*, *entrée de calendrier*); *agenda* only for the calendar’s Agenda view, the English *diary*, and Google Agenda |
 | schedule (verb) | **planifier** |
 | scheduling (noun), product and dashboard sense | **planification** (the *Planification* feature section, "core scheduling is free" → *la planification de base*) |
 | **scheduling** in marketing taglines, page titles, SEO titles and the product descriptor | **prise de rendez-vous** **[SETTLED]**: "Open-Source Meeting Scheduling Software" → *Logiciel open source de prise de rendez-vous*, "the open-source scheduling platform" → *la plateforme open source de prise de rendez-vous*, "scheduling tool" in a title or FAQ question → *outil de prise de rendez-vous*. French readers search for *prise de rendez-vous*; *planification* reads as project planning there |
@@ -376,9 +429,11 @@ spurious "(s)".
   is clean declarative: `Le paramètre n’a pas pu être mis à jour.` No filler, no exclamation
   marks except on genuine success.
 - **Transactional email**: polite, clear, human. Greeting `Bonjour %{name},`. Apologies
-  courteous: `Je vous présente mes excuses pour ce désagrément.`
+  courteous: `Je vous présente mes excuses pour ce désagrément.` Guest mail also carries the *tu*
+  text (§1).
 - **Booking flow (public)**: friendly, encouraging. Prompts guide the invitee:
-  `Veuillez sélectionner une date pour voir les créneaux disponibles`. Success is upbeat:
+  `Veuillez sélectionner une date pour voir les créneaux disponibles` (with its *tu* text, §1).
+  Success is upbeat:
   `Réservation confirmée !`
 
 ---
@@ -394,7 +449,7 @@ Not settled: flagged rather than decided unilaterally, because each needs a prod
 
 ## 8. ONE-LINE SUMMARY
 
-Formal **vous**. **réunion** (meeting) vs **rendez-vous** (appointment) · **réservation** ·
+Formal **vous**, with a second **tu** text in the guest catalogues only (`<<vous|tu>>`, §1). **réunion** (meeting) vs **rendez-vous** (appointment) · **réservation** ·
 **créneau** · **organisateur** (host *and* organiser) · **participant** · **invité** ·
 **tableau de bord** · **forfait** (plan) vs **palier** (tier) · **marge** (buffer) ·
 **reporter** (reschedule) · **traceur** (tracker) · **invalide** · **prise de rendez-vous**

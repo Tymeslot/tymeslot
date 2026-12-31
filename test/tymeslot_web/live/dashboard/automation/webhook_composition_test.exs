@@ -31,6 +31,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCompositionTest do
   @moduletag :webhooks
   @moduletag :live
 
+  import Mox
   import Phoenix.LiveViewTest
   import Tymeslot.AuthTestHelpers
   import Tymeslot.TestFixtures
@@ -42,6 +43,8 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCompositionTest do
   alias Tymeslot.RateLimiterTestHelpers
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Webhooks
+
+  setup :verify_on_exit!
 
   setup %{conn: conn} do
     user = create_user_fixture()
@@ -162,6 +165,33 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCompositionTest do
   end
 
   describe "handle_test_connection" do
+    test "the Test button reaches a receiver that checks the webhook's token",
+         %{conn: conn, user: user} do
+      {:ok, webhook} =
+        Webhooks.create_webhook(
+          user.id,
+          %{
+            name: "Checked Webhook",
+            url: "https://example.com/webhook",
+            events: ["meeting.created"]
+          },
+          recent_auth(user.id)
+        )
+
+      {:ok, %{webhook_token: token}} = Webhooks.get_webhook(webhook.id, user.id)
+      assert "ts_" <> _rest = token
+
+      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, headers, _opts ->
+        status = if {"X-Tymeslot-Token", token} in headers, do: 200, else: 403
+        {:ok, %Req.Response{status: status, body: ""}}
+      end)
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation")
+      view |> element("button[id^='webhook-test-']") |> render_click()
+
+      assert render(view) =~ "Webhook test successful"
+    end
+
     test "a webhook deleted since the page loaded is reported as not found",
          %{conn: conn, user: user} do
       {:ok, webhook} =

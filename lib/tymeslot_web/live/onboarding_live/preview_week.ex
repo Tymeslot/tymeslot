@@ -112,10 +112,6 @@ defmodule TymeslotWeb.OnboardingLive.PreviewWeek do
     }
   end
 
-  @doc "The selected day's entries, at most `limit`, keeping the first busy block in view."
-  @spec agenda_window([entry()], pos_integer()) :: [entry()]
-  def agenda_window(agenda, limit), do: Enum.slice(agenda, window_start(agenda, limit), limit)
-
   # Where a window of `limit` entries starts: at the top, unless the first
   # busy block would fall outside it, when it ends just after that block.
   defp window_start(agenda, limit) do
@@ -453,8 +449,8 @@ defmodule TymeslotWeb.OnboardingLive.PreviewWeek do
     view.agenda |> Enum.filter(&(&1.kind == :slot)) |> Enum.take(count)
   end
 
-  # The window the card shows, carried on past its end: the first `limit`
-  # are `agenda_window/2`'s, whatever a phone adds after them.
+  # The `limit` entries the card shows, which keep the first busy block in
+  # view, and whatever a phone adds after them.
   defp entries(%{layout: :rows, view: view, limit: limit}, count),
     do: Enum.slice(view.agenda, window_start(view.agenda, limit), count)
 

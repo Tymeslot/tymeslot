@@ -17,9 +17,11 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.MiroTalkEditTest do
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Video
+  alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.VideoRoomWorker
@@ -61,11 +63,11 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.MiroTalkEditTest do
     user: user,
     integration: integration
   } do
-    server_answers(@server, @new_key, 401)
+    server_answers(@server, @new_key, :refused)
 
     view = conn |> open_dashboard() |> edit(integration, %{api_key: @new_key})
 
-    assert has_element?(view, "#edit-video-integration-form .form-field-error", "API key")
+    assert has_element?(view, "#edit-video-integration-form .form-field-error", "Invalid API key")
 
     # The refused key was never the stored one, so nothing needs reconnecting.
     assert {:ok, %{api_key: @stored_key, needs_reauth: false}} =
@@ -112,7 +114,7 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.MiroTalkEditTest do
         end_time: DateTime.add(start_time, 30, :minute)
       )
 
-    server_answers(@server, @stored_key, 401)
+    server_answers(@server, @stored_key, :refused)
     HealthCheck.perform_single_check(:video, integration.id)
 
     assert {:ok, %{needs_reauth: true}} = Video.get_integration(user.id, integration.id)
@@ -129,12 +131,68 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.MiroTalkEditTest do
     assert_enqueued(worker: VideoRoomWorker, args: %{"meeting_id" => meeting.id})
   end
 
-  defp server_answers(server, api_key, status) do
+  describe "an API key that can no longer be read" do
+    setup %{integration: integration} do
+      integration
+      |> Changeset.change(api_key_encrypted: :crypto.strong_rand_bytes(40), needs_reauth: true)
+      |> Repo.update!()
+
+      :ok
+    end
+
+    test "is replaced by the one entered", %{conn: conn, user: user, integration: integration} do
+      server_answers(@server, @new_key, 200)
+
+      conn |> open_dashboard() |> edit(integration, %{api_key: @new_key})
+
+      assert {:ok, %{api_key: @new_key, needs_reauth: false}} =
+               Video.get_integration(user.id, integration.id)
+    end
+
+    test "does not keep the connection from being switched off and on", %{
+      user: user,
+      integration: integration
+    } do
+      for active? <- [false, true] do
+        assert {:ok, %{is_active: ^active?}} =
+                 Video.set_integration_active(user.id, integration.id, active?)
+
+        assert %{is_active: ^active?, needs_reauth: true} = Repo.reload!(integration)
+      end
+    end
+
+    test "stays in place, still to be reconnected, when the server refuses the new one", %{
+      conn: conn,
+      user: user,
+      integration: integration
+    } do
+      server_answers(@server, @new_key, :refused)
+
+      view = conn |> open_dashboard() |> edit(integration, %{api_key: @new_key})
+
+      assert has_element?(
+               view,
+               "#edit-video-integration-form .form-field-error",
+               "Invalid API key"
+             )
+
+      assert {:error, :requires_reencryption, %{needs_reauth: true}} =
+               Video.get_integration(user.id, integration.id)
+    end
+  end
+
+  # MiroTalk refuses a wrong key with a 403, never a 401.
+  defp server_answers(server, api_key, :refused),
+    do: server_answers(server, api_key, 403, ~s({"error":"Unauthorized!"}))
+
+  defp server_answers(server, api_key, status), do: server_answers(server, api_key, status, "{}")
+
+  defp server_answers(server, api_key, status, body) do
     url = server <> "/api/v1/meeting"
 
     expect(HTTPClientMock, :post, fn ^url, _body, headers, _opts ->
       assert {"authorization", api_key} in headers
-      {:ok, %Req.Response{status: status, body: "{}"}}
+      {:ok, %Req.Response{status: status, body: body}}
     end)
   end
 

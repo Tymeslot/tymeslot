@@ -26,6 +26,18 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetchTest do
     end
   end
 
+  # Holds every read until the test lets it answer.
+  defmodule HeldAPI do
+    @spec list_events(map(), any(), any(), any()) :: {:ok, list()}
+    def list_events(%{test_pid: test_pid}, calendar_id, _start_time, _end_time) do
+      send(test_pid, {:reading, self()})
+
+      receive do
+        :answer -> {:ok, [%{"id" => "#{calendar_id}-1"}]}
+      end
+    end
+  end
+
   defmodule FailingAPI do
     @spec list_primary_events(any(), any(), any()) :: {:error, atom()}
     def list_primary_events(_integration, _start_time, _end_time) do
@@ -416,29 +428,35 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetchTest do
                )
     end
 
-    test "respects max concurrency limit" do
-      # Create integration with many calendars
-      calendar_list =
-        for i <- 1..30 do
-          %{"id" => "cal#{i}", "selected" => true}
-        end
-
-      integration = %{calendar_list: calendar_list}
-
+    # Google refuses an account's reads past its concurrent limit.
+    test "reads no more than 20 calendars at once" do
+      test_pid = self()
+      calendar_list = for i <- 1..25, do: %{"id" => "cal#{i}", "selected" => true}
       start_time = DateTime.utc_now()
-      end_time = DateTime.add(start_time, 3600, :second)
 
-      # Should complete without errors despite high concurrency
-      assert {:ok, events} =
-               MultiCalendarFetch.list_events_with_selection(
-                 integration,
-                 start_time,
-                 end_time,
-                 MockAPI
-               )
+      fetch =
+        Task.async(fn ->
+          MultiCalendarFetch.list_events_with_selection(
+            %{calendar_list: calendar_list, test_pid: test_pid},
+            start_time,
+            DateTime.add(start_time, 3600, :second),
+            HeldAPI
+          )
+        end)
 
-      # Should have events from all calendars
-      assert length(events) == 60
+      in_flight = for _read <- 1..20, do: assert_reading()
+      refute_receive {:reading, _pid}, 50
+
+      Enum.each(in_flight, &send(&1, :answer))
+      for _read <- 1..5, do: send(assert_reading(), :answer)
+
+      assert {:ok, events} = Task.await(fetch)
+      assert length(events) == 25
+    end
+
+    defp assert_reading do
+      assert_receive {:reading, pid}
+      pid
     end
 
     test "uses atom keys for calendar id access" do

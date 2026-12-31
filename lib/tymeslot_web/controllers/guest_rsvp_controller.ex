@@ -16,9 +16,9 @@ defmodule TymeslotWeb.GuestRsvpController do
 
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.Telemetry
-  alias Tymeslot.Profiles
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
+  alias TymeslotWeb.Helpers.TokenPageHost
 
   @responses %{"accept" => :accepted, "decline" => :declined}
 
@@ -34,7 +34,7 @@ defmodule TymeslotWeb.GuestRsvpController do
          :ok <- check_seat(guest, response) do
       conn
       |> put_layout(html: false)
-      |> assign_legal_links(guest.meeting)
+      |> TokenPageHost.put(guest.meeting.organizer_user_id)
       |> render(:confirm,
         meeting: guest.meeting,
         timezone: timezone(guest),
@@ -43,11 +43,11 @@ defmodule TymeslotWeb.GuestRsvpController do
         response: response
       )
     else
-      error -> render_error(conn, error)
+      error -> render_error(conn, error, token)
     end
   end
 
-  def confirm(conn, _params), do: render_error(conn, {:error, :not_found})
+  def confirm(conn, _params), do: render_error(conn, {:error, :not_found}, nil)
 
   # ---------------------------------------------------------------------------
   # POST — record the RSVP, render success
@@ -60,7 +60,7 @@ defmodule TymeslotWeb.GuestRsvpController do
          {:ok, guest} <- Meetings.record_guest_rsvp(token, Map.fetch!(@responses, response)) do
       conn
       |> put_layout(html: false)
-      |> assign_legal_links(guest.meeting)
+      |> TokenPageHost.put(guest.meeting.organizer_user_id)
       |> render(:confirmation,
         meeting: guest.meeting,
         timezone: timezone(guest),
@@ -68,19 +68,16 @@ defmodule TymeslotWeb.GuestRsvpController do
         token: token
       )
     else
-      {:error, :full} ->
-        render_error(conn, full_with_guest(token))
-
       {:error, :rate_limited, _message} = limited ->
         Telemetry.guest_rsvp_rate_limited(Map.fetch!(@responses, response))
-        render_error(conn, limited)
+        render_error(conn, limited, token)
 
       error ->
-        render_error(conn, error)
+        render_error(conn, error, token)
     end
   end
 
-  def submit(conn, _params), do: render_error(conn, {:error, :not_found})
+  def submit(conn, _params), do: render_error(conn, {:error, :not_found}, nil)
 
   # ---------------------------------------------------------------------------
   # Private helpers
@@ -96,53 +93,34 @@ defmodule TymeslotWeb.GuestRsvpController do
   # A guest of a group booking who declined has given their seat back; the
   # page offering a yes says straight away when none is free any more.
   defp check_seat(guest, "accept"),
-    do: if(Meetings.guest_can_accept?(guest), do: :ok, else: {:error, :full, guest})
+    do: if(Meetings.guest_can_accept?(guest), do: :ok, else: {:error, :full})
 
   defp check_seat(_guest, _response), do: :ok
 
-  # The organiser's legal links, from the meeting the token resolved to.
-  defp assign_legal_links(conn, %{organizer_user_id: user_id}),
-    do: assign(conn, :legal_links, organiser_legal_links(user_id))
-
-  defp organiser_legal_links(user_id) when is_integer(user_id),
-    do: user_id |> Profiles.get_profile() |> Profiles.public_legal_links()
-
-  defp organiser_legal_links(_no_organiser), do: Profiles.public_legal_links(nil)
-
-  # A full meeting has already resolved its guest, so its error page shows the
-  # organiser's links. The other errors (unknown token, closed meeting, rate
-  # limit) carry no meeting to find the organiser by and show the instance
-  # defaults.
-  defp render_error(conn, {:error, :full, guest} = error) do
-    render_error_page(conn, error, &assign_legal_links(&1, guest.meeting))
-  end
-
-  defp render_error(conn, error) do
-    render_error_page(conn, error, &assign(&1, :legal_links, Profiles.public_legal_links(nil)))
-  end
-
-  defp render_error_page(conn, error, assign_links) do
+  defp render_error(conn, error, token) do
     {http_status, template} = error_page(error)
 
     conn
     |> put_status(http_status)
     |> put_layout(html: false)
-    |> assign_links.()
+    |> TokenPageHost.put(error_host(error, token))
     |> render(template)
   end
 
-  # The seat went between the confirm page and the submit: the token still
-  # resolves its guest, so the full page can show the organiser's links.
-  defp full_with_guest(token) do
-    case Meetings.get_guest_invitation(token) do
-      {:ok, guest} -> {:error, :full, guest}
-      _not_found -> {:error, :full}
+  # A full or closed meeting's token still names its invitation, so its page
+  # follows the organiser. Any other error names no meeting (and a rate-limited
+  # visitor's token is not looked at), and follows the instance defaults.
+  defp error_host({:error, reason}, token) when reason in [:full, :meeting_closed] do
+    case Meetings.guest_organizer_user_id(token) do
+      {:ok, user_id} -> user_id
+      {:error, :not_found} -> nil
     end
   end
+
+  defp error_host(_error, _token), do: nil
 
   defp error_page({:error, :rate_limited, _message}), do: {:too_many_requests, :too_many_requests}
   defp error_page({:error, :meeting_closed}), do: {:gone, :closed}
   defp error_page({:error, :full}), do: {:conflict, :full}
-  defp error_page({:error, :full, _guest}), do: {:conflict, :full}
   defp error_page(_error), do: {:not_found, :invalid}
 end

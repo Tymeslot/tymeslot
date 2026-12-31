@@ -4,7 +4,7 @@ defmodule Tymeslot.MixProject do
   def project do
     [
       app: :tymeslot,
-      version: "1.67.1",
+      version: "1.70.0",
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
@@ -313,7 +313,7 @@ defmodule Tymeslot.MixProject do
         do: [],
         else: ["test/tymeslot_web/e2e"]
 
-    Mix.Task.run("test", ["--color", "--preload-modules", "--only", "e2e"] ++ args ++ paths)
+    Mix.Task.run("test", ["--preload-modules", "--only", "e2e"] ++ args ++ paths)
   end
 
   # `mix setup` builds the assets with the esbuild and Tailwind binaries and

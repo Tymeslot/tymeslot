@@ -42,7 +42,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
     report_url = ReportLine.url(appointment_details)
     locale = RecipientLocale.attendee_locale(appointment_details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(appointment_details), fn ->
       attendee_video_url = JoinUrl.for(:attendee, appointment_details)
 
       meeting_details = TemplateHelper.attendee_meeting_details(appointment_details, :attendee)
@@ -139,7 +139,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
     # booker's locale (`:attendee_locale`) set when the booking was created.
     locale = RecipientLocale.attendee_locale(appointment_details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(appointment_details), fn ->
       guest_name = Map.get(appointment_details, :guest_name) || guest_email
       guest_video_url = JoinUrl.for(:guest, appointment_details)
 
@@ -214,7 +214,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
   end
 
   def render(:organizer, organizer_email, appointment_details) do
-    Gettext.with_locale(TymeslotWeb.Gettext, organizer_locale(appointment_details), fn ->
+    RecipientLocale.with_host(organizer_locale(appointment_details), fn ->
       organiser_payment = PaymentBlocks.organizer_summary(appointment_details)
       organizer_video_url = JoinUrl.for(:organizer, appointment_details)
       meeting_details = TemplateHelper.organizer_meeting_details(appointment_details)

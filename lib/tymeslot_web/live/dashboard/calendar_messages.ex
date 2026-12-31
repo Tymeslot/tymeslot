@@ -21,9 +21,11 @@ defmodule TymeslotWeb.Dashboard.CalendarMessages do
 
   import Phoenix.LiveView, only: [put_flash: 3]
 
+  alias Tymeslot.CalendarGrid.WriteReports
   alias TymeslotWeb.Dashboard.AgendaRefresh
   alias TymeslotWeb.Dashboard.BookingsManagement.CalendarMove
   alias TymeslotWeb.Dashboard.Calendar.Creation
+  alias TymeslotWeb.Dashboard.Calendar.Deletion
   alias TymeslotWeb.Dashboard.CalendarEventHandlers
   alias TymeslotWeb.Dashboard.CalendarRouting
   alias TymeslotWeb.Dashboard.IcsImportRunner
@@ -59,7 +61,8 @@ defmodule TymeslotWeb.Dashboard.CalendarMessages do
   end
 
   # A scheduled delete ran (`Tymeslot.CalendarGrid.ScheduledDelete`), having
-  # removed the cached row first, so the agenda can drop the event now.
+  # removed the cached row first, so the agenda can drop the event now. Off the
+  # calendar, an outcome to tell arrives as a report (`report_messages/1`).
   def handle_info({:calendar_delete_result, _user_id, token, outcome}, socket),
     do:
       socket
@@ -78,8 +81,9 @@ defmodule TymeslotWeb.Dashboard.CalendarMessages do
 
   # A create the calendar surface started (`Tymeslot.CalendarGrid.WriteTask`)
   # finished: its draft is settled on the surface if it is still on screen,
-  # and otherwise (the organiser left the calendar) the outcome is flashed
-  # here, so it is never lost.
+  # and otherwise (the organiser is on another section of the dashboard) the
+  # outcome is flashed here. One that finished after this LiveView had gone is
+  # told by `report_messages/1` instead.
   def handle_info({:calendar_create_result, {draft_id, title}, result}, socket) do
     socket =
       case CalendarRouting.create_settled(socket, draft_id, title, result) do
@@ -87,11 +91,9 @@ defmodule TymeslotWeb.Dashboard.CalendarMessages do
           socket
 
         :off_screen ->
-          Enum.reduce(
-            [Creation.outcome_message(title, result) | Creation.notices(result)],
-            socket,
-            fn {kind, message}, acc -> put_flash(acc, kind, message) end
-          )
+          Enum.reduce(create_messages(title, result), socket, fn {kind, message}, acc ->
+            put_flash(acc, kind, message)
+          end)
       end
 
     rebuild_agenda({:noreply, socket})
@@ -118,6 +120,13 @@ defmodule TymeslotWeb.Dashboard.CalendarMessages do
   def handle_info({:event_video_result, result}, socket),
     do: CalendarEventHandlers.handle_event_video_result(result, socket)
 
+  # Edits the write guardian dropped while no calendar was on screen
+  # (`Tymeslot.CalendarGrid.WriteGuardian`).
+  def handle_info({:event_writes_dropped, _dropped} = message, socket) do
+    [{kind, text}] = report_messages(message)
+    {:noreply, put_flash(socket, kind, text)}
+  end
+
   def handle_info({:event_writes_released, release}, socket),
     do: CalendarEventHandlers.handle_event_writes_released(release, socket)
 
@@ -140,6 +149,40 @@ defmodule TymeslotWeb.Dashboard.CalendarMessages do
     do: IcsImportRunner.result(result, socket)
 
   def handle_info(_message, _socket), do: :unhandled
+
+  @doc """
+  What to tell the organiser about a calendar write that failed, or left them
+  something to do, after the LiveView that started it had gone: each flash
+  kind with its message, from the result that LiveView would have received
+  (`Tymeslot.CalendarGrid.WriteReports`).
+
+  It is told in a flash wherever they are now, a calendar opened since
+  included: that one loaded its events afresh, so it shows nothing to take
+  back, and the draft or write the result names is none of its own.
+  """
+  @spec report_messages(WriteReports.message()) :: [
+          {:info | :warning | :error, String.t()}
+        ]
+  def report_messages({:calendar_create_result, {_draft_id, title}, result}),
+    do: create_messages(title, result)
+
+  def report_messages({:booking_move_result, _meeting_id, {:error, reason}}),
+    do: [{:error, CalendarMove.refusal_message(reason)}]
+
+  def report_messages({:event_move_result, {:ok, moved}}),
+    do: [CalendarEventHandlers.moved_message(moved)]
+
+  def report_messages({:calendar_delete_outcome, outcome, notify?}),
+    do: [Deletion.outcome_message(outcome, notify?)]
+
+  def report_messages({tag, _request, {:error, reason}}),
+    do: [CalendarEventHandlers.failure_message(tag, reason)]
+
+  def report_messages({tag, {:error, payload}}),
+    do: [CalendarEventHandlers.failure_message(tag, payload)]
+
+  defp create_messages(title, result),
+    do: [Creation.outcome_message(title, result) | Creation.notices(result)]
 
   defp rebuild_agenda({:noreply, socket}), do: {:noreply, AgendaRefresh.refresh(socket)}
 end

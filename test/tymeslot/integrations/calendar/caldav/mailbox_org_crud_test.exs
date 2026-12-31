@@ -384,7 +384,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MailboxOrgCrudTest do
       assert "SUMMARY:Updated" in lines
     end
 
-    test "an update whose event is gone recreates it under the account's address" do
+    test "an event found gone by an update is written anew under the account's address" do
       test_pid = self()
 
       ReqTest.stub(:tymeslot_http, fn
@@ -400,7 +400,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MailboxOrgCrudTest do
           Conn.send_resp(conn, 201, "")
       end)
 
-      assert :ok = update_uncached(%{organizer_email: "organiser@custom-domain.example"})
+      payload = %{
+        uid: "9d983fc6-11a8-4d3c-b258-2ec3de2d34d8",
+        summary: "Updated",
+        start_time: ~U[2026-05-01 10:00:00Z],
+        end_time: ~U[2026-05-01 11:00:00Z],
+        organizer_email: "organiser@custom-domain.example"
+      }
+
+      assert {:error, :not_found} = update_uncached(payload)
+      refute_received {:put, _body}
+
+      # What the update's caller does next, for a booking that still stands.
+      assert {:ok, %CreatedEvent{}} =
+               Events.create_calendar_event(client(), @calendar_path, payload, skip_breaker: true)
+
       assert_receive {:put, body}
 
       assert Enum.filter(unfolded_lines(body), &String.starts_with?(&1, "ORGANIZER")) ==

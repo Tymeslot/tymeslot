@@ -96,7 +96,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingValidationTest do
       "smtp" => Map.put(@attrs, "host", "127.0.0.1")
     })
 
-    refute has_element?(view, "#smtp-enable")
+    assert offered_controls(view) ==
+             ~w(use-custom-smtp smtp-security-trigger smtp-test-save smtp-delete)
+
     view |> with_target("#email-sending-settings") |> render_click("enable_smtp")
     {:ok, settings} = EmailSending.get_settings(context.user)
     refute settings.enabled
@@ -187,7 +189,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingValidationTest do
   defp credential_ids(html) do
     html
     |> Floki.parse_document!()
-    |> Floki.find("input[data-smtp-credential]")
+    |> Floki.find("input[data-typed-secret]")
     |> Floki.attribute("id")
   end
 end

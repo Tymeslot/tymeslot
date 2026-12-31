@@ -4,6 +4,8 @@ defmodule Tymeslot.Emails.AppointmentBuilderTest do
 
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Emails.AppointmentBuilder
+  alias Tymeslot.Emails.Templates.AppointmentReminder
+  alias Tymeslot.EmailTestHelpers
   alias Tymeslot.Locales
   alias Tymeslot.Profiles
   alias TymeslotWeb.Endpoint
@@ -56,6 +58,28 @@ defmodule Tymeslot.Emails.AppointmentBuilderTest do
       assert %DateTime{time_zone: "America/New_York"} = result.end_time_attendee_tz
       assert DateTime.compare(result.start_time_owner_tz, meeting.start_time) == :eq
       assert DateTime.compare(result.end_time_attendee_tz, meeting.end_time) == :eq
+    end
+
+    # A template tested on a key no payload has, or without one every payload
+    # has, says nothing about the email that is sent.
+    test "carries exactly the keys the template tests build their details with" do
+      %{user: user} = create_user_with_profile()
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          location: nil,
+          location_kind: :video,
+          meeting_url: "https://meet.example.com/room",
+          reminders: [%{value: 30, unit: "minutes"}]
+        })
+
+      details = AppointmentBuilder.from_meeting(meeting)
+      test_details = EmailTestHelpers.build_appointment_details()
+
+      assert Enum.sort(Map.keys(test_details)) == Enum.sort(Map.keys(details))
+      assert test_details.location == details.location
+      assert test_details.location_type == details.location_type
+      assert test_details.reminder_raw == details.reminder_raw
     end
 
     test "carries the organizer's own locale, independent of the attendee's" do
@@ -282,7 +306,7 @@ defmodule Tymeslot.Emails.AppointmentBuilderTest do
 
       result = AppointmentBuilder.from_meeting(meeting)
 
-      assert result.organizer_contact_info == "reply to this email"
+      assert result.organizer_contact_info == "Reply to this email."
     end
 
     test "includes reminder time from meeting reminders" do
@@ -504,6 +528,42 @@ defmodule Tymeslot.Emails.AppointmentBuilderTest do
       de_result = AppointmentBuilder.from_meeting(de_meeting, %{value: 15, unit: "minutes"})
 
       refute en_result.reminder_time == de_result.reminder_time
+    end
+
+    # German takes the dative after "in" and the accusative elsewhere.
+    test "words a German lead time for the phrase it goes into" do
+      %{user: user} = create_user_with_profile()
+      two_days = %{value: 2, unit: "days"}
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          start_offset: 5 * 86_400,
+          duration: 3600,
+          attendee_locale: "de",
+          reminders: [two_days]
+        })
+
+      {details, booked} =
+        Gettext.with_locale(TymeslotWeb.Gettext, "de", fn ->
+          {AppointmentBuilder.from_meeting(meeting, two_days),
+           AppointmentBuilder.from_meeting(meeting)}
+        end)
+
+      assert booked.reminders_summary =~ "2 Tage vor"
+      assert details.time_until_friendly == "in 2 Tagen"
+
+      guest_copy = AppointmentReminder.render(:attendee, "guest@example.com", details)
+
+      host_copy =
+        AppointmentReminder.render(
+          :organizer,
+          "host@example.com",
+          Map.put(details, :organizer_locale, "de")
+        )
+
+      assert guest_copy.subject =~ "in 2 Tagen"
+      assert guest_copy.html_body =~ ">2 Tage</span>"
+      assert host_copy.subject =~ "in 2 Tagen"
     end
 
     test "threads custom_fields_snapshot and custom_field_answers through to appointment details" do

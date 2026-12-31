@@ -365,7 +365,7 @@ msgstr "sesión %{position}, %{when}"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Guests can only be added to single bookings, not to a series."
-msgstr "Los invitados solo se pueden añadir a reservas individuales, no a una serie."
+msgstr "Los invitados solo se pueden agregar a reservas individuales, no a una serie."
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format

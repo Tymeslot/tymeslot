@@ -13,18 +13,9 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCardTest do
   end
 
   describe "status_card/1 state machine" do
-    test "deleted account renders the disconnected state" do
-      html = render_card(%{deleted_at: DateTime.utc_now(), default_currency: "eur"})
-
-      assert html =~ "Disconnected"
-      assert html =~ "Reconnect to accept payments again."
-      refute html =~ "Connected and ready"
-    end
-
     test "disabled_reason on a submitted account renders the restricted (error) state with the reason" do
       html =
         render_card(%{
-          deleted_at: nil,
           disabled_reason: "rejected.fraud",
           details_submitted: true,
           default_currency: "eur"
@@ -39,7 +30,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCardTest do
       # host finishes onboarding must read as :incomplete, not :restricted.
       html =
         render_card(%{
-          deleted_at: nil,
           disabled_reason: "requirements.past_due",
           charges_enabled: false,
           payouts_enabled: false,
@@ -56,7 +46,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCardTest do
     test "charges and payouts enabled renders the connected (success) state" do
       html =
         render_card(%{
-          deleted_at: nil,
           disabled_reason: nil,
           charges_enabled: true,
           payouts_enabled: true,
@@ -73,7 +62,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCardTest do
     test "a legacy currency checkout cannot charge renders the unsupported-currency state" do
       html =
         render_card(%{
-          deleted_at: nil,
           disabled_reason: nil,
           charges_enabled: true,
           payouts_enabled: true,
@@ -89,7 +77,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCardTest do
     test "a legacy currency checkout still charges stays connected and ready" do
       html =
         render_card(%{
-          deleted_at: nil,
           disabled_reason: nil,
           charges_enabled: true,
           payouts_enabled: true,
@@ -103,7 +90,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCardTest do
     test "details submitted but charges disabled renders the pending-review (warning) state" do
       html =
         render_card(%{
-          deleted_at: nil,
           disabled_reason: nil,
           charges_enabled: false,
           payouts_enabled: false,
@@ -120,7 +106,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCardTest do
     test "incomplete account (no details submitted) prompts to finish onboarding with a button" do
       html =
         render_card(%{
-          deleted_at: nil,
           disabled_reason: nil,
           charges_enabled: false,
           payouts_enabled: false,
@@ -141,7 +126,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCardTest do
     test "an OAuth-connected incomplete account links to the Stripe dashboard, not the connect button" do
       html =
         render_card(%{
-          deleted_at: nil,
           disabled_reason: nil,
           charges_enabled: false,
           payouts_enabled: false,
@@ -171,7 +155,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCardTest do
     test "is the card's notice, not its summary" do
       doc =
         %{
-          deleted_at: nil,
           disabled_reason: nil,
           charges_enabled: false,
           payouts_enabled: false,
@@ -190,7 +173,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCardTest do
     test "is marked as a fault only for a restricted account" do
       doc =
         %{
-          deleted_at: nil,
           disabled_reason: "rejected.fraud",
           details_submitted: true,
           default_currency: "eur"
@@ -205,20 +187,18 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCardTest do
 
   describe "needs_onboarding?/1" do
     test "true only while onboarding is incomplete" do
-      incomplete = %{deleted_at: nil, disabled_reason: nil, details_submitted: false}
+      incomplete = %{disabled_reason: nil, details_submitted: false}
 
       # Past-due before submission is still onboarding, so the operational
       # dashboard must stay hidden.
       incomplete_past_due = %{
-        deleted_at: nil,
         disabled_reason: "requirements.past_due",
         details_submitted: false
       }
 
-      submitted = %{deleted_at: nil, disabled_reason: nil, details_submitted: true}
+      submitted = %{disabled_reason: nil, details_submitted: true}
 
       ready = %{
-        deleted_at: nil,
         disabled_reason: nil,
         charges_enabled: true,
         payouts_enabled: true,

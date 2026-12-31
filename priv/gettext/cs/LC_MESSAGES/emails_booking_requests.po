@@ -24,22 +24,22 @@ msgstr "%{organizer} potvrzuje každou změnu osobně, takže nový termín zat�
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} didn't get to your request in time, so the time has been released. You are welcome to pick another slot."
-msgstr "%{organizer} nestihl(a) na váš požadavek odpovědět včas, proto byl termín uvolněn. Můžete si vybrat jiný termín."
+msgstr "<<Vaše|Tvoje>> žádost nebyla hostitelem %{organizer} včas zodpovězena, proto byl termín uvolněn. <<Můžete|Můžeš>> si vybrat jiný termín."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} didn't get to your reschedule request in time. Your previous time had already been given up for it, so your booking has been cancelled. The attached calendar file removes it from your calendar."
-msgstr "Vaše žádost o přesunutí nebyla ze strany %{organizer} včas vyřízena. Váš předchozí termín byl kvůli ní již uvolněn, proto byla vaše rezervace zrušena. Přiložený soubor kalendáře ji z vašeho kalendáře odstraní."
+msgstr "<<Vaše|Tvoje>> žádost o přesunutí nebyla hostitelem %{organizer} včas vyřízena. <<Váš|Tvůj>> předchozí termín byl kvůli ní již uvolněn, proto byla <<vaše|tvoje>> rezervace zrušena. Přiložený soubor kalendáře ji z <<vašeho|tvého>> kalendáře odstraní."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} wasn't able to accept the new time. Your previous time had already been given up for it, so your booking has been cancelled. The attached calendar file removes it from your calendar."
-msgstr "%{organizer} nemůže nový termín přijmout. Váš předchozí termín byl kvůli němu již uvolněn, proto byla vaše rezervace zrušena. Přiložený soubor kalendáře ji z vašeho kalendáře odstraní."
+msgstr "%{organizer} nemůže nový termín přijmout. <<Váš|Tvůj>> předchozí termín byl kvůli němu již uvolněn, proto byla <<vaše|tvoje>> rezervace zrušena. Přiložený soubor kalendáře ji z <<vašeho|tvého>> kalendáře odstraní."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} wasn't able to take this booking, so the time is no longer held for you."
-msgstr "%{organizer} nemohl(a) tuto rezervaci přijmout, proto pro vás termín již není rezervován."
+msgstr "%{organizer} nemůže tuto rezervaci přijmout, proto pro <<vás|tebe>> termín již není rezervován."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -49,7 +49,7 @@ msgstr "%{organizer} odpoví nejpozději do %{by_deadline}."
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} will review your request and get back to you shortly."
-msgstr "%{organizer} vaši žádost posoudí a brzy se vám ozve."
+msgstr "%{organizer} <<vaši|tvou>> žádost posoudí a brzy se <<vám|ti>> ozve."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
@@ -89,7 +89,7 @@ msgstr "Údaje o zrušené schůzce"
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Changed your mind? You can %{link} at any time."
-msgstr "Změna plánu? Můžete %{link} kdykoli."
+msgstr "Změna plánu? <<Můžete|Můžeš>> %{link} kdykoli."
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
@@ -108,62 +108,62 @@ msgstr "Vybrat nový termín:"
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name},"
-msgstr "Dobrý den, %{name},"
+msgstr "<<Dobrý den|Ahoj>>, %{name},"
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{organizer} can't make the new time."
-msgstr "Dobrý den, %{name}, %{organizer} nemá v novém termínu čas."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, %{organizer} nemá v novém termínu čas."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{organizer} can't make this time."
-msgstr "Dobrý den, %{name}, %{organizer} nemá v tomto termínu čas."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, %{organizer} nemá v tomto termínu čas."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{organizer} confirms each booking personally, so this isn't final yet."
-msgstr "Dobrý den %{name}, %{organizer} potvrzuje každou rezervaci osobně, takže zatím není definitivní."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, %{organizer} potvrzuje každou rezervaci osobně, takže zatím není definitivní."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{organizer} confirms each change personally, so the new time isn't final yet."
-msgstr "Dobrý den %{name}, %{organizer} potvrzuje každou změnu osobně, takže nový termín zatím není definitivní."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, %{organizer} potvrzuje každou změnu osobně, takže nový termín zatím není definitivní."
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, I need to reschedule our upcoming meeting."
-msgstr "Dobrý den, %{name}, potřebuji přesunout naši nadcházející schůzku."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, potřebuji přesunout naši nadcházející schůzku."
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, I need to reschedule our upcoming meeting. Could you please select a new time that works for you?"
-msgstr "Dobrý den, %{name}, potřebuji přesunout naši nadcházející schůzku. Vyberte prosím nový termín, který vám bude vyhovovat."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, potřebuji přesunout naši nadcházející schůzku. <<Vyberte|Vyber>> prosím nový termín, který <<vám|ti>> bude vyhovovat."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, this request wasn't answered in time."
-msgstr "Dobrý den, %{name}, na tuto žádost nikdo včas neodpověděl."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, na tuto žádost nikdo včas neodpověděl."
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, we've passed your request to %{organizer}. It isn't confirmed yet."
-msgstr "Dobrý den %{name}, předali jsme vaši žádost uživateli %{organizer}. Zatím není potvrzena."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, předali jsme <<vaši|tvou>> žádost uživateli %{organizer}. Zatím není potvrzena."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your reschedule request wasn't answered in time."
-msgstr "Dobrý den, %{name}, vaše žádost o přesunutí nebyla včas zodpovězena."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, <<vaše|tvoje>> žádost o přesunutí nebyla včas zodpovězena."
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
 msgid "I apologise for any inconvenience this may cause. Your current appointment has been cancelled, and I'd like to help you reschedule at your earliest convenience."
-msgstr "Omlouvám se za případné komplikace. Vaše stávající schůzka byla zrušena a nový termín si můžete vybrat co nejdříve."
+msgstr "Omlouvám se za případné komplikace. <<Vaše|Tvoje>> stávající schůzka byla zrušena a nový termín si <<můžete|můžeš>> vybrat co nejdříve."
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
 msgid "I need to reschedule our upcoming meeting. Could you please select a new time that works for you?"
-msgstr "Potřebuji přesunout naši nadcházející schůzku. Vyberte prosím nový termín, který vám bude vyhovovat."
+msgstr "Potřebuji přesunout naši nadcházející schůzku. <<Vyberte|Vyber>> prosím nový termín, který <<vám|ti>> bude vyhovovat."
 
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
@@ -194,7 +194,7 @@ msgstr "Nepotvrzeno"
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
 msgid "Once you select a new slot, you'll receive a confirmation email with the updated details. If you have any questions or need to discuss alternative options, please don't hesitate to reach out."
-msgstr "Jakmile si vyberete nový termín, přijde vám potvrzovací e-mail s aktualizovanými údaji. Pokud máte jakékoli dotazy nebo chcete probrat jiné možnosti, neváhejte se ozvat."
+msgstr "Jakmile si <<vyberete|vybereš>> nový termín, přijde <<vám|ti>> potvrzovací e-mail s aktualizovanými údaji. Pokud <<máte jakékoli dotazy nebo chcete probrat jiné možnosti, neváhejte|máš jakékoli dotazy nebo chceš probrat jiné možnosti, neváhej>> se ozvat."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -299,6 +299,7 @@ msgstr "Přesunutí vyžádáno"
 msgid "Reschedule requested: %{title} - %{date}"
 msgstr "Přesunutí vyžádáno: %{title} - %{date}"
 
+# one form
 #: lib/tymeslot/emails/templates/reschedule_request.ex
 #, elixir-autogen, elixir-format
 msgid "Thank you for your understanding and flexibility."
@@ -307,28 +308,30 @@ msgstr "Děkuji za pochopení a vstřícnost."
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "The new time is held for you in the meantime, so nobody else can take it. You'll get an email with the updated calendar entry as soon as %{organizer} accepts."
-msgstr "Nový termín je pro vás mezitím rezervován, takže ho nikdo jiný nemůže obsadit. Jakmile %{organizer} změnu přijme, dostanete e-mail s aktualizovanou položkou kalendáře."
+msgstr "Nový termín je pro <<vás|tebe>> mezitím rezervován, takže ho nikdo jiný nemůže obsadit. Jakmile %{organizer} změnu přijme, <<dostanete|dostaneš>> e-mail s aktualizovanou položkou kalendáře."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "They added:"
-msgstr "Doplnil(a):"
+msgstr "Připojená zpráva:"
 
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "This time is held for you in the meantime, so nobody else can take it. You'll get a confirmation with the calendar invite as soon as %{organizer} accepts."
-msgstr "Termín je pro vás mezitím rezervovaný, nikdo jiný si ho nevezme. Jakmile %{organizer} potvrdí, dostanete potvrzení s pozvánkou do kalendáře."
+msgstr "Termín je pro <<vás|tebe>> mezitím rezervovaný, nikdo jiný si ho nevezme. Jakmile %{organizer} potvrdí, <<dostanete|dostaneš>> potvrzení s pozvánkou do kalendáře."
 
 #: lib/tymeslot/emails/templates/booking_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "This time slot is available for booking again."
 msgstr "Tento termín je opět k dispozici pro rezervaci."
 
+# one form
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "Withdraw your request:"
 msgstr "Stáhnout žádost:"
 
+# one form
 #: lib/tymeslot/emails/templates/booking_request_received.ex
 #, elixir-autogen, elixir-format
 msgid "withdraw your request"
@@ -342,32 +345,32 @@ msgstr "Potvrdit rezervaci"
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #, elixir-autogen, elixir-format
 msgid "Confirm your booking with %{organizer}"
-msgstr "%{organizer}: potvrďte prosím svou rezervaci"
+msgstr "%{organizer}: <<potvrďte|potvrď>> prosím svou rezervaci"
 
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your booking is not confirmed yet."
-msgstr "Dobrý den, %{name}, vaše rezervace zatím není potvrzena."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, <<vaše|tvoje>> rezervace zatím není potvrzena."
 
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #, elixir-autogen, elixir-format
 msgid "If you did not make this booking, ignore this email. Nothing will be booked."
-msgstr "Pokud tato rezervace není od vás, tento e-mail ignorujte. Nic nebude zarezervováno."
+msgstr "Pokud tato rezervace není od <<vás|tebe>>, tento e-mail <<ignorujte|ignoruj>>. Nic nebude zarezervováno."
 
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #, elixir-autogen, elixir-format
 msgid "Please confirm your booking"
-msgstr "Potvrďte prosím svou rezervaci"
+msgstr "<<Potvrďte|Potvrď>> prosím svou rezervaci"
 
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold the time for you until then."
-msgstr "Vaše rezervace ještě není potvrzená. Potvrďte ji kliknutím na tlačítko níže do %{by_deadline}. Do té doby vám termín podržíme."
+msgstr "<<Vaše|Tvoje>> rezervace ještě není potvrzená. <<Potvrďte|Potvrď>> ji kliknutím na tlačítko níže do %{by_deadline}. Do té doby <<vám|ti>> termín podržíme."
 
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} asked you to pick a new time for this meeting, and that request has now lapsed. The original time had already been cancelled, so nothing is booked. If you'd still like to meet, you can book a new time from the booking page."
-msgstr "Žádost ze strany %{organizer}, abyste pro tuto schůzku vybrali nový termín, nyní propadla. Původní termín už byl zrušen, takže teď není nic rezervováno. Pokud se stále chcete sejít, můžete si na rezervační stránce zarezervovat nový termín."
+msgstr "Žádost hostitele %{organizer} o výběr nového termínu pro tuto schůzku nyní propadla. Původní termín už byl zrušen, takže teď není nic rezervováno. Pokud se stále <<chcete|chceš>> sejít, <<můžete|můžeš>> si na rezervační stránce zarezervovat nový termín."
 
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
@@ -377,7 +380,7 @@ msgstr "Zarezervovat nový termín"
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, the request to pick a new time has lapsed."
-msgstr "Dobrý den, %{name}, žádost o výběr nového termínu propadla."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, žádost o výběr nového termínu propadla."
 
 #: lib/tymeslot/emails/templates/reschedule_request_lapsed.ex
 #, elixir-autogen, elixir-format
@@ -402,4 +405,16 @@ msgstr "Žádost o přesunutí propadla: %{title} - %{date}"
 #: lib/tymeslot/emails/templates/booking_email_verification.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold your place until then."
-msgstr "Vaše rezervace ještě není potvrzená. Potvrďte ji kliknutím na tlačítko níže do %{by_deadline}. Do té doby vám místo podržíme."
+msgstr "<<Vaše|Tvoje>> rezervace ještě není potvrzená. <<Potvrďte|Potvrď>> ji kliknutím na tlačítko níže do %{by_deadline}. Do té doby <<vám|ti>> místo podržíme."
+
+#: lib/tymeslot/emails/templates/booking_email_verification.ex
+#, elixir-autogen, elixir-format
+msgctxt "after greeting"
+msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold the time for you until then."
+msgstr "<<Vaše|Tvoje>> rezervace ještě není potvrzená. <<Potvrďte|Potvrď>> ji kliknutím na tlačítko níže do %{by_deadline}. Do té doby <<vám|ti>> termín podržíme."
+
+#: lib/tymeslot/emails/templates/booking_email_verification.ex
+#, elixir-autogen, elixir-format
+msgctxt "after greeting"
+msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold your place until then."
+msgstr "<<Vaše|Tvoje>> rezervace ještě není potvrzená. <<Potvrďte|Potvrď>> ji kliknutím na tlačítko níže do %{by_deadline}. Do té doby <<vám|ti>> místo podržíme."

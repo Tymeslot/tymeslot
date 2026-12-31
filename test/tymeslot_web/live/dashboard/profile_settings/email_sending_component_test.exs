@@ -39,6 +39,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     "from_name" => "Brand appointments"
   }
 
+  # Open setup over a saved identity: only a test and save activates it.
+  @saved_identity_controls ~w(use-custom-smtp smtp-security-trigger smtp-test-save smtp-delete)
+
   defmodule Destination do
     @moduledoc false
     @behaviour Tymeslot.EmailSending.Destination
@@ -110,7 +113,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     {:ok, settings} = EmailSending.get_settings(context.user)
     assert settings.enabled
     assert settings.tested_revision == settings.revision
-    refute has_element?(view, "#smtp-enable")
+    assert offered_controls(view) == @saved_identity_controls
 
     meeting =
       insert(:meeting,
@@ -329,7 +332,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
     {:ok, view, _html} = open_smtp_settings(context.conn)
     edits = Map.put(@attrs, "from_name", "Untested form edits")
     view |> form("#user-smtp-form", smtp: edits) |> render_change()
-    refute has_element?(view, "#smtp-enable")
+    assert offered_controls(view) == @saved_identity_controls
 
     view |> with_target("#email-sending-settings") |> render_click("enable_smtp")
     {:ok, current} = EmailSending.get_settings(context.user)
@@ -636,7 +639,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponentTest do
   defp credential_ids(html) do
     html
     |> Floki.parse_document!()
-    |> Floki.find("input[data-smtp-credential]")
+    |> Floki.find("input[data-typed-secret]")
     |> Floki.attribute("id")
   end
 end

@@ -157,7 +157,7 @@ defmodule TymeslotWeb.OAuthFlow do
              callback_url(conn, provider),
              ClientIP.request_opts(conn)
            ) do
-        {:ok, _provider, user} -> create_user_session(conn, user, provider)
+        {:ok, _provider, user, id_token} -> create_user_session(conn, user, provider, id_token)
         {:error, reason} -> {:error, reason, provider, conn}
       end
     end
@@ -189,7 +189,7 @@ defmodule TymeslotWeb.OAuthFlow do
              callback_url(conn, provider),
              opts
            ) do
-        {:ok, user} -> create_user_session(conn, user, provider)
+        {:ok, user, id_token} -> create_user_session(conn, user, provider, id_token)
         {:error, reason} -> {:error, reason, provider, conn}
       end
     end
@@ -283,8 +283,13 @@ defmodule TymeslotWeb.OAuthFlow do
 
   defp carry({:sign_in, user}, conn, provider), do: create_user_session(conn, user, provider)
 
+  defp carry({:sign_in, user, id_token}, conn, provider),
+    do: create_user_session(conn, user, provider, id_token)
+
   defp carry({:verify, user, delivery}, conn, provider),
-    do: {:verification_required, UserAuth.put_unverified_user(conn, user), provider, delivery}
+    do:
+      {:verification_required, UserAuth.put_unverified_user(conn, user, delivery), provider,
+       delivery}
 
   defp carry({:register, pending}, conn, provider),
     do: {:registration_required, conn, provider, pending}
@@ -332,8 +337,10 @@ defmodule TymeslotWeb.OAuthFlow do
     end
   end
 
-  defp create_user_session(conn, user, provider) do
-    case UserAuth.create_session(conn, %{id: user.id}) do
+  # A sign-up finished after its callback (the form, or the emailed link) has no
+  # ID token left to keep: it is too large to carry in the session cookie.
+  defp create_user_session(conn, user, provider, id_token \\ nil) do
+    case UserAuth.create_session(conn, %{id: user.id}, provider: provider, id_token: id_token) do
       {:ok, session_conn, _token} ->
         Telemetry.login_completed(:oauth, provider)
 

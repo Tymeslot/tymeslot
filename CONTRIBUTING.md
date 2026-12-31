@@ -81,7 +81,7 @@ If the alert references logs, attach the relevant log lines as well. The more co
 
 - **Elixir**: ~> 1.20 (with Erlang/OTP 29)
 - **Node.js**: `^22.13.0 || ^24.0.0 || >=26.0.0` (for JavaScript tests, browser tests and npm tooling; CI uses Node 22). The locked Vitest and jsdom dependencies exclude Node 18, 20 and 25; Node 22.12 is also below the locked jsdom minimum.
-- **PostgreSQL**: 14+
+- **PostgreSQL**: 17+
 - **Git**: Latest version
 
 ### Local Development
@@ -204,10 +204,14 @@ lib/tymeslot/
 ### Running Tests
 
 ```bash
-# Run all tests
+# Run the Elixir tests
 mix test
 
-# Run with coverage
+# Run the JavaScript tests (needs Node.js and npm)
+mix test.js
+
+# Run with coverage (fails below 80% overall, so a run of only some files
+# exits with an error even when its tests pass)
 mix test --cover
 
 # Run specific test file
@@ -215,9 +219,6 @@ mix test test/tymeslot/auth/auth_test.exs
 
 # Run a single test by line number
 mix test test/tymeslot/auth/auth_test.exs:42
-
-# Run Elixir tests only (skip JS)
-mix test.elixir
 ```
 
 ### Test Coverage

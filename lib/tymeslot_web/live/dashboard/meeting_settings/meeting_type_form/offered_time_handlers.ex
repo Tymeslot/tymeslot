@@ -7,7 +7,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.OfferedTimeHandl
   The times are `Tymeslot.MeetingTypes.OfferedTimes` rows, read fresh after
   every change rather than kept in the form's own state. They are entered
   and shown in the host's own time zone, as a group type's planned dates
-  are (`SessionHandlers`, which also assigns that zone).
+  are (`SessionHandlers`, which also assigns that zone); a time being entered
+  keeps the one it was started in (`InputZone`).
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -15,7 +16,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.OfferedTimeHandl
   alias Phoenix.Component
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.OfferedTimes
-  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers
+  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.InputTimes
+  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.InputZone
 
   @doc "Assigns the type's offered times and the input row's state."
   @spec assign_offered_times(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
@@ -34,7 +36,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.OfferedTimeHandl
       when is_map(params) do
     Component.assign(socket,
       new_offered_time:
-        Map.merge(socket.assigns[:new_offered_time] || %{}, Map.take(params, ~w(date time))),
+        InputZone.type(
+          socket.assigns[:new_offered_time] || %{},
+          Map.take(params, ~w(date time)),
+          socket.assigns.host_timezone
+        ),
       offered_time_error: nil,
       offered_time_notice: nil
     )
@@ -78,17 +84,17 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.OfferedTimeHandl
   # The type is re-read first: the toggle that turned fixed dates on was
   # saved by autosave, not by this form's copy of it.
   defp add(socket) do
-    %{current_user: %{id: user_id}, type: type, host_timezone: timezone} = socket.assigns
-    input = socket.assigns.new_offered_time
+    %{current_user: %{id: user_id}, type: type, new_offered_time: input} = socket.assigns
+    timezone = InputZone.zone(input, socket.assigns.host_timezone)
 
     with %{} = type <- type && MeetingTypes.get_meeting_type(type.id, user_id),
-         {:ok, starts_at} <- SessionHandlers.parse_start(input, timezone),
+         {:ok, starts_at} <- InputTimes.parse_start(input, timezone),
          {:ok, _offered_time} <- OfferedTimes.add(type, user_id, starts_at) do
       socket
       |> Component.assign(
         new_offered_time: %{},
         offered_time_error: nil,
-        offered_time_notice: SessionHandlers.clock_change_notice(input, timezone)
+        offered_time_notice: InputTimes.clock_change_notice(input, timezone)
       )
       |> assign_offered_times()
     else

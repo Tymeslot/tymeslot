@@ -83,9 +83,10 @@ defmodule Tymeslot.GettextCheck.DomainMove do
   @doc """
   Fills `domain`'s `.po` in every non-English locale from `snapshot`: each
   empty or fuzzy entry whose key the snapshot holds takes the snapshot's
-  msgstr, and loses its fuzzy flag. In English, where every msgstr stays
-  empty, a fuzzy match is simply unflagged and blanked. Returns the keys
-  still untranslated, per non-English locale, after the fill.
+  msgstr and translator comments, and loses its fuzzy flag. In English,
+  where every msgstr stays empty, a fuzzy match is simply unflagged and
+  blanked. Returns the keys still untranslated, per non-English locale,
+  after the fill.
   """
   @spec carry(Path.t(), String.t(), snapshot()) :: %{String.t() => [term()]}
   def carry(priv, domain, snapshot) do
@@ -119,7 +120,12 @@ defmodule Tymeslot.GettextCheck.DomainMove do
   defp fill(message, known) do
     with true <- not translated?(message) or fuzzy?(message),
          {:ok, source} <- Map.fetch(known, Message.key(message)) do
-      %{message | msgstr: source.msgstr, flags: drop_fuzzy(message.flags)}
+      %{
+        message
+        | msgstr: source.msgstr,
+          comments: source.comments,
+          flags: drop_fuzzy(message.flags)
+      }
     else
       _untranslatable -> message
     end

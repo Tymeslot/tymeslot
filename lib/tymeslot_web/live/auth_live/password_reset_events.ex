@@ -7,6 +7,9 @@ defmodule TymeslotWeb.AuthLive.PasswordResetEvents do
   share the failure vocabulary (a CSRF rejection, a rate limit, an expired
   token) and differ only in which of them can happen.
 
+  What the visitor typed wrong is shown at its field; every other failure is
+  about the form as a whole.
+
   Requesting a reset is rate limited per email *and* per IP: without the IP
   bound, an attacker enumerating addresses would get a fresh budget for each
   one, and the mailbox owner would carry the cost. That limit is charged once,
@@ -60,6 +63,7 @@ defmodule TymeslotWeb.AuthLive.PasswordResetEvents do
       {:noreply, socket}
     else
       {:error, :invalid_csrf} -> general_error(socket, SecurityHelper.csrf_message())
+      {:error, :invalid_input, message} -> refuse(socket, %{email: message})
       {:error, _reason, message} -> general_error(socket, message)
     end
   end
@@ -91,6 +95,9 @@ defmodule TymeslotWeb.AuthLive.PasswordResetEvents do
 
         {:noreply, socket}
 
+      {:error, :invalid_input, errors} ->
+        refuse(socket, errors)
+
       {:error, _reason, message} ->
         general_error(socket, message)
     end
@@ -105,7 +112,7 @@ defmodule TymeslotWeb.AuthLive.PasswordResetEvents do
     socket |> assign(:errors, errors) |> assign(:form_data, form_data)
   end
 
-  defp general_error(socket, message) do
-    {:noreply, SecurityHelper.set_errors(socket, %{general: message})}
-  end
+  defp general_error(socket, message), do: refuse(socket, %{general: message})
+
+  defp refuse(socket, errors), do: {:noreply, SecurityHelper.set_errors(socket, errors)}
 end

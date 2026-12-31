@@ -69,6 +69,22 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomsTest do
       assert {room.user_id, room.video_integration_id} == {user.id, talk.id}
     end
 
+    # A CalDAV event is addressed by its path, which holds the uid the client that
+    # created it chose, with no limit on its length.
+    test "records the room of an event with a long address", %{user: user, calendar: calendar} do
+      talk = insert(:talk_video_integration, user: user, base_url: "https://long.example.com")
+      uid = String.duplicate("a", 300)
+      href = "/remote.php/dav/calendars/host/personal/#{uid}.ics"
+
+      assert :ok =
+               EventVideoRooms.record(
+                 context(:nextcloud_talk, "long0001"),
+                 Map.merge(event(user, talk, calendar), %{uid: uid, provider_event_id: href})
+               )
+
+      assert [%{event_uid: ^uid, provider_event_id: ^href}] = Repo.all(EventVideoRoomSchema)
+    end
+
     test "records nothing for a provider whose rooms need no deleting", %{
       user: user,
       calendar: calendar

@@ -14,8 +14,7 @@ defmodule Tymeslot.Availability.GroupDisplayBookingConsistencyTest do
   import Mox
   import Tymeslot.AvailabilityTestHelpers
 
-  alias Tymeslot.Availability.Calculate
-  alias Tymeslot.Availability.GroupSlots
+  alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Create
   alias Tymeslot.CalendarMock
   alias Tymeslot.Meetings.GroupMeetingQueries
@@ -29,34 +28,24 @@ defmodule Tymeslot.Availability.GroupDisplayBookingConsistencyTest do
   setup do
     TestMocks.setup_all_mocks()
 
-    %{user: user, profile_id: profile_id, schedule_id: schedule_id} =
-      create_bookable_profile(timezone: @timezone)
+    %{user: user, profile: profile} = create_bookable_profile(timezone: @timezone)
 
     meeting_type = insert(:meeting_type, user: user, max_participants: 2, duration_minutes: 30)
     date = next_bookable_weekday()
 
-    config = %{
-      profile_id: profile_id,
-      schedule_id: schedule_id,
-      max_advance_booking_days: 90,
-      min_advance_hours: 3,
-      buffer_before_minutes: 15,
-      buffer_after_minutes: 15
-    }
-
-    %{user: user, meeting_type: meeting_type, date: date, config: config}
+    %{user: user, profile: profile, meeting_type: meeting_type, date: date}
   end
 
-  defp displayed_slots(ctx, events) do
-    {:ok, starts} =
-      Calculate.available_starts(ctx.date, 30, @timezone, @timezone, events, ctx.config)
+  # The times the booking page lists for the day.
+  defp displayed_slots(ctx) do
+    request = %{
+      profile: ctx.profile,
+      meeting_type: ctx.meeting_type,
+      user_timezone: @timezone
+    }
 
-    GroupSlots.enrich_day_slots(starts, ctx.meeting_type, ctx.date, %{
-      user_timezone: @timezone,
-      owner_timezone: @timezone,
-      events: events,
-      config: ctx.config
-    })
+    {:ok, slots} = Offer.slots_for_date(request, Date.to_iso8601(ctx.date), 30)
+    slots
   end
 
   defp book(ctx, slot_time, email) do
@@ -87,14 +76,14 @@ defmodule Tymeslot.Availability.GroupDisplayBookingConsistencyTest do
   test "a joinable group slot shown by the display is bookable despite its own event", ctx do
     stub_calendar_events([])
 
-    [first_slot | _rest] = displayed_slots(ctx, [])
+    [first_slot | _rest] = displayed_slots(ctx)
     assert {:ok, meeting} = book(ctx, first_slot.time, "one@example.com")
 
     # From now on the meeting's calendar event exists and blocks the window.
     events = [own_event(meeting)]
     stub_calendar_events(events)
 
-    shown = displayed_slots(ctx, events)
+    shown = displayed_slots(ctx)
     joinable = Enum.find(shown, &(&1.time == first_slot.time))
     assert %{seats_left: 1, capacity: 2} = joinable
 
@@ -108,14 +97,14 @@ defmodule Tymeslot.Availability.GroupDisplayBookingConsistencyTest do
   test "a full group slot is neither shown nor bookable", ctx do
     stub_calendar_events([])
 
-    [first_slot | _rest] = displayed_slots(ctx, [])
+    [first_slot | _rest] = displayed_slots(ctx)
     {:ok, meeting} = book(ctx, first_slot.time, "one@example.com")
 
     events = [own_event(meeting)]
     stub_calendar_events(events)
     {:ok, _joined} = book(ctx, first_slot.time, "two@example.com")
 
-    shown = displayed_slots(ctx, events)
+    shown = displayed_slots(ctx)
     refute Enum.any?(shown, &(&1.time == first_slot.time))
 
     assert {:error, :slot_taken} = book(ctx, first_slot.time, "three@example.com")
@@ -123,7 +112,7 @@ defmodule Tymeslot.Availability.GroupDisplayBookingConsistencyTest do
 
   test "the own-event filter only ever removes the joinable meeting's event", ctx do
     stub_calendar_events([])
-    [first_slot | _rest] = displayed_slots(ctx, [])
+    [first_slot | _rest] = displayed_slots(ctx)
     {:ok, meeting} = book(ctx, first_slot.time, "one@example.com")
 
     # An unrelated blocking event over the same window must still refuse the
@@ -136,7 +125,7 @@ defmodule Tymeslot.Availability.GroupDisplayBookingConsistencyTest do
 
     stub_calendar_events([own_event(meeting), external])
 
-    shown = displayed_slots(ctx, [own_event(meeting), external])
+    shown = displayed_slots(ctx)
     refute Enum.any?(shown, &(&1.time == first_slot.time))
 
     assert {:error, :slot_taken} = book(ctx, first_slot.time, "two@example.com")

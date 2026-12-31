@@ -62,9 +62,5 @@ defmodule TymeslotWeb.AuthLive.SecurityHelper do
   Set error messages on socket.
   """
   @spec set_errors(Phoenix.LiveView.Socket.t(), map()) :: Phoenix.LiveView.Socket.t()
-  def set_errors(socket, errors) do
-    socket
-    |> Component.assign(:loading, false)
-    |> Component.assign(:errors, errors)
-  end
+  def set_errors(socket, errors), do: Component.assign(socket, :errors, errors)
 end

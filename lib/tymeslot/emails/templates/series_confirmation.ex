@@ -48,7 +48,7 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
     report_url = ReportLine.url(details)
     locale = RecipientLocale.attendee_locale(details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(details), fn ->
       rule = attendee_rule(details, locale)
       total = total(details)
 
@@ -99,7 +99,7 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
   def render(:organizer, organizer_email, details) do
     locale = RecipientLocale.organizer_locale(details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_host(locale, fn ->
       rule = organizer_rule(details, locale)
       total = total(details)
 

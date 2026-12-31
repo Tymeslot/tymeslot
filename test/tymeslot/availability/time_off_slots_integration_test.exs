@@ -3,7 +3,7 @@ defmodule Tymeslot.Availability.TimeOffSlotsIntegrationTest do
   End-to-end coverage of time off through the availability engine: what a
   booker is offered on the time picker (`Calculate.available_slots/6`), what
   the calendar grid marks bookable (`Calculate.range_availability/6` and
-  `BusinessHours.business_day?/3`), and what the booking gate re-derives when
+  `Calculate.day_bookable_by_business_hours?/3`), and what the booking gate re-derives when
   a submitted slot arrives (`Calculate.offers_slot/6`).
 
   The three must agree: a day the grid still offers but the picker refuses is
@@ -22,7 +22,6 @@ defmodule Tymeslot.Availability.TimeOffSlotsIntegrationTest do
 
   import Tymeslot.Factory
 
-  alias Tymeslot.Availability.BusinessHours
   alias Tymeslot.Availability.Calculate
   alias Tymeslot.Utils.DateTimeUtils
 
@@ -49,7 +48,7 @@ defmodule Tymeslot.Availability.TimeOffSlotsIntegrationTest do
 
     test "takes the day off the calendar grid as well as the time picker" do
       # The grid and the picker read time off at different points —
-      # business_day?/3 and the slot filter — so a change that satisfies one
+      # the business-hours fallback and the slot filter — so a change that satisfies one
       # can leave the other offering a day that cannot be booked.
       {profile, schedule, monday} = weekday_schedule()
 
@@ -59,7 +58,7 @@ defmodule Tymeslot.Availability.TimeOffSlotsIntegrationTest do
         ends_on: monday
       )
 
-      refute BusinessHours.business_day?(monday, schedule.id, %{})
+      refute bookable?(monday, schedule)
 
       assert {:ok, availability} =
                Calculate.range_availability(
@@ -237,7 +236,7 @@ defmodule Tymeslot.Availability.TimeOffSlotsIntegrationTest do
         end_time: ~T[17:00:00]
       )
 
-      assert BusinessHours.business_day?(monday, schedule.id, %{})
+      assert bookable?(monday, schedule)
 
       assert {:ok, availability} =
                Calculate.range_availability(
@@ -274,7 +273,7 @@ defmodule Tymeslot.Availability.TimeOffSlotsIntegrationTest do
         end_time: ~T[18:00:00]
       )
 
-      refute BusinessHours.business_day?(monday, schedule.id, %{})
+      refute bookable?(monday, schedule)
       assert {:ok, []} = slots(monday, schedule)
     end
 
@@ -299,9 +298,9 @@ defmodule Tymeslot.Availability.TimeOffSlotsIntegrationTest do
         end_time: ~T[18:00:00]
       }
 
-      assert BusinessHours.business_day?(monday, schedule.id, %{time_off: [morning, afternoon]})
+      assert bookable?(monday, schedule, %{time_off: [morning, afternoon]})
 
-      refute BusinessHours.business_day?(monday, schedule.id, %{
+      refute bookable?(monday, schedule, %{
                time_off: [%{afternoon | start_time: ~T[11:00:00]}, morning]
              })
     end
@@ -363,6 +362,12 @@ defmodule Tymeslot.Availability.TimeOffSlotsIntegrationTest do
 
   defp slots(date, schedule) do
     Calculate.available_slots(date, 30, @timezone, @timezone, [], config(schedule))
+  end
+
+  # What the grid and the week strip draw before a slot map arrives.
+  defp bookable?(date, schedule, extra \\ %{}) do
+    config = schedule |> config() |> Map.put(:owner_timezone, @timezone) |> Map.merge(extra)
+    Calculate.day_bookable_by_business_hours?(date, @timezone, config)
   end
 
   defp config(schedule) do

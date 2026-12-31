@@ -10,7 +10,7 @@ defmodule Tymeslot.Precommit.RunnerPartitionsTest do
   @ansi ~r/\e\[[0-9;]*m/
 
   defp stub(exit_codes) do
-    fn args, _env -> Map.fetch!(exit_codes, args) end
+    fn args, _env -> {"", Map.fetch!(exit_codes, args)} end
   end
 
   # Plain text, so a run in a terminal and a piped run agree (see RunnerTest).

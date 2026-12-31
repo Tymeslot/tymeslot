@@ -320,30 +320,18 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Init do
   Returns the booking-limit values for an existing meeting type, keyed by
   their form param names. `nil` values mean no limit.
   """
-  @spec get_booking_limits(Ecto.Schema.t() | nil) :: map()
-  def get_booking_limits(nil) do
-    %{
-      "max_bookings_per_day" => nil,
-      "max_bookings_per_week" => nil,
-      "max_bookings_per_month" => nil
-    }
-  end
-
-  def get_booking_limits(type) do
-    %{
-      "max_bookings_per_day" => type.max_bookings_per_day,
-      "max_bookings_per_week" => type.max_bookings_per_week,
-      "max_bookings_per_month" => type.max_bookings_per_month
-    }
-  end
+  @spec get_booking_limits(Ecto.Schema.t() | nil) :: %{String.t() => String.t()}
+  def get_booking_limits(type), do: number_values(type, Constraints.booking_limit_fields())
 
   @doc """
   Returns the meeting type's scheduling-rule overrides as form values, keyed by
   their param names. An empty string is no override: the schedule's rule applies.
   """
   @spec get_scheduling_rules(Ecto.Schema.t() | nil) :: %{String.t() => String.t()}
-  def get_scheduling_rules(type) do
-    Map.new(Constraints.scheduling_policy_fields(), fn field ->
+  def get_scheduling_rules(type), do: number_values(type, Constraints.scheduling_policy_fields())
+
+  defp number_values(type, fields) do
+    Map.new(fields, fn field ->
       value = if type, do: Map.get(type, field)
       {Atom.to_string(field), if(is_nil(value), do: "", else: to_string(value))}
     end)

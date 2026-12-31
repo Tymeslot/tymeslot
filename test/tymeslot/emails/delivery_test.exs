@@ -103,15 +103,11 @@ defmodule Tymeslot.Emails.DeliveryTest do
       assert {:error, {:missing_text_body, ^subject}} = Delivery.deliver(email)
     end
 
-    test "does not call the mailer when text_body is nil" do
-      # If the mailer were called it would push a message to the circuit breaker
-      # GenServer's mailbox. We verify no such side-effect occurred by asserting
-      # the error is returned immediately.
-      email = valid_email(text_body: nil)
+    test "sends nothing when text_body is nil" do
+      assert {:error, {:missing_text_body, _subject}} =
+               Delivery.deliver(valid_email(text_body: nil))
 
-      result = Delivery.deliver(email)
-
-      assert match?({:error, {:missing_text_body, _}}, result)
+      refute_received {:email, _email}
     end
   end
 

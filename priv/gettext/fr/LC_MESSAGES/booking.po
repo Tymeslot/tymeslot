@@ -41,7 +41,7 @@ msgstr "Le calendrier se charge lentement"
 #: lib/tymeslot_web/themes/shared/components/awaiting_payment.ex
 #, elixir-autogen, elixir-format
 msgid "Complete your payment in the new tab"
-msgstr "Finalisez votre paiement dans le nouvel onglet"
+msgstr "<<Finalisez votre|Finalise ton>> paiement dans le nouvel onglet"
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/you_moment.ex
 #: lib/tymeslot_web/themes/quill/scheduling/components/custom_questions_component.ex
@@ -68,7 +68,7 @@ msgstr "Adresse e-mail"
 #: lib/tymeslot_web/themes/quill/scheduling/components/booking_component.ex
 #, elixir-autogen, elixir-format
 msgid "Enter Your Details"
-msgstr "Saisissez vos coordonnées"
+msgstr "<<Saisissez vos|Saisis tes>> coordonnées"
 
 #: lib/tymeslot_web/themes/shared/booking_text.ex
 #, elixir-autogen, elixir-format
@@ -88,7 +88,7 @@ msgstr "Jean Dupont"
 #: lib/tymeslot_web/themes/shared/components/booking_form.ex
 #, elixir-autogen, elixir-format
 msgid "Let me know what you'd like to discuss..."
-msgstr "Dites-moi de quoi vous souhaitez discuter..."
+msgstr "<<Dites-moi|Dis-moi>> de quoi <<vous souhaitez|tu souhaites>> discuter..."
 
 #: lib/tymeslot_web/themes/shared/booking_text.ex
 #, elixir-autogen, elixir-format
@@ -140,23 +140,23 @@ msgstr "Ouvrir Stripe Checkout"
 #: lib/tymeslot_web/themes/shared/info_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Payment was cancelled. Please try booking again."
-msgstr "Le paiement a été annulé. Veuillez réessayer de réserver."
+msgstr "Le paiement a été annulé. <<Veuillez réessayer|Réessaie>> de réserver."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_submission_handler_component.ex
 #, elixir-autogen, elixir-format
 msgid "Please correct the errors below."
-msgstr "Veuillez corriger les erreurs ci-dessous."
+msgstr "<<Veuillez corriger|Corrige>> les erreurs ci-dessous."
 
 #: lib/tymeslot_web/themes/shared/components/slot_list.ex
 #, elixir-autogen, elixir-format
 msgid "Please select a date to see available times"
-msgstr "Veuillez sélectionner une date pour voir les horaires"
+msgstr "<<Veuillez sélectionner|Sélectionne>> une date pour voir les horaires"
 
 #: lib/tymeslot_web/themes/quill/scheduling/components/schedule_component.ex
 #: lib/tymeslot_web/themes/shared/components/slot_list.ex
 #, elixir-autogen, elixir-format
 msgid "Please select another date"
-msgstr "Veuillez choisir une autre date"
+msgstr "<<Veuillez choisir|Choisis>> une autre date"
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
@@ -234,7 +234,7 @@ msgstr "Vérification..."
 #: lib/tymeslot_web/themes/shared/components/awaiting_payment.ex
 #, elixir-autogen, elixir-format
 msgid "We opened Stripe Checkout in a new browser tab. Once your payment is confirmed, this page updates automatically."
-msgstr "Nous avons ouvert Stripe Checkout dans un nouvel onglet. Une fois votre paiement confirmé, cette page se mettra à jour automatiquement."
+msgstr "Nous avons ouvert Stripe Checkout dans un nouvel onglet. Une fois <<votre|ton>> paiement confirmé, cette page se mettra à jour automatiquement."
 
 #: lib/tymeslot_web/themes/shared/custom_questions/inputs/yes_no.ex
 #, elixir-autogen, elixir-format
@@ -244,12 +244,12 @@ msgstr "Oui"
 #: lib/tymeslot_web/themes/shared/components/booking_form.ex
 #, elixir-autogen, elixir-format
 msgid "Your Name"
-msgstr "Votre nom"
+msgstr "<<Votre|Ton>> nom"
 
 #: lib/tymeslot_web/themes/shared/components/custom_answers.ex
 #, elixir-autogen, elixir-format
 msgid "Your answers"
-msgstr "Vos réponses"
+msgstr "<<Vos|Tes>> réponses"
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
 #: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
@@ -258,7 +258,7 @@ msgstr "Vos réponses"
 #: lib/tymeslot_web/themes/shared/components/timezone_picker.ex
 #, elixir-autogen, elixir-format
 msgid "Your timezone"
-msgstr "Votre fuseau horaire"
+msgstr "<<Votre|Ton>> fuseau horaire"
 
 #: lib/tymeslot_web/themes/shared/components/booking_form.ex
 #, elixir-autogen
@@ -279,12 +279,12 @@ msgstr "E-mail"
 #: lib/tymeslot_web/themes/shared/components/booking_form.ex
 #, elixir-autogen, elixir-format
 msgid "your.email@example.com"
-msgstr "Saisissez votre e-mail"
+msgstr "<<Saisissez votre|Saisis ton>> e-mail"
 
 #: lib/tymeslot_web/themes/shared/components/booking_form.ex
 #, elixir-autogen, elixir-format
 msgid "Enter your full name"
-msgstr "Saisissez votre nom complet"
+msgstr "<<Saisissez votre|Saisis ton>> nom complet"
 
 #: lib/tymeslot_web/themes/shared/components/booking_form.ex
 #, elixir-autogen, elixir-format
@@ -351,7 +351,7 @@ msgstr "Ajouter"
 #: lib/tymeslot_web/themes/shared/guest_booking.ex
 #, elixir-autogen, elixir-format
 msgid "Enter a valid email address."
-msgstr "Saisissez une adresse e-mail valide."
+msgstr "<<Saisissez|Saisis>> une adresse e-mail valide."
 
 #: lib/tymeslot_web/themes/shared/components/guest_field.ex
 #, elixir-autogen, elixir-format
@@ -371,7 +371,7 @@ msgstr "Supprimer l’invité %{email}"
 #: lib/tymeslot_web/themes/shared/guest_booking.ex
 #, elixir-autogen, elixir-format
 msgid "You don't need to add your own email as a guest."
-msgstr "Vous n’avez pas besoin d’ajouter votre propre adresse e-mail comme invité."
+msgstr "<<Vous n’avez|Tu n’as>> pas besoin d’ajouter <<votre|ta>> propre adresse e-mail à la liste des invités."
 
 #: lib/tymeslot_web/themes/shared/components/guest_field.ex
 #, elixir-autogen, elixir-format
@@ -386,17 +386,17 @@ msgstr "Fermer"
 #: lib/tymeslot_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "Book a meeting with %{name}. Pick a time that works for you."
-msgstr "Réservez une réunion avec %{name}. Choisissez un horaire qui vous convient."
+msgstr "<<Réservez|Réserve>> une réunion avec %{name}. <<Choisissez|Choisis>> un horaire qui <<vous|te>> convient."
 
 #: lib/tymeslot_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "Pick a time that works for you and book a meeting in seconds."
-msgstr "Choisissez un horaire qui vous convient et réservez une réunion en quelques secondes."
+msgstr "<<Choisissez un horaire qui vous convient et réservez|Choisis un horaire qui te convient et réserve>> une réunion en quelques secondes."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_submission_handler_component.ex
 #, elixir-autogen, elixir-format
 msgid "Preview session expired. Reload the page to continue."
-msgstr "Session de prévisualisation expirée. Rechargez la page pour continuer."
+msgstr "Session de prévisualisation expirée. <<Rechargez|Recharge>> la page pour continuer."
 
 #: lib/tymeslot_web/live/scheduling/entry_refusal.ex
 #, elixir-autogen, elixir-format
@@ -411,37 +411,37 @@ msgstr "Paiement introuvable."
 #: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
 #, elixir-autogen, elixir-format
 msgid "Security verification failed. Please try again."
-msgstr "La vérification de sécurité a échoué. Veuillez réessayer."
+msgstr "La vérification de sécurité a échoué. <<Veuillez réessayer|Réessaie>>."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
 #, elixir-autogen, elixir-format
 msgid "Security verification is currently unavailable. This may be caused by JavaScript being disabled, browser privacy extensions (Privacy Badger, uBlock Origin, etc.), or network security policies. Please adjust your settings or contact support if the problem persists."
-msgstr "La vérification de sécurité est actuellement indisponible. Cela peut être dû à la désactivation de JavaScript, à des extensions de confidentialité du navigateur (Privacy Badger, uBlock Origin, etc.) ou à des politiques de sécurité réseau. Veuillez ajuster vos paramètres ou contacter le support si le problème persiste."
+msgstr "La vérification de sécurité est actuellement indisponible. Cela peut être dû à la désactivation de JavaScript, à des extensions de confidentialité du navigateur (Privacy Badger, uBlock Origin, etc.) ou à des politiques de sécurité réseau. <<Veuillez ajuster vos|Ajuste tes>> paramètres ou <<contacter|contacte>> le support si le problème persiste."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
 #, elixir-autogen, elixir-format
 msgid "Too many booking attempts. Please try again later."
-msgstr "Trop de tentatives de réservation. Veuillez réessayer plus tard."
+msgstr "Trop de tentatives de réservation. <<Veuillez réessayer|Réessaie>> plus tard."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is already being processed. Please wait..."
-msgstr "Votre réservation est déjà en cours de traitement. Veuillez patienter..."
+msgstr "<<Votre|Ta>> réservation est déjà en cours de traitement. <<Veuillez patienter|Patiente>>..."
 
 #: lib/tymeslot_web/themes/shared/booking_text.ex
 #, elixir-autogen, elixir-format
 msgid "Pick an option to get started."
-msgstr "Choisissez une option pour commencer."
+msgstr "<<Choisissez|Choisis>> une option pour commencer."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_submission_handler_component.ex
 #, elixir-autogen, elixir-format
 msgid "Demo: Booking submitted successfully! (Using the app, you would receive a confirmation email)"
-msgstr "Démo : réservation envoyée avec succès ! (Dans l’application, vous recevriez un e-mail de confirmation)"
+msgstr "Démo : réservation envoyée avec succès ! (Dans l’application, <<vous recevriez|tu recevrais>> un e-mail de confirmation)"
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_submission_handler_component.ex
 #, elixir-autogen, elixir-format
 msgid "Demo: Meeting rescheduled successfully! (Using the app, you would receive a confirmation email)"
-msgstr "Démo : réunion reportée avec succès ! (Dans l’application, vous recevriez un e-mail de confirmation)"
+msgstr "Démo : réunion reportée avec succès ! (Dans l’application, <<vous recevriez|tu recevrais>> un e-mail de confirmation)"
 
 #: lib/tymeslot_web/components/layouts/scheduling_root.html.heex
 #, elixir-autogen, elixir-format
@@ -451,7 +451,7 @@ msgstr "Planifier une réunion"
 #: lib/tymeslot_web/components/layouts/scheduling_root.html.heex
 #, elixir-autogen, elixir-format
 msgid "This scheduling page requires JavaScript to book meetings. Please enable it to continue."
-msgstr "Cette page de planification nécessite JavaScript pour réserver des réunions. Veuillez l’activer pour continuer."
+msgstr "Cette page de planification nécessite JavaScript pour réserver des réunions. <<Veuillez l’activer|Active-le>> pour continuer."
 
 #: lib/tymeslot_web/themes/core/mount_helpers.ex
 #, elixir-autogen, elixir-format
@@ -461,7 +461,7 @@ msgstr "Sondage introuvable"
 #: lib/tymeslot/scheduling/link_access_policy.ex
 #, elixir-autogen, elixir-format
 msgid "Complete setup to enable this feature"
-msgstr "Terminez la configuration pour activer cette fonctionnalité"
+msgstr "<<Terminez|Termine>> la configuration pour activer cette fonctionnalité"
 
 #: lib/tymeslot_web/themes/shared/components/slot_list.ex
 #, elixir-autogen, elixir-format
@@ -473,17 +473,17 @@ msgstr[1] "%{hour}, %{count} horaires disponibles"
 #: lib/tymeslot_web/live/scheduling/handlers/slot_fetching_handler_component.ex
 #, elixir-autogen, elixir-format
 msgid "No time slots could be loaded. Please try again."
-msgstr "Impossible de charger les créneaux. Veuillez réessayer."
+msgstr "Impossible de charger les créneaux. <<Veuillez réessayer|Réessaie>>."
 
 #: lib/tymeslot_web/themes/shared/components/approval_notice.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} confirms each booking personally, so submitting this sends a request rather than booking the time outright. The slot is held for you while they decide."
-msgstr "%{organizer} valide chaque réservation personnellement : en envoyant ce formulaire, vous faites une demande plutôt que de réserver directement. Le créneau vous est réservé le temps de la décision."
+msgstr "%{organizer} valide chaque réservation personnellement : en envoyant ce formulaire, <<vous faites|tu fais>> une demande plutôt que de réserver directement. Le créneau <<vous est|t’est>> réservé le temps de la décision."
 
 #: lib/tymeslot_web/themes/shared/components/approval_notice.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} still has to accept this time. We'll email you either way, and the slot is held for you until then."
-msgstr "%{organizer} doit encore accepter ce créneau. Nous vous écrirons dans tous les cas, et le créneau vous est réservé jusque-là."
+msgstr "%{organizer} doit encore accepter ce créneau. Nous <<vous écrirons|t’écrirons>> dans tous les cas, et le créneau <<vous est|t’est>> réservé jusque-là."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/you_moment.ex
 #: lib/tymeslot_web/themes/paper/scheduling/components/length_component.ex
@@ -530,7 +530,7 @@ msgstr "Cette réservation doit être validée"
 #: lib/tymeslot_web/themes/shared/components/approval_notice.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} confirms each booking personally, so submitting this sends a request rather than booking the time outright. You'll pay now to hold the slot; if %{organizer} declines or doesn't answer in time, you're refunded in full."
-msgstr "%{organizer} valide chaque réservation personnellement : en envoyant ce formulaire, vous faites une demande plutôt que de réserver directement. Vous payez maintenant pour réserver le créneau ; si %{organizer} refuse ou ne répond pas à temps, vous êtes intégralement remboursé."
+msgstr "%{organizer} valide chaque réservation personnellement : en envoyant ce formulaire, <<vous faites|tu fais>> une demande plutôt que de réserver directement. <<Vous payez|Tu paies>> maintenant pour réserver le créneau ; si %{organizer} refuse ou ne répond pas à temps, <<votre paiement vous est|ton paiement t’est>> intégralement remboursé."
 
 #: lib/tymeslot_web/themes/shared/booking_labels.ex
 #, elixir-autogen, elixir-format
@@ -555,7 +555,7 @@ msgstr "Mode aperçu : les réservations effectuées ici sont simulées. Rien n�
 #: lib/tymeslot_web/themes/shared/booking_location.ex
 #, elixir-autogen, elixir-format
 msgid "Enter the number we should call you on."
-msgstr "Indiquez le numéro auquel nous devons vous appeler."
+msgstr "<<Indiquez|Indique>> le numéro auquel nous devons <<vous appeler|t’appeler>>."
 
 #: lib/tymeslot/meeting_types/location_selection.ex
 #, elixir-autogen, elixir-format
@@ -571,12 +571,12 @@ msgstr "Appel vidéo"
 #: lib/tymeslot_web/themes/shared/components/location_field.ex
 #, elixir-autogen, elixir-format
 msgid "We'll call you"
-msgstr "Nous vous appellerons"
+msgstr "Nous <<vous appellerons|t’appellerons>>"
 
 #: lib/tymeslot_web/themes/shared/components/location_field.ex
 #, elixir-autogen, elixir-format
 msgid "Where shall we meet?"
-msgstr "Où souhaitez-vous nous rencontrer ?"
+msgstr "Où <<souhaitez-vous|souhaites-tu>> nous rencontrer ?"
 
 #: lib/tymeslot_web/themes/shared/components/location_field.ex
 #, elixir-autogen, elixir-format
@@ -586,7 +586,7 @@ msgstr "Quel service vidéo ?"
 #: lib/tymeslot_web/themes/shared/components/location_field.ex
 #, elixir-autogen, elixir-format
 msgid "Your phone number"
-msgstr "Votre numéro de téléphone"
+msgstr "<<Votre|Ton>> numéro de téléphone"
 
 #: lib/tymeslot_web/themes/shared/live_helpers/mount.ex
 #, elixir-autogen, elixir-format
@@ -602,17 +602,17 @@ msgstr "Un problème est survenu"
 #: lib/tymeslot_web/themes/core/poll_voting.ex
 #, elixir-autogen, elixir-format
 msgid "Something went wrong on this page. Please try again."
-msgstr "Un problème est survenu sur cette page. Veuillez réessayer."
+msgstr "Un problème est survenu sur cette page. <<Veuillez réessayer|Réessaie>>."
 
 #: lib/tymeslot_web/themes/core/error_boundary.ex
 #, elixir-autogen, elixir-format
 msgid "This page could not be loaded. Please try again."
-msgstr "Cette page n’a pas pu être chargée. Veuillez réessayer."
+msgstr "Cette page n’a pas pu être chargée. <<Veuillez réessayer|Réessaie>>."
 
 #: lib/tymeslot_web/themes/shared/components/location_field.ex
 #, elixir-autogen, elixir-format
 msgid "The address will be arranged with you after booking."
-msgstr "L’adresse sera convenue avec vous après la réservation."
+msgstr "L’adresse sera convenue avec <<vous|toi>> après la réservation."
 
 #: lib/tymeslot_web/themes/shared/components/location_field.ex
 #, elixir-autogen, elixir-format
@@ -623,15 +623,15 @@ msgstr "Quel lieu ?"
 #, elixir-autogen, elixir-format
 msgid "This time only has room for %{count} of your guests, so the rest were removed."
 msgid_plural "This time only has room for %{count} of your guests, so the rest were removed."
-msgstr[0] "Ce créneau n’a de place que pour %{count} de vos invités, les autres ont été retirés."
-msgstr[1] "Ce créneau n’a de place que pour %{count} de vos invités, les autres ont été retirés."
+msgstr[0] "Ce créneau n’a de place que pour %{count} de <<vos|tes>> invités, les autres ont été retirés."
+msgstr[1] "Ce créneau n’a de place que pour %{count} de <<vos|tes>> invités, les autres ont été retirés."
 
 #: lib/tymeslot_web/themes/shared/guest_booking.ex
 #, elixir-autogen, elixir-format
 msgid "You can add up to %{count} guest."
 msgid_plural "You can add up to %{count} guests."
-msgstr[0] "Vous pouvez ajouter jusqu’à %{count} invité."
-msgstr[1] "Vous pouvez ajouter jusqu’à %{count} invités."
+msgstr[0] "<<Vous pouvez|Tu peux>> ajouter jusqu’à %{count} invité."
+msgstr[1] "<<Vous pouvez|Tu peux>> ajouter jusqu’à %{count} invités."
 
 #: lib/tymeslot_web/themes/shared/components/group_session.ex
 #, elixir-autogen, elixir-format
@@ -644,13 +644,13 @@ msgstr[1] "Session de groupe · jusqu’à %{count} personnes"
 #, elixir-autogen, elixir-format
 msgid "Group session: you have one of %{count} spot."
 msgid_plural "Group session: you have one of %{count} spots."
-msgstr[0] "Session de groupe : vous avez l’une des %{count} places."
-msgstr[1] "Session de groupe : vous avez l’une des %{count} places."
+msgstr[0] "Session de groupe : <<vous avez|tu as>> l’une des %{count} places."
+msgstr[1] "Session de groupe : <<vous avez|tu as>> l’une des %{count} places."
 
 #: lib/tymeslot_web/themes/shared/seat_move_link.ex
 #, elixir-autogen, elixir-format
 msgid "This link to move your spot has already been used. You can book a new time below."
-msgstr "Ce lien pour déplacer votre place a déjà été utilisé. Vous pouvez réserver un nouveau créneau ci-dessous."
+msgstr "Ce lien pour déplacer <<votre|ta>> place a déjà été utilisé. <<Vous pouvez|Tu peux>> réserver un nouveau créneau ci-dessous."
 
 #: lib/tymeslot/meeting_types/location_selection.ex
 #, elixir-autogen, elixir-format
@@ -687,12 +687,12 @@ msgstr "Disponible"
 #: lib/tymeslot_web/themes/core/error_boundary.ex
 #, elixir-autogen, elixir-format
 msgid "This page could not be updated. Please try again."
-msgstr "Cette page n’a pas pu être mise à jour. Veuillez réessayer."
+msgstr "Cette page n’a pas pu être mise à jour. <<Veuillez réessayer|Réessaie>>."
 
 #: lib/tymeslot_web/themes/core/error_boundary.ex
 #, elixir-autogen, elixir-format
 msgid "This step could not be opened. Please try again."
-msgstr "Cette étape n’a pas pu être ouverte. Veuillez réessayer."
+msgstr "Cette étape n’a pas pu être ouverte. <<Veuillez réessayer|Réessaie>>."
 
 #: lib/tymeslot_web/themes/core/dispatcher.ex
 #: lib/tymeslot_web/themes/shared/components/retry_availability.ex
@@ -703,7 +703,7 @@ msgstr "Réessayer"
 #: lib/tymeslot_web/themes/core/error_boundary.ex
 #, elixir-autogen, elixir-format
 msgid "Your last action could not be completed. Please try again."
-msgstr "Votre dernière action n’a pas pu être effectuée. Veuillez réessayer."
+msgstr "<<Votre|Ta>> dernière action n’a pas pu être effectuée. <<Veuillez réessayer|Réessaie>>."
 
 #: lib/tymeslot_web/themes/quill/scheduling/components/schedule_component.ex
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/schedule_component.ex
@@ -754,7 +754,7 @@ msgstr "Mois précédent"
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/overview_component.ex
 #, elixir-autogen, elixir-format
 msgid "Please contact the organiser"
-msgstr "Veuillez contacter l’organisateur"
+msgstr "<<Veuillez contacter|Contacte>> l’organisateur"
 
 #: lib/tymeslot/scheduling/link_access_policy.ex
 #, elixir-autogen, elixir-format
@@ -822,7 +822,7 @@ msgstr "Prix :"
 #: lib/tymeslot_web/themes/quill/scheduling/components/length_component.ex
 #, elixir-autogen, elixir-format
 msgid "Please select a meeting duration first"
-msgstr "Veuillez d’abord choisir une durée"
+msgstr "<<Veuillez d’abord choisir|Choisis d’abord>> une durée"
 
 #: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
 #, elixir-autogen, elixir-format
@@ -833,8 +833,8 @@ msgstr "Reconnecter"
 #, elixir-autogen, elixir-format
 msgid "Your calendar %{names} needs reconnecting. Until you do, visitors may see no times here."
 msgid_plural "Your calendars %{names} need reconnecting. Until you do, visitors may see no times here."
-msgstr[0] "Votre calendrier %{names} doit être reconnecté. Tant que ce n’est pas fait, les visiteurs pourraient ne voir aucun horaire ici."
-msgstr[1] "Vos calendriers %{names} doivent être reconnectés. Tant que ce n’est pas fait, les visiteurs pourraient ne voir aucun horaire ici."
+msgstr[0] "<<Votre|Ton>> calendrier %{names} doit être reconnecté. Tant que ce n’est pas fait, les visiteurs pourraient ne voir aucun horaire ici."
+msgstr[1] "<<Vos|Tes>> calendriers %{names} doivent être reconnectés. Tant que ce n’est pas fait, les visiteurs pourraient ne voir aucun horaire ici."
 
 #: lib/tymeslot_web/themes/shared/components/legal_links.ex
 #, elixir-autogen, elixir-format
@@ -850,12 +850,12 @@ msgstr "Politique de confidentialité"
 #: lib/tymeslot_web/themes/shared/components/booking_form.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} uses these details to arrange your meeting."
-msgstr "%{organizer} utilise ces informations pour organiser votre réunion."
+msgstr "%{organizer} utilise ces informations pour organiser <<votre|ta>> réunion."
 
 #: lib/tymeslot_web/themes/shared/components/booking_form.ex
 #, elixir-autogen, elixir-format
 msgid "The organiser uses these details to arrange your meeting."
-msgstr "L’organisateur utilise ces informations pour organiser votre réunion."
+msgstr "L’organisateur utilise ces informations pour organiser <<votre|ta>> réunion."
 
 #: lib/tymeslot_web/themes/shared/components/meeting_type_description.ex
 #, elixir-autogen, elixir-format
@@ -870,12 +870,12 @@ msgstr "Afficher plus"
 #: lib/tymeslot_web/themes/quill/scheduling/components/booking_component.ex
 #, elixir-autogen, elixir-format
 msgid "You're booking %{meeting} (%{duration})"
-msgstr "Vous réservez : %{meeting} (%{duration})"
+msgstr "<<Vous réservez|Tu réserves>> : %{meeting} (%{duration})"
 
 #: lib/tymeslot_web/themes/quill/scheduling/components/booking_component.ex
 #, elixir-autogen, elixir-format
 msgid "You're booking %{meeting} (%{duration}) with %{name}"
-msgstr "Vous réservez : %{meeting} (%{duration}) avec %{name}"
+msgstr "<<Vous réservez|Tu réserves>> : %{meeting} (%{duration}) avec %{name}"
 
 #: lib/tymeslot_web/live/scheduling/entry_refusal.ex
 #, elixir-autogen, elixir-format
@@ -891,7 +891,7 @@ msgstr "%{page} avec %{name}"
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "We'll email you a link to confirm this booking."
-msgstr "Nous vous enverrons par e-mail un lien pour confirmer cette réservation."
+msgstr "Nous <<vous enverrons|t’enverrons>> par e-mail un lien pour confirmer cette réservation."
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
@@ -901,12 +901,12 @@ msgstr "Je ne suis pas un robot"
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verification expired. Try again."
-msgstr "La vérification a expiré. Veuillez réessayer."
+msgstr "La vérification a expiré. <<Veuillez réessayer|Réessaie>>."
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verification failed. Try again later."
-msgstr "La vérification a échoué. Veuillez réessayer plus tard."
+msgstr "La vérification a échoué. <<Veuillez réessayer|Réessaie>> plus tard."
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
@@ -921,12 +921,12 @@ msgstr "Vérifié"
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Verifying... please wait."
-msgstr "Vérification... veuillez patienter."
+msgstr "Vérification... <<veuillez patienter|un instant>>."
 
 #: lib/tymeslot_web/themes/shared/components/group_session.ex
 #, elixir-autogen, elixir-format
 msgid "Moving your spot on %{on_datetime}. Pick a new time below."
-msgstr "Vous déplacez votre place du %{on_datetime}. Choisissez un nouveau créneau ci-dessous."
+msgstr "<<Vous déplacez votre|Tu déplaces ta>> place du %{on_datetime}. <<Choisissez|Choisis>> un nouveau créneau ci-dessous."
 
 #: lib/tymeslot_web/themes/shared/booking_text.ex
 #, elixir-autogen, elixir-format
@@ -963,7 +963,7 @@ msgstr "Durée"
 #: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
 #, elixir-autogen, elixir-format
 msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
-msgstr "La vérification de sécurité exige une connexion sécurisée (HTTPS). Cette page n’ayant pas été chargée en HTTPS, le formulaire ne peut pas être envoyé. Veuillez prévenir le responsable du site."
+msgstr "La vérification de sécurité exige une connexion sécurisée (HTTPS). Cette page n’ayant pas été chargée en HTTPS, le formulaire ne peut pas être envoyé. <<Veuillez prévenir|Préviens>> le responsable du site."
 
 #: lib/tymeslot_web/themes/shared/components/slot_list.ex
 #, elixir-autogen, elixir-format
@@ -978,7 +978,7 @@ msgstr "Aucun horaire disponible cette semaine"
 #: lib/tymeslot_web/live/scheduling/handlers/booking_guards.ex
 #, elixir-autogen, elixir-format
 msgid "This booking form cannot run its security check here, because the website it is part of does not use a secure (HTTPS) connection. You can book on the booking page itself: %{url}"
-msgstr "Ce formulaire de réservation ne peut pas effectuer sa vérification de sécurité ici, car le site web dans lequel il est intégré n’utilise pas de connexion sécurisée (HTTPS). Vous pouvez réserver directement sur la page de réservation : %{url}"
+msgstr "Ce formulaire de réservation ne peut pas effectuer sa vérification de sécurité ici, car le site web dans lequel il est intégré n’utilise pas de connexion sécurisée (HTTPS). <<Vous pouvez|Tu peux>> réserver directement sur la page de réservation : %{url}"
 
 #: lib/tymeslot_web/themes/shared/components/legal_links.ex
 #, elixir-autogen, elixir-format
@@ -993,14 +993,14 @@ msgstr "Combien de personnes viendront ?"
 #: lib/tymeslot_web/themes/shared/components/guest_field.ex
 #, elixir-autogen, elixir-format
 msgid "Including you"
-msgstr "Y compris vous"
+msgstr "Y compris <<vous|toi>>"
 
 #: lib/tymeslot_web/themes/shared/components/guest_field.ex
 #, elixir-autogen, elixir-format
 msgid "Including you, up to %{count} person"
 msgid_plural "Including you, up to %{count} people"
-msgstr[0] "Jusqu’à %{count} personne, y compris vous"
-msgstr[1] "Jusqu’à %{count} personnes, y compris vous"
+msgstr[0] "Jusqu’à %{count} personne, y compris <<vous|toi>>"
+msgstr[1] "Jusqu’à %{count} personnes, y compris <<vous|toi>>"
 
 #: lib/tymeslot_web/themes/shared/components/guest_field.ex
 #, elixir-autogen, elixir-format
@@ -1030,8 +1030,8 @@ msgstr[1] "Ce créneau n’a de place que pour %{count} personnes, le nombre a d
 #, elixir-autogen, elixir-format
 msgid "Group session: you have %{taken} of %{count} spot."
 msgid_plural "Group session: you have %{taken} of %{count} spots."
-msgstr[0] "Session de groupe : vous avez %{taken} des %{count} places."
-msgstr[1] "Session de groupe : vous avez %{taken} des %{count} places."
+msgstr[0] "Session de groupe : <<vous avez|tu as>> %{taken} des %{count} places."
+msgstr[1] "Session de groupe : <<vous avez|tu as>> %{taken} des %{count} places."
 
 #: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
 #, elixir-autogen, elixir-format

@@ -66,6 +66,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeetingFields do
       >
         <.input
           type="checkbox"
+          class="grow"
           id="calendar-panel-meeting-toggle"
           name="meeting"
           value={@values["meeting"]}
@@ -83,6 +84,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeetingFields do
           <div class="flex min-h-11 items-center sm:min-h-0 [&_label]:flex [&_label]:min-h-11 [&_label]:items-center sm:[&_label]:min-h-0">
             <.input
               type="checkbox"
+              class="grow"
               id="calendar-panel-meeting-main-participant"
               name="main_participant"
               value={@values["main_participant"]}

@@ -7,6 +7,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncTest do
 
   import Mox
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
@@ -228,6 +229,9 @@ defmodule Tymeslot.Integrations.Calendar.SyncTest do
   end
 
   describe "reconcile/4 idempotency" do
+    # Each signal is repeated after the row's `updated_at` is put back an hour:
+    # it counts in whole seconds, so a second write in the same one would
+    # otherwise look like none.
     test "does not write to the DB when status already matches the incoming signal" do
       integration = insert(:calendar_integration)
 
@@ -238,18 +242,12 @@ defmodule Tymeslot.Integrations.Calendar.SyncTest do
           calendar_sync_status: :externally_deleted
         )
 
+      settled = an_hour_ago(meeting)
       assert :ok = Sync.reconcile(integration.id, "evt-idem-789", nil, :deleted)
-
-      {:ok, after_second_call} = MeetingQueries.get_meeting(meeting.id)
-
-      # Status unchanged
-      assert after_second_call.calendar_sync_status == :externally_deleted
-
-      # updated_at should not have advanced (no DB write occurred)
-      assert after_second_call.updated_at == meeting.updated_at
+      assert Repo.reload!(meeting) == settled
     end
 
-    test "does not send duplicate email when :modified signal arrives twice" do
+    test "neither writes nor tells the host again when a :modified signal arrives twice" do
       integration = insert(:calendar_integration)
 
       meeting =
@@ -259,20 +257,18 @@ defmodule Tymeslot.Integrations.Calendar.SyncTest do
           calendar_sync_status: nil
         )
 
-      # First call: sets status and sends notification
       assert :ok = Sync.reconcile(integration.id, "evt-dup-email-1", nil, :modified)
+      assert Repo.reload!(meeting).calendar_sync_status == :externally_modified
 
-      {:ok, after_first} = MeetingQueries.get_meeting(meeting.id)
-      assert after_first.calendar_sync_status == :externally_modified
-      first_updated_at = after_first.updated_at
-
-      # Second call: status already matches, should be a no-op
+      settled = an_hour_ago(meeting)
       assert :ok = Sync.reconcile(integration.id, "evt-dup-email-1", nil, :modified)
+      assert Repo.reload!(meeting) == settled
 
-      {:ok, after_second} = MeetingQueries.get_meeting(meeting.id)
-      assert after_second.calendar_sync_status == :externally_modified
-      # updated_at should NOT have changed — no DB write, no email
-      assert after_second.updated_at == first_updated_at
+      assert [_notice] =
+               all_enqueued(
+                 worker: EmailWorker,
+                 args: %{"action" => "send_external_booking_change", "meeting_id" => meeting.id}
+               )
     end
 
     test "does not re-cancel when :deleted signal arrives twice" do
@@ -285,19 +281,23 @@ defmodule Tymeslot.Integrations.Calendar.SyncTest do
           calendar_sync_status: nil
         )
 
-      # First call: sets status and cancels
       assert :ok = Sync.reconcile(integration.id, "evt-dup-cancel-1", nil, :deleted)
 
-      {:ok, after_first} = MeetingQueries.get_meeting(meeting.id)
-      assert after_first.calendar_sync_status == :externally_deleted
-      assert after_first.status == :cancelled
-      first_updated_at = after_first.updated_at
+      assert %{calendar_sync_status: :externally_deleted, status: :cancelled} =
+               Repo.reload!(meeting)
 
-      # Second call: already deleted, should be a no-op
+      settled = an_hour_ago(meeting)
       assert :ok = Sync.reconcile(integration.id, "evt-dup-cancel-1", nil, :deleted)
+      assert Repo.reload!(meeting) == settled
+    end
 
-      {:ok, after_second} = MeetingQueries.get_meeting(meeting.id)
-      assert after_second.updated_at == first_updated_at
+    defp an_hour_ago(meeting) do
+      meeting
+      |> Repo.reload!()
+      |> Changeset.change(updated_at: DateTime.add(DateTime.utc_now(:second), -1, :hour))
+      |> Repo.update!()
+
+      Repo.reload!(meeting)
     end
   end
 

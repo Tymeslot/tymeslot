@@ -50,10 +50,6 @@ defmodule Tymeslot.MeetingTypes.Slugs do
   @spec effective_slug(%{:name => String.t(), optional(atom()) => term()}) :: String.t()
   defdelegate effective_slug(meeting_type), to: SlugRules, as: :effective
 
-  @doc "The slug a meeting type's name gives (`SlugRules.from_name/1`)."
-  @spec to_slug(%{:name => String.t(), optional(atom()) => term()}) :: String.t()
-  def to_slug(%{name: name}), do: SlugRules.from_name(name)
-
   @doc """
   The effective slug, used in URLs.
   """

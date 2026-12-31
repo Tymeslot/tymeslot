@@ -458,11 +458,19 @@ defmodule Tymeslot.Workers.TelegramWorkerTest do
                })
     end
 
-    test "discards instead of snoozing forever once the rate-limit budget is spent",
+    # A snooze costs no attempt, so a job that has only ever waited is still
+    # on its first one, and its waits are counted in `meta["snoozed"]`.
+    test "gives a message up after twenty waits, counting one failure",
          %{user: user, meeting: meeting} do
-      integration = insert(:telegram_integration, user: user)
+      integration = insert(:telegram_integration, user: user, failure_count: 0)
 
-      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+      args = %{
+        "integration_id" => integration.id,
+        "event_type" => "meeting.created",
+        "meeting_id" => meeting.id
+      }
+
+      expect(Tymeslot.HTTPClientMock, :post, 2, fn _url, _body, _headers, _opts ->
         {:ok,
          %{
            status: 429,
@@ -471,19 +479,13 @@ defmodule Tymeslot.Workers.TelegramWorkerTest do
          }}
       end)
 
-      assert {:discard, "Rate limited too many times"} =
-               perform_job(
-                 TelegramWorker,
-                 %{
-                   "integration_id" => integration.id,
-                   "event_type" => "meeting.created",
-                   "meeting_id" => meeting.id
-                 },
-                 attempt: 20
-               )
+      assert {:snooze, 10} = perform_job(TelegramWorker, args, meta: %{"snoozed" => 18})
+      assert Repo.get(TelegramIntegrationSchema, integration.id).failure_count == 0
 
-      updated = Repo.get(TelegramIntegrationSchema, integration.id)
-      assert updated.failure_count == 1
+      assert {:discard, "Rate limited too many times"} =
+               perform_job(TelegramWorker, args, meta: %{"snoozed" => 19})
+
+      assert Repo.get(TelegramIntegrationSchema, integration.id).failure_count == 1
     end
 
     # Runs one job through Oban's own engine rather than a hand-built

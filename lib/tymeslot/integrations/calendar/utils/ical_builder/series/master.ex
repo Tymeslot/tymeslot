@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Patcher
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Properties
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Length
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.RuleShift
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
@@ -28,7 +29,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
   @spec edit(String.t(), String.t(), map(), String.t() | nil, Scheduling.mode()) ::
           {:ok, String.t()} | {:error, term()}
   def edit(document, key, changes, timezone, mode) do
-    components = Document.components(document)
+    {components, key} = Document.open(document, key, timezone)
     zones = {Document.series_zone(components, timezone), timezone}
 
     with {:ok, {:vevent, master}} <- find_master(components),
@@ -62,32 +63,27 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
 
   # The shift is how far the edited occurrence moved on the series' wall
   # clock, from where it shows now (its override's DTSTART, else its slot).
-  # `duration` is the one its occurrences take when the edit changed how long
-  # the edited one lasts, `nil` when it did not.
+  # `duration` is the seconds its occurrences last when the edit changed how
+  # long the edited one lasts, `nil` when it did not.
   defp plan_move(components, master, key, %{start_time: start} = changes, zones)
        when is_struct(start) do
     {zone, timezone} = zones
     slots = Document.slots(components, timezone)
     own = Enum.find(components, &Document.override_for?(&1, key, slots))
 
-    with {:ok, master_duration} <- Shift.duration(Document.properties(master), zone, timezone),
-         {:ok, from} <- occurrence_start(own, key, zones),
-         {:ok, to} <- Shift.wall_of(start, zone),
-         {:ok, current} <- occurrence_duration(own, master_duration, zones),
-         {:ok, wanted} <- wanted_duration(changes, to, zone) do
-      {:ok,
-       %{
-         shift: NaiveDateTime.diff(to, from),
-         master_duration: master_duration,
-         duration: if(wanted in [nil, current], do: nil, else: wanted)
-       }}
+    with {:ok, master_length} <- Length.of(master, zones),
+         {:ok, shown} <- occurrence_start(own, key, zones),
+         {:ok, shift} <- moved_by(own, shown, start, master, zones),
+         {:ok, length} <- occurrence_length(own, master_length, zones),
+         {:ok, duration} <- new_duration(changes, Length.seconds_from(length, shown, zone)) do
+      {:ok, %{shift: shift, master_length: master_length, duration: duration}}
     else
       :error -> {:error, :unreadable_timing}
     end
   end
 
   defp plan_move(_components, _master, _key, _changes, _zones),
-    do: {:ok, %{shift: 0, master_duration: nil, duration: nil}}
+    do: {:ok, %{shift: 0, master_length: nil, duration: nil}}
 
   defp occurrence_start(nil, key, _zones), do: Shift.key_wall(key)
 
@@ -98,17 +94,40 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
     end
   end
 
-  defp occurrence_duration(nil, master_duration, _zones), do: {:ok, master_duration}
-
-  defp occurrence_duration({:vevent, items}, _master_duration, {zone, timezone}),
-    do: Shift.duration(Document.properties(items), zone, timezone)
-
-  defp wanted_duration(%{end_time: finish, start_time: start}, to, zone) when is_struct(finish) do
-    with {:ok, until} <- Shift.wall_of(Timing.end_boundary(finish, start), zone),
-         do: {:ok, NaiveDateTime.diff(until, to)}
+  defp moved_by(own, shown, start, master, {zone, _timezone} = zones) do
+    with {:ok, to} <- Shift.wall_of(start, zone),
+         {:ok, from} <- moved_from(own, shown, to, master, zones),
+         do: {:ok, NaiveDateTime.diff(to, from)}
   end
 
-  defp wanted_duration(_changes, _to, _zone), do: {:ok, nil}
+  # An occurrence shown later than its slot, because the clocks skip the slot
+  # (`Shift.slot/3`), has not moved while it stays where it shows. One that has
+  # is measured from the slot, so the series lands where the organiser put it.
+  defp moved_from(nil, shown, to, master, {zone, timezone}) do
+    if NaiveDateTime.compare(shown, to) == :eq do
+      {:ok, shown}
+    else
+      dtstart = ContentLines.find("DTSTART", Document.properties(master))
+
+      with {:ok, first} <- Shift.wall(dtstart, zone, timezone),
+           do: {:ok, Shift.slot(shown, first, zone)}
+    end
+  end
+
+  defp moved_from(_own, shown, _to, _master, _zones), do: {:ok, shown}
+
+  defp occurrence_length(nil, master_length, _zones), do: {:ok, master_length}
+  defp occurrence_length({:vevent, items}, _master_length, zones), do: Length.of(items, zones)
+
+  defp new_duration(changes, current) do
+    with {:ok, wanted} <- wanted_duration(changes),
+         do: {:ok, if(wanted != current, do: wanted)}
+  end
+
+  defp wanted_duration(%{end_time: finish, start_time: start}) when is_struct(finish),
+    do: Length.span(start, Timing.end_boundary(finish, start))
+
+  defp wanted_duration(_changes), do: {:ok, nil}
 
   # --- Moving every VEVENT ---
 
@@ -130,7 +149,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
   defp move_items(items, move, zones, edited?) do
     with {:ok, resized?} <- takes_new_duration?(items, move, zones, edited?),
          {:ok, moved} <- Document.map_ok(items, &move_line(&1, move.shift)) do
-      if resized?, do: put_duration(moved, move.duration), else: {:ok, moved}
+      if resized?,
+        do: Length.put(moved, move.duration, zones),
+        else: Length.keep(moved, items, zones)
     end
   end
 
@@ -148,27 +169,19 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
   defp takes_new_duration?(_items, %{duration: nil}, _zones, _edited?), do: {:ok, false}
   defp takes_new_duration?(_items, _move, _zones, true = _edited?), do: {:ok, true}
 
-  defp takes_new_duration?(items, move, {zone, timezone}, false = _edited?) do
+  defp takes_new_duration?(items, move, {zone, timezone} = zones, false = _edited?) do
     properties = Document.properties(items)
 
     if is_nil(ContentLines.find("RECURRENCE-ID", properties)) do
       {:ok, true}
     else
-      case Shift.duration(properties, zone, timezone) do
-        {:ok, duration} -> {:ok, duration == move.master_duration}
+      with {:ok, length} <- Length.of(items, zones),
+           {:ok, start} <- Shift.wall(ContentLines.find("DTSTART", properties), zone, timezone) do
+        lasts = &Length.seconds_from(&1, start, zone)
+        {:ok, lasts.(length) == lasts.(move.master_length)}
+      else
         :error -> {:error, :unreadable_timing}
       end
-    end
-  end
-
-  # The new end is the moved start moved again by the duration, so it takes
-  # DTSTART's form, and replaces a DURATION as well as a DTEND.
-  defp put_duration(items, duration) do
-    dtstart = ContentLines.find("DTSTART", Document.properties(items))
-
-    with {:ok, moved} <- Shift.shift_line(dtstart, duration) do
-      dtend = "DTEND" <> binary_part(moved, 7, byte_size(moved) - 7)
-      {:ok, Document.replace_properties(items, ["DTEND", "DURATION"], dtend)}
     end
   end
 

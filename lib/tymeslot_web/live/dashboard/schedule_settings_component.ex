@@ -432,7 +432,8 @@ defmodule TymeslotWeb.Dashboard.ScheduleSettingsComponent do
   # Only reached when an event arrives carrying no value at all. Read from the
   # same table the schema's column defaults and the engine's fallbacks use, so a
   # value-less event lands on the rules the rest of the system already assumes.
-  # `validate_policy/3` sanitises its input as a string, hence the conversion.
+  # `PolicyValidation.validate/3` sanitises its input as a string, hence the
+  # conversion.
   defp policy_default(field) do
     Constraints.scheduling_policy_defaults() |> Map.fetch!(field) |> to_string()
   end

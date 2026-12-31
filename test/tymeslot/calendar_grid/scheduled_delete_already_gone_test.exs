@@ -19,6 +19,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
   import Mox
   import Tymeslot.Test.CalendarGridHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.UndeliveredUpdates
@@ -237,6 +238,41 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteAlreadyGoneTest do
 
       assert Enum.map(rows, &cached?/1) == [true, true]
       assert cancellations() == []
+    end
+  end
+
+  describe "a delete whose cached row a sync filed anew during the undo window" do
+    setup %{user: user} do
+      outlook =
+        insert(:calendar_integration,
+          user: user,
+          provider: "outlook",
+          calendar_list: [
+            %{"id" => "primary", "name" => "Calendar", "primary" => true, "selected" => true},
+            %{"id" => "projects", "name" => "Projects", "selected" => true}
+          ]
+        )
+
+      %{event: insert_event(outlook, Map.put(@standup, :recurring_event_id, "standup-series"))}
+    end
+
+    test "still deletes the date moved to another calendar of the account", ctx do
+      %{user: user, event: event} = ctx
+      {:ok, token} = Changes.schedule_delete(user.id, event, :occurrence, delay: 0)
+
+      event
+      |> Changeset.change(provider_calendar_id: "projects", provider_event_id: "moved")
+      |> Repo.update!()
+
+      expect(Tymeslot.CalendarMock, :delete_event, fn _uid, _context, opts ->
+        assert opts[:provider_event_id] == "moved"
+        assert opts[:calendar_id] == "projects"
+        :ok
+      end)
+
+      Oban.drain_queue(queue: :calendar_events, with_scheduled: true)
+      assert_receive {:calendar_delete_result, _user_id, ^token, :deleted}
+      refute cached?(event)
     end
   end
 

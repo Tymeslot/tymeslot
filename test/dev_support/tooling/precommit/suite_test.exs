@@ -16,7 +16,7 @@ defmodule Tymeslot.Precommit.SuiteTest do
   # alone, its CPU quota sampled.
 
   defp stub(exit_codes) do
-    fn args, _env -> Map.fetch!(exit_codes, args) end
+    fn args, _env -> {"", Map.fetch!(exit_codes, args)} end
   end
 
   defp capture_plain(fun), do: fun |> capture_io() |> String.replace(@ansi, "")
@@ -252,7 +252,9 @@ defmodule Tymeslot.Precommit.SuiteTest do
         output: "",
         code: 2,
         notes: ["a throttle note"],
-        failures: %{{A.Test, :"test a"} => "test/a_test.exs"}
+        failures: %{{A.Test, :"test a"} => "test/a_test.exs"},
+        failed_files: ["test/a_test.exs"],
+        partitions: %{{A.Test, :"test a"} => 1}
       }
 
       capture = fn _args, _env, _extra_env ->

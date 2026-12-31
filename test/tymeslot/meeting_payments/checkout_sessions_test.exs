@@ -76,8 +76,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
         :create_checkout_session,
         StripeFixtures.object("checkout_session_payment", %{
           "id" => "cs_TEST",
-          "url" => "https://checkout.stripe.com/cs_TEST",
-          "payment_intent" => "pi_TEST"
+          "url" => "https://checkout.stripe.com/cs_TEST"
         })
       )
 
@@ -113,9 +112,8 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       assert bp.provider == :stripe
       assert bp.provider_account_id == "acct_HOST"
       assert bp.provider_checkout_id == "cs_TEST"
-      # Captured at creation so charge-based webhooks have a join key before the
-      # checkout.session.completed handler backfills the charge id.
-      assert bp.provider_payment_id == "pi_TEST"
+      # Stripe makes the PaymentIntent only once the booker submits the session.
+      assert bp.provider_payment_id == nil
       assert bp.status == :pending
     end
 
@@ -350,11 +348,11 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
     end
   end
 
-  # Stripe refuses a session expiring less than 30 minutes after it is
-  # created, so the expiry is counted from just before the call, not from
-  # when the booking began.
+  # Stripe documents 30 minutes from the session's creation as the least it
+  # takes. The expiry is counted before the call, so it has to leave room for
+  # the time the call takes to arrive.
   describe "session expiry" do
-    test "a booking's session expires 30 minutes after it is created", %{
+    test "a booking's session outlives Stripe's minimum when the call arrives", %{
       user: user,
       meeting_type: mt
     } do
@@ -378,10 +376,10 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       assert [%{form: %{"expires_at" => expires_at}}] =
                StripeStub.requests(:create_checkout_session)
 
-      assert_in_delta String.to_integer(expires_at), System.os_time(:second) + 30 * 60, 5
+      assert_outlives_stripes_minimum(expires_at)
     end
 
-    test "a series' session expires 30 minutes after it is created", %{
+    test "a series' session outlives Stripe's minimum when the call arrives", %{
       user: user,
       meeting_type: mt
     } do
@@ -416,8 +414,16 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
                StripeStub.requests(:create_checkout_session)
 
       assert [%{"quantity" => "2"}] = line_items
-      assert_in_delta String.to_integer(expires_at), System.os_time(:second) + 30 * 60, 5
+      assert_outlives_stripes_minimum(expires_at)
     end
+  end
+
+  # Above Stripe's 30-minute minimum, and below the 35 minutes after which a
+  # retired account is revoked, which must not cut off a checkout still open.
+  defp assert_outlives_stripes_minimum(expires_at) do
+    seconds = String.to_integer(expires_at) - System.os_time(:second)
+    assert seconds > 30 * 60
+    assert seconds < 35 * 60
   end
 
   describe "payment methods that take days to settle" do

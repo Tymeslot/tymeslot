@@ -45,7 +45,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
         type="inline"
         snippet={Helpers.embed_code("inline", @snippet_options)}
         selected={@selected_embed_type == "inline"}
-        title={dgettext("dashboard_embed", "Inline Embed")}
+        title={Helpers.embed_type_title("inline")}
         description={dgettext("dashboard_embed", "Embed directly into your webpage")}
         badge={dgettext("dashboard_embed", "Recommended")}
         badge_tone={:brand}
@@ -86,7 +86,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
         type="popup"
         snippet={Helpers.embed_code("popup", @snippet_options)}
         selected={@selected_embed_type == "popup"}
-        title={dgettext("dashboard_embed", "Popup Modal")}
+        title={Helpers.embed_type_title("popup")}
         description={dgettext("dashboard_embed", "Trigger a modal overlay with a button")}
         badge={dgettext("dashboard_embed", "Popular")}
         badge_tone={:info}
@@ -123,7 +123,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
         type="link"
         snippet={Helpers.embed_code("link", @snippet_options)}
         selected={@selected_embed_type == "link"}
-        title={dgettext("dashboard_embed", "Direct Link")}
+        title={Helpers.embed_type_title("link")}
         description={dgettext("dashboard_embed", "Simple link to your booking page")}
         badge={dgettext("dashboard_embed", "Easiest")}
         badge_tone={:neutral}
@@ -168,7 +168,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
         type="floating"
         snippet={Helpers.embed_code("floating", @snippet_options)}
         selected={@selected_embed_type == "floating"}
-        title={dgettext("dashboard_embed", "Floating Button")}
+        title={Helpers.embed_type_title("floating")}
         description={dgettext("dashboard_embed", "Fixed button in corner of page")}
         myself={@myself}
       >
@@ -350,7 +350,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.OptionsGrid do
           label={dgettext("dashboard_embed", "Initial height (px)")}
           min="200"
           max="2000"
-          placeholder="400"
+          placeholder="600"
           value={@initial_height}
           phx-debounce="blur"
         >

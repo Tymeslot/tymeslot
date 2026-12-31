@@ -4,13 +4,14 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
 
   Provides specialized validation for video integration forms including
   MiroTalk, kMeet, Jitsi, Nextcloud Talk, Whereby and Custom Video configuration
-  forms.
+  forms, and the rename of a provider connected by signing in.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Integrations.Shared.InputValidators
-  alias Tymeslot.Integrations.Video.{TemplateConfig, TemplateSyntax}
+  alias Tymeslot.Integrations.Video.{ProviderConfig, TemplateConfig, TemplateSyntax}
+  alias Tymeslot.Integrations.Video.Providers.CustomProvider
   alias Tymeslot.Security.SecurityLogger
   alias Tymeslot.Security.{SsrfGuard, UniversalSanitizer, UrlValidation, ValidationLog}
 
@@ -22,7 +23,11 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
   ## Parameters
   - `params` - Map containing video integration form parameters
   - `opts` - `:metadata` for logging, and `editing: true` when the form edits a
-    saved integration, where a blank Whereby API key keeps the stored one
+    saved integration, where a blank Whereby API key keeps the stored one and
+    a provider connected by signing in (OAuth) takes a new name. Without it
+    those providers are refused, since no form connects them.
+    `:stored_meeting_url` is the link a saved custom integration has, which the
+    form submits again with a new name and which may be longer than a new one can.
 
   ## Returns
   - `{:ok, sanitized_params}` | `{:error, validation_errors}`
@@ -35,16 +40,17 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
   def validate_video_integration_form(params, opts \\ []) do
     metadata = Keyword.get(opts, :metadata, %{})
     provider = params["provider"]
+    editing? = Keyword.get(opts, :editing, false)
 
     case provider do
       "mirotalk" ->
         validate_mirotalk_form(params, metadata)
 
       "custom" ->
-        validate_custom_video_form(params, metadata)
+        validate_custom_video_form(params, metadata, opts[:stored_meeting_url])
 
       "kmeet" ->
-        validate_kmeet_form(params, metadata)
+        validate_name_only_form(params, metadata, :kmeet_form)
 
       "jitsi" ->
         validate_jitsi_form(params, metadata)
@@ -53,17 +59,12 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
         validate_nextcloud_talk_form(params, metadata)
 
       "whereby" ->
-        validate_whereby_form(params, metadata, Keyword.get(opts, :editing, false))
+        validate_whereby_form(params, metadata, editing?)
 
-      _unknown_provider ->
-        SecurityLogger.log_security_event("video_integration_unknown_provider", %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id],
-          provider: provider
-        })
-
-        {:error, %{provider: dgettext("integrations_video", "Unknown video provider")}}
+      _other ->
+        if editing? and ProviderConfig.oauth_provider?(provider),
+          do: validate_name_only_form(params, metadata, :oauth_form),
+          else: refuse_unknown_provider(provider, metadata)
     end
   end
 
@@ -73,7 +74,8 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
   ## Parameters
   - `field` - The field name as atom (:name, :api_key, :base_url, :custom_meeting_url)
   - `value` - The field value to validate
-  - `opts` - Options including metadata for logging
+  - `opts` - Options including metadata for logging, and `:stored_meeting_url`
+    as for `validate_video_integration_form/2`
 
   ## Returns
   - `{:ok, sanitized_value}` | `{:error, error_message}`
@@ -111,7 +113,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
   def validate_single_field(:custom_meeting_url, value, opts) do
     metadata = Keyword.get(opts, :metadata, %{})
 
-    case validate_meeting_url(value, metadata) do
+    case validate_meeting_url(value, metadata, opts[:stored_meeting_url]) do
       {:ok, sanitized} -> {:ok, sanitized}
       {:error, %{custom_meeting_url: error}} -> {:error, error}
     end
@@ -139,11 +141,11 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
     end
   end
 
-  defp validate_custom_video_form(params, metadata) do
+  defp validate_custom_video_form(params, metadata, stored_url) do
     with {:ok, sanitized_name} <-
            InputValidators.validate_integration_name(params["name"], metadata),
          {:ok, sanitized_meeting_url} <-
-           validate_meeting_url(params["custom_meeting_url"], metadata) do
+           validate_meeting_url(params["custom_meeting_url"], metadata, stored_url) do
       {:ok,
        %{
          "name" => sanitized_name,
@@ -156,15 +158,27 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
     end
   end
 
-  # kMeet always runs on Infomaniak's fixed host, so the name is the only
-  # thing the organiser supplies.
-  defp validate_kmeet_form(params, metadata) do
+  defp refuse_unknown_provider(provider, metadata) do
+    SecurityLogger.log_security_event("video_integration_unknown_provider", %{
+      ip_address: metadata[:ip],
+      user_agent: metadata[:user_agent],
+      user_id: metadata[:user_id],
+      provider: provider
+    })
+
+    {:error, %{provider: dgettext("integrations_video", "Unknown video provider")}}
+  end
+
+  # The name is the only thing the organiser supplies: kMeet always runs on
+  # Infomaniak's fixed host, and a provider connected by signing in holds
+  # nothing else they can type.
+  defp validate_name_only_form(params, metadata, form) do
     case InputValidators.validate_integration_name(params["name"], metadata) do
       {:ok, sanitized_name} ->
         {:ok, %{"name" => sanitized_name}}
 
       {:error, errors} ->
-        ValidationLog.failed(:kmeet_form, errors)
+        ValidationLog.failed(form, errors)
         {:error, errors}
     end
   end
@@ -330,13 +344,13 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
     {:error, %{base_url: dgettext("integrations_video", "Base URL must be text")}}
   end
 
-  defp validate_meeting_url(nil, _metadata),
+  defp validate_meeting_url(nil, _metadata, _stored_url),
     do: {:error, %{custom_meeting_url: meeting_url_required_message()}}
 
-  defp validate_meeting_url("", _metadata),
+  defp validate_meeting_url("", _metadata, _stored_url),
     do: {:error, %{custom_meeting_url: meeting_url_required_message()}}
 
-  defp validate_meeting_url(meeting_url, metadata) when is_binary(meeting_url) do
+  defp validate_meeting_url(meeting_url, metadata, stored_url) when is_binary(meeting_url) do
     trimmed_url = String.trim(meeting_url)
 
     # The template syntax is checked on the URL as typed, which is what gets
@@ -346,16 +360,22 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
              error_message: invalid_meeting_url_error(trimmed_url),
              validate_url_fn: &validate_video_url/1
            ),
-         :ok <- validate_meeting_url_template(validated_url) do
+         :ok <- validate_meeting_url_template(validated_url),
+         :ok <- validate_new_meeting_url(validated_url, stored_url) do
       {:ok, validated_url}
     else
       {:error, error} -> {:error, %{custom_meeting_url: error}}
     end
   end
 
-  defp validate_meeting_url(_other, _metadata) do
+  defp validate_meeting_url(_other, _metadata, _stored_url) do
     {:error, %{custom_meeting_url: dgettext("integrations_video", "Meeting URL must be text")}}
   end
+
+  defp validate_new_meeting_url(url, url), do: :ok
+
+  defp validate_new_meeting_url(url, _stored_url),
+    do: CustomProvider.validate_config(%{custom_meeting_url: url})
 
   @doc """
   Checks the `{{meeting_id}}` placeholder of a custom meeting URL exactly as a

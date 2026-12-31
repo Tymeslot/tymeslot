@@ -93,8 +93,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
   # latest persisted state. Invalid-form failures leave `form_errors` to the
   # per-field validators that already drive inline display.
   #
-  # Companion-field-not-yet-set errors (:video_integration_required,
-  # :target_calendar_required, :no_writable_calendars) and a price_cents error
+  # Companion-field-not-yet-set errors (:target_calendar_required,
+  # :no_writable_calendars) and a price_cents error
   # while no price has been entered after enabling payment are expected
   # incomplete states: the form is
   # legitimately in progress and no alarming error indicator should show.
@@ -104,42 +104,30 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
   # not a fault. Genuine persistence failures (unexpected changeset errors,
   # unknown context errors) are logged and shown as :error.
   #
-  # A participant limit or a redirect address the host is still typing is
-  # not part of the save (`Submission` keeps the stored one), so its error
-  # and the "unsaved" state outlive a save of the other fields.
+  # A participant limit, a redirect address, a booking limit or a scheduling
+  # rule that is not valid as typed is not part of the save (`Submission` keeps the stored one), so its error
+  # outlives a save of the other fields, whether that save goes through (which
+  # leaves the form "unsaved") or is refused.
   defp apply_result({:ok, updated}, socket) do
-    pending_limit? =
-      Submission.pending_group_limit_invalid?(
-        socket.assigns.group_bookings_enabled,
-        socket.assigns.max_participants
-      )
-
-    pending_redirect? = Submission.pending_redirect_url_invalid?(socket.assigns[:redirect_url])
+    pending = pending_fields(socket)
 
     socket
     |> assign(:type, updated)
     |> follow_dropped_venues(updated)
-    |> assign(
-      :form_errors,
-      pending_errors(socket.assigns.form_errors, pending_limit?, pending_redirect?)
-    )
-    |> assign(:save_status, if(pending_limit? or pending_redirect?, do: :unsaved, else: :saved))
+    |> assign(:form_errors, Map.take(socket.assigns.form_errors, pending))
+    |> assign(:save_status, if(pending == [], do: :saved, else: :unsaved))
   end
 
   defp apply_result({:error, {:invalid_form, _errors}}, socket) do
     assign(socket, :save_status, :unsaved)
   end
 
-  # Companion-field missing — video provider not yet chosen after switching to
-  # video mode, or target calendar not yet chosen after changing the integration
-  # (or not choosable, the new account having none Tymeslot can write to).
+  # Companion-field missing: target calendar not yet chosen after changing the
+  # integration (or not choosable, the new account having none Tymeslot can
+  # write to).
   # Surface as :incomplete (guidance), not :error.
   defp apply_result({:error, reason}, socket)
-       when reason in [
-              :video_integration_required,
-              :target_calendar_required,
-              :no_writable_calendars
-            ] do
+       when reason in [:target_calendar_required, :no_writable_calendars] do
     assign(socket, :save_status, :incomplete)
   end
 
@@ -163,7 +151,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
       # The organiser's own input was refused, not a fault worth logging.
       true ->
         socket
-        |> assign(:form_errors, errors)
+        |> assign(:form_errors, with_pending_errors(errors, socket))
         |> assign(:save_status, :error)
     end
   end
@@ -179,7 +167,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
     )
 
     socket
-    |> assign(:form_errors, ContextErrors.format_context_error(reason))
+    |> assign(
+      :form_errors,
+      reason |> ContextErrors.format_context_error() |> with_pending_errors(socket)
+    )
     |> assign(:save_status, :error)
   end
 
@@ -187,7 +178,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
     log_changeset_failure(socket)
 
     socket
-    |> PackageHandlers.follow_refusal(errors)
+    |> PackageHandlers.follow_refusal(with_pending_errors(errors, socket))
     |> assign(:save_status, :error)
   end
 
@@ -201,14 +192,25 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
   defp price_blank?(price) when is_binary(price), do: String.trim(price) == ""
   defp price_blank?(_price), do: true
 
-  # The errors of the inputs whose value was left out of the save, which
-  # still stand after it.
-  defp pending_errors(form_errors, pending_limit?, pending_redirect?) do
-    Map.take(
-      form_errors,
-      if(pending_limit?, do: [:max_participants], else: []) ++
-        if(pending_redirect?, do: [:redirect_url], else: [])
-    )
+  # The inputs whose value was left out of the save because it is not valid.
+  defp pending_fields(%{assigns: assigns}) do
+    limit? =
+      Submission.pending_group_limit_invalid?(
+        assigns.group_bookings_enabled,
+        assigns.max_participants
+      )
+
+    redirect? = Submission.pending_redirect_url_invalid?(assigns[:redirect_url])
+
+    if(limit?, do: [:max_participants], else: []) ++
+      if(redirect?, do: [:redirect_url], else: []) ++
+      Submission.pending_invalid_numbers(assigns)
+  end
+
+  defp with_pending_errors(errors, socket) do
+    socket.assigns.form_errors
+    |> Map.take(pending_fields(socket))
+    |> Map.merge(errors)
   end
 
   # A save can go through without venues the form still listed, when they

@@ -7,25 +7,12 @@ defmodule Tymeslot.Integrations.Shared.ProviderRegistry do
   through configuration options.
   """
 
-  # Type definitions
-  @type provider_type :: atom()
-  @type provider_module :: module()
-  @type provider_config :: map()
-  @type provider_metadata :: %{
-          type: provider_type(),
-          module: provider_module(),
-          display_name: String.t(),
-          config_schema: map()
-        }
-
   @doc """
   Macro for creating provider registries with customizable behavior.
 
   ## Options
 
     * `:provider_type_name` - The name used in error messages (e.g., "provider", "video provider")
-    * `:default_provider` - The default provider atom to use
-    * `:metadata_fields` - Additional metadata fields beyond the standard ones
     * `:providers` - Map of provider type atoms to module names
 
   ## Example
@@ -33,8 +20,6 @@ defmodule Tymeslot.Integrations.Shared.ProviderRegistry do
       defmodule MyApp.CalendarRegistry do
         use Tymeslot.Integrations.Shared.ProviderRegistry,
           provider_type_name: "provider",
-          default_provider: :caldav,
-          metadata_fields: [],
           providers: %{
             google: MyApp.GoogleProvider,
             outlook: MyApp.OutlookProvider
@@ -43,16 +28,10 @@ defmodule Tymeslot.Integrations.Shared.ProviderRegistry do
   """
   defmacro __using__(opts) do
     provider_type_name = Keyword.get(opts, :provider_type_name, "provider")
-    default_provider = Keyword.get(opts, :default_provider)
-    metadata_fields = Keyword.get(opts, :metadata_fields, [])
     providers = Keyword.get(opts, :providers, %{})
 
     quote do
-      require Logger
-
       @provider_type_name unquote(provider_type_name)
-      @default_provider unquote(default_provider)
-      @metadata_fields unquote(metadata_fields)
       @providers unquote(providers)
 
       @doc """
@@ -86,70 +65,10 @@ defmodule Tymeslot.Integrations.Shared.ProviderRegistry do
         end
       end
 
-      @doc """
-      Returns metadata for all providers.
-
-      Standard metadata includes: type, module, display_name, config_schema.
-      Additional metadata fields can be specified in the `metadata_fields` option.
-      """
-      def list_providers_with_metadata do
-        Enum.map(@providers, fn {type, module} ->
-          base_metadata = %{
-            type: type,
-            module: module,
-            display_name: get_provider_metadata(module, :display_name),
-            config_schema: get_provider_metadata(module, :config_schema)
-          }
-
-          additional_metadata =
-            Enum.reduce(@metadata_fields, %{}, fn field, acc ->
-              Map.put(acc, field, get_provider_metadata(module, field))
-            end)
-
-          Map.merge(base_metadata, additional_metadata)
-        end)
-      end
-
-      @doc """
-      Returns the default provider type.
-      """
-      def default_provider do
-        @default_provider
-      end
-
-      # Private helper to safely get metadata from provider modules
-      defp get_provider_metadata(module, field) do
-        case field do
-          :display_name ->
-            module.display_name()
-
-          :config_schema ->
-            module.config_schema()
-
-          _other ->
-            if function_exported?(module, field, 0) do
-              apply(module, field, [])
-            else
-              nil
-            end
-        end
-      rescue
-        exception ->
-          Logger.warning("Provider metadata lookup failed",
-            provider_module: module,
-            field: field,
-            error: Exception.message(exception)
-          )
-
-          nil
-      end
-
       # Allow specific registries to override behavior if needed
       defoverridable list_providers: 0,
                      get_provider: 1,
-                     get_provider!: 1,
-                     list_providers_with_metadata: 0,
-                     default_provider: 0
+                     get_provider!: 1
     end
   end
 end

@@ -15,6 +15,7 @@ defmodule Tymeslot.AppSettingsLockoutTest do
   import ExUnit.CaptureLog
   import Tymeslot.Factory
   import Tymeslot.AppSettingsEnvHelpers
+  import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.AppSettings
   alias Tymeslot.AppSettings.LockoutPolicy
@@ -132,13 +133,65 @@ defmodule Tymeslot.AppSettingsLockoutTest do
       assert Application.get_env(:tymeslot, :password_auth_enabled) == true
     end
 
-    test "allows disabling password auth when a credentialed SSO provider is enabled" do
+    # Sign-in with a provider never matches an account by email, so a provider
+    # is a way in only for an admin whose account carries an identity there.
+    test "refuses to disable password auth when no admin has an identity at the enabled provider" do
       enable_credentialed_oauth()
       Application.put_env(:tymeslot, :password_auth_enabled, true)
       insert(:user, is_admin: true)
+      insert(:sso_user, is_admin: false)
 
+      assert AppSettings.effective_values()[:password_auth_enabled].locked_states == [false]
+
+      assert {:error, :would_lock_out} =
+               AppSettings.update(%{password_auth_enabled: false})
+
+      assert Application.get_env(:tymeslot, :password_auth_enabled) == true
+    end
+
+    test "refuses to disable password auth when an admin's identity is at a switched-off provider" do
+      enable_credentialed_oauth()
+      Application.put_env(:tymeslot, :password_auth_enabled, true)
+      insert(:user, is_admin: true, google_user_id: "google-321")
+
+      assert {:error, :would_lock_out} =
+               AppSettings.update(%{password_auth_enabled: false})
+    end
+
+    test "allows disabling password auth when one of several admins has an identity at the provider" do
+      enable_credentialed_oauth()
+      Application.put_env(:tymeslot, :password_auth_enabled, true)
+      insert(:user, is_admin: true)
+      insert(:sso_user, is_admin: true)
+
+      assert AppSettings.effective_values()[:password_auth_enabled].locked_states == []
       assert {:ok, _settings} = AppSettings.update(%{password_auth_enabled: false})
       assert Application.get_env(:tymeslot, :password_auth_enabled) == false
+    end
+
+    test "refuses to disable password auth when the only admin with an identity is being deleted" do
+      enable_credentialed_oauth()
+      Application.put_env(:tymeslot, :password_auth_enabled, true)
+      insert(:user, is_admin: true)
+      insert(:sso_user, is_admin: true, deletion_scheduled_at: DateTime.utc_now(:second))
+
+      assert {:error, :would_lock_out} =
+               AppSettings.update(%{password_auth_enabled: false})
+    end
+
+    test "refuses to disable the only provider an admin signs in with while another is still on" do
+      enable_credentialed_oauth()
+
+      with_scoped_system_env(%{
+        "GOOGLE_CLIENT_ID" => "google-id",
+        "GOOGLE_CLIENT_SECRET" => "google-secret"
+      })
+
+      Application.put_env(:tymeslot, :password_auth_enabled, true)
+      insert(:sso_user, is_admin: true)
+
+      assert {:error, :would_lock_out} =
+               AppSettings.update(%{google_auth_enabled: true, oauth_auth_enabled: false})
     end
 
     test "refuses to disable the last credentialed SSO provider while password auth is unusable" do
@@ -146,7 +199,7 @@ defmodule Tymeslot.AppSettingsLockoutTest do
       # working path. Turning it off would lock everyone out.
       enable_credentialed_oauth()
       Application.put_env(:tymeslot, :password_auth_enabled, false)
-      insert(:user, is_admin: true)
+      insert(:sso_user, is_admin: true)
 
       assert {:error, :would_lock_out} =
                AppSettings.update(%{oauth_auth_enabled: false})
@@ -158,7 +211,7 @@ defmodule Tymeslot.AppSettingsLockoutTest do
     test "locked_states flags oauth_auth_enabled -> false when it is the only usable path" do
       enable_credentialed_oauth()
       Application.put_env(:tymeslot, :password_auth_enabled, false)
-      insert(:user, is_admin: true)
+      insert(:sso_user, is_admin: true)
 
       values = AppSettings.effective_values()
 
@@ -220,6 +273,31 @@ defmodule Tymeslot.AppSettingsLockoutTest do
   # The lockout guard must run against the row-locked DB state inside the
   # update transaction, not against pre-transaction Application env, and it
   # must not be bypassable via string keys or evaded by a multi-key update.
+  # Signing in at a provider that vouches for the email verifies the account, so
+  # the provider may be an unverified admin's way in, but it is not a certain one.
+  describe "lockout protection — an unverified admin with an SSO identity" do
+    setup do
+      enable_credentialed_oauth()
+      insert(:sso_user, is_admin: true, verified_at: nil)
+      :ok
+    end
+
+    test "refuses to disable password auth when the only other admin needs it" do
+      insert(:user, is_admin: true)
+
+      assert {:error, :would_lock_out} = AppSettings.update(%{password_auth_enabled: false})
+    end
+
+    test "refuses to disable the provider when it is the only possible way in" do
+      assert {:error, :would_lock_out} = AppSettings.update(%{oauth_auth_enabled: false})
+    end
+
+    test "allows other changes when no admin is sure to be able to sign in" do
+      assert {:ok, _settings} =
+               AppSettings.update(%{password_auth_enabled: false, registration_enabled: false})
+    end
+  end
+
   describe "lockout protection — guard integrity" do
     test "a multi-key update disabling every auth path at once is rejected atomically" do
       # Password auth on (and an admin uses it); Google "on" but no creds.
@@ -269,6 +347,7 @@ defmodule Tymeslot.AppSettingsLockoutTest do
       # off) and therefore be rejected — proving the guard reads merged state.
       enable_credentialed_oauth()
       insert(:user, is_admin: true)
+      insert(:sso_user, is_admin: true)
 
       # Establish credentialed OIDC as the ONLY usable SSO path, persisted as DB
       # overrides. Env-only settings don't survive here: each update's
@@ -342,6 +421,7 @@ defmodule Tymeslot.AppSettingsLockoutTest do
     test "a pinned PASSWORD_AUTH_ENABLED=false outranks a stored true in the guard" do
       enable_credentialed_oauth()
       insert(:user, is_admin: true)
+      insert(:sso_user, is_admin: true)
 
       {:ok, _settings} =
         AppSettings.update(%{password_auth_enabled: true, oauth_auth_enabled: true})
@@ -363,7 +443,7 @@ defmodule Tymeslot.AppSettingsLockoutTest do
   # admin page, then ENABLE_OAUTH_AUTH=false set and the app restarted.
   defp boot_with_oauth_pinned_off do
     enable_credentialed_oauth()
-    insert(:user, is_admin: true)
+    insert(:sso_user, is_admin: true)
 
     {:ok, _settings} =
       AppSettings.update(%{password_auth_enabled: false, oauth_auth_enabled: true})
@@ -404,10 +484,29 @@ defmodule Tymeslot.AppSettingsLockoutTest do
       assert LockoutPolicy.pins_blocking_sign_in() == [{:oauth_auth_enabled, "ENABLE_OAUTH_AUTH"}]
     end
 
+    test "names PASSWORD_AUTH_ENABLED=false when no admin has an identity at the enabled provider" do
+      enable_credentialed_oauth()
+      insert(:user, is_admin: true)
+      Application.put_env(:tymeslot, :password_auth_enabled, false)
+      pin_setting(:password_auth_enabled, "PASSWORD_AUTH_ENABLED")
+
+      assert LockoutPolicy.pins_blocking_sign_in() ==
+               [{:password_auth_enabled, "PASSWORD_AUTH_ENABLED"}]
+    end
+
     test "is empty when a pin leaves another path usable" do
       clamp_sso_disabled()
       insert(:user, is_admin: true)
       pin_setting(:oauth_auth_enabled, "ENABLE_OAUTH_AUTH")
+
+      assert LockoutPolicy.pins_blocking_sign_in() == []
+    end
+
+    test "is empty when the enabled provider might let an unverified admin in" do
+      enable_credentialed_oauth()
+      insert(:sso_user, is_admin: true, verified_at: nil)
+      Application.put_env(:tymeslot, :password_auth_enabled, false)
+      pin_setting(:password_auth_enabled, "PASSWORD_AUTH_ENABLED")
 
       assert LockoutPolicy.pins_blocking_sign_in() == []
     end

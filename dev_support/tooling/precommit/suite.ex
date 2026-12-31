@@ -37,6 +37,7 @@ defmodule Tymeslot.Precommit.Suite do
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Precommit.CpuBudget
   alias Tymeslot.Precommit.FailedTests
+  alias Tymeslot.Precommit.FlakyTests
   alias Tymeslot.Precommit.Runner
   alias Tymeslot.Precommit.TestDurations
   alias Tymeslot.Precommit.Throttle
@@ -49,7 +50,8 @@ defmodule Tymeslot.Precommit.Suite do
           code: non_neg_integer(),
           notes: [String.t()],
           failures: FailedTests.failures() | nil,
-          failed_files: [String.t()] | :unknown
+          failed_files: [String.t()] | :unknown,
+          partitions: %{FailedTests.test_id() => pos_integer()}
         }
 
   @doc """
@@ -61,14 +63,15 @@ defmodule Tymeslot.Precommit.Suite do
   and `:durations_dir` is where the suite's file durations are kept (see
   `Tymeslot.Precommit.TestDurations`).
   `diagnose/2` also reads `:rerun_switch`, the value of
-  `PRECOMMIT_RERUN_FAILED`.
+  `PRECOMMIT_RERUN_FAILED`, and `:flaky_ledger`, the file that
+  `Tymeslot.Precommit.FlakyTests` keeps (left out, nothing is kept).
   """
   @spec run([String.t()], atom(), CpuBudget.plan() | nil, keyword()) ::
           outcome()
   def run([command | _rest] = args, env, plan, opts) do
     sample = Keyword.fetch!(opts, :cpu_sample)
     before = sample.()
-    {output, code, failures, failed_files} = capture(args, env, plan, opts)
+    {output, code, failed} = capture(args, env, plan, opts)
 
     %{
       command: command,
@@ -77,8 +80,9 @@ defmodule Tymeslot.Precommit.Suite do
       output: output,
       code: code,
       notes: List.wrap(Throttle.note(before, sample.())),
-      failures: failures,
-      failed_files: failed_files
+      failures: failed.failures,
+      failed_files: failed.files,
+      partitions: failed.partitions
     }
   end
 
@@ -102,7 +106,9 @@ defmodule Tymeslot.Precommit.Suite do
           manifest: Keyword.fetch!(opts, :failures_manifest),
           partition_base: System.get_env("MIX_TEST_PARTITION", ""),
           erl_flags: Runner.erl_flags(System.schedulers_online()),
-          switch: Keyword.get(opts, :rerun_switch)
+          switch: Keyword.get(opts, :rerun_switch),
+          on_passed_alone:
+            &FlakyTests.record(&1, outcome.partitions, Keyword.get(opts, :flaky_ledger))
         )
       rescue
         exception ->
@@ -129,7 +135,7 @@ defmodule Tymeslot.Precommit.Suite do
 
   defp capture(args, env, nil, opts) do
     {output, code} = Keyword.fetch!(opts, :capture).(args, env, [])
-    {output, code, nil, :unknown}
+    {output, code, %{failures: nil, files: :unknown, partitions: %{}}}
   end
 
   defp capture(args, env, %{partitions: count} = plan, opts) do
@@ -157,8 +163,12 @@ defmodule Tymeslot.Precommit.Suite do
 
     TestDurations.record(count, dir)
 
-    {output, code, FailedTests.gather(manifest, exit_codes),
-     FailedTests.failed_files(manifest, exit_codes)}
+    {output, code,
+     %{
+       failures: FailedTests.gather(manifest, exit_codes),
+       files: FailedTests.failed_files(manifest, exit_codes),
+       partitions: FailedTests.partitions(manifest, count)
+     }}
   end
 
   defp run_partition({{partition_args, durations_env}, index}, run) do

@@ -134,7 +134,7 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRulesTest do
       :ok =
         CacheSweep.sweep(
           integration,
-          [{"calendar-1", {~U[2026-10-01 00:00:00Z], ~U[2026-11-30 00:00:00Z]}}],
+          [{"calendar-1", {days_from_now(-30), days_from_now(30)}}],
           DateTime.add(DateTime.utc_now(:second), -60, :second)
         )
 
@@ -523,6 +523,7 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRulesTest do
     end
   end
 
+  # Dated from the current time: the cache prune deletes events long ended.
   defp occurrence(integration, id, master_id) do
     CalendarEvent.new!(%{
       uid: id,
@@ -533,11 +534,14 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRulesTest do
       recurring_event_id: master_id,
       summary: "Weekly standup",
       all_day: false,
-      start_at: ~U[2026-10-19 07:00:00Z],
-      end_at: ~U[2026-10-19 07:30:00Z],
+      start_at: days_from_now(7),
+      end_at: DateTime.add(days_from_now(7), 30, :minute),
       synced_at: DateTime.utc_now()
     })
   end
+
+  defp days_from_now(days),
+    do: DateTime.add(DateTime.utc_now(:second), days, :day)
 
   defp rule_of(integration, uid) do
     {:ok, row} = ProviderCalendarEventQueries.get_by_uid(integration.id, uid)

@@ -418,15 +418,55 @@ msgstr "Le tue traduzioni (%{language}) vengono conservate: seleziona di nuovo l
 
 #: lib/tymeslot_web/live/dashboard/languages/translation_status.ex
 #, elixir-autogen, elixir-format
-msgid "Booking page in every interface language; your texts are translated into %{languages}."
-msgstr "Pagina di prenotazione in tutte le lingue dell'interfaccia; i tuoi testi sono tradotti in: %{languages}."
+msgid "Booking page in every language; your texts are translated into %{languages}."
+msgstr "Pagina di prenotazione in tutte le lingue; i tuoi testi sono tradotti in: %{languages}."
 
 #: lib/tymeslot_web/live/dashboard/languages/settings_tab.ex
 #, elixir-autogen, elixir-format
-msgid "Invitees can choose any language Tymeslot's interface is available in, and any other language ticked below. Turn this off to choose the languages yourself."
-msgstr "Gli invitati possono scegliere qualsiasi lingua in cui è disponibile l'interfaccia di Tymeslot, oltre alle altre lingue selezionate qui sotto. Disattiva l'opzione per scegliere tu le lingue."
+msgid "Invitees can choose any of the languages below. Turn this off to choose the languages yourself."
+msgstr "Gli invitati possono scegliere una qualsiasi delle lingue qui sotto. Disattiva l'opzione per scegliere tu le lingue."
 
 #: lib/tymeslot_web/live/dashboard/languages/settings_tab.ex
 #, elixir-autogen, elixir-format
-msgid "Offer every interface language"
-msgstr "Offri tutte le lingue dell'interfaccia"
+msgid "Offer every language"
+msgstr "Offri tutte le lingue"
+
+#: lib/tymeslot_web/live/dashboard/languages_component.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't save the form of address."
+msgstr "Impossibile salvare il modo di rivolgersi agli ospiti."
+
+#: lib/tymeslot_web/live/dashboard/languages_component.ex
+#, elixir-autogen, elixir-format
+msgid "Form of address saved"
+msgstr "Modo di rivolgersi agli ospiti salvato"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Formal"
+msgstr "Formale"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "How to address guests"
+msgstr "Come rivolgerti agli ospiti"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Informal"
+msgstr "Informale"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Usual for each language"
+msgstr "Abituale per ogni lingua"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Use default"
+msgstr "Usa il predefinito"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Used on all your booking pages and in emails to guests. Texts you write yourself are not changed."
+msgstr "Vale per tutte le tue pagine di prenotazione e per le email agli ospiti. I testi che scrivi tu non vengono modificati."

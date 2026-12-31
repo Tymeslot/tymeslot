@@ -47,6 +47,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
     ConfirmSlotModal,
     DeletePollModal,
     LeavePollEditorModal,
+    PollFocus,
     PollForm,
     PollInvite,
     PollList,
@@ -76,7 +77,8 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
     {:ok,
      socket
      |> assign(:editing_details?, false)
-     |> reload_all(refresh_health: true)}
+     |> reload_all(refresh_health: true)
+     |> PollFocus.editor_closed()}
   end
 
   def update(%{poll_updated: poll_id}, socket) do
@@ -233,7 +235,8 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
         {:noreply,
          socket
          |> release_draft()
-         |> assign(show_form: true, meeting_types: poll_meeting_types(socket))},
+         |> assign(show_form: true, meeting_types: poll_meeting_types(socket))
+         |> PollFocus.form_opened()},
       else: {:noreply, socket}
   end
 
@@ -251,7 +254,8 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
          |> release_draft()
          |> SelectedPoll.resubscribe(id)
          |> SelectedPoll.open(id)
-         |> reload_selected(refresh_health: true)}
+         |> reload_selected(refresh_health: true)
+         |> PollFocus.poll_opened()}
 
       :error ->
         {:noreply, socket}
@@ -260,7 +264,8 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
 
   @impl Phoenix.LiveComponent
   def handle_event("deselect_poll", _params, socket) do
-    {:noreply, SelectedPoll.clear(socket)}
+    poll_id = socket.assigns.selected_poll_id
+    {:noreply, socket |> SelectedPoll.clear() |> PollFocus.poll_closed(poll_id)}
   end
 
   @impl Phoenix.LiveComponent
@@ -303,12 +308,15 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
 
   @impl Phoenix.LiveComponent
   def handle_event("edit_poll_details", _params, socket) do
-    {:noreply, assign(socket, editing_details?: true, meeting_types: poll_meeting_types(socket))}
+    {:noreply,
+     socket
+     |> assign(editing_details?: true, meeting_types: poll_meeting_types(socket))
+     |> PollFocus.editor_opened()}
   end
 
   @impl Phoenix.LiveComponent
   def handle_event("cancel_edit_poll_details", _params, socket) do
-    {:noreply, assign(socket, editing_details?: false)}
+    {:noreply, socket |> assign(editing_details?: false) |> PollFocus.editor_closed()}
   end
 
   # A link was followed with the editor's changes unsaved (its
@@ -385,7 +393,12 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
             else: dgettext("dashboard_polls", "Poll deleted")
         )
 
-        {:noreply, socket |> release_draft() |> SelectedPoll.clear() |> load_polls()}
+        {:noreply,
+         socket
+         |> release_draft()
+         |> SelectedPoll.clear()
+         |> load_polls()
+         |> PollFocus.poll_deleted()}
 
       {:error, _reason} ->
         Flash.error(dgettext("dashboard_polls", "Couldn't delete this poll. Please try again."))
@@ -482,7 +495,14 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
 
   # The form holds a draft as the selected poll, so closing it lets go of the
   # draft; a published poll's results stay open.
-  defp close_form(socket), do: socket |> assign(:show_form, false) |> release_draft()
+  defp close_form(socket) do
+    draft = SelectedPoll.draft(socket.assigns.selected_poll)
+
+    socket
+    |> assign(:show_form, false)
+    |> release_draft()
+    |> PollFocus.form_closed(draft)
+  end
 
   # Lets go of a draft open in the form, closing it; anything else selected
   # stays.

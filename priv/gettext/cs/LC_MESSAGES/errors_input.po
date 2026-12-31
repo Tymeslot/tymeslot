@@ -79,12 +79,12 @@ msgstr "Doména má neplatnou koncovku (.%{tld})"
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Domain has an invalid domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "Doména má neplatnou koncovku (.%{tld}). Myslíte .%{suggestion}?"
+msgstr "Doména má neplatnou koncovku (.%{tld}). <<Myslíte|Myslíš>> .%{suggestion}?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Domain has an unrecognised domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "Doména má nerozpoznanou koncovku (.%{tld}). Myslíte .%{suggestion}?"
+msgstr "Doména má nerozpoznanou koncovku (.%{tld}). <<Myslíte|Myslíš>> .%{suggestion}?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
@@ -144,12 +144,12 @@ msgstr "E-mail má neplatnou koncovku (.%{tld})"
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Email has an invalid domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "E-mail má neplatnou koncovku (.%{tld}). Myslíte .%{suggestion}?"
+msgstr "E-mail má neplatnou koncovku (.%{tld}). <<Myslíte|Myslíš>> .%{suggestion}?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Email has an unrecognised domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "E-mail má nerozpoznanou koncovku (.%{tld}). Myslíte .%{suggestion}?"
+msgstr "E-mail má nerozpoznanou koncovku (.%{tld}). <<Myslíte|Myslíš>> .%{suggestion}?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
@@ -174,7 +174,7 @@ msgstr "V e-mailové adrese chybí část před @"
 #: lib/tymeslot/security/url_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Enter a full address starting with https://, for example https://example.com"
-msgstr "Zadejte úplnou adresu začínající na https://, například https://example.com"
+msgstr "<<Zadejte|Zadej>> úplnou adresu začínající na https://, například https://example.com"
 
 #: lib/tymeslot/integrations/shared/integration_name_validator.ex
 #, elixir-autogen, elixir-format
@@ -329,32 +329,32 @@ msgstr "Telefonní číslo musí být text"
 #: lib/tymeslot/security/field_validators/note_ack_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please acknowledge to continue"
-msgstr "Pro pokračování potvrďte"
+msgstr "Pro pokračování <<potvrďte|potvrď>>"
 
 #: lib/tymeslot/security/field_validators/select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose an option"
-msgstr "Vyberte možnost"
+msgstr "<<Vyberte|Vyber>> možnost"
 
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at least %{min}"
-msgstr "Vyberte alespoň %{min}"
+msgstr "<<Vyberte|Vyber>> alespoň %{min}"
 
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at least one option"
-msgstr "Vyberte alespoň jednu možnost"
+msgstr "<<Vyberte|Vyber>> alespoň jednu možnost"
 
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at most %{max}"
-msgstr "Vyberte nejvýše %{max}"
+msgstr "<<Vyberte|Vyber>> nejvýše %{max}"
 
 #: lib/tymeslot/security/field_validators/select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose one of the available options"
-msgstr "Vyberte jednu z dostupných možností"
+msgstr "<<Vyberte|Vyber>> jednu z dostupných možností"
 
 #: lib/tymeslot/security/url_validation.ex
 #, elixir-autogen, elixir-format
@@ -459,7 +459,7 @@ msgstr "URL musí být text"
 #: lib/tymeslot/security/url_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Use HTTPS for non-local servers"
-msgstr "Pro servery mimo lokální síť použijte HTTPS"
+msgstr "Pro servery mimo lokální síť <<použijte|použij>> HTTPS"
 
 #: lib/tymeslot/security/field_validators/username_validator.ex
 #, elixir-autogen, elixir-format
@@ -544,3 +544,18 @@ msgstr "Heslo musí obsahovat alespoň jeden speciální znak"
 #, elixir-autogen, elixir-format
 msgid "Password must contain at least one uppercase letter"
 msgstr "Heslo musí obsahovat alespoň jedno velké písmeno"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum length (%{max_length} characters)"
+msgstr "Zadaný text překračuje maximální počet znaků (%{max_length})"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
+msgstr "Zadaný text překračuje maximální velikost (%{max_input_bytes} B)"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Invalid text encoding"
+msgstr "Neplatné kódování textu"

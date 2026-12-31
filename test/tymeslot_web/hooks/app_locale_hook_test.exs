@@ -2,10 +2,18 @@ defmodule TymeslotWeb.Hooks.AppLocaleHookTest do
   use ExUnit.Case, async: true
   @moduletag :utils
 
+  alias Tymeslot.AddressForm
   alias TymeslotWeb.Hooks.AppLocaleHook
 
   defp socket(assigns \\ %{}) do
     %Phoenix.LiveView.Socket{assigns: Map.merge(%{__changed__: %{}}, assigns)}
+  end
+
+  test "sets no form of address, whatever the process had" do
+    AddressForm.put(:informal)
+    AppLocaleHook.on_mount(:default, %{}, %{}, socket())
+
+    assert AddressForm.current() == nil
   end
 
   describe "locale resolution precedence" do

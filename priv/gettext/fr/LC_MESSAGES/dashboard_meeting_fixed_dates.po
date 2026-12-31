@@ -217,12 +217,12 @@ msgstr "au-delà de la fenêtre de réservation"
 msgid "inside the minimum notice"
 msgstr "en deçà du préavis minimum"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_times.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} does not exist on %{on_date} because the clocks go forward, so the time was saved as %{saved}."
 msgstr "%{time} n’existe pas le %{on_date}, car on avance l’heure ce jour-là ; l’heure a donc été enregistrée à %{saved}."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_times.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} happens twice on %{on_date} because the clocks go back, so the earlier one (%{zone}) was saved."
 msgstr "%{time} survient deux fois le %{on_date}, car on recule l’heure ce jour-là ; c’est donc la première occurrence (%{zone}) qui a été enregistrée."
@@ -367,3 +367,8 @@ msgstr[1] "Modifier la date, l’heure ou la durée envoie un e-mail aux %{count
 #, elixir-autogen, elixir-format
 msgid "This date can't last that long at this time. Please choose a shorter length or another time."
 msgstr "Cette date ne peut pas durer aussi longtemps à cet horaire. Veuillez choisir une durée plus courte ou un autre horaire."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_zone.ex
+#, elixir-autogen, elixir-format
+msgid "Your time zone has changed. The times you are entering here are still in %{timezone}."
+msgstr "Votre fuseau horaire a changé. Les horaires que vous saisissez ici sont toujours exprimés dans le fuseau horaire %{timezone}."

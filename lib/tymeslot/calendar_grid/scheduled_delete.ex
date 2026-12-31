@@ -26,6 +26,10 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   could not be cancelled, or `{:deleted, :attendees_not_notified}` when it is
   gone but the attendees it was meant to tell could not be; `{:queued, reason}`
   when the delete will be replayed on the next sync, or `{:failed, reason}`.
+  Only a calendar on screen says anything about the broadcast, so every
+  outcome but `:deleted` also goes to one page of the organiser
+  (`Tymeslot.CalendarGrid.WriteReports.report/3`), as
+  `{:calendar_delete_outcome, outcome, notify_attendees?}`.
 
   A rate-limited or circuit-open delete snoozes instead of failing, and both
   kinds of snooze count towards one cap of five snoozes, after which the
@@ -38,6 +42,14 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   gives up. Both failures ask for a sync of the calendar the event was cached
   under, so the grid shows the event where it now is, or drops it if it is
   gone.
+
+  The cached row can also have come to stand for another copy of the same
+  meeting during the window, one in the calendar of somebody else attending it.
+  That is not the event the organiser deleted, so it is left alone. Theirs is
+  deleted where it can be addressed without the row
+  (`EventDeletion.delete_event/4`); otherwise it is looked for by the job's ref,
+  as below, and one found is `{:failed, :another_copy}`, as is one a job without
+  a ref cannot look for.
 
   An event whose cached row is gone by the time the job runs is not taken
   for deleted on that alone: a sync during the window drops the row of an
@@ -57,6 +69,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.Freshness
   alias Tymeslot.CalendarGrid.ScheduledDeleteQueries
+  alias Tymeslot.CalendarGrid.WriteReports
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
@@ -66,9 +79,11 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Workers.CalendarEventDeleteWorker
+  alias Tymeslot.Workers.RetryHelpers
 
   @undo_delay 12
   @default_snooze 60
+  @max_snooze 600
 
   @max_snoozes 5
 
@@ -275,11 +290,16 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
       )
     end
 
-    if outcome in [{:failed, :not_found}, {:failed, :unconfirmed}],
+    if outcome in [{:failed, :not_found}, {:failed, :another_copy}, {:failed, :unconfirmed}],
       do: Freshness.request_sync(user_id, args["calendar_integration_id"])
 
     SyncBroadcast.broadcast_delete_result(user_id, token, outcome)
-    :ok
+
+    WriteReports.report(
+      user_id,
+      {:delete, token},
+      {:calendar_delete_outcome, outcome, args["notify_attendees"] == true}
+    )
   end
 
   defp run(user_id, args) do
@@ -342,6 +362,14 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
 
   defp locate(_user_id, _event, _args), do: :deleted
 
+  # Another copy in the row says nothing about this one, so a job with no ref
+  # cannot tell that it is gone.
+  defp locate_own(user_id, event, %{"lookup" => %{}} = args) do
+    with {:failed, :not_found} <- locate(user_id, event, args), do: {:failed, :another_copy}
+  end
+
+  defp locate_own(_user_id, _event, _args), do: {:failed, :another_copy}
+
   # A job stored without a start, or with one that does not parse, is looked
   # for over the provider's whole search window.
   defp job_ref(lookup) do
@@ -375,6 +403,9 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
 
       {:error, %{reason: :unconfirmed} = failure} ->
         unconfirmed(Map.get(failure, :cause), event)
+
+      {:error, %{reason: :another_copy}} ->
+        locate_own(user_id, event, args)
 
       {:error, %{reason: reason, retry: retry}} ->
         classify(reason, retry, event)
@@ -427,7 +458,11 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
     end
   end
 
-  defp snooze(seconds) when is_integer(seconds) and seconds > 0, do: seconds
+  # The wait a rate limit asks for, bounded: the event stays hidden from the
+  # grid, though it is still on the calendar, for as long as its delete waits.
+  defp snooze(seconds) when is_integer(seconds) and seconds > 0,
+    do: RetryHelpers.clamp_retry_after(seconds, max: @max_snooze, default: @default_snooze)
+
   defp snooze(_other), do: @default_snooze
 
   defp transient?(reason) when reason in @transient, do: true

@@ -40,6 +40,10 @@ defmodule TymeslotWeb.Components.CoreComponents.Forms do
       <.input name="search" value="" label="Search" placeholder="Search..." />
       <.input type="text" value={@token} readonly aria-label="Token" />
 
+  A labelled `checkbox` stands beside its label, with the description and any
+  error below; without one it is the bare control in the field wrapper, for a
+  caller that draws the label.
+
   A `radio` renders the bare control, with no field wrapper and no id derived
   from `name`: every radio in a group shares that name. Given a `label`, the
   control sits inside an inline `<label>` with the text beside it; without
@@ -188,8 +192,47 @@ defmodule TymeslotWeb.Components.CoreComponents.Forms do
         |> required_attr(assigns.required)
         |> readonly_attr(assigns.readonly)
         |> Map.merge(assigns.rest)
+        |> join_descriptions()
       )
 
+    field(assigns)
+  end
+
+  # A choice reads as one line, the box beside its text. The label is what a
+  # caller sizes for touch, so it fills the row.
+  defp field(%{type: "checkbox", label: label} = assigns) when is_binary(label) do
+    ~H"""
+    <div class={["form-field-wrapper", @class]}>
+      <div class="flex flex-wrap items-start gap-x-2 gap-y-1">
+        <label
+          for={@id}
+          class={[
+            "flex items-start gap-2 cursor-pointer text-token-sm font-medium text-tymeslot-800",
+            @label_suffix == [] && "grow"
+          ]}
+        >
+          <.input_element
+            id={@id}
+            name={@name}
+            type={@type}
+            value={@value}
+            checked={@checked}
+            hidden_input={@hidden_input}
+            rest={@rest}
+          />
+          <span>{@label}<span :if={@required} class="text-red-500 ml-0.5">*</span></span>
+        </label>
+        {render_slot(@label_suffix)}
+      </div>
+      <p :if={@description != []} class="ml-7 mt-1 text-token-xs text-tymeslot-500 font-medium">
+        {render_slot(@description)}
+      </p>
+      <.field_error errors={@errors} id={@error_id} />
+    </div>
+    """
+  end
+
+  defp field(assigns) do
     ~H"""
     <div class={["form-field-wrapper", @class]}>
       <%= if @label do %>
@@ -277,6 +320,19 @@ defmodule TymeslotWeb.Components.CoreComponents.Forms do
   defp error_aria(_errors, error_id),
     do: %{"aria-invalid" => "true", "aria-describedby" => error_id}
 
+  # A caller's own `aria-describedby` (a hint) arrives in `rest` under an atom,
+  # beside the error's under a string. Rendered as two attributes, the browser
+  # would drop the second, so the field names both in one: the error first.
+  defp join_descriptions(%{"aria-describedby" => error_id, :"aria-describedby" => hint} = rest) do
+    ids = Enum.uniq([error_id | String.split(hint || "")])
+
+    rest
+    |> Map.delete("aria-describedby")
+    |> Map.put(:"aria-describedby", Enum.join(ids, " "))
+  end
+
+  defp join_descriptions(rest), do: rest
+
   defp input_element(%{type: "textarea"} = assigns) do
     assigns = assign_new(assigns, :rest, fn -> %{} end)
 
@@ -322,7 +378,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Forms do
             Phoenix.HTML.Form.normalize_value("checkbox", @checked_value)
         end
       }
-      class="checkbox w-5 h-5"
+      class="checkbox w-5 h-5 shrink-0"
       {@rest}
     />
     """

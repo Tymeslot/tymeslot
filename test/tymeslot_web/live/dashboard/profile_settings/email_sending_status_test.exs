@@ -25,6 +25,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingStatusTest do
     "from_name" => "Appointments"
   }
 
+  # A saved identity's status is read when the page opens: no control reads it
+  # again.
+  @saved_identity_controls ~w(use-custom-smtp smtp-security-trigger smtp-test-save smtp-delete)
+
   setup :setup_dashboard_user
 
   setup do
@@ -35,11 +39,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingStatusTest do
   test "saved identities have no refresh action and obsolete clicks preserve unsaved edits",
        context do
     original = saved_smtp_settings(context.user, @attrs, enabled: true)
-    {:ok, view, html} = open_smtp_settings(context.conn)
-    refute has_element?(view, "#smtp-refresh")
-    refute html =~ "Refresh status"
-    assert has_element?(view, "#smtp-test-save")
-    assert has_element?(view, "#smtp-delete")
+    {:ok, view, _html} = open_smtp_settings(context.conn)
+    assert offered_controls(view) == @saved_identity_controls
 
     view
     |> form("#user-smtp-form", smtp: Map.put(@attrs, "from_name", "Unsaved appointments"))
@@ -48,7 +49,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingStatusTest do
     {:ok, document} = Floki.parse_document(render(view))
 
     credential_ids =
-      document |> Floki.find("input[data-smtp-credential]") |> Floki.attribute("id")
+      document |> Floki.find("input[data-typed-secret]") |> Floki.attribute("id")
 
     assert length(credential_ids) == 2
 
@@ -83,7 +84,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingStatusTest do
            )
 
     assert has_element?(reopened, "#smtp-status[data-state='attention']")
-    refute has_element?(reopened, "#smtp-refresh")
+    assert offered_controls(reopened) == @saved_identity_controls
     assert Repo.reload!(original) == before_reopen
   end
 end

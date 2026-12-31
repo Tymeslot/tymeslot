@@ -84,9 +84,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.CardTest do
     end
 
     test "is omitted when the meeting type is free" do
-      html = render_card(build_type(%{payment_required: false, price_cents: nil}))
+      # A price stored on a type that does not ask for payment is not charged.
+      html = render_card(build_type(%{payment_required: false, price_cents: 900}))
 
-      refute html =~ "€"
+      refute html =~ "9.00"
       refute html =~ "hero-banknotes-mini"
     end
 

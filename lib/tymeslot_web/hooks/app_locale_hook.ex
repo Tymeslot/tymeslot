@@ -14,12 +14,16 @@ defmodule TymeslotWeb.Hooks.AppLocaleHook do
   rather than taken from the dead render, so a preference changed after the
   page loaded takes effect on the next remount.
 
+  The app addresses the host in each language's usual form, so the hook sets
+  no form of address (`Tymeslot.AddressForm`).
+
   Must run *after* the auth hook has assigned `:current_user`: it is placed at
   the end of the dashboard hook chain and after the auth hook in the admin and
   onboarding live-sessions.
   """
 
   import Phoenix.Component
+  alias Tymeslot.AddressForm
   alias Tymeslot.Locales
 
   @spec on_mount(atom(), map(), map(), Phoenix.LiveView.Socket.t()) ::
@@ -31,6 +35,7 @@ defmodule TymeslotWeb.Hooks.AppLocaleHook do
     locale = Locales.resolve([path_locale, user_locale(socket), ambient], fallback, :admin)
 
     Gettext.put_locale(locale)
+    AddressForm.put(nil)
 
     # `ambient` is the locale a remount will resolve to once the user's saved
     # preference is cleared (e.g. switching to "Automatic"). UI actions that

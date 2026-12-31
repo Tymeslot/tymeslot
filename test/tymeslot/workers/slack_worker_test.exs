@@ -12,7 +12,6 @@ defmodule Tymeslot.Workers.SlackWorkerTest do
   import Tymeslot.WorkerTestHelpers
 
   alias Oban.Job
-  alias Tymeslot.Security.Encryption
   alias Tymeslot.Slack.{SlackDeliverySchema, SlackIntegrationSchema}
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.{SlackWorker, TelegramWorker}
@@ -135,70 +134,6 @@ defmodule Tymeslot.Workers.SlackWorkerTest do
     end
   end
 
-  describe "perform/1 — webhook URL mode" do
-    test "delivers via Incoming Webhook URL" do
-      user = insert(:user)
-
-      integration =
-        insert(:slack_integration,
-          user: user,
-          app_mode: :webhook_url,
-          channel_id: nil,
-          bot_token_encrypted: nil,
-          webhook_url_encrypted: Encryption.encrypt("https://hooks.slack.com/services/T/B/abc")
-        )
-
-      meeting = insert(:meeting, organizer_user_id: user.id)
-
-      expect(Tymeslot.HTTPClientMock, :post, fn url, _body, _headers, _opts ->
-        assert url == "https://hooks.slack.com/services/T/B/abc"
-        {:ok, %{status: 200, body: "ok"}}
-      end)
-
-      assert :ok =
-               perform_job(SlackWorker, %{
-                 "integration_id" => integration.id,
-                 "event_type" => "meeting.created",
-                 "meeting_id" => meeting.id
-               })
-    end
-
-    test "auto-disables when Slack returns 404 (webhook URL revoked)" do
-      user = insert(:user)
-
-      integration =
-        insert(:slack_integration,
-          user: user,
-          app_mode: :webhook_url,
-          channel_id: nil,
-          bot_token_encrypted: nil,
-          webhook_url_encrypted: Encryption.encrypt("https://hooks.slack.com/services/T/B/abc")
-        )
-
-      meeting = insert(:meeting, organizer_user_id: user.id)
-
-      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:ok, %{status: 404, body: "no_service"}}
-      end)
-
-      assert {:discard, "webhook_url_revoked"} =
-               perform_job(SlackWorker, %{
-                 "integration_id" => integration.id,
-                 "event_type" => "meeting.created",
-                 "meeting_id" => meeting.id
-               })
-
-      updated = Repo.get(SlackIntegrationSchema, integration.id)
-      refute updated.is_active
-      assert updated.disabled_at
-      assert updated.disabled_reason == "webhook_url_revoked"
-
-      delivery = Repo.one(SlackDeliverySchema)
-      assert delivery.integration_id == integration.id
-      assert delivery.error_message =~ "webhook_url_revoked"
-    end
-  end
-
   describe "perform/1 — Slack error handling" do
     setup do
       user = insert(:user)
@@ -314,31 +249,6 @@ defmodule Tymeslot.Workers.SlackWorkerTest do
       assert Repo.get(SlackIntegrationSchema, integration.id).failure_count == 0
     end
 
-    test "snoozes on a real HTTP 429 (webhook) without counting a failure",
-         %{user: user, meeting: meeting} do
-      integration =
-        insert(:slack_integration,
-          user: user,
-          app_mode: :webhook_url,
-          channel_id: nil,
-          bot_token_encrypted: nil,
-          webhook_url_encrypted: Encryption.encrypt("https://hooks.slack.com/services/T/B/abc")
-        )
-
-      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:ok, %{status: 429, body: "rate_limited", headers: %{"retry-after" => ["9"]}}}
-      end)
-
-      assert {:snooze, 9} =
-               perform_job(SlackWorker, %{
-                 "integration_id" => integration.id,
-                 "event_type" => "meeting.created",
-                 "meeting_id" => meeting.id
-               })
-
-      assert Repo.get(SlackIntegrationSchema, integration.id).failure_count == 0
-    end
-
     for {name, reply} <- [
           {"a 429", %{status: 429, body: "", headers: %{"retry-after" => ["15"]}}},
           {"the ratelimited body", %{status: 200, body: ~s({"ok":false,"error":"ratelimited"})}}
@@ -412,7 +322,7 @@ defmodule Tymeslot.Workers.SlackWorkerTest do
       integration = insert(:slack_integration, user: user)
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
       assert {:error, :transport_error} =

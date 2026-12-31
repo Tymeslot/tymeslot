@@ -352,13 +352,16 @@ defmodule Tymeslot.Auth.PasswordResetTest do
       token = Token.generate()
       {:ok, _result} = UserTokenQueries.set_reset_token(user, token)
 
-      assert {:error, _reason, _message} =
+      assert {:error, :invalid_input,
+              %{password_confirmation: "Password confirmation does not match"} = errors} =
                PasswordReset.reset_password(
                  token,
                  "NewPass123!",
                  "DifferentPass123!",
                  ClientIP.request_opts(%Plug.Conn{})
                )
+
+      assert map_size(errors) == 1
     end
 
     test "enforces strong password requirements" do
@@ -366,14 +369,16 @@ defmodule Tymeslot.Auth.PasswordResetTest do
       token = Token.generate()
       {:ok, _result} = UserTokenQueries.set_reset_token(user, token)
 
-      # Weak password rejected
-      assert {:error, _reason, _changeset} =
+      # Weak password rejected, with the reason given once
+      assert {:error, :invalid_input, %{password: "Password must be at least" <> _rest} = errors} =
                PasswordReset.reset_password(
                  token,
                  "weak",
                  "weak",
                  ClientIP.request_opts(%Plug.Conn{})
                )
+
+      assert map_size(errors) == 1
     end
   end
 

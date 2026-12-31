@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.StateHandlers do
 
   alias Tymeslot.Telegram
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Live.Shared.Flash
 
@@ -190,5 +191,6 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.StateHandlers do
     |> assign(:telegram_link_timer, timer_ref)
     |> assign(:telegram_form_is_stub, false)
     |> AutomationHelpers.maybe_load_telegram()
+    |> FormFocus.opened(:telegram)
   end
 end

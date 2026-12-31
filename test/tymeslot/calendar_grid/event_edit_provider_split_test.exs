@@ -364,6 +364,71 @@ defmodule Tymeslot.CalendarGrid.EventEditProviderSplitTest do
     end
   end
 
+  describe "this and every following occurrence of a Google series, from a date it cannot start at" do
+    setup %{user: user} do
+      integration = insert_integration(user, "google", "https://www.googleapis.com/auth/calendar")
+      %{integration: integration}
+    end
+
+    # Sundays at 02:30 from 7 March 2027, and Thursday the 25th. The clocks skip
+    # 02:30 on the 28th.
+    for {what, reason, starts} <- [
+          {"listed beside the rule", :not_on_rule, ~U[2027-03-25 01:30:00.000000Z]},
+          {"whose time the clocks skip", :start_skipped, ~U[2027-03-28 01:00:00.000000Z]}
+        ] do
+      test "is refused at a date #{what}, and nothing is written", ctx do
+        %{user: user, integration: integration} = ctx
+        starts = unquote(Macro.escape(starts))
+        stamp = Calendar.strftime(starts, "%Y%m%dT%H%M%SZ")
+
+        row =
+          insert(:provider_calendar_event,
+            calendar_integration: integration,
+            provider: "google",
+            provider_calendar_id: "team-calendar",
+            uid: "night_#{stamp}",
+            provider_event_id: "series1_#{stamp}",
+            recurring_event_id: "series1",
+            summary: "Night check",
+            all_day: false,
+            timezone: "Europe/Berlin",
+            start_at: starts,
+            end_at: DateTime.add(starts, 1, :hour),
+            sync_state: "synced"
+          )
+
+        serve(fn :get, _url ->
+          {200,
+           %{
+             "id" => "series1",
+             "iCalUID" => "series1@google.com",
+             "summary" => "Night check",
+             "start" => %{
+               "dateTime" => "2027-03-07T02:30:00+01:00",
+               "timeZone" => "Europe/Berlin"
+             },
+             "end" => %{
+               "dateTime" => "2027-03-07T03:30:00+01:00",
+               "timeZone" => "Europe/Berlin"
+             },
+             "recurrence" => [
+               "RRULE:FREQ=WEEKLY",
+               "RDATE;TZID=Europe/Berlin:20270325T023000"
+             ]
+           }}
+        end)
+
+        assert {:error, %{reason: unquote(reason), retry: :not_queued}} =
+                 Changes.update_event(user.id, row, %{summary: "Standup"},
+                   recurrence_scope: :following
+                 )
+
+        assert Enum.uniq(methods(requests())) == [:get]
+        assert Repo.reload!(row).summary == "Night check"
+      end
+    end
+  end
+
   describe "this and every following occurrence of an Outlook series" do
     @zone "W. Europe Standard Time"
 

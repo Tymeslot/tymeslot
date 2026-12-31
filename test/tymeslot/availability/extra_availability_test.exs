@@ -7,10 +7,13 @@ defmodule Tymeslot.Availability.ExtraAvailabilityTest do
 
   @moduletag :availability
 
+  import Tymeslot.Test.ClockHelpers
+
   alias Tymeslot.Availability.{
     AvailabilityOverrideQueries,
     AvailabilityOverrideSchema,
     BusinessHours,
+    Calculate,
     ExtraAvailability,
     SlotGrid,
     WeeklySchedule
@@ -128,6 +131,11 @@ defmodule Tymeslot.Availability.ExtraAvailabilityTest do
   end
 
   describe "the windows a date offers" do
+    # Nothing but the hours decides whether these dates are bookable.
+    setup do
+      freeze_clock(DateTime.new!(@today, ~T[12:00:00], "Etc/UTC"))
+    end
+
     test "a schedule with every weekday off opens only its extra times", %{schedule: schedule} do
       {:ok, _morning} = add(schedule, @saturday, ~T[09:00:00], ~T[11:00:00])
       {:ok, _afternoon} = add(schedule, @saturday, ~T[14:00:00], ~T[15:00:00])
@@ -136,8 +144,8 @@ defmodule Tymeslot.Availability.ExtraAvailabilityTest do
                open_times(schedule, @saturday)
 
       assert open_times(schedule, @monday) == []
-      assert BusinessHours.business_day?(@saturday, schedule.id, %{owner_timezone: "Etc/UTC"})
-      refute BusinessHours.business_day?(@monday, schedule.id, %{owner_timezone: "Etc/UTC"})
+      assert bookable?(@saturday, schedule)
+      refute bookable?(@monday, schedule)
     end
 
     test "add to the weekly hours of an open day", %{schedule: schedule} do
@@ -170,7 +178,7 @@ defmodule Tymeslot.Availability.ExtraAvailabilityTest do
       {:ok, _extra} = add(schedule, @saturday, ~T[09:00:00], ~T[11:00:00])
       insert(:time_off_period, profile: profile, starts_on: @saturday, ends_on: @saturday)
 
-      refute BusinessHours.business_day?(@saturday, schedule.id, %{owner_timezone: "Etc/UTC"})
+      refute bookable?(@saturday, schedule)
     end
 
     test "are closed by an unavailable override on their date", %{schedule: schedule} do
@@ -184,7 +192,7 @@ defmodule Tymeslot.Availability.ExtraAvailabilityTest do
 
       assert open_times(schedule, @saturday) == []
       assert utc_times(schedule, @saturday) == []
-      refute BusinessHours.business_day?(@saturday, schedule.id, %{owner_timezone: "Etc/UTC"})
+      refute bookable?(@saturday, schedule)
     end
   end
 
@@ -280,6 +288,10 @@ defmodule Tymeslot.Availability.ExtraAvailabilityTest do
     |> BusinessHours.owner_windows(schedule.id, "Etc/UTC", %{})
     |> Enum.map(&{DateTime.to_time(&1.start_dt), DateTime.to_time(&1.end_dt)})
   end
+
+  # What the week strip draws before a slot map arrives.
+  defp bookable?(date, schedule),
+    do: Calculate.day_bookable_by_business_hours?(date, "Etc/UTC", %{schedule_id: schedule.id})
 
   defp utc_times(schedule, date) do
     schedule |> starts(date, "Etc/UTC", "Etc/UTC") |> Enum.map(&DateTime.to_time/1)

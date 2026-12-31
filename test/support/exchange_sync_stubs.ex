@@ -20,14 +20,26 @@ defmodule Tymeslot.ExchangeSyncStubs do
   alias Oban.Testing, as: ObanTesting
   alias Plug.Conn
   alias Req.Test, as: ReqTest
+  alias Tymeslot.Clock
   alias Tymeslot.ExchangeCase
   alias Tymeslot.ExchangeFixtures
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Repo
+  alias Tymeslot.Test.ClockHelpers
   alias Tymeslot.Workers.SyncExchangeCalendarWorker
 
   @busy_start "2026-09-03T09:00:00Z"
   @busy_end "2026-09-03T10:00:00Z"
+
+  @doc """
+  Freezes the clock just before the events the stubs and `ExchangeFixtures`
+  answer with, which are dated September 2026, so the sync window always takes
+  them in.
+  """
+  @spec freeze_clock_before_fixtures() :: :ok
+  def freeze_clock_before_fixtures,
+    # With microseconds, as the real clock has: some columns insist on them.
+    do: ClockHelpers.freeze_clock(~U[2026-09-01 00:00:00.000000Z])
 
   @doc "The busy interval the default stub answers with."
   @spec default_interval() :: {String.t(), String.t()}
@@ -97,11 +109,11 @@ defmodule Tymeslot.ExchangeSyncStubs do
 
   @doc "The start of the sync window the worker uses."
   @spec window_start() :: DateTime.t()
-  def window_start, do: DateTime.add(DateTime.utc_now(), -365, :day)
+  def window_start, do: DateTime.add(Clock.utc_now(), -365, :day)
 
   @doc "The end of the sync window the worker uses."
   @spec window_end() :: DateTime.t()
-  def window_end, do: DateTime.add(DateTime.utc_now(), 365, :day)
+  def window_end, do: DateTime.add(Clock.utc_now(), 365, :day)
 
   @doc """
   Puts the last full item read far enough back that the worker forces another

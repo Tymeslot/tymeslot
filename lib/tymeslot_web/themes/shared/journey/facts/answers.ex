@@ -74,7 +74,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Answers do
   def beside_attendee?(_assigns), do: false
 
   @impl Fact
-  def events, do: [:answer]
+  def events, do: [:answer, :toggle_answer]
 
   @impl Fact
   def handle(socket, :answer, {id, value}) do
@@ -82,7 +82,12 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Answers do
     {:noreply, assign(socket, :engine, engine)}
   end
 
-  def handle(socket, :answer, _data), do: {:noreply, socket}
+  def handle(socket, :toggle_answer, {id, choice}) do
+    engine = QEngine.toggle(socket.assigns.engine, id, choice)
+    {:noreply, assign(socket, :engine, engine)}
+  end
+
+  def handle(socket, _event, _data), do: {:noreply, socket}
 
   @impl Fact
   def enter(socket, _params), do: StepEntry.handle_questions_entry(socket)

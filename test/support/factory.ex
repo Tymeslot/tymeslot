@@ -20,6 +20,7 @@ defmodule Tymeslot.Factory do
   alias Tymeslot.BookingPages.BookingPageMeetingTypeSchema
   alias Tymeslot.BookingPages.BookingPageSchema
   alias Tymeslot.BookingSeries.SeriesSchema
+  alias Tymeslot.Clock
   alias Tymeslot.Factory.TokenHash
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
@@ -46,15 +47,21 @@ defmodule Tymeslot.Factory do
   # Like a meeting created through its changeset, the calendar is known to show
   # the meeting's own end until a sync says otherwise; pass
   # `seen_calendar_end_time: nil` for a meeting that predates that record.
+  #
+  # Every booking has a host, so one is made up unless the attrs name one; pass
+  # `organizer_user_id: nil` for a meeting without.
   def meeting_factory(attrs) do
+    host =
+      if not is_map_key(attrs, :organizer_user) and not is_map_key(attrs, :organizer_user_id),
+        do: build(:user)
+
     start_time = DateTime.utc_now() |> DateTime.add(1, :day) |> DateTime.truncate(:second)
     end_time = DateTime.add(start_time, 60, :minute)
 
     %MeetingSchema{
       uid: UUID.generate(),
       calendar_uid: UUID.generate(),
-      organizer_user: nil,
-      organizer_user_id: nil,
+      organizer_user: host,
       title: "Test Meeting",
       summary: "Test Meeting Summary",
       description: sequence(:description, &"Meeting description #{&1}"),
@@ -64,7 +71,8 @@ defmodule Tymeslot.Factory do
       location: "Test Location",
       meeting_type: "General Meeting",
       organizer_name: "Test Organizer",
-      organizer_email: sequence(:organizer_email, &"organizer#{&1}@test.com"),
+      organizer_email:
+        if(host, do: host.email, else: sequence(:organizer_email, &"organizer#{&1}@test.com")),
       attendee_name: "Test Attendee",
       attendee_email: sequence(:attendee_email, &"attendee#{&1}@test.com"),
       attendee_message: "Looking forward to our meeting!",
@@ -84,72 +92,59 @@ defmodule Tymeslot.Factory do
     end)
   end
 
-  @spec meeting_with_status(String.t()) :: term()
-  def meeting_with_status(status) do
-    build(:meeting, status: status)
-  end
-
   @doc """
   A booking held for email verification, its 30-minute hold just begun.
   Pass `verification_deadline_at` to place the deadline elsewhere.
   """
   @spec awaiting_verification_meeting_factory(map()) :: Tymeslot.Meetings.MeetingSchema.t()
   def awaiting_verification_meeting_factory(attrs) do
-    %{
+    meeting_with(attrs, %{
       status: :awaiting_verification,
       verification_deadline_at: DateTime.add(DateTime.utc_now(:second), 30, :minute)
-    }
-    |> Map.merge(Map.new(attrs))
-    |> meeting_factory()
+    })
   end
 
-  @spec past_meeting_factory() :: Tymeslot.Meetings.MeetingSchema.t()
-  def past_meeting_factory do
+  @spec past_meeting_factory(map()) :: Tymeslot.Meetings.MeetingSchema.t()
+  def past_meeting_factory(attrs) do
     start_time = DateTime.utc_now() |> DateTime.add(-1, :day) |> DateTime.truncate(:second)
-    end_time = DateTime.add(start_time, 60, :minute)
 
-    build(:meeting,
+    meeting_with(attrs, %{
       start_time: start_time,
-      end_time: end_time,
+      end_time: DateTime.add(start_time, 60, :minute),
       status: :completed
-    )
+    })
   end
 
-  @spec future_meeting_factory() :: Tymeslot.Meetings.MeetingSchema.t()
-  def future_meeting_factory do
+  @spec future_meeting_factory(map()) :: Tymeslot.Meetings.MeetingSchema.t()
+  def future_meeting_factory(attrs) do
     start_time = DateTime.utc_now() |> DateTime.add(7, :day) |> DateTime.truncate(:second)
-    end_time = DateTime.add(start_time, 60, :minute)
 
-    build(:meeting,
+    meeting_with(attrs, %{
       start_time: start_time,
-      end_time: end_time,
+      end_time: DateTime.add(start_time, 60, :minute),
       status: :confirmed
-    )
+    })
   end
 
-  @spec cancelled_meeting_factory() :: Tymeslot.Meetings.MeetingSchema.t()
-  def cancelled_meeting_factory do
-    build(:meeting, status: :cancelled)
-  end
+  @spec cancelled_meeting_factory(map()) :: Tymeslot.Meetings.MeetingSchema.t()
+  def cancelled_meeting_factory(attrs), do: meeting_with(attrs, %{status: :cancelled})
 
-  @spec pending_meeting_factory() :: Tymeslot.Meetings.MeetingSchema.t()
-  def pending_meeting_factory do
-    build(:meeting, status: :pending)
-  end
-
-  @spec group_meeting_factory() :: Tymeslot.Meetings.MeetingSchema.t()
+  @spec group_meeting_factory(map()) :: Tymeslot.Meetings.MeetingSchema.t()
   # A group meeting's people are its participant rows; its own attendee
   # columns are always empty.
-  def group_meeting_factory do
-    build(:meeting,
+  def group_meeting_factory(attrs) do
+    meeting_with(attrs, %{
       capacity: 2,
       attendee_name: nil,
       attendee_email: nil,
       attendee_message: nil,
       attendee_timezone: nil,
       attendee_locale: nil
-    )
+    })
   end
+
+  # Hands the attrs on to `meeting_factory/1`, which reads the host from them.
+  defp meeting_with(attrs, defaults), do: defaults |> Map.merge(attrs) |> meeting_factory()
 
   @spec participant_factory(map()) :: Tymeslot.Meetings.ParticipantSchema.t()
   def participant_factory(attrs) do
@@ -200,6 +195,16 @@ defmodule Tymeslot.Factory do
     build(:user, verified_at: nil)
   end
 
+  @doc "An account created through the generic OAuth provider: no password, only that identity."
+  @spec sso_user_factory() :: Tymeslot.Auth.UserSchema.t()
+  def sso_user_factory do
+    build(:user,
+      provider: "oauth",
+      provider_uid: sequence(:provider_uid, &"oidc-uid-#{&1}"),
+      password_hash: nil
+    )
+  end
+
   @spec user_session_factory() :: Tymeslot.Auth.UserSessionSchema.t()
   def user_session_factory do
     token = Token.generate()
@@ -220,8 +225,15 @@ defmodule Tymeslot.Factory do
     }
   end
 
-  @spec meeting_type_factory() :: Tymeslot.MeetingTypes.MeetingTypeSchema.t()
-  def meeting_type_factory do
+  @doc """
+  A meeting type held somewhere, as every saved one is: at the `locations`
+  given, else on the video call its video fields describe, else in person, or,
+  for a group, which has to say in advance where that is, at a place written
+  out. The video fields follow the locations as the changeset has them do,
+  unless given too. `locations: []` is a row without a stored list.
+  """
+  @spec meeting_type_factory(map()) :: Tymeslot.MeetingTypes.MeetingTypeSchema.t()
+  def meeting_type_factory(attrs) do
     %MeetingTypeSchema{
       name: sequence(:meeting_type_name, &"Meeting Type #{&1}"),
       description: sequence(:meeting_type_description, &"Description for meeting type #{&1}"),
@@ -232,6 +244,42 @@ defmodule Tymeslot.Factory do
       sort_order: 0,
       user: build(:user)
     }
+    |> merge_attributes(attrs)
+    |> evaluate_lazy_attributes()
+    |> put_locations(attrs)
+  end
+
+  defp put_locations(meeting_type, %{locations: locations} = attrs) do
+    with false <-
+           Enum.any?(
+             [:allow_video, :video_integration, :video_integration_id],
+             &is_map_key(attrs, &1)
+           ),
+         %{video_integration_ids: [id | _rest]} <- Enum.find(locations, &(&1.kind == :video)) do
+      %{meeting_type | allow_video: true, video_integration_id: id}
+    else
+      _given_or_no_video -> meeting_type
+    end
+  end
+
+  defp put_locations(meeting_type, attrs) do
+    integration =
+      case meeting_type do
+        %{video_integration: %{id: _id} = integration} -> integration
+        %{video_integration_id: nil} -> nil
+        %{video_integration_id: id} -> %{id: id}
+      end
+
+    cond do
+      Map.get(attrs, :allow_video, integration != nil) ->
+        %{meeting_type | allow_video: true, locations: [video_location(List.wrap(integration))]}
+
+      meeting_type.max_participants > 1 ->
+        %{meeting_type | locations: [in_person_location([], kind: :custom, label: "Main hall")]}
+
+      true ->
+        %{meeting_type | locations: [in_person_location()]}
+    end
   end
 
   @doc """
@@ -386,7 +434,7 @@ defmodule Tymeslot.Factory do
 
   @spec time_off_period_factory() :: Tymeslot.Availability.TimeOffPeriodSchema.t()
   def time_off_period_factory do
-    starts_on = Date.add(Date.utc_today(), 7)
+    starts_on = Date.add(Clock.utc_today(), 7)
 
     %TimeOffPeriodSchema{
       starts_on: starts_on,

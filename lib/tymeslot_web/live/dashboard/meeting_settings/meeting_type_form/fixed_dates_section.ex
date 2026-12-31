@@ -33,6 +33,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias TymeslotWeb.Components.CoreComponents.Buttons
+  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.InputZone
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageChoice
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEditor
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
@@ -51,7 +52,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
 
   attr :offered_time_notice, :string,
     default: nil,
-    doc: "`SessionHandlers.clock_change_notice/2` for the time just added"
+    doc: "`InputTimes.clock_change_notice/2` for the time just added"
 
   attr :package, :boolean, default: false, doc: "whether the dates are booked as one package"
   attr :dates_lock, :atom, default: nil, doc: "`PackageDates.lock/2`'s answer"
@@ -69,7 +70,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
 
   attr :session_notice, :string,
     default: nil,
-    doc: "`SessionHandlers.clock_change_notice/2` for the date just planned or moved"
+    doc: "`InputTimes.clock_change_notice/2` for the date just planned or moved"
 
   attr :confirming_session_id, :string, default: nil
 
@@ -79,7 +80,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
 
   attr :editing_session, :map,
     default: nil,
-    doc: "the date being edited: `%{id, input, error}`, `input` as the form posts it"
+    doc:
+      "the date being edited: `%{id, input, filled, error}`, `input` as the form posts it, with its zone (`InputZone`), and `filled` what the row was opened with"
 
   attr :form_id, :string, required: true
   attr :myself, :any, required: true
@@ -263,6 +265,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
         >
           {dgettext("dashboard_meeting_fixed_dates", "Add time")}
         </.action_button>
+        <InputZone.zone_note
+          input={@new_offered_time}
+          host_timezone={@timezone}
+          testid="new-offered-time-timezone"
+        />
       </div>
       <p :if={@error} class="form-error" data-testid="offered-time-error">{@error}</p>
     </div>

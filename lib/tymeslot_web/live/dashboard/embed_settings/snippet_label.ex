@@ -7,14 +7,16 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SnippetLabel do
   visitor to the host's own site, in any booking language, so they translate
   in the guest-facing `embed` domain. `Helpers.embed_code/2` and the live
   preview both take them from here, so the preview shows the words the copied
-  snippet will, in the same language.
+  snippet will, in the same language and the host's form of address.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest
 
+  alias Tymeslot.AddressForm
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Locales
+  alias Tymeslot.Profiles.GuestAddress
 
   @doc """
   The label of a `"popup"` or `"link"` snippet in `locale`, a booking locale
@@ -35,6 +37,9 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettings.SnippetLabel do
   defp in_locale("", profile, fun),
     do: in_locale(Locales.booking_default_locale(), profile, fun)
 
-  defp in_locale(locale, profile, fun),
-    do: Gettext.with_locale(TymeslotWeb.Gettext, Languages.resolve(profile, [locale]), fun)
+  defp in_locale(locale, profile, fun) do
+    AddressForm.with_form(GuestAddress.of_profile(profile), fn ->
+      Gettext.with_locale(TymeslotWeb.Gettext, Languages.resolve(profile, [locale]), fun)
+    end)
+  end
 end

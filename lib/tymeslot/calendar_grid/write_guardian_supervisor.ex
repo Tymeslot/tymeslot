@@ -3,12 +3,15 @@ defmodule Tymeslot.CalendarGrid.WriteGuardianSupervisor do
   Supervises what the calendar grid's write guardians need: the Registry
   each registers in under its LiveView's pid, the one each registers in
   under its user's id, and the DynamicSupervisor each runs under (see
-  `Tymeslot.CalendarGrid.WriteGuardian`).
+  `Tymeslot.CalendarGrid.WriteGuardian`); and the Registry of the pages an
+  organiser has open, on which a write that fails without its LiveView is
+  told (see `Tymeslot.CalendarGrid.WriteReports`).
   """
 
   use Supervisor
 
   alias Tymeslot.CalendarGrid.WriteGuardian
+  alias Tymeslot.CalendarGrid.WriteReports
 
   @doc false
   @spec start_link(keyword()) :: Supervisor.on_start()
@@ -24,6 +27,9 @@ defmodule Tymeslot.CalendarGrid.WriteGuardianSupervisor do
         Supervisor.child_spec(
           {Registry, keys: :duplicate, name: WriteGuardian.user_registry()},
           id: WriteGuardian.user_registry()
+        ),
+        Supervisor.child_spec({Registry, keys: :duplicate, name: WriteReports.registry()},
+          id: WriteReports.registry()
         ),
         {DynamicSupervisor, name: WriteGuardian.supervisor(), strategy: :one_for_one}
       ],

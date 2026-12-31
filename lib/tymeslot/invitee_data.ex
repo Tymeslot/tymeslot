@@ -10,8 +10,10 @@ defmodule Tymeslot.InviteeData do
   was found) survive:
 
     * `erase/1` and `erase_for_host/2` act on one person's request, found by
-      email. `erase/1` is the operator's path across every host, run from a
-      release shell; `erase_for_host/2` keeps to one host's meetings and polls.
+      email. An operator runs either from a release shell: `erase/1` for a
+      person who asks the deployment itself, across every host, and
+      `erase_for_host/2` for one who asks a single host, which keeps to that
+      host's meetings and polls.
     * `anonymise_expired/1` is the retention purge, run daily by
       `Tymeslot.Workers.DataRetentionWorker` with `invitee_data_days` (two
       years by default). It clears every meeting that ended before the window,
@@ -111,7 +113,8 @@ defmodule Tymeslot.InviteeData do
 
   @doc """
   Erases everything `email` gave the host `host_user_id`, and nothing they
-  gave anyone else.
+  gave anyone else. For an operator carrying out a request a host received,
+  from a release shell: no page offers it.
   """
   @spec erase_for_host(integer(), String.t()) :: {:ok, counts()} | {:error, erase_error()}
   def erase_for_host(host_user_id, email) when is_integer(host_user_id),

@@ -68,15 +68,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.OutstandingRefundsTest do
       assert html =~ "open_refund_modal"
       refute html =~ "Your Stripe account is not connected"
     end
-
-    # A stale assign can still carry the soft-deleted row during a reconnect,
-    # and it is no more able to issue a refund than its absence is.
-    test "treats a soft-deleted account the same as none at all" do
-      html = render_card(account: build(:connect_account, deleted_at: DateTime.utc_now(:second)))
-
-      assert html =~ "Refund in Stripe"
-      refute html =~ "open_refund_modal"
-    end
   end
 
   describe "the bounded window" do

@@ -386,7 +386,7 @@ defmodule TymeslotWeb.OnboardingLive.MeetingHandlers do
   end
 
   defp save_errors(reason)
-       when reason in [:invalid_video_integration, :video_integration_required, :invalid_location],
+       when reason in [:invalid_video_integration, :invalid_location],
        do: %{location: message(:location, :video_unavailable)}
 
   defp save_errors(_reason), do: %{location: message(:save, :failed)}

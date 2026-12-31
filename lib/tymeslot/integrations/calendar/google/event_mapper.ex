@@ -171,7 +171,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.EventMapper do
       # Input is not a valid base32hex ID (e.g. arbitrary string UID) —
       # hash the FULL uid to produce a deterministic, valid Google event ID.
       :crypto.hash(:sha256, uid)
-      |> Base.encode32(case: :lower, padding: false)
+      |> Base.hex_encode32(case: :lower, padding: false)
       |> String.slice(0, 32)
     end
   end

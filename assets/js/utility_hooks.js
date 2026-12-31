@@ -388,7 +388,11 @@ export function shouldScrollToTopOnNavigate(detail) {
   return !detail.pop && !detail.patch;
 }
 
-// Reset scroll position to top when action changes (on navigation)
+// Reset scroll position to top when action changes (on navigation).
+//
+// An element that is not itself a scroll container stands for the page around
+// it. In the dashboard that page scrolls in a container of its own rather than
+// in the document, so every ancestor is reset along with the document.
 export const ScrollReset = {
   mounted() {
     this.currentAction = String(this.el.dataset.action || '');
@@ -411,6 +415,9 @@ export const ScrollReset = {
                         this.el.scrollHeight <= this.el.clientHeight;
 
     if (scrollWindow) {
+      for (let el = this.el.parentElement; el; el = el.parentElement) {
+        el.scrollTop = 0;
+      }
       scrollPageToTop();
     } else {
       // If the element has a scroll height, reset its scroll

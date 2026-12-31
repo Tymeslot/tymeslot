@@ -35,6 +35,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGroupEventFields do
       >
         <.input
           type="checkbox"
+          class="grow"
           id="calendar-panel-group-event-toggle"
           name="group_event"
           value={@values["group_event"]}

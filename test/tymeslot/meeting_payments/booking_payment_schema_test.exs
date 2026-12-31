@@ -193,59 +193,6 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchemaTest do
       assert %{seats: [_message]} = errors_on(changeset)
     end
 
-    test "move_seat_changeset/2 moves a seat payment to another meeting and participant" do
-      meeting = insert(:group_meeting)
-      hold = insert(:seat_hold, meeting: meeting)
-      {:ok, payment} = insert_seat_payment(meeting, hold)
-      other = insert(:group_meeting)
-      participant = insert(:participant, meeting: other)
-
-      {:ok, moved} =
-        payment
-        |> BookingPaymentSchema.move_seat_changeset(%{
-          meeting_id: other.id,
-          participant_id: participant.id
-        })
-        |> Repo.update()
-
-      reloaded = Repo.reload!(moved)
-      assert reloaded.meeting_id == other.id
-      assert reloaded.participant_id == participant.id
-    end
-
-    test "move_seat_changeset/2 refuses a plain payment and missing targets" do
-      plain = insert(:booking_payment, meeting: insert(:meeting))
-      other = insert(:group_meeting)
-      participant = insert(:participant, meeting: other)
-
-      cs =
-        BookingPaymentSchema.move_seat_changeset(plain, %{
-          meeting_id: other.id,
-          participant_id: participant.id
-        })
-
-      assert %{seat_payment: [_message]} = errors_on(cs)
-
-      seat = insert(:booking_payment, seat_payment: true, meeting: other)
-      cs = BookingPaymentSchema.move_seat_changeset(seat, %{meeting_id: nil, participant_id: nil})
-      assert %{meeting_id: [_meeting_error], participant_id: [_participant_error]} = errors_on(cs)
-    end
-
-    test "move_seat_changeset/2 reports an unknown meeting as a changeset error" do
-      seat = insert(:booking_payment, seat_payment: true, meeting: insert(:group_meeting))
-      participant = insert(:participant)
-
-      assert {:error, cs} =
-               seat
-               |> BookingPaymentSchema.move_seat_changeset(%{
-                 meeting_id: UUID.generate(),
-                 participant_id: participant.id
-               })
-               |> Repo.update()
-
-      assert %{meeting_id: [_message]} = errors_on(cs)
-    end
-
     test "convert_changeset/2 links the participant and refuses a missing or unknown one" do
       meeting = insert(:group_meeting)
       hold = insert(:seat_hold, meeting: meeting)
@@ -280,25 +227,6 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchemaTest do
       assert {:error, cs} =
                other
                |> BookingPaymentSchema.convert_changeset(%{participant_id: participant.id})
-               |> Repo.update()
-
-      assert %{participant_id: ["has already been taken"]} = errors_on(cs)
-    end
-
-    test "move_seat_changeset/2 refuses a participant another seat payment already paid for" do
-      meeting = insert(:group_meeting)
-      [h1, h2] = insert_pair(:seat_hold, meeting: meeting)
-      other = insert(:group_meeting)
-      participant = insert(:participant, meeting: other)
-      {:ok, _paid} = insert_seat_payment(meeting, h1, %{participant_id: participant.id})
-      {:ok, moving} = insert_seat_payment(meeting, h2)
-
-      assert {:error, cs} =
-               moving
-               |> BookingPaymentSchema.move_seat_changeset(%{
-                 meeting_id: other.id,
-                 participant_id: participant.id
-               })
                |> Repo.update()
 
       assert %{participant_id: ["has already been taken"]} = errors_on(cs)

@@ -7,7 +7,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: lib/tymeslot_web/live/admin_live.ex
+#: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} updated."
 msgstr "Zaktualizowano: %{name}."
@@ -181,11 +181,6 @@ msgstr "Zezwalaj nowym użytkownikom na zakładanie kont przez publiczną stron�
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
-msgid "Cannot disable this login provider while it is the only working sign-in path for admins. Enable password authentication or another credentialed SSO provider first."
-msgstr "Nie można wyłączyć tego sposobu logowania, dopóki jest to jedyna działająca droga logowania dla administratorów. Najpierw włącz logowanie hasłem lub innego skonfigurowanego dostawcę SSO."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
 msgid "Email operational alerts (webhook failures, integration health issues, background job errors) to the admin alert recipient. Requires a recipient address to be set below."
 msgstr "Wysyłaj alerty operacyjne (błędy webhooków, problemy z integracjami, błędy zadań w tle) e-mailem do odbiorcy alertów administracyjnych. Wymaga ustawienia adresu odbiorcy poniżej."
 
@@ -223,11 +218,6 @@ msgstr "Cofnięto ci uprawnienia administratora."
 #, elixir-autogen, elixir-format
 msgid "Admin access required."
 msgstr "Wymagane uprawnienia administratora."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "Cannot disable password authentication while at least one admin signs in with email and password - doing so would lock them out. Demote those admins or have them switch to an OAuth login first."
-msgstr "Nie można wyłączyć logowania hasłem, dopóki co najmniej jeden administrator loguje się adresem e-mail i hasłem – straciłby dostęp. Najpierw odbierz tym administratorom uprawnienia lub poproś ich o przejście na logowanie OAuth."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -783,3 +773,43 @@ msgstr "Użytkownicy nie mogą już wysyłać e-maili przez konto Google."
 #, elixir-autogen, elixir-format
 msgid "Users can now connect a Google account for sending."
 msgstr "Użytkownicy mogą teraz podłączyć konto Google do wysyłania e-maili."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Formal"
+msgstr "Formalna"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "How guests are addressed"
+msgstr "Forma zwracania się do gości"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "How guests are addressed on booking pages and in booking emails, in languages with a formal and an informal form. Hosts can choose their own."
+msgstr "Forma używana wobec gości na stronach rezerwacji i w e-mailach rezerwacyjnych, w językach, które rozróżniają formę formalną i nieformalną. Organizatorzy mogą wybrać własną."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Informal"
+msgstr "Nieformalna"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Usual for each language"
+msgstr "Zwyczajowa w danym języku"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Form of address updated."
+msgstr "Zaktualizowano formę zwracania się do gości."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Cannot disable password authentication: no admin could sign in without it. First give admin access to someone who signs in with an enabled login provider; an existing account cannot be linked to one."
+msgstr "Nie można wyłączyć logowania hasłem: bez niego żaden administrator nie mógłby się zalogować. Najpierw nadaj uprawnienia administratora komuś, kto loguje się przez włączonego dostawcę logowania; istniejącego konta nie można powiązać z takim dostawcą."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Cannot disable this login provider: no admin could sign in without it. First make sure an admin can sign in with a password or another enabled login provider."
+msgstr "Nie można wyłączyć tego dostawcy logowania: bez niego żaden administrator nie mógłby się zalogować. Najpierw upewnij się, że któryś z administratorów może zalogować się hasłem lub przez innego włączonego dostawcę logowania."

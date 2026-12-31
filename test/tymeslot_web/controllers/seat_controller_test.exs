@@ -4,6 +4,7 @@ defmodule TymeslotWeb.SeatControllerTest do
   @moduletag :bookings
 
   import Mox
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.AvailabilityTestHelpers, only: [open_schedule_for: 1]
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
@@ -341,11 +342,15 @@ defmodule TymeslotWeb.SeatControllerTest do
     end
 
     # The link is the participant's own, like their emails, so the language
-    # they booked in holds whatever the host's booking page offers today: a
-    # booking-only one the host never added, or has since removed, included.
-    test "a seat page is written in a booking-only language the participant booked in",
+    # they booked in holds whatever the host's booking page offers today.
+    test "a seat page is written in a language the host no longer offers",
          %{conn: conn, leaver: leaver, meeting: meeting} do
-      refute "nl" in Languages.offered(Profiles.get_profile(meeting.organizer_user_id))
+      {:ok, profile} =
+        meeting.organizer_user_id
+        |> Profiles.get_profile()
+        |> Profiles.update_booking_languages(%{offer_all_locales: false})
+
+      refute "nl" in Languages.offered(profile)
       leaver |> Changeset.change(%{locale: "nl"}) |> Repo.update!()
 
       html =
@@ -419,6 +424,69 @@ defmodule TymeslotWeb.SeatControllerTest do
 
       refute html =~ "This link is no longer valid"
       assert html =~ ~s(lang="fr")
+    end
+  end
+
+  describe "the host's form of address" do
+    setup %{leaver: leaver, meeting: meeting} do
+      address_informally!(meeting.organizer_user_id)
+      leaver |> Changeset.change(%{locale: "de"}) |> Repo.update!()
+      :ok
+    end
+
+    test "a seat's pages are in it, title included", %{conn: conn, leaver: leaver} do
+      {got, posted} = get_and_post(conn, leaver.management_token)
+
+      page =
+        got |> html_response(200) |> assert_addressed("Deinen Platz stornieren?", "Ihren Platz")
+
+      assert page |> Floki.parse_document!() |> Floki.find("title") |> Floki.text() =~
+               "Deinen Platz stornieren"
+
+      posted
+      |> html_response(200)
+      |> assert_addressed("Dein Platz wurde storniert", "Ihr Platz")
+    end
+
+    test "a link that can no longer be used still follows the host", %{
+      conn: conn,
+      leaver: leaver,
+      meeting: meeting
+    } do
+      shift_meeting!(meeting, -10)
+
+      conn
+      |> put_req_header("accept-language", "de")
+      |> get(~p"/seat/#{leaver.management_token}/cancel")
+      |> html_response(409)
+      |> assert_addressed("Bitte wende dich direkt an den Gastgeber.", "wenden Sie sich")
+    end
+
+    test "the notice taken to a package's page is in it", %{conn: conn} do
+      TestMocks.setup_email_mocks()
+      host = BookingSeriesTestHelpers.host()
+      address_informally!(host.user.id)
+      type = package_type(host)
+      for days <- [5, 12], do: plan!(type, at(days))
+      {:ok, %{participants: [seat, _second]}} = book_package(type, [at(5), at(12)])
+
+      conn =
+        conn
+        |> put_req_header("accept-language", "de")
+        |> get(~p"/seat/#{seat.management_token}/cancel")
+
+      assert redirected_to(conn)
+
+      conn.assigns.flash
+      |> Flash.get(:error)
+      |> assert_addressed("Du kannst das ganze Terminpaket absagen.", "Sie können")
+    end
+
+    defp address_informally!(user_id) do
+      user_id
+      |> Profiles.get_profile()
+      |> Changeset.change(guest_address_form: "informal")
+      |> Repo.update!()
     end
   end
 

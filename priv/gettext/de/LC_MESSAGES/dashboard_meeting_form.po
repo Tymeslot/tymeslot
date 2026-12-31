@@ -147,12 +147,6 @@ msgstr "Keine Kalender für dieses Konto gefunden."
 msgid "Payments"
 msgstr "Zahlungen"
 
-#: lib/tymeslot_web/helpers/context_errors.ex
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
-#, elixir-autogen, elixir-format
-msgid "Please select a video provider for video meetings"
-msgstr "Bitte wählen Sie einen Videoanbieter für Video-Meetings"
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format
 msgid "Price (%{currency})"
@@ -356,22 +350,22 @@ msgstr "Antwortfrist"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/approval_section.ex
 #, elixir-autogen, elixir-format
 msgid "Approval"
-msgstr "Bestätigung"
+msgstr "Freigabe"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/approval_section.ex
 #, elixir-autogen, elixir-format
 msgid "Confirm each booking myself"
-msgstr "Jede Buchung selbst bestätigen"
+msgstr "Jede Buchung selbst annehmen"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/approval_section.ex
 #, elixir-autogen, elixir-format
 msgid "If you don't answer in time the request lapses, the slot is released, and the invitee is told. Silence never confirms a booking. Leave blank to use %{default} hours."
-msgstr "Wenn Sie nicht rechtzeitig antworten, verfällt die Anfrage, der Termin wird freigegeben und der Gast wird benachrichtigt. Schweigen bestätigt nie eine Buchung. Leer lassen für %{default} Stunden."
+msgstr "Wenn Sie nicht rechtzeitig antworten, verfällt die Anfrage, der Termin wird wieder frei und der Gast wird benachrichtigt. Schweigen bestätigt nie eine Buchung. Leer lassen für %{default} Stunden."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/approval_section.ex
 #, elixir-autogen, elixir-format
 msgid "Invitees get a \"request received\" email instead of a confirmation, and the slot is held so nobody else can take it. They get the confirmation and the calendar invite once you accept."
-msgstr "Gäste erhalten statt einer Bestätigung eine E-Mail „Anfrage eingegangen“, und der Termin wird reserviert, damit ihn niemand sonst buchen kann. Die Bestätigung und die Kalendereinladung folgen, sobald Sie zusagen."
+msgstr "Gäste erhalten statt einer Bestätigung eine E-Mail „Anfrage eingegangen“, und der Termin wird reserviert, damit ihn niemand sonst buchen kann. Die Bestätigung und die Kalendereinladung folgen, sobald Sie die Anfrage annehmen."
 
 #: lib/tymeslot_web/helpers/context_errors.ex
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form.ex
@@ -531,12 +525,12 @@ msgstr "Gruppenbuchungen brauchen genau einen Ort, damit sich alle in einem Zeit
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format
 msgid "Turn off approval to enable group bookings."
-msgstr "Deaktivieren Sie die Bestätigung, um Gruppenbuchungen zu aktivieren."
+msgstr "Deaktivieren Sie die Freigabe, um Gruppenbuchungen zu aktivieren."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/approval_section.ex
 #, elixir-autogen, elixir-format
 msgid "Turn off group bookings to require approval."
-msgstr "Deaktivieren Sie Gruppenbuchungen, um eine Bestätigung zu verlangen."
+msgstr "Deaktivieren Sie Gruppenbuchungen, um eine Freigabe zu verlangen."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
 #, elixir-autogen, elixir-format

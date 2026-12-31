@@ -10,10 +10,8 @@ defmodule TymeslotWeb.Integration.GitHubOAuthIntegrationTest do
 
   alias Phoenix.Flash
   alias Tymeslot.AppEnv
-  alias Tymeslot.Test.SuiteConfig
 
   @moduletag :oauth_integration
-  @moduletag skip: SuiteConfig.unless_included(:oauth_integration)
   @moduletag :auth
   @moduletag :integrations
 
@@ -25,15 +23,15 @@ defmodule TymeslotWeb.Integration.GitHubOAuthIntegrationTest do
     test "prevents CSRF attacks with state parameter validation" do
       enable_social_auth(:github_enabled)
 
-      # Setup: Create session with expected state
-      conn =
-        build_conn()
-        |> init_test_session(%{})
-        |> put_session(:_oauth_state, "expected_state")
+      # Setup: Start a real flow, so that the session holds the state it issued
+      started = get(build_conn(), ~p"/auth/github")
+      assert {_state, _code_verifier, _issued_at} = get_session(started, "_oauth_state")
 
       # Act: Attempt callback with wrong state
       conn =
-        get(conn, ~p"/auth/github/callback", %{
+        started
+        |> recycle()
+        |> get(~p"/auth/github/callback", %{
           "code" => "some_code",
           "state" => "wrong_state"
         })

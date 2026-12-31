@@ -31,6 +31,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollEditor do
     CandidateTimes,
     LocalTime,
     PollAccess,
+    PollFocus,
     PollFormErrors,
     PollLocationField,
     PollParticipantList,
@@ -106,6 +107,12 @@ defmodule TymeslotWeb.Dashboard.Polls.PollEditor do
       data-leave-target={@parent_myself}
       data-testid="poll-editor"
     >
+      <.subsection_header
+        id={PollFocus.editor_title_id()}
+        size={:lg}
+        level={2}
+        title={dgettext("dashboard_polls", "Edit poll")}
+      />
       <form
         id={"poll-details-form-#{@poll.id}"}
         phx-submit="save"

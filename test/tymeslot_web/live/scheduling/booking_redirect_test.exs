@@ -638,11 +638,10 @@ defmodule TymeslotWeb.Live.Scheduling.BookingRedirectTest do
     assert DateTime.compare(parsed, datetime) == :eq
   end
 
+  # Rendering first makes the view handle whatever it has queued, so a
+  # redirect it was about to issue has arrived.
   defp assert_no_redirect(view) do
-    {path, _flash} = assert_redirect(view, 50)
-    flunk("expected no redirect, got one to #{path}")
-  rescue
-    ExUnit.AssertionError -> :ok
-    ArgumentError -> :ok
+    assert render(view) =~ "<"
+    refute_redirected(view)
   end
 end

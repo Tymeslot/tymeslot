@@ -87,20 +87,20 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycleTest do
       assert {:ok, %{needs_reauth: false}} = CalendarIntegrationQueries.get(integration.id)
     end
 
-    test "a passing remote failure is a transient bootstrap failure", %{
-      integration: integration
-    } do
-      expect(OutlookCalendarAPIMock, :bootstrap_sync, fn _integration -> {:error, :timeout} end)
+    # The answers of the Graph client (`Shared.ApiResponse`, `Outlook.Paging`),
+    # and the bare atom an open circuit gives in place of one.
+    for {answer, class} <- [
+          {{:error, :server_error, "HTTP 503"}, :transient},
+          {{:error, :circuit_open}, :transient},
+          {{:error, :too_many_pages, "Graph read exceeded 100 pages"}, :hard}
+        ] do
+      test "#{inspect(answer)} is a #{class} bootstrap failure", %{integration: integration} do
+        expect(OutlookCalendarAPIMock, :bootstrap_sync, fn _integration ->
+          unquote(Macro.escape(answer))
+        end)
 
-      assert {:error, {:bootstrap_failed, :transient}} = SyncCycle.run(integration)
-    end
-
-    test "a failure no retry can help is a hard bootstrap failure", %{integration: integration} do
-      expect(OutlookCalendarAPIMock, :bootstrap_sync, fn _integration ->
-        {:error, :token_expired}
-      end)
-
-      assert {:error, {:bootstrap_failed, :hard}} = SyncCycle.run(integration)
+        assert {:error, {:bootstrap_failed, unquote(class)}} = SyncCycle.run(integration)
+      end
     end
   end
 
@@ -115,7 +115,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycleTest do
     integration = integration(graph_delta_link: @old_link, last_full_sync_at: nil)
     expect_delta_answer(200, fresh_delta_page())
 
-    expect(OutlookCalendarAPIMock, :bootstrap_sync, fn _integration -> {:error, :timeout} end)
+    expect(OutlookCalendarAPIMock, :bootstrap_sync, fn _integration ->
+      {:error, :server_error, "HTTP 503"}
+    end)
 
     assert :ok = SyncCycle.run(integration)
 

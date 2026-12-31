@@ -18,6 +18,7 @@ defmodule Tymeslot.AppSettingsTest do
   alias Tymeslot.Captcha.RecaptchaHelpers
   alias Tymeslot.ConfigTestHelpers
   alias Tymeslot.Locales
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Helpers.ClientIP
 
@@ -81,6 +82,28 @@ defmodule Tymeslot.AppSettingsTest do
 
       assert Locales.admin_default_locale() == Locales.default_locale()
       assert Locales.booking_default_locale() == Locales.default_locale()
+    end
+  end
+
+  describe "the booking form of address" do
+    test "a DB override reaches the application env, and clearing it unsets it again" do
+      without_config_baseline(:booking_address_form)
+
+      assert {:ok, _updated} = AppSettings.update(%{booking_address_form: "informal"})
+      assert %{booking_address_form: "informal"} = AppSettings.get!()
+      assert Application.get_env(:tymeslot, :booking_address_form) == "informal"
+      assert GuestAddress.instance_default() == :informal
+
+      assert {:ok, _cleared} = AppSettings.reset(:booking_address_form)
+      assert %{booking_address_form: nil} = AppSettings.get!()
+      assert Application.get_env(:tymeslot, :booking_address_form) == nil
+      assert GuestAddress.instance_default() == nil
+    end
+
+    test "an unknown form is rejected rather than stored" do
+      assert {:error, %Changeset{}} = AppSettings.update(%{booking_address_form: "casual"})
+
+      assert %{booking_address_form: nil} = AppSettings.get!()
     end
   end
 

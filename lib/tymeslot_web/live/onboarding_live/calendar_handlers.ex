@@ -34,6 +34,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Reconnection
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
+  alias TymeslotWeb.Helpers.FormErrors
   alias TymeslotWeb.Live.Dashboard.Shared.DashboardHelpers
   alias TymeslotWeb.OnboardingLive.NavigationHandlers
   alias TymeslotWeb.OnboardingLive.ThemeHandlers
@@ -373,6 +374,9 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
           {:error, {:total_reached, _kind} = refusal} ->
             {:refused, AccountTotals.message(refusal)}
 
+          {:error, {:changeset, changeset}} ->
+            {:refused, FormErrors.first(changeset, field_labels())}
+
           {:error, reason} ->
             {:creation_failed, reason}
         end
@@ -503,8 +507,19 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
   defp reconnect_error(:not_found),
     do: dgettext("dashboard_calendar_providers", "Integration not found")
 
+  defp reconnect_error({:changeset, changeset}), do: FormErrors.first(changeset, field_labels())
+
+  defp reconnect_error({category, message}) when category in [:network, :timeout], do: message
   defp reconnect_error(message) when is_binary(message), do: message
   defp reconnect_error(reason), do: DisplayHelpers.connection_error_message(reason)
+
+  defp field_labels do
+    %{
+      base_url: dgettext("dashboard_calendar_providers", "Server URL"),
+      username: dgettext("dashboard_calendar_providers", "Username"),
+      password: dgettext("dashboard_calendar_providers", "Password")
+    }
+  end
 
   defp refresh_connected_calendars(socket) do
     user_id = socket.assigns.current_user.id

@@ -131,7 +131,7 @@ msgstr "Серія"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Series booking is paused: this meeting type books single sessions until you upgrade."
-msgstr "Бронювання серій призупинено: цей тип зустрічі приймає лише окремі сесії, доки ви не оновите підписку."
+msgstr "Бронювання серій призупинено: цей тип зустрічі приймає лише окремі сесії, доки ви не перейдете на вищий тариф."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
@@ -367,7 +367,7 @@ msgstr "Перенести: %{session}"
 #: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "View the series %{name} booked"
-msgstr "Переглянути серію, яку забронював(-ла) %{name}"
+msgstr "Переглянути серію учасника %{name}"
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
 #, elixir-autogen, elixir-format
@@ -530,7 +530,7 @@ msgstr "Повернення коштів неможливе, оскільки �
 #: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "Package booked by %{name}"
-msgstr "Пакет, який забронював(-ла) %{name}"
+msgstr "Пакет учасника %{name}"
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
@@ -565,7 +565,7 @@ msgstr "Переглянути пакет"
 #: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "View the package %{name} booked"
-msgstr "Переглянути пакет, який забронював(-ла) %{name}"
+msgstr "Переглянути пакет учасника %{name}"
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format

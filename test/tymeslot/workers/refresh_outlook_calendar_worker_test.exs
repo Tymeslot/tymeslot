@@ -7,10 +7,13 @@ defmodule Tymeslot.Workers.RefreshOutlookCalendarWorkerTest do
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
+  alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.HealthCheck.Monitor
   alias Tymeslot.Security.Encryption
@@ -479,29 +482,85 @@ defmodule Tymeslot.Workers.RefreshOutlookCalendarWorkerTest do
     end
   end
 
-  describe "perform/1 when the failure is not the remote's fault" do
-    test "still fails on the last attempt, so a bad credential keeps alerting" do
-      # A token refresh that fails is the credential path — exactly what an
-      # operator needs to hear about — so it must not take the transient
-      # discard shortcut, even with every attempt spent.
+  describe "perform/1 when Microsoft does not renew the access token" do
+    setup do
+      stub(OutlookCalendarAPIMock, :refresh_token, &OutlookCalendarAPI.refresh_token/1)
+      stub(OutlookCalendarAPIMock, :bootstrap_sync, &OutlookCalendarAPI.bootstrap_sync/1)
+
+      with_scoped_config(:tymeslot,
+        outlook_oauth: [client_id: "outlook-id", client_secret: "outlook-secret"]
+      )
+
       integration =
         outlook_integration(
           graph_delta_link:
             "https://graph.microsoft.com/v1.0/me/calendarView/delta?$deltatoken=current",
-          token_expires_at: nil
+          token_expires_at: DateTime.add(DateTime.utc_now(:second), -60, :second)
         )
 
-      expect(OutlookCalendarAPIMock, :refresh_token, fn _integration ->
-        {:error, :api_error, "Token refresh failed"}
-      end)
+      %{integration: integration}
+    end
 
-      assert {:error, :delta_sync_failed} =
-               perform_job(
-                 RefreshOutlookCalendarWorker,
-                 %{"calendar_integration_id" => integration.id},
-                 attempt: 5,
-                 max_attempts: 5
-               )
+    for {outage, answer} <- [
+          {"an error of its own", {:ok, %Req.Response{status: 503, body: ""}}},
+          {"an outage named in a refusal",
+           {:ok, %Req.Response{status: 400, body: ~s({"error":"temporarily_unavailable"})}}},
+          {"a rate limit", {:ok, %Req.Response{status: 429, body: ""}}},
+          {"no answer", {:error, %Req.TransportError{reason: :timeout}}}
+        ] do
+      test "discards #{outage} once the retry ladder is spent, as an outage of Graph",
+           %{integration: integration} do
+        token_endpoint_answers(unquote(Macro.escape(answer)))
+
+        for link <- [:followed, nil] do
+          integration = with_link(integration, link)
+
+          assert {:error, _failed} = refresh(integration, 1)
+          assert {:discard, message} = refresh(integration, 5)
+          assert RefreshOutlookCalendarWorker.expected_outcome?(message)
+        end
+      end
+    end
+
+    for {read, link, failure} <- [
+          {"the changes", :followed, :delta_sync_failed},
+          {"the whole calendar", nil, :bootstrap_failed}
+        ] do
+      # Neither heals by waiting for the next sweep, so somebody has to hear of
+      # it, even with every attempt spent.
+      test "still fails on the last attempt to read #{read} when the renewal is refused",
+           %{integration: integration} do
+        token_endpoint_answers(
+          {:ok, %Req.Response{status: 400, body: ~s({"error":"invalid_request"})}}
+        )
+
+        assert {:error, unquote(failure)} = integration |> with_link(unquote(link)) |> refresh(5)
+      end
+
+      test "still fails on the last attempt to read #{read} when the app has no credentials",
+           %{integration: integration} do
+        with_scoped_config(:tymeslot, outlook_oauth: [])
+
+        assert {:error, unquote(failure)} = integration |> with_link(unquote(link)) |> refresh(5)
+      end
+    end
+
+    defp with_link(integration, :followed), do: integration
+
+    defp with_link(integration, nil),
+      do: integration |> Changeset.change(graph_delta_link: nil) |> Repo.update!()
+
+    defp token_endpoint_answers(answer) do
+      stub(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts -> answer end)
+    end
+
+    defp refresh(integration, attempt) do
+      perform_job(
+        RefreshOutlookCalendarWorker,
+        %{"calendar_integration_id" => integration.id},
+        attempt: attempt,
+        max_attempts: 5
+      )
     end
   end
 

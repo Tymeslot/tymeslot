@@ -11,6 +11,8 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
   import TymeslotWeb.OnboardingTestHelpers
 
   alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.CalDAV.Breaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
 
   setup :verify_on_exit!
 
@@ -20,11 +22,11 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
     # transport timeout so unmocked tests fail-fast on the network call rather
     # than raising UnexpectedCallError.
     Mox.stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     Mox.stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     :ok
@@ -163,6 +165,41 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
       # The button is no longer stuck in the discovering state — the user can retry.
       assert html =~ "Discover calendars"
       refute has_element?(view, "button[type='submit'][disabled]")
+    end
+
+    test "says to try again later when the server's circuit breaker is open", %{conn: conn} do
+      client = %{provider: :caldav, base_url: "https://failing-cal.example.com"}
+
+      for _attempt <- 1..3,
+          do: Breaker.run(client, [], fn -> {:provider_error, :unreachable} end)
+
+      assert %{status: :open} = CalendarCircuitBreaker.status(:caldav, "failing-cal.example.com")
+
+      {:ok, view, _html, _user} = setup_onboarding(conn)
+      view = navigate_to_calendar_step(view)
+
+      open_caldav_form(view)
+
+      # The server would answer now, so only the breaker can refuse.
+      stub_caldav_discovery_success()
+
+      view
+      |> form("#caldav-form", %{
+        "url" => client.base_url,
+        "username" => "alice",
+        "password" => "secret"
+      })
+      |> render_submit()
+
+      render_async(view, 2000)
+
+      assert has_element?(
+               view,
+               "#calendar-form-error",
+               "This calendar server has not been responding"
+             )
+
+      assert has_element?(view, "#calendar-form-error", "try again in a few minutes")
     end
 
     test "creates the integration on a successful discovery and advances past the form",
@@ -340,6 +377,31 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
       refute has_element?(view, "button[type='submit'][disabled]")
     end
 
+    test "says how long a server address may be when it is too long to save", %{conn: conn} do
+      {:ok, view, _html, user} = setup_onboarding(conn)
+      view = navigate_to_calendar_step(view)
+      stub_caldav_discovery_success()
+      open_caldav_form(view)
+
+      view
+      |> form("#caldav-form", %{
+        "url" => String.pad_trailing("https://cal.example.com/", 300, "a"),
+        "username" => "alice",
+        "password" => "secret"
+      })
+      |> render_submit()
+
+      render_async(view, 2000)
+
+      assert has_element?(
+               view,
+               "#calendar-form-error",
+               "Server URL: should be at most 255 character(s)"
+             )
+
+      assert Calendar.list_integrations(user.id) == []
+    end
+
     test "ignores a second submit while discovery is already in flight", %{conn: conn} do
       {:ok, view, _html, user} = setup_onboarding(conn)
       view = navigate_to_calendar_step(view)
@@ -392,7 +454,7 @@ defmodule TymeslotWeb.OnboardingLive.CaldavDiscoveryTest do
 
       Mox.stub(Tymeslot.HTTPClientMock, :request, fn _method, url, _body, _headers, _opts ->
         send(test_pid, {:contacted, url})
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
       :ok

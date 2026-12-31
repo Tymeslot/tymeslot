@@ -338,6 +338,84 @@ defmodule Tymeslot.Integrations.Calendar.CreationTest do
       assert Management.list_calendar_integrations(user.id) == []
     end
 
+    # No request is stubbed: the address is refused before anything is sent.
+    test "refuses a server URL longer than its column holds", %{user: user} do
+      params = %{
+        "name" => "Test Calendar",
+        "provider" => "caldav",
+        "url" => String.pad_trailing("https://caldav.example.com/", 256, "a"),
+        "username" => "testuser",
+        "password" => "testpass",
+        "calendar_paths" => "/calendars/testuser/personal/"
+      }
+
+      assert {:error, {:changeset, changeset}} =
+               Creation.create_with_validation(user.id, params, recent_auth(user.id))
+
+      assert %{base_url: ["should be at most 255 character(s)"]} = errors_on(changeset)
+      assert Management.list_calendar_integrations(user.id) == []
+    end
+
+    # Each fits its own column; the account key that joins them does not.
+    test "refuses a server URL and username too long to store together", %{user: user} do
+      params = %{
+        "name" => "Test Calendar",
+        "provider" => "caldav",
+        "url" => String.pad_trailing("https://caldav.example.com/", 240, "a"),
+        "username" => String.duplicate("u", 20),
+        "password" => "testpass",
+        "calendar_paths" => "/calendars/testuser/personal/"
+      }
+
+      assert {:error, {:changeset, changeset}} =
+               Creation.create_with_validation(user.id, params, recent_auth(user.id))
+
+      assert errors_on(changeset) == %{base_url: ["should be at most 233 character(s)"]}
+
+      long_username = %{
+        params
+        | "url" => "https://caldav.example.com",
+          "username" => String.duplicate("u", 250)
+      }
+
+      assert {:error, {:changeset, changeset}} =
+               Creation.create_with_validation(user.id, long_username, recent_auth(user.id))
+
+      assert errors_on(changeset) == %{username: ["should be at most 227 character(s)"]}
+
+      both_long = %{
+        params
+        | "url" => String.pad_trailing("https://caldav.example.com/", 255, "a"),
+          "username" => String.duplicate("u", 254)
+      }
+
+      assert {:error, {:changeset, changeset}} =
+               Creation.create_with_validation(user.id, both_long, recent_auth(user.id))
+
+      assert errors_on(changeset) == %{base_url: ["should be at most 126 character(s)"]}
+      assert Management.list_calendar_integrations(user.id) == []
+    end
+
+    # The address stored is a short form of the one entered, which is the one
+    # the organiser sees and has to shorten.
+    test "names a limit for the address entered, not the form of it stored", %{user: user} do
+      browser_path = "/apps/calendar/dayGridMonth/"
+
+      params = %{
+        "name" => "Test Calendar",
+        "provider" => "nextcloud",
+        "url" => String.pad_trailing("https://cloud.example.com" <> browser_path, 300, "a"),
+        "username" => "testuser",
+        "password" => "testpass",
+        "calendar_paths" => "/calendars/testuser/personal/"
+      }
+
+      assert {:error, {:changeset, changeset}} =
+               Creation.create_with_validation(user.id, params, recent_auth(user.id))
+
+      assert errors_on(changeset) == %{base_url: ["should be at most 245 character(s)"]}
+    end
+
     test "surfaces a failed connection probe as a form-level error", %{user: user} do
       params = %{
         "name" => "Test Calendar",

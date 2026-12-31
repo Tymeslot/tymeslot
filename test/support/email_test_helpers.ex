@@ -9,7 +9,13 @@ defmodule Tymeslot.EmailTestHelpers do
   alias Tymeslot.Emails.Shared.Formatting
 
   @doc """
-  Builds appointment details map for testing email templates.
+  Builds appointment details map for testing email templates: every key
+  `Tymeslot.Emails.AppointmentBuilder.from_meeting/1` answers with for a
+  one-to-one video booking with a reminder, and no other. The booking belongs
+  to no stored host, so what is looked up by `:organizer_user_id` or
+  `:booking_page_id` finds nothing unless a test gives them. A `:location` of
+  another name is a place, and the guests' link follows `:meeting_url`, as in
+  the real payload.
 
   ## Options
 
@@ -31,7 +37,7 @@ defmodule Tymeslot.EmailTestHelpers do
     * `:start_time_attendee_tz` - Start datetime in attendee TZ (default: start_time in America/New_York)
     * `:end_time_attendee_tz` - End datetime in attendee TZ (default: end_time in America/New_York)
     * `:duration` - Duration in minutes (default: 60)
-    * `:location` - Location (default: "Virtual Meeting")
+    * `:location` - Location (default: "Video Call")
     * `:meeting_type` - Meeting type (default: "Discovery Call")
     * `:reschedule_url` - Reschedule URL (default: generated)
     * `:cancel_url` - Cancel URL (default: generated)
@@ -56,6 +62,8 @@ defmodule Tymeslot.EmailTestHelpers do
   @spec build_appointment_details(map()) :: map()
   def build_appointment_details(overrides \\ %{}) do
     uid = Map.get(overrides, :uid, "test-uid-#{System.unique_integer([:positive])}")
+    location = Map.get(overrides, :location, "Video Call")
+    meeting_url = Map.get(overrides, :meeting_url, "https://meet.example.com/#{uid}")
     base_url = "https://tymeslot.example.com"
 
     defaults = %{
@@ -63,17 +71,28 @@ defmodule Tymeslot.EmailTestHelpers do
       title: "Test Meeting",
       summary: "Test Meeting Summary",
       description: "Test meeting description with details",
+      organizer_user_id: nil,
       organizer_name: "John Organizer",
       organizer_email: "organizer@example.com",
       organizer_title: "Product Manager",
       organizer_avatar_url: nil,
       organizer_contact_info: "Contact me anytime",
+      organizer_locale: "en",
+      organizer_time_format: nil,
+      organizer_note: nil,
+      booking_page_id: nil,
+      booking_page_name: nil,
+      booking_payment: nil,
+      address_form: nil,
       attendee_name: "Jane Attendee",
       attendee_email: "attendee@example.com",
       attendee_phone: "+1-555-0123",
       attendee_company: "Acme Corp",
       attendee_message: "Looking forward to discussing the project",
       attendee_locale: "en",
+      unnamed_guests: 0,
+      custom_field_answers: %{},
+      custom_fields_snapshot: [],
       date: ~D[2026-01-15],
       start_time: ~U[2026-01-15 14:00:00Z],
       end_time: ~U[2026-01-15 15:00:00Z],
@@ -84,16 +103,25 @@ defmodule Tymeslot.EmailTestHelpers do
       end_time_attendee_tz: DateTime.shift_zone!(~U[2026-01-15 15:00:00Z], "America/New_York"),
       attendee_timezone: "America/New_York",
       duration: 60,
-      location: "Virtual Meeting",
+      capacity: 1,
+      ical_sequence: 0,
+      location: location,
+      location_details: location,
+      location_type: if(location == "Video Call", do: :video, else: :in_person),
       meeting_type: "Discovery Call",
       reschedule_url: "#{base_url}/reschedule/#{uid}",
       cancel_url: "#{base_url}/cancel/#{uid}",
-      meeting_url: "https://meet.example.com/#{uid}",
+      meeting_url: meeting_url,
       organizer_video_url: "https://meet.example.com/#{uid}?role=host",
       attendee_video_url: "https://meet.example.com/#{uid}?role=guest",
+      guest_video_url: meeting_url,
       view_url: "#{base_url}/meetings/#{uid}",
+      calendar_ics_url: "#{base_url}/johndoe/meeting/#{uid}/calendar.ics",
+      google_calendar_url: "#{base_url}/johndoe/meeting/#{uid}/google-calendar",
       booking_url: "#{base_url}/johndoe",
+      abuse_report_url: nil,
       reminder_time: "30 minutes",
+      reminder_raw: %{value: 30, unit: "minutes"},
       reminders_summary: "I'll send you a reminder 30 minutes before our appointment.",
       reminders_enabled: true,
       time_until: "30 minutes",
@@ -130,7 +158,6 @@ defmodule Tymeslot.EmailTestHelpers do
             end_time_owner_tz: shift.(details.end_time_owner_tz),
             start_time_attendee_tz: shift.(details.start_time_attendee_tz),
             end_time_attendee_tz: shift.(details.end_time_attendee_tz),
-            location_type: :video,
             position: position,
             series_count: count,
             dashboard_url:
@@ -172,28 +199,6 @@ defmodule Tymeslot.EmailTestHelpers do
   end
 
   @doc """
-  Builds minimal appointment details for simpler tests.
-  """
-  @spec build_minimal_appointment_details(map()) :: map()
-  def build_minimal_appointment_details(overrides \\ %{}) do
-    Map.merge(
-      %{
-        uid: "minimal-#{System.unique_integer([:positive])}",
-        organizer_name: "Organizer",
-        organizer_email: "organizer@test.com",
-        attendee_name: "Attendee",
-        attendee_email: "attendee@test.com",
-        attendee_locale: "en",
-        date: ~D[2026-01-15],
-        start_time: ~U[2026-01-15 14:00:00Z],
-        end_time: ~U[2026-01-15 15:00:00Z],
-        duration: 60
-      },
-      overrides
-    )
-  end
-
-  @doc """
   Formats a date for test assertions, in the locale the assertion expects.
   """
   @spec format_date_short(Date.t(), String.t()) :: String.t()
@@ -222,38 +227,6 @@ defmodule Tymeslot.EmailTestHelpers do
       username: "testuser",
       email_verified: false,
       email_verified_at: nil
-    }
-
-    Map.merge(defaults, overrides)
-  end
-
-  @doc """
-  Builds verification data for email verification tests.
-  """
-  @spec build_verification_data(map()) :: map()
-  def build_verification_data(overrides \\ %{}) do
-    token = "test-verification-token-#{System.unique_integer([:positive])}"
-
-    defaults = %{
-      token: token,
-      email: "verify@example.com",
-      verification_url: "https://tymeslot.example.com/verify/#{token}"
-    }
-
-    Map.merge(defaults, overrides)
-  end
-
-  @doc """
-  Builds password reset data for password reset email tests.
-  """
-  @spec build_password_reset_data(map()) :: map()
-  def build_password_reset_data(overrides \\ %{}) do
-    token = "test-reset-token-#{System.unique_integer([:positive])}"
-
-    defaults = %{
-      token: token,
-      email: "reset@example.com",
-      reset_url: "https://tymeslot.example.com/password-reset/#{token}"
     }
 
     Map.merge(defaults, overrides)
@@ -301,23 +274,6 @@ defmodule Tymeslot.EmailTestHelpers do
       organizer_name: "Test Organiser",
       organizer_email: "organiser@example.com",
       changes: [{:location, "Room A", "Room B"}]
-    }
-
-    Map.merge(defaults, overrides)
-  end
-
-  @doc """
-  Builds email change data for email change email tests.
-  """
-  @spec build_email_change_data(map()) :: map()
-  def build_email_change_data(overrides \\ %{}) do
-    token = "test-change-token-#{System.unique_integer([:positive])}"
-
-    defaults = %{
-      token: token,
-      old_email: "old@example.com",
-      new_email: "new@example.com",
-      verification_url: "https://tymeslot.example.com/email-change/verify/#{token}"
     }
 
     Map.merge(defaults, overrides)

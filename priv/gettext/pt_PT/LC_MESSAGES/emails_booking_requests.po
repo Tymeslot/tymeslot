@@ -403,3 +403,15 @@ msgstr "Pedido de remarcação caducado: %{title} - %{date}"
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold your place until then."
 msgstr "A sua marcação ainda não está confirmada. Clique no botão abaixo até %{by_deadline} para a confirmar. Até lá, mantemos o seu lugar reservado."
+
+#: lib/tymeslot/emails/templates/booking_email_verification.ex
+#, elixir-autogen, elixir-format
+msgctxt "after greeting"
+msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold the time for you until then."
+msgstr "A sua marcação ainda não está confirmada. Clique no botão abaixo até %{by_deadline} para a confirmar. Até lá, mantemos a hora reservada para si."
+
+#: lib/tymeslot/emails/templates/booking_email_verification.ex
+#, elixir-autogen, elixir-format
+msgctxt "after greeting"
+msgid "Your booking is not confirmed yet. Click the button below by %{by_deadline} to confirm it, and we will hold your place until then."
+msgstr "A sua marcação ainda não está confirmada. Clique no botão abaixo até %{by_deadline} para a confirmar. Até lá, mantemos o seu lugar reservado."

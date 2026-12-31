@@ -437,11 +437,6 @@ msgstr "Je nutné zadat URL webhooku."
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
 #, elixir-autogen, elixir-format
-msgid "Webhook created successfully"
-msgstr "Webhook byl vytvořen."
-
-#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
-#, elixir-autogen, elixir-format
 msgid "Webhook deleted successfully"
 msgstr "Webhook byl smazán."
 
@@ -762,3 +757,8 @@ msgstr "Spustí se jednou, když si někdo zarezervuje sérii nebo balíček ter
 #, elixir-autogen, elixir-format
 msgid "Triggers once when the remaining sessions of a series or dates of a package are cancelled together, instead of Meeting Cancelled for each one"
 msgstr "Spustí se jednou, když se najednou zruší zbývající termíny série nebo balíčku, místo „Schůzka byla zrušena“ pro každý termín"
+
+#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Webhook created successfully. Copy its security token from this page; you can find it again by editing the webhook."
+msgstr "Webhook byl vytvořen. Zkopírujte si z této stránky jeho bezpečnostní token. Později jej znovu najdete při úpravě webhooku."

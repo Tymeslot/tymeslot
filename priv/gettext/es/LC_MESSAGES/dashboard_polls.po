@@ -491,6 +491,7 @@ msgstr "Eliminar la votación"
 msgid "Delete this poll"
 msgstr "Eliminar esta votación"
 
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
 #: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
 #, elixir-autogen, elixir-format
 msgid "Edit poll"
@@ -902,7 +903,7 @@ msgstr "Este horario choca con un evento de tu calendario."
 #: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
 #, elixir-autogen, elixir-format
 msgid "%{day} at %{time}"
-msgstr "%{day} a las %{time}"
+msgstr "%{day}, %{time}"
 
 #: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
 #, elixir-autogen, elixir-format
@@ -922,7 +923,7 @@ msgstr "Comprobando tu calendario…"
 #: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
 #, elixir-autogen, elixir-format
 msgid "Click a time to add it as a candidate, or click a candidate to remove it."
-msgstr "Haz clic en un horario para añadirlo como propuesto, o en un horario propuesto para quitarlo."
+msgstr "Haz clic en un horario para agregarlo como propuesto, o en un horario propuesto para quitarlo."
 
 #: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
 #, elixir-autogen, elixir-format
@@ -982,7 +983,7 @@ msgstr "Del tipo de reunión: videollamada"
 #: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Its calendar is used for the meeting when you confirm a time, and its location while the poll has none of its own. The poll's times and title stay as they are."
-msgstr "Su calendario se usa para la reunión cuando confirmas un horario, y su lugar mientras la encuesta no tenga uno propio. Los horarios y el título de la encuesta no cambian."
+msgstr "Su calendario se usa para la reunión cuando confirmas un horario, y su lugar mientras la votación no tenga uno propio. Los horarios y el título de la votación no cambian."
 
 #: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
 #, elixir-autogen, elixir-format

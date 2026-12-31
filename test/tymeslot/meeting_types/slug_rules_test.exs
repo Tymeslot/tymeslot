@@ -34,6 +34,7 @@ defmodule Tymeslot.MeetingTypes.SlugRulesTest do
 
     test "gives an empty slug for a name nothing can be spelt from" do
       assert SlugRules.from_name("¿¡ — !?") == ""
+      assert SlugRules.from_name("---") == ""
       assert SlugRules.from_name("🎉") == ""
     end
   end

@@ -259,7 +259,7 @@ msgstr "Sin un calendario, tu página de reservas no puede aceptar reservas"
 #: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
 #, elixir-autogen, elixir-format
 msgid "%{day} at %{time}"
-msgstr "%{day} a las %{time}"
+msgstr "%{day}, %{time}"
 
 #: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
 #, elixir-autogen, elixir-format

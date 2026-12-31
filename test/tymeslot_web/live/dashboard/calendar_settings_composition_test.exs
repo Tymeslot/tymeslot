@@ -53,11 +53,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
       `load_integrations/1` pre-filters by `user_id` and the toggle
       button never renders for integrations the current user does not
       own.
-    * `test_connection` against a timed-out integration — no UI button
-      in `calendar_settings/components.ex` emits the `test_connection`
-      event today. The handler at `calendar_settings_component.ex:315`
-      is currently unreachable through the UI, so a composition test
-      would only exercise the handler directly, which is a unit test.
   """
 
   use TymeslotWeb.LiveCase, async: true
@@ -148,16 +143,18 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
           {"baikal", "Baikal"}
         ] do
       @provider provider
-      @label label
 
-      test "selecting the #{label} provider navigates to its config form", %{conn: conn} do
+      test "selecting the #{label} provider opens its config form", %{conn: conn} do
         {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+        config_form = "#calendar-discovery-form-#{@provider}"
+        refute has_element?(view, config_form)
 
         view
         |> element("button[phx-click='connect_provider'][phx-value-provider='#{@provider}']")
         |> render_click()
 
-        assert render(view) =~ @label
+        assert has_element?(view, config_form)
       end
     end
 
@@ -356,7 +353,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
         if id == ok_integration.id do
           {:ok, [%{"id" => "primary", "summary" => "Primary"}]}
         else
-          {:error, :api_error}
+          {:error, :server_error, "HTTP 503"}
         end
       end)
 
@@ -614,6 +611,10 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
       {:ok, profile} = ProfileQueries.get_by_user_id(user.id)
       assert is_binary(profile.freebusy_token) and profile.freebusy_token != ""
       assert rendered =~ profile.freebusy_token
+
+      # The pressed button is gone, so focus moves to the link in its place.
+      assert has_element?(view, "#freebusy-url[tabindex='-1']", profile.freebusy_token)
+      assert_push_event(view, "focus", %{id: "freebusy-url"})
     end
 
     test "regenerate_freebusy replaces the token and renders the new URL", %{
@@ -660,7 +661,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
 
       rendered = render(view)
       refute rendered =~ "/free-busy/"
-      assert has_element?(view, "button[phx-click='enable_freebusy']")
+      assert has_element?(view, "#freebusy-enable[phx-click='enable_freebusy']")
+      assert_push_event(view, "focus", %{id: "freebusy-enable"})
 
       {:ok, profile} = ProfileQueries.get_by_user_id(user.id)
       assert is_nil(profile.freebusy_token)

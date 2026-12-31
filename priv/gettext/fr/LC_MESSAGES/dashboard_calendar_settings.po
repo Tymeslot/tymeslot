@@ -78,11 +78,6 @@ msgstr "Connectez un calendrier pour que Tymeslot puisse lire vos disponibilité
 msgid "Connection issues"
 msgstr "Problèmes de connexion"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
-#, elixir-autogen, elixir-format
-msgid "Connection test failed: %{reason}"
-msgstr "Échec du test de connexion : %{reason}"
-
 #: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
 #, elixir-autogen, elixir-format
 msgid "Disable feed"
@@ -114,7 +109,6 @@ msgid "Healthy"
 msgstr "Opérationnel"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/provider_consent.ex
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Integration not found"
 msgstr "Intégration introuvable"
@@ -215,7 +209,7 @@ msgstr "Mettre à niveau"
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Upgrade Google Calendar permissions"
-msgstr "Mettre à niveau les autorisations Google Calendar"
+msgstr "Mettre à niveau les autorisations Google Agenda"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
 #, elixir-autogen, elixir-format

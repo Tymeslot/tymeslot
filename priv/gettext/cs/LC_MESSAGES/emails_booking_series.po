@@ -80,22 +80,22 @@ msgstr "Potvrzeno"
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, I'm sorry, but I've had to cancel the sessions below."
-msgstr "Dobrý den, %{name}, je mi líto, ale níže uvedené termíny musím zrušit."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, je mi líto, ale níže uvedené termíny musím zrušit."
 
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, the sessions below are cancelled, as you asked. There is nothing more you need to do."
-msgstr "Dobrý den, %{name}, podle vašeho přání byly níže uvedené termíny zrušeny. Nic dalšího už dělat nemusíte."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, podle <<vašeho|tvého>> přání byly níže uvedené termíny zrušeny. Nic dalšího už dělat <<nemusíte|nemusíš>>."
 
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your sessions are booked. Each one has its own links below, in case one of them needs to move."
-msgstr "Dobrý den, %{name}, vaše termíny jsou zarezervované. U každého z nich najdete níže vlastní odkazy pro případ, že by bylo potřeba některý přesunout."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, <<vaše|tvoje>> termíny jsou zarezervované. U každého z nich <<najdete|najdeš>> níže vlastní odkazy pro případ, že by bylo potřeba některý přesunout."
 
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "If you added these sessions to your calendar, the attached file removes them there."
-msgstr "Pokud máte tyto termíny v kalendáři, přiložený soubor je z něj odstraní."
+msgstr "Pokud <<máte|máš>> tyto termíny v kalendáři, přiložený soubor je z něj odstraní."
 
 #: lib/tymeslot/emails/shared/series_sessions.ex
 #, elixir-autogen, elixir-format
@@ -130,12 +130,12 @@ msgstr "Termín %{position} z %{count}"
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "The attached calendar file adds every session to your calendar."
-msgstr "Přiložený soubor přidá všechny termíny do vašeho kalendáře."
+msgstr "Přiložený soubor přidá všechny termíny do <<vašeho|tvého>> kalendáře."
 
 #: lib/tymeslot/emails/shared/series_sessions.ex
 #, elixir-autogen, elixir-format
 msgid "The join link will be in your reminder."
-msgstr "Odkaz pro připojení najdete v připomínce."
+msgstr "Odkaz pro připojení <<najdete|najdeš>> v připomínce."
 
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
@@ -145,8 +145,9 @@ msgstr "Celkem zaplaceno: %{amount}"
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Would you like to book another time?"
-msgstr "Chcete si rezervovat jiný termín?"
+msgstr "<<Chcete|Chceš>> si rezervovat jiný termín?"
 
+# host only
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "You cancelled %{count} session with %{attendee}"
@@ -155,6 +156,7 @@ msgstr[0] "Zrušen %{count} termín s účastníkem %{attendee}"
 msgstr[1] "Zrušeny %{count} termíny s účastníkem %{attendee}"
 msgstr[2] "Zrušeno %{count} termínů s účastníkem %{attendee}"
 
+# host only
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "You cancelled the sessions below. %{attendee} has been told."
@@ -164,9 +166,9 @@ msgstr "Níže uvedené termíny byly zrušeny. Účastník %{attendee} o tom u
 #, elixir-autogen, elixir-format
 msgid "Your %{count} session with %{host} is booked"
 msgid_plural "Your %{count} sessions with %{host} are booked"
-msgstr[0] "Máte zarezervovaný %{count} termín s hostitelem %{host}"
-msgstr[1] "Máte zarezervované %{count} termíny s hostitelem %{host}"
-msgstr[2] "Máte zarezervováno %{count} termínů s hostitelem %{host}"
+msgstr[0] "<<Máte|Máš>> zarezervovaný %{count} termín s hostitelem %{host}"
+msgstr[1] "<<Máte|Máš>> zarezervované %{count} termíny s hostitelem %{host}"
+msgstr[2] "<<Máte|Máš>> zarezervováno %{count} termínů s hostitelem %{host}"
 
 #: lib/tymeslot/emails/shared/series_sessions.ex
 #, elixir-autogen, elixir-format
@@ -186,6 +188,7 @@ msgstr[2] "Účastník %{attendee} žádá o %{count} termínů"
 msgid "Approve all sessions"
 msgstr "Schválit všechny termíny"
 
+# host only
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Both buttons open the request for you to confirm. Your answer applies to every session, and nothing is decided until you choose there."
@@ -196,36 +199,39 @@ msgstr "Obě tlačítka nejprve otevřou žádost, kde svou volbu potvrdíte. Va
 msgid "Decline all sessions"
 msgstr "Zamítnout všechny termíny"
 
+# host only
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Every session is held until you answer. If you haven't replied by %{by_deadline}, the request lapses and %{name} is told the times are free again."
 msgstr "Všechny termíny zůstávají rezervované, dokud neodpovíte. Bez odpovědi do %{by_deadline} žádost propadne a %{name} se dozví, že jsou termíny opět volné."
 
+# host only
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Every session stays held for %{name} until you answer."
-msgstr "Všechny termíny zůstávají rezervované pro %{name}, dokud neodpovíte."
+msgstr "Všechny termíny zůstávají rezervované pro účastníka %{name}, dokud neodpovíte."
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{host} can't make the sessions below, so none of them is booked."
-msgstr "Dobrý den, %{name}, %{host} na níže uvedené termíny nemá čas, proto žádný z nich není zarezervovaný."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, %{host} na níže uvedené termíny nemá čas, proto žádný z nich není zarezervovaný."
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{host} has your request for the sessions below. They are held for you but not booked until %{host} approves them, and you'll hear either way by %{by_deadline}."
-msgstr "Dobrý den, %{name}, vaši žádost o níže uvedené termíny jsme předali hostiteli %{host}. Termíny pro vás zatím držíme, ale zarezervované budou až poté, co je %{host} schválí. Odpověď dostanete v každém případě do %{by_deadline}."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, <<vaši|tvou>> žádost o níže uvedené termíny jsme předali hostiteli %{host}. Termíny pro <<vás|tebe>> zatím držíme, ale zarezervované budou až poté, co je %{host} schválí. Odpověď <<dostanete|dostaneš>> v každém případě do %{by_deadline}."
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{host} has your request for the sessions below. They are held for you but not booked until %{host} approves them."
-msgstr "Dobrý den, %{name}, vaši žádost o níže uvedené termíny jsme předali hostiteli %{host}. Termíny pro vás zatím držíme, ale zarezervované budou až poté, co je %{host} schválí."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, <<vaši|tvou>> žádost o níže uvedené termíny jsme předali hostiteli %{host}. Termíny pro <<vás|tebe>> zatím držíme, ale zarezervované budou až poté, co je %{host} schválí."
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your request wasn't answered in time, so the sessions below are no longer held for you."
-msgstr "Dobrý den, %{name}, vaše žádost nebyla včas zodpovězena, proto pro vás níže uvedené termíny již nejsou rezervované."
+msgstr "<<Dobrý den, %{name}, vaše žádost nebyla včas zodpovězena, proto pro vás|Ahoj, %{name}, tvoje žádost nebyla včas zodpovězena, proto pro tebe>> níže uvedené termíny již nejsou rezervované."
 
+# host only
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Needs your answer"
@@ -254,31 +260,31 @@ msgstr "Tyto termíny jsou opět k dispozici pro rezervaci."
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "They added:"
-msgstr "Doplnil(a):"
+msgstr "Připojená zpráva:"
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Your request for %{count} session expired"
 msgid_plural "Your request for %{count} sessions expired"
-msgstr[0] "Vaše žádost o %{count} termín vypršela"
-msgstr[1] "Vaše žádost o %{count} termíny vypršela"
-msgstr[2] "Vaše žádost o %{count} termínů vypršela"
+msgstr[0] "<<Vaše|Tvoje>> žádost o %{count} termín vypršela"
+msgstr[1] "<<Vaše|Tvoje>> žádost o %{count} termíny vypršela"
+msgstr[2] "<<Vaše|Tvoje>> žádost o %{count} termínů vypršela"
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Your request for %{count} session was declined"
 msgid_plural "Your request for %{count} sessions was declined"
-msgstr[0] "Vaše žádost o %{count} termín byla zamítnuta"
-msgstr[1] "Vaše žádost o %{count} termíny byla zamítnuta"
-msgstr[2] "Vaše žádost o %{count} termínů byla zamítnuta"
+msgstr[0] "<<Vaše|Tvoje>> žádost o %{count} termín byla zamítnuta"
+msgstr[1] "<<Vaše|Tvoje>> žádost o %{count} termíny byla zamítnuta"
+msgstr[2] "<<Vaše|Tvoje>> žádost o %{count} termínů byla zamítnuta"
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Your request for %{count} session was sent"
 msgid_plural "Your request for %{count} sessions was sent"
-msgstr[0] "Vaše žádost o %{count} termín byla odeslána"
-msgstr[1] "Vaše žádost o %{count} termíny byla odeslána"
-msgstr[2] "Vaše žádost o %{count} termínů byla odeslána"
+msgstr[0] "<<Vaše|Tvoje>> žádost o %{count} termín byla odeslána"
+msgstr[1] "<<Vaše|Tvoje>> žádost o %{count} termíny byla odeslána"
+msgstr[2] "<<Vaše|Tvoje>> žádost o %{count} termínů byla odeslána"
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
@@ -309,6 +315,7 @@ msgstr[0] "Účastník %{attendee} zrušil %{count} termín svého balíčku"
 msgstr[1] "Účastník %{attendee} zrušil %{count} termíny svého balíčku"
 msgstr[2] "Účastník %{attendee} zrušil %{count} termínů svého balíčku"
 
+# host only
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "%{attendee} cancelled their booking of the dates below. The dates themselves stay in your calendar."
@@ -318,9 +325,9 @@ msgstr "Účastník %{attendee} zrušil svou rezervaci níže uvedených termín
 #, elixir-autogen, elixir-format
 msgid "%{count} date of your package cancelled"
 msgid_plural "%{count} dates of your package cancelled"
-msgstr[0] "%{count} termín vašeho balíčku byl zrušen"
-msgstr[1] "%{count} termíny vašeho balíčku byly zrušeny"
-msgstr[2] "%{count} termínů vašeho balíčku bylo zrušeno"
+msgstr[0] "%{count} termín <<vašeho|tvého>> balíčku byl zrušen"
+msgstr[1] "%{count} termíny <<vašeho|tvého>> balíčku byly zrušeny"
+msgstr[2] "%{count} termínů <<vašeho|tvého>> balíčku bylo zrušeno"
 
 #: lib/tymeslot/emails/shared/series_sessions.ex
 #, elixir-autogen, elixir-format
@@ -330,23 +337,24 @@ msgstr "Termín %{position} z %{count}"
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, I'm sorry, but I've had to cancel your package. These are the dates that won't take place for you."
-msgstr "Dobrý den, %{name}, je mi líto, ale váš balíček musím zrušit. Níže najdete termíny, které pro vás odpadají."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, je mi líto, ale <<váš|tvůj>> balíček musím zrušit. Níže <<najdete|najdeš>> termíny, které pro <<vás|tebe>> odpadají."
 
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your package is booked. All its dates are below. They belong together, so the package can only be cancelled as a whole."
-msgstr "Dobrý den, %{name}, váš balíček je zarezervovaný. Níže najdete všechny jeho termíny. Patří k sobě, proto lze balíček zrušit jen jako celek."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, <<váš|tvůj>> balíček je zarezervovaný. Níže <<najdete|najdeš>> všechny jeho termíny. Patří k sobě, proto lze balíček zrušit jen jako celek."
 
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your package is cancelled with the dates below, as you asked. There is nothing more you need to do."
-msgstr "Dobrý den, %{name}, podle vašeho přání byl váš balíček zrušen, a to s níže uvedenými termíny. Nic dalšího už dělat nemusíte."
+msgstr "<<Dobrý den, %{name}, podle vašeho přání byl váš|Ahoj, %{name}, podle tvého přání byl tvůj>> balíček zrušen, a to s níže uvedenými termíny. Nic dalšího už dělat <<nemusíte|nemusíš>>."
 
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "If you added these dates to your calendar, the attached file removes them there."
-msgstr "Pokud máte tyto termíny v kalendáři, přiložený soubor je z něj odstraní."
+msgstr "Pokud <<máte|máš>> tyto termíny v kalendáři, přiložený soubor je z něj odstraní."
 
+# one form
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Manage your package"
@@ -368,18 +376,20 @@ msgstr[2] "Balíček %{count} termínů byl zarezervován"
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "The attached calendar file adds every date to your calendar."
-msgstr "Přiložený soubor přidá všechny termíny do vašeho kalendáře."
+msgstr "Přiložený soubor přidá všechny termíny do <<vašeho|tvého>> kalendáře."
 
 #: lib/tymeslot/emails/shared/series_sessions.ex
 #, elixir-autogen, elixir-format
 msgid "This date has been cancelled."
 msgstr "Tento termín byl zrušen."
 
+# host only
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "You cancelled %{attendee}'s booking of the dates below. %{attendee} has been told. The dates themselves stay in your calendar."
 msgstr "Rezervace níže uvedených termínů pro účastníka %{attendee} byla zrušena. Účastník %{attendee} o tom už ví. Samotné termíny zůstávají ve vašem kalendáři."
 
+# host only
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "You cancelled %{count} date of the package %{attendee} booked"
@@ -392,6 +402,6 @@ msgstr[2] "Zrušeno %{count} termínů z balíčku účastníka %{attendee}"
 #, elixir-autogen, elixir-format
 msgid "Your package of %{count} date with %{host} is booked"
 msgid_plural "Your package of %{count} dates with %{host} is booked"
-msgstr[0] "Máte zarezervovaný balíček %{count} termínu s hostitelem %{host}"
-msgstr[1] "Máte zarezervovaný balíček %{count} termínů s hostitelem %{host}"
-msgstr[2] "Máte zarezervovaný balíček %{count} termínů s hostitelem %{host}"
+msgstr[0] "<<Máte|Máš>> zarezervovaný balíček %{count} termínu s hostitelem %{host}"
+msgstr[1] "<<Máte|Máš>> zarezervovaný balíček %{count} termínů s hostitelem %{host}"
+msgstr[2] "<<Máte|Máš>> zarezervovaný balíček %{count} termínů s hostitelem %{host}"

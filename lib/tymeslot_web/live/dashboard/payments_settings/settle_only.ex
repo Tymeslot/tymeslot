@@ -51,7 +51,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.SettleOnly do
       <.payments_table
         :if={@account && not needs_onboarding?(@account)}
         payments={@payments}
-        account={@account}
         timezone={@timezone}
         time_format={@time_format}
         myself={@myself}

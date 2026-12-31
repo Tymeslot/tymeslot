@@ -64,12 +64,12 @@ msgstr "Jméno hosta je povinné"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting with %{name}"
-msgstr "Schůzka s %{name}"
+msgstr "Schůzka – %{name}"
 
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This calendar is read-only. Events on it can't be changed from Tymeslot."
-msgstr "Tento kalendář je jen pro čtení. Události v něm nelze měnit z Tymeslotu."
+msgstr "Tento kalendář je jen pro čtení. Události v něm nelze měnit z aplikace Tymeslot."
 
 #: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
 #, elixir-autogen, elixir-format
@@ -540,3 +540,13 @@ msgstr "Série této události se změnila. Chcete-li událost dál upravovat, o
 #, elixir-autogen, elixir-format
 msgid "This series uses a time zone that only your calendar app knows, so it cannot be changed like this here. Please make this change in your calendar app."
 msgstr "Tato série používá časové pásmo, které zná jen vaše kalendářová aplikace, a proto ji zde nelze takto změnit. Proveďte prosím tuto změnu ve své kalendářové aplikaci."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "The clocks change at the time of this event, so the events after it cannot be changed from here. Please start from the next event of the series."
+msgstr "V čase této události se posouvají hodiny, a proto zde nelze změnit události, které po ní následují. Začněte prosím od další události série."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This date was added to the series outside its repeat rule, so the events after it cannot be changed from here. Please change this event on its own, or start from another date of the series."
+msgstr "Tento termín byl do série přidán mimo její pravidlo opakování, a proto zde nelze změnit události, které po něm následují. Změňte prosím tuto událost samostatně, nebo začněte od jiného termínu série."

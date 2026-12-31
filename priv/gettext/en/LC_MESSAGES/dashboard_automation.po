@@ -437,11 +437,6 @@ msgstr ""
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
 #, elixir-autogen, elixir-format
-msgid "Webhook created successfully"
-msgstr ""
-
-#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
-#, elixir-autogen, elixir-format
 msgid "Webhook deleted successfully"
 msgstr ""
 
@@ -760,4 +755,9 @@ msgstr ""
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when the remaining sessions of a series or dates of a package are cancelled together, instead of Meeting Cancelled for each one"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Webhook created successfully. Copy its security token from this page; you can find it again by editing the webhook."
 msgstr ""

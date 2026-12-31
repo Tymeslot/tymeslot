@@ -46,7 +46,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
     # don't care about channel loading. Tests that do care override with
     # `expect/4`.
     stub(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     conn = log_in_user(conn, user)
@@ -326,6 +326,39 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
       assert html =~ "Finish Slack setup"
       assert html =~ "Pick a channel"
     end
+
+    # The link reopens the form after a lost connection too, and the browser
+    # then sends back everything it held, the ticked events included.
+    test "a reconnecting page gets its ticked events back", %{conn: conn, user: user} do
+      ConfigTestHelpers.with_scoped_config(:tymeslot,
+        slack_oauth_available: true,
+        slack_client_id: "test-client-id"
+      )
+
+      pending =
+        insert(:slack_integration,
+          user: user,
+          app_mode: :oauth,
+          channel_id: nil,
+          channel_name: nil
+        )
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation?slack_pending=#{pending.id}")
+      created = ~s(#slack-form input[type="checkbox"][value="meeting.created"])
+      cancelled = ~s(#slack-form input[type="checkbox"][value="meeting.cancelled"])
+      assert has_element?(view, created <> "[checked]")
+
+      assert has_element?(view, ~s(#slack-form[phx-auto-recover="slack_recover"]))
+      recover = &(view |> with_target("#automation-view") |> render_change("slack_recover", &1))
+
+      recover.(%{"slack" => %{"events" => ["meeting.cancelled"]}})
+      refute has_element?(view, created <> "[checked]")
+      assert has_element?(view, cancelled <> "[checked]")
+
+      # Unticked boxes send nothing at all.
+      recover.(%{"slack" => %{"channel_id" => ""}})
+      refute has_element?(view, cancelled <> "[checked]")
+    end
   end
 
   # ---------------------------------------------------------------------------
@@ -396,6 +429,36 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
       assert refreshed_html =~ "#bookings"
       assert refreshed_html =~ "#new-channel"
     end
+
+    test "shows the spinner in place of the arrow while the channels load", %{
+      conn: conn,
+      pending: pending
+    } do
+      test_pid = self()
+
+      expect(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
+        send(test_pid, {:loading, self()})
+        receive do: (:answer -> :ok)
+
+        body =
+          Jason.encode!(%{
+            "ok" => true,
+            "channels" => [%{"id" => "C1", "name" => "bookings", "is_private" => false}],
+            "response_metadata" => %{"next_cursor" => ""}
+          })
+
+        {:ok, %{status: 200, body: body}}
+      end)
+
+      {:ok, view, _html} = live(conn, "/dashboard/automation?slack_pending=#{pending.id}")
+      assert_receive {:loading, load}, 5_000
+      assert has_element?(view, "#slack-refresh-channels[disabled] .spinner")
+
+      send(load, :answer)
+      render_async(view)
+      assert has_element?(view, "#slack-refresh-channels:not([disabled]) svg")
+      refute has_element?(view, "#slack-refresh-channels .spinner")
+    end
   end
 
   describe "channel loading in start_async" do
@@ -417,7 +480,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
 
       expect(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
         send(test_pid, {:fetch_correlation_id, Logger.metadata()[:correlation_id]})
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
       {:ok, view, _html} = live(conn, "/dashboard/automation?slack_pending=#{pending.id}")

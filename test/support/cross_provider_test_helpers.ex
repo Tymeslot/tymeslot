@@ -96,29 +96,4 @@ defmodule Tymeslot.CrossProviderTestHelpers do
 
     :ok
   end
-
-  @doc """
-  Tests that provider metadata is accessible through registry.
-  """
-  @spec assert_provider_metadata_accessible(module(), list(atom())) :: :ok
-  def assert_provider_metadata_accessible(registry_module, production_providers) do
-    providers_with_metadata = registry_module.list_providers_with_metadata()
-
-    # Should include our production providers
-    provider_types = Enum.map(providers_with_metadata, & &1.type)
-
-    Enum.each(production_providers, fn provider_type ->
-      assert provider_type in provider_types
-    end)
-
-    # Each should have metadata
-    Enum.each(providers_with_metadata, fn provider ->
-      assert Map.has_key?(provider, :type)
-      assert Map.has_key?(provider, :module)
-      assert Map.has_key?(provider, :display_name)
-      assert Map.has_key?(provider, :config_schema)
-    end)
-
-    :ok
-  end
 end

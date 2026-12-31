@@ -175,7 +175,7 @@ msgstr "Žádost vypršela"
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Shared with %{name}."
-msgstr "Sdílíme s %{name}."
+msgstr "Sdílíme s účastníkem %{name}."
 
 #: lib/tymeslot_web/live/meeting_request_live.ex
 #, elixir-autogen, elixir-format

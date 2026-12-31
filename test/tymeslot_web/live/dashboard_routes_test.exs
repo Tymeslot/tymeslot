@@ -351,12 +351,6 @@ defmodule TymeslotWeb.DashboardRoutesTest do
       {:ok, _view, html} = live(conn, ~p"/dashboard/overview")
       assert "dashboard-nav-link--active" in nav_link_classes(html, "/dashboard/overview")
     end
-
-    test "the mode tab bar is gone", %{conn: conn} do
-      {:ok, _view, html} = live(conn, ~p"/dashboard")
-      refute html =~ "mode-tab-bar"
-      refute html =~ ~s(data-testid="calendar-rail")
-    end
   end
 
   defp sidebar_hrefs(html) do

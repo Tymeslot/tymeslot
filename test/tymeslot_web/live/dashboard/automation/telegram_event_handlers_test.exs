@@ -399,17 +399,17 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramEventHandlersTest do
       end)
     end
 
-    test "advances the wizard to step 2 when the Telegram account is linked", %{
-      conn: conn,
-      user: user
-    } do
+    test "advances the wizard to step 2 when the bot links the Telegram account", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/dashboard/automation")
       open_telegram_tab(view)
 
       view |> element("button", "Add Telegram Account") |> render_click()
-      [stub] = Telegram.list_integrations(user.id)
+      assert render(view) =~ "Connect Telegram"
 
-      send(view.pid, {:telegram_linked, stub.id, "987654321"})
+      # What the bot does on `/start <token>`: the page hears of it only
+      # through its own subscription.
+      assert [_link, token] = Regex.run(~r/\?start=([A-Za-z0-9_-]{32})/, render(view))
+      assert {:ok, _linked} = Telegram.handle_start_payload(token, "987654321")
 
       eventually(fn ->
         html = render(view)

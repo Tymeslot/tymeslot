@@ -95,7 +95,7 @@ defmodule TymeslotWeb.E2E.VisitorTimezoneBookingTest do
         is_active: true
       })
 
-    {profile.username, Slugs.to_slug(meeting_type)}
+    {profile.username, Slugs.effective_slug(meeting_type)}
   end
 
   # The first weekday at least three days out, clear of any minimum notice,

@@ -317,12 +317,12 @@ msgstr "Toto místo je jediným místem typu skupinové schůzky, proto ho nelze
 msgid "Group · up to %{count}"
 msgstr "Skupina · až %{count}"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings are not included in your current plan, so this meeting type is taking no new bookings. Existing bookings are unaffected. Upgrade, or set the participant limit to 1, to take bookings again."
 msgstr "Skupinové rezervace nejsou součástí vašeho aktuálního tarifu, proto tento typ schůzky nepřijímá nové rezervace. Stávající rezervace zůstávají beze změny. Přejděte na vyšší tarif nebo nastavte limit účastníků na 1, abyste znovu přijímali rezervace."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
 #, elixir-autogen, elixir-format
 msgid "Paused"
 msgstr "Pozastaveno"
@@ -395,7 +395,7 @@ msgstr "%{count}/%{capacity} míst obsazeno"
 msgid "Next date: %{date}"
 msgstr "Další termín: %{date}"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
 #, elixir-autogen
 msgid "Not offered"
 msgstr "Nenabízeno"
@@ -405,12 +405,7 @@ msgstr "Nenabízeno"
 msgid "No open dates"
 msgstr "Žádné otevřené termíny"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
-#, elixir-autogen, elixir-format
-msgid "Not on your booking page until one of its dates is open for registration. Plan a date, or move a registration close."
-msgstr "Na rezervační stránce se neobjeví, dokud nebude některý z termínů otevřen k registraci. Naplánujte termín nebo posuňte uzávěrku registrace."
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
 #, elixir-autogen
 msgid "Not offered to guests until payments are reconnected. Existing bookings are unaffected."
 msgstr "Tento typ schůzky se hostům nenabízí, dokud znovu nepřipojíte platby. Stávající rezervace zůstávají beze změny."
@@ -600,7 +595,7 @@ msgstr "Schůzka zrušena"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format
 msgid "Copy link for %{name}"
-msgstr "Kopírovat odkaz pro %{name}"
+msgstr "Kopírovat odkaz pro hosta %{name}"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format
@@ -620,7 +615,7 @@ msgstr "Znovu otevřít odkaz"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format
 msgid "Reopen link for %{name}"
-msgstr "Znovu otevřít odkaz pro %{name}"
+msgstr "Znovu otevřít odkaz pro hosta %{name}"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format
@@ -630,7 +625,7 @@ msgstr "Znovu použitelný po zrušení"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format
 msgid "Revoke link for %{name}"
-msgstr "Zrušit platnost odkazu pro %{name}"
+msgstr "Zrušit platnost odkazu pro hosta %{name}"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format
@@ -667,3 +662,23 @@ msgstr[2] "%{count} osobám se vrátí částka %{amount} za nadcházející ter
 #, elixir-autogen, elixir-format
 msgid "Not on your booking page until the package has at least two dates, all of them still to come, open for registration and with a seat left."
 msgstr "Na rezervační stránce se neobjeví, dokud balíček nebude mít alespoň dva termíny. Všechny musí být teprve nadcházející, s otevřenou registrací a alespoň jedním volným místem."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
+#, elixir-autogen, elixir-format
+msgid "Group bookings are not included in your current plan, so this event is taking no new bookings. Existing bookings are unaffected. Upgrade to take bookings again."
+msgstr "Skupinové rezervace nejsou součástí vašeho aktuálního tarifu, proto tato akce nepřijímá nové rezervace. Stávající rezervace zůstávají beze změny. Přejděte na vyšší tarif, abyste znovu přijímali rezervace."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting payments are not included in your current plan, so this event is taking no new bookings. Existing bookings are unaffected. Upgrade to take bookings again."
+msgstr "Platby za schůzky nejsou součástí vašeho aktuálního tarifu, proto tato akce nepřijímá nové rezervace. Stávající rezervace zůstávají beze změny. Přejděte na vyšší tarif, abyste znovu přijímali rezervace."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting payments are not included in your current plan, so this meeting type is taking no new bookings. Existing bookings are unaffected. Upgrade to take bookings again."
+msgstr "Platby za schůzky nejsou součástí vašeho aktuálního tarifu, proto tento typ schůzky nepřijímá nové rezervace. Stávající rezervace zůstávají beze změny. Přejděte na vyšší tarif, abyste znovu přijímali rezervace."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#, elixir-autogen, elixir-format
+msgid "Not on your booking page until one of its dates is open for registration with a seat left. Plan a date, move a registration close, or raise the participant limit."
+msgstr "Na rezervační stránce se neobjeví, dokud nebude mít některý z termínů otevřenou registraci a alespoň jedno volné místo. Naplánujte termín, posuňte uzávěrku registrace nebo zvyšte limit účastníků."

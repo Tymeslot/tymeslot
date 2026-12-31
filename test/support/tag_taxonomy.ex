@@ -38,8 +38,8 @@ defmodule Tymeslot.Test.TagTaxonomy do
   ## Keeping in Sync with `test_helper.exs`
 
   Tags listed under `:special` that are excluded by default in `ExUnit.configure`
-  (e.g. `:oauth_integration`, `:calendar_integration`, `:backup_tests`) must remain
-  present here so they are still validated by the Credo check.
+  (e.g. `:calendar_integration`, `:stripe_live`, `:e2e`) must remain present here
+  so they are still validated by the Credo check.
   """
 
   @taxonomy %{
@@ -102,9 +102,12 @@ defmodule Tymeslot.Test.TagTaxonomy do
     ],
     special: [
       # Excluded by default in ExUnit.configure — keep in sync with test_helper.exs
-      :oauth_integration,
       :calendar_integration,
       :stripe_live,
+      # Social sign-in (Google, GitHub), and reCAPTCHA on sign-up and booking.
+      # Run by default like any other test; the tags name the two slices, which
+      # the nightly `excluded-suites.yml` workflow also runs by name.
+      :oauth_integration,
       :backup_tests,
       # General-purpose exclusion / environment markers
       :external,
@@ -192,6 +195,9 @@ defmodule Tymeslot.Test.TagTaxonomy do
     :global_state,
     # Writes files at a path other tests use
     :file_system,
+    # Deletes or changes rows the migrations seed, holding up every concurrent
+    # test that touches them until its transaction ends
+    :seeded_rows,
     # Puts the SQL sandbox into shared mode
     :sandbox,
     # Changes the database schema

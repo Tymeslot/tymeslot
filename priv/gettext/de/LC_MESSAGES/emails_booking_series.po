@@ -81,17 +81,17 @@ msgstr "Hallo %{name}, es tut mir leid, aber ich musste die folgenden Termine ab
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, the sessions below are cancelled, as you asked. There is nothing more you need to do."
-msgstr "Hallo %{name}, wie gewünscht sind die folgenden Termine abgesagt. Sie müssen nichts weiter tun."
+msgstr "Hallo %{name}, wie gewünscht sind die folgenden Termine abgesagt. <<Sie müssen|Du musst>> nichts weiter tun."
 
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your sessions are booked. Each one has its own links below, in case one of them needs to move."
-msgstr "Hallo %{name}, Ihre Termine sind gebucht. Unten hat jeder Termin eigene Links, falls einer davon verschoben werden muss."
+msgstr "Hallo %{name}, <<Ihre|deine>> Termine sind gebucht. Unten hat jeder Termin eigene Links, falls einer davon verschoben werden muss."
 
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "If you added these sessions to your calendar, the attached file removes them there."
-msgstr "Falls Sie diese Termine in Ihren Kalender eingetragen haben, entfernt die angehängte Datei sie dort."
+msgstr "<<Falls Sie diese Termine in Ihren Kalender eingetragen haben, entfernt die angehängte Datei sie dort.|Falls du diese Termine in deinen Kalender eingetragen hast, entfernt die angehängte Datei sie dort.>>"
 
 #: lib/tymeslot/emails/shared/series_sessions.ex
 #, elixir-autogen, elixir-format
@@ -126,12 +126,12 @@ msgstr "Termin %{position} von %{count}"
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "The attached calendar file adds every session to your calendar."
-msgstr "Die angehängte Kalenderdatei trägt alle Termine in Ihren Kalender ein."
+msgstr "Die angehängte Kalenderdatei trägt alle Termine in <<Ihren|deinen>> Kalender ein."
 
 #: lib/tymeslot/emails/shared/series_sessions.ex
 #, elixir-autogen, elixir-format
 msgid "The join link will be in your reminder."
-msgstr "Den Beitrittslink erhalten Sie mit Ihrer Erinnerung."
+msgstr "Den Beitrittslink <<erhalten Sie|erhältst du>> mit <<Ihrer|deiner>> Erinnerung."
 
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
@@ -141,26 +141,26 @@ msgstr "Insgesamt bezahlt: %{amount}"
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Would you like to book another time?"
-msgstr "Möchten Sie einen anderen Termin buchen?"
+msgstr "<<Möchten Sie|Möchtest du>> einen anderen Termin buchen?"
 
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "You cancelled %{count} session with %{attendee}"
 msgid_plural "You cancelled %{count} sessions with %{attendee}"
-msgstr[0] "Sie haben %{count} Termin mit %{attendee} abgesagt"
-msgstr[1] "Sie haben %{count} Termine mit %{attendee} abgesagt"
+msgstr[0] "<<Sie haben|Du hast>> %{count} Termin mit %{attendee} abgesagt"
+msgstr[1] "<<Sie haben|Du hast>> %{count} Termine mit %{attendee} abgesagt"
 
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "You cancelled the sessions below. %{attendee} has been told."
-msgstr "Sie haben die folgenden Termine abgesagt. %{attendee} wurde darüber informiert."
+msgstr "<<Sie haben|Du hast>> die folgenden Termine abgesagt. %{attendee} wurde darüber informiert."
 
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Your %{count} session with %{host} is booked"
 msgid_plural "Your %{count} sessions with %{host} are booked"
-msgstr[0] "%{count} Termin mit %{host} ist gebucht"
-msgstr[1] "Ihre %{count} Termine mit %{host} sind gebucht"
+msgstr[0] "<<%{count} Termin mit %{host} ist gebucht|%{count} Termin mit %{host} ist gebucht>>"
+msgstr[1] "<<Ihre|Deine>> %{count} Termine mit %{host} sind gebucht"
 
 #: lib/tymeslot/emails/shared/series_sessions.ex
 #, elixir-autogen, elixir-format
@@ -177,12 +177,12 @@ msgstr[1] "%{attendee} fragt %{count} Termine an"
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Approve all sessions"
-msgstr "Alle Termine bestätigen"
+msgstr "Alle Termine annehmen"
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Both buttons open the request for you to confirm. Your answer applies to every session, and nothing is decided until you choose there."
-msgstr "Beide Schaltflächen öffnen zunächst die Anfrage, wo Sie Ihre Wahl bestätigen. Ihre Antwort gilt für alle Termine, und entschieden ist erst etwas, wenn Sie dort auswählen."
+msgstr "Beide Schaltflächen öffnen zunächst die Anfrage, wo <<Sie Ihre|du deine>> Wahl <<bestätigen|bestätigst>>. <<Ihre Antwort gilt für alle Termine, und entschieden ist erst etwas, wenn Sie dort auswählen.|Deine Antwort gilt für alle Termine, und entschieden ist erst etwas, wenn du dort auswählst.>>"
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
@@ -192,12 +192,12 @@ msgstr "Alle Termine ablehnen"
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Every session is held until you answer. If you haven't replied by %{by_deadline}, the request lapses and %{name} is told the times are free again."
-msgstr "Alle Termine bleiben reserviert, bis Sie antworten. Ohne Antwort bis %{by_deadline} verfällt die Anfrage und %{name} erfährt, dass die Zeiten wieder frei sind."
+msgstr "Alle Termine bleiben reserviert, bis <<Sie antworten|du antwortest>>. Ohne Antwort bis %{by_deadline} verfällt die Anfrage und %{name} erfährt, dass die Zeiten wieder frei sind."
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Every session stays held for %{name} until you answer."
-msgstr "Alle Termine bleiben für %{name} reserviert, bis Sie antworten."
+msgstr "Alle Termine bleiben für %{name} reserviert, bis <<Sie antworten|du antwortest>>."
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -207,22 +207,22 @@ msgstr "Hallo %{name}, %{host} kann die folgenden Termine nicht wahrnehmen, dahe
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{host} has your request for the sessions below. They are held for you but not booked until %{host} approves them, and you'll hear either way by %{by_deadline}."
-msgstr "Hallo %{name}, %{host} hat Ihre Anfrage für die folgenden Termine erhalten. Die Termine sind für Sie reserviert, aber erst gebucht, wenn %{host} sie bestätigt. Bis %{by_deadline} erhalten Sie in jedem Fall Bescheid."
+msgstr "Hallo %{name}, %{host} hat <<Ihre|deine>> Anfrage für die folgenden Termine erhalten. Die Termine sind für <<Sie|dich>> reserviert, aber erst gebucht, wenn %{host} sie annimmt. Bis %{by_deadline} <<erhalten Sie|erhältst du>> in jedem Fall Bescheid."
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{host} has your request for the sessions below. They are held for you but not booked until %{host} approves them."
-msgstr "Hallo %{name}, %{host} hat Ihre Anfrage für die folgenden Termine erhalten. Die Termine sind für Sie reserviert, aber erst gebucht, wenn %{host} sie bestätigt."
+msgstr "Hallo %{name}, %{host} hat <<Ihre|deine>> Anfrage für die folgenden Termine erhalten. Die Termine sind für <<Sie|dich>> reserviert, aber erst gebucht, wenn %{host} sie annimmt."
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your request wasn't answered in time, so the sessions below are no longer held for you."
-msgstr "Hallo %{name}, Ihre Anfrage wurde nicht rechtzeitig beantwortet, daher sind die folgenden Termine nicht mehr für Sie reserviert."
+msgstr "Hallo %{name}, <<Ihre|deine>> Anfrage wurde nicht rechtzeitig beantwortet, daher sind die folgenden Termine nicht mehr für <<Sie|dich>> reserviert."
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Needs your answer"
-msgstr "Ihre Antwort wird benötigt"
+msgstr "<<Ihre|Deine>> Antwort wird benötigt"
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
@@ -253,22 +253,22 @@ msgstr "Anmerkung:"
 #, elixir-autogen, elixir-format
 msgid "Your request for %{count} session expired"
 msgid_plural "Your request for %{count} sessions expired"
-msgstr[0] "Ihre Anfrage für %{count} Termin ist abgelaufen"
-msgstr[1] "Ihre Anfrage für %{count} Termine ist abgelaufen"
+msgstr[0] "<<Ihre|Deine>> Anfrage für %{count} Termin ist abgelaufen"
+msgstr[1] "<<Ihre|Deine>> Anfrage für %{count} Termine ist abgelaufen"
 
 #: lib/tymeslot/emails/templates/series_request_outcome.ex
 #, elixir-autogen, elixir-format
 msgid "Your request for %{count} session was declined"
 msgid_plural "Your request for %{count} sessions was declined"
-msgstr[0] "Ihre Anfrage für %{count} Termin wurde abgelehnt"
-msgstr[1] "Ihre Anfrage für %{count} Termine wurde abgelehnt"
+msgstr[0] "<<Ihre|Deine>> Anfrage für %{count} Termin wurde abgelehnt"
+msgstr[1] "<<Ihre|Deine>> Anfrage für %{count} Termine wurde abgelehnt"
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
 msgid "Your request for %{count} session was sent"
 msgid_plural "Your request for %{count} sessions was sent"
-msgstr[0] "Ihre Anfrage für %{count} Termin wurde gesendet"
-msgstr[1] "Ihre Anfrage für %{count} Termine wurde gesendet"
+msgstr[0] "<<Ihre|Deine>> Anfrage für %{count} Termin wurde gesendet"
+msgstr[1] "<<Ihre|Deine>> Anfrage für %{count} Termine wurde gesendet"
 
 #: lib/tymeslot/emails/templates/series_request.ex
 #, elixir-autogen, elixir-format
@@ -299,14 +299,14 @@ msgstr[1] "%{attendee} hat %{count} Termine des gebuchten Terminpakets abgesagt"
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "%{attendee} cancelled their booking of the dates below. The dates themselves stay in your calendar."
-msgstr "%{attendee} hat die Buchung der folgenden Termine storniert. Die Termine selbst bleiben in Ihrem Kalender."
+msgstr "%{attendee} hat die Buchung der folgenden Termine storniert. Die Termine selbst bleiben in <<Ihrem|deinem>> Kalender."
 
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} date of your package cancelled"
 msgid_plural "%{count} dates of your package cancelled"
-msgstr[0] "%{count} Termin Ihres Terminpakets abgesagt"
-msgstr[1] "%{count} Termine Ihres Terminpakets abgesagt"
+msgstr[0] "%{count} Termin <<Ihres|deines>> Terminpakets abgesagt"
+msgstr[1] "%{count} Termine <<Ihres|deines>> Terminpakets abgesagt"
 
 #: lib/tymeslot/emails/shared/series_sessions.ex
 #, elixir-autogen, elixir-format
@@ -316,23 +316,24 @@ msgstr "Termin %{position} von %{count}"
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, I'm sorry, but I've had to cancel your package. These are the dates that won't take place for you."
-msgstr "Hallo %{name}, es tut mir leid, aber ich musste Ihr Terminpaket absagen. Die folgenden Termine finden für Sie nicht statt."
+msgstr "Hallo %{name}, es tut mir leid, aber ich musste <<Ihr|dein>> Terminpaket absagen. Die folgenden Termine finden für <<Sie|dich>> nicht statt."
 
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your package is booked. All its dates are below. They belong together, so the package can only be cancelled as a whole."
-msgstr "Hallo %{name}, Ihr Terminpaket ist gebucht. Unten finden Sie alle Termine. Da sie zusammengehören, kann das Terminpaket nur als Ganzes abgesagt werden."
+msgstr "Hallo %{name}, <<Ihr|dein>> Terminpaket ist gebucht. Unten <<finden Sie|findest du>> alle Termine. Da sie zusammengehören, kann das Terminpaket nur als Ganzes abgesagt werden."
 
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your package is cancelled with the dates below, as you asked. There is nothing more you need to do."
-msgstr "Hallo %{name}, wie gewünscht ist Ihr Terminpaket mit den folgenden Terminen abgesagt. Sie müssen nichts weiter tun."
+msgstr "Hallo %{name}, wie gewünscht ist <<Ihr|dein>> Terminpaket mit den folgenden Terminen abgesagt. <<Sie müssen|Du musst>> nichts weiter tun."
 
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "If you added these dates to your calendar, the attached file removes them there."
-msgstr "Falls Sie diese Termine in Ihren Kalender eingetragen haben, entfernt die angehängte Datei sie dort."
+msgstr "<<Falls Sie diese Termine in Ihren Kalender eingetragen haben, entfernt die angehängte Datei sie dort.|Falls du diese Termine in deinen Kalender eingetragen hast, entfernt die angehängte Datei sie dort.>>"
 
+# one form
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Manage your package"
@@ -353,7 +354,7 @@ msgstr[1] "Terminpaket aus %{count} Terminen gebucht"
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "The attached calendar file adds every date to your calendar."
-msgstr "Die angehängte Kalenderdatei trägt alle Termine in Ihren Kalender ein."
+msgstr "Die angehängte Kalenderdatei trägt alle Termine in <<Ihren|deinen>> Kalender ein."
 
 #: lib/tymeslot/emails/shared/series_sessions.ex
 #, elixir-autogen, elixir-format
@@ -363,18 +364,18 @@ msgstr "Dieser Termin wurde abgesagt."
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "You cancelled %{attendee}'s booking of the dates below. %{attendee} has been told. The dates themselves stay in your calendar."
-msgstr "Sie haben die Buchung von %{attendee} für die folgenden Termine storniert. %{attendee} wurde darüber informiert. Die Termine selbst bleiben in Ihrem Kalender."
+msgstr "<<Sie haben|Du hast>> die Buchung von %{attendee} für die folgenden Termine storniert. %{attendee} wurde darüber informiert. Die Termine selbst bleiben in <<Ihrem|deinem>> Kalender."
 
 #: lib/tymeslot/emails/templates/series_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "You cancelled %{count} date of the package %{attendee} booked"
 msgid_plural "You cancelled %{count} dates of the package %{attendee} booked"
-msgstr[0] "Sie haben %{count} Termin des von %{attendee} gebuchten Terminpakets abgesagt"
-msgstr[1] "Sie haben %{count} Termine des von %{attendee} gebuchten Terminpakets abgesagt"
+msgstr[0] "<<Sie haben|Du hast>> %{count} Termin des von %{attendee} gebuchten Terminpakets abgesagt"
+msgstr[1] "<<Sie haben|Du hast>> %{count} Termine des von %{attendee} gebuchten Terminpakets abgesagt"
 
 #: lib/tymeslot/emails/templates/series_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Your package of %{count} date with %{host} is booked"
 msgid_plural "Your package of %{count} dates with %{host} is booked"
-msgstr[0] "Ihr Terminpaket aus %{count} Termin mit %{host} ist gebucht"
-msgstr[1] "Ihr Terminpaket aus %{count} Terminen mit %{host} ist gebucht"
+msgstr[0] "<<Ihr|Dein>> Terminpaket aus %{count} Termin mit %{host} ist gebucht"
+msgstr[1] "<<Ihr|Dein>> Terminpaket aus %{count} Terminen mit %{host} ist gebucht"

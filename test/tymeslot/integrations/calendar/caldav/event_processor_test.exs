@@ -150,9 +150,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
         summary: "Team Standup",
         description: "Daily sync",
         location: "Room 3",
-        dtstart: ~U[2030-06-15 09:00:00Z],
-        dtend: ~U[2030-06-15 09:30:00Z],
-        transp: "OPAQUE",
+        start_time: ~U[2030-06-15 09:00:00Z],
+        end_time: ~U[2030-06-15 09:30:00Z],
+        transparency: "OPAQUE",
         status: "CONFIRMED",
         etag: "\"abc123\""
       }
@@ -180,8 +180,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
       raw = %{
         uid: "allday-001@example.com",
         summary: "Holiday",
-        dtstart: ~D[2030-12-25],
-        dtend: ~D[2030-12-26]
+        start_time: ~D[2030-12-25],
+        end_time: ~D[2030-12-26]
       }
 
       assert {:ok, [%CalendarEvent{} = event]} = EventProcessor.normalise_events([raw], @context)
@@ -197,8 +197,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
       raw = %{
         uid: "radicale-allday@example.com",
         summary: "Blocked Day",
-        dtstart: ~U[2030-03-15 00:00:00Z],
-        dtend: ~U[2030-03-16 00:00:00Z]
+        start_time: ~U[2030-03-15 00:00:00Z],
+        end_time: ~U[2030-03-16 00:00:00Z]
       }
 
       assert {:ok, [%CalendarEvent{} = event]} = EventProcessor.normalise_events([raw], @context)
@@ -216,8 +216,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
       raw = %{
         uid: "midnight-moment@example.com",
         summary: "Deadline",
-        dtstart: ~U[2030-03-15 00:00:00Z],
-        dtend: ~U[2030-03-15 00:00:00Z]
+        start_time: ~U[2030-03-15 00:00:00Z],
+        end_time: ~U[2030-03-15 00:00:00Z]
       }
 
       assert {:ok, [%CalendarEvent{} = event]} = EventProcessor.normalise_events([raw], @context)
@@ -233,7 +233,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
       raw = %{
         uid: "no-dtend@example.com",
         summary: "Single Day Holiday",
-        dtstart: ~D[2030-07-04]
+        start_time: ~D[2030-07-04]
       }
 
       assert {:ok, [%CalendarEvent{} = event]} = EventProcessor.normalise_events([raw], @context)
@@ -249,8 +249,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
       raw = %{
         uid: "free-001@example.com",
         summary: "Out of Office",
-        dtstart: ~U[2030-06-15 09:00:00Z],
-        dtend: ~U[2030-06-15 17:00:00Z],
+        start_time: ~U[2030-06-15 09:00:00Z],
+        end_time: ~U[2030-06-15 17:00:00Z],
         transparency: "TRANSPARENT"
       }
 
@@ -262,8 +262,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
       raw = %{
         uid: "private-001@example.com",
         summary: "Confidential",
-        dtstart: ~U[2030-06-15 09:00:00Z],
-        dtend: ~U[2030-06-15 10:00:00Z],
+        start_time: ~U[2030-06-15 09:00:00Z],
+        end_time: ~U[2030-06-15 10:00:00Z],
         class: "PRIVATE"
       }
 
@@ -275,8 +275,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
       raw = %{
         uid: "colour-001@example.com",
         summary: "Coloured Event",
-        dtstart: ~U[2030-06-15 09:00:00Z],
-        dtend: ~U[2030-06-15 10:00:00Z],
+        start_time: ~U[2030-06-15 09:00:00Z],
+        end_time: ~U[2030-06-15 10:00:00Z],
         colour: "royalblue"
       }
 
@@ -288,9 +288,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
       raw = %{
         uid: "recurring-001@example.com",
         summary: "Weekly Sync",
-        dtstart: ~U[2026-04-08 10:00:00Z],
-        dtend: ~U[2026-04-08 11:00:00Z],
-        rrule: "FREQ=WEEKLY;COUNT=3"
+        start_time: ~U[2026-04-08 10:00:00Z],
+        end_time: ~U[2026-04-08 11:00:00Z],
+        recurrence_rule: "FREQ=WEEKLY;COUNT=3"
       }
 
       assert {:ok, events} = EventProcessor.normalise_events([raw], @context)
@@ -320,60 +320,48 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
       assert Enum.all?(rest, &(&1.recurrence_rule == "FREQ=WEEKLY;COUNT=3"))
     end
 
-    test "EXDATE handling excludes the matching occurrence" do
-      # Weekly event with 3 occurrences, but the second is excluded
-      excluded = ~U[2026-04-15 10:00:00Z]
+    # Read from a document, since the parser and the normaliser have to agree
+    # on what the excluded dates are called.
+    test "an EXDATE excludes its occurrence, and is stored as a date" do
+      ical = """
+      BEGIN:VCALENDAR
+      VERSION:2.0
+      BEGIN:VEVENT
+      UID:exdate-001@example.com
+      DTSTART:20260408T100000Z
+      DTEND:20260408T110000Z
+      RRULE:FREQ=WEEKLY;COUNT=3
+      EXDATE:20260415T100000Z
+      SUMMARY:Weekly with exclusion
+      END:VEVENT
+      END:VCALENDAR
+      """
 
-      raw = %{
-        uid: "exdate-001@example.com",
-        summary: "Weekly with exclusion",
-        dtstart: ~U[2026-04-08 10:00:00Z],
-        dtend: ~U[2026-04-08 11:00:00Z],
-        rrule: "FREQ=WEEKLY;COUNT=3",
-        exdate: [excluded]
-      }
+      assert {:ok, parsed} = EventProcessor.parse_ical_events(ical)
+      assert {:ok, events} = EventProcessor.normalise_events(parsed, @context)
 
-      assert {:ok, events} = EventProcessor.normalise_events([raw], @context)
+      assert Enum.map(events, & &1.start_at) == [
+               ~U[2026-04-08 10:00:00Z],
+               ~U[2026-04-22 10:00:00Z]
+             ]
 
-      # Should have 2, not 3 (the second week is excluded)
-      assert length(events) == 2
-
-      starts = Enum.sort(Enum.map(events, & &1.start_at), DateTime)
-      refute excluded in starts
-    end
-
-    test "EXDATE values are normalised to Date structs for storage" do
-      # The iCal parser emits EXDATE as DateTime, but the canonical
-      # CalendarEvent schema stores recurrence_exceptions as {:array, :date}.
-      # Storing DateTimes here would crash insert_all at the DB boundary.
-      raw = %{
-        uid: "exdate-storage-001@example.com",
-        summary: "Weekly with exclusion",
-        dtstart: ~U[2026-04-08 10:00:00Z],
-        dtend: ~U[2026-04-08 11:00:00Z],
-        rrule: "FREQ=WEEKLY;COUNT=3",
-        exdate: [~U[2026-04-15 10:00:00Z]]
-      }
-
-      assert {:ok, [event | _rest]} = EventProcessor.normalise_events([raw], @context)
-      assert event.recurrence_exceptions == [~D[2026-04-15]]
-      assert Enum.all?(event.recurrence_exceptions, &match?(%Date{}, &1))
+      assert Enum.map(events, & &1.recurrence_exceptions) == [[~D[2026-04-15]], [~D[2026-04-15]]]
     end
 
     test "skips event with invalid data and logs it" do
       valid_raw = %{
         uid: "good-001@example.com",
         summary: "Good Event",
-        dtstart: ~U[2030-06-15 09:00:00Z],
-        dtend: ~U[2030-06-15 10:00:00Z]
+        start_time: ~U[2030-06-15 09:00:00Z],
+        end_time: ~U[2030-06-15 10:00:00Z]
       }
 
       # Missing UID — will fail CalendarEvent.new/1 validation
       invalid_raw = %{
         uid: nil,
         summary: "Bad Event",
-        dtstart: ~U[2030-06-15 09:00:00Z],
-        dtend: ~U[2030-06-15 10:00:00Z]
+        start_time: ~U[2030-06-15 09:00:00Z],
+        end_time: ~U[2030-06-15 10:00:00Z]
       }
 
       log =
@@ -392,8 +380,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
     test "skips event with no UID" do
       raw = %{
         summary: "No UID Event",
-        dtstart: ~U[2030-06-15 09:00:00Z],
-        dtend: ~U[2030-06-15 10:00:00Z]
+        start_time: ~U[2030-06-15 09:00:00Z],
+        end_time: ~U[2030-06-15 10:00:00Z]
       }
 
       log =
@@ -412,9 +400,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
       raw = %{
         uid: "attendees-001@example.com",
         summary: "Group Meeting",
-        dtstart: ~U[2030-06-15 09:00:00Z],
-        dtend: ~U[2030-06-15 10:00:00Z],
-        attendee: [
+        start_time: ~U[2030-06-15 09:00:00Z],
+        end_time: ~U[2030-06-15 10:00:00Z],
+        attendees: [
           %{"email" => "alice@example.com", "name" => "Alice", "status" => "accepted"},
           %{"email" => "bob@example.com", "name" => "Bob", "status" => "tentative"}
         ]
@@ -434,8 +422,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
       raw = %{
         uid: "organiser-001@example.com",
         summary: "Organised Meeting",
-        dtstart: ~U[2030-06-15 09:00:00Z],
-        dtend: ~U[2030-06-15 10:00:00Z],
+        start_time: ~U[2030-06-15 09:00:00Z],
+        end_time: ~U[2030-06-15 10:00:00Z],
         organizer: %{"email" => "boss@example.com", "CN" => "The Boss"}
       }
 
@@ -453,8 +441,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
         raw = %{
           uid: "status-#{ical_status}@example.com",
           summary: "Status test",
-          dtstart: ~U[2030-06-15 09:00:00Z],
-          dtend: ~U[2030-06-15 10:00:00Z],
+          start_time: ~U[2030-06-15 09:00:00Z],
+          end_time: ~U[2030-06-15 10:00:00Z],
           status: ical_status
         }
 
@@ -467,8 +455,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
       raw = %{
         uid: "abc123def456@tymeslot.com",
         summary: "Tymeslot Booking",
-        dtstart: ~U[2030-06-15 09:00:00Z],
-        dtend: ~U[2030-06-15 10:00:00Z]
+        start_time: ~U[2030-06-15 09:00:00Z],
+        end_time: ~U[2030-06-15 10:00:00Z]
       }
 
       assert {:ok, [event]} = EventProcessor.normalise_events([raw], @context)
@@ -479,8 +467,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessorTest do
       raw = %{
         uid: "external-uid@outlook.com",
         summary: "External Meeting",
-        dtstart: ~U[2030-06-15 09:00:00Z],
-        dtend: ~U[2030-06-15 10:00:00Z]
+        start_time: ~U[2030-06-15 09:00:00Z],
+        end_time: ~U[2030-06-15 10:00:00Z]
       }
 
       assert {:ok, [event]} = EventProcessor.normalise_events([raw], @context)

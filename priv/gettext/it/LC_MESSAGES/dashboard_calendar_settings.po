@@ -78,11 +78,6 @@ msgstr "Collega un calendario in modo che Tymeslot possa leggere la tua disponib
 msgid "Connection issues"
 msgstr "Problemi di connessione"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
-#, elixir-autogen, elixir-format
-msgid "Connection test failed: %{reason}"
-msgstr "Test di connessione non riuscito: %{reason}"
-
 #: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
 #, elixir-autogen, elixir-format
 msgid "Disable feed"
@@ -114,7 +109,6 @@ msgid "Healthy"
 msgstr "Funzionante"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/provider_consent.ex
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Integration not found"
 msgstr "Integrazione non trovata"
@@ -375,12 +369,12 @@ msgstr[1] "%{count} calendari non sono più presenti sul tuo server di calendari
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Dismiss"
-msgstr "Ignora"
+msgstr "Chiudi"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
 #, elixir-autogen, elixir-format
 msgid "Dismiss the notice about calendars no longer on the server"
-msgstr "Ignora l'avviso sui calendari non più presenti sul server"
+msgstr "Chiudi l'avviso sui calendari non più presenti sul server"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
 #, elixir-autogen, elixir-format

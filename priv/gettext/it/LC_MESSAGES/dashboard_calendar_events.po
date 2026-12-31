@@ -389,7 +389,7 @@ msgstr[1] "Aggiungi fino a %{count} email di promemoria per questa riunione. Le 
 #: lib/tymeslot_web/live/dashboard/calendar/undelivered_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Dismiss"
-msgstr "Ignora"
+msgstr "Chiudi"
 
 #: lib/tymeslot_web/live/dashboard/calendar/undelivered_notice.ex
 #, elixir-autogen, elixir-format
@@ -534,3 +534,13 @@ msgstr "La serie di questo evento è cambiata. Apri di nuovo l'evento per contin
 #, elixir-autogen, elixir-format
 msgid "This series uses a time zone that only your calendar app knows, so it cannot be changed like this here. Please make this change in your calendar app."
 msgstr "Questa serie usa un fuso orario che solo la tua app di calendario conosce, quindi qui non può essere modificata così. Apporta questa modifica nella tua app di calendario."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "The clocks change at the time of this event, so the events after it cannot be changed from here. Please start from the next event of the series."
+msgstr "Il cambio dell'ora avviene proprio all'orario di questo evento, quindi gli eventi successivi non possono essere modificati da qui. Parti dall'evento successivo della serie."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This date was added to the series outside its repeat rule, so the events after it cannot be changed from here. Please change this event on its own, or start from another date of the series."
+msgstr "Questa data è stata aggiunta alla serie al di fuori della sua regola di ripetizione, quindi gli eventi successivi non possono essere modificati da qui. Modifica questo evento singolarmente o parti da un'altra data della serie."

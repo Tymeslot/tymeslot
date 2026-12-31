@@ -140,12 +140,12 @@ the commands above.
 
 ## What you can change from the admin UI
 
-The settings page at `/admin` controls sign-up, sign-in methods, bot protection, admin alerts, meeting payments, booking analytics, email branding and default languages. Fourteen of these settings also have an environment variable, and a variable that is set wins over the admin page:
+The settings page at `/admin` controls sign-up, sign-in methods, bot protection, admin alerts, meeting payments, booking analytics, email branding, default languages and how guests are addressed. Fourteen of these settings also have an environment variable, and a variable that is set wins over the admin page:
 
 | Setting | Environment variable | What it controls |
 |---|---|---|
 | `registration_enabled` | `REGISTRATION_ENABLED` | Whether new user registration is open |
-| `password_auth_enabled` | `PASSWORD_AUTH_ENABLED` | Whether the email/password login form is available (SSO still works when disabled). With this off and the generic OpenID Connect provider as the only sign-in method, the login page sends visitors straight to that provider |
+| `password_auth_enabled` | `PASSWORD_AUTH_ENABLED` | Whether the email/password login form is available (SSO still works when disabled). It cannot be switched off here while no admin could sign in without it: at least one admin must sign in with an enabled provider, and signing in with a provider never matches an existing password account by its email. With this off and the generic OpenID Connect provider as the only sign-in method, the login page sends visitors straight to that provider, except after signing out: it then waits for a click until the next sign-in |
 | `google_auth_enabled` | `ENABLE_GOOGLE_AUTH` | Sign-in with Google |
 | `github_auth_enabled` | `ENABLE_GITHUB_AUTH` | Sign-in with GitHub |
 | `oauth_auth_enabled` | `ENABLE_OAUTH_AUTH` | Sign-in with a generic OpenID Connect provider |

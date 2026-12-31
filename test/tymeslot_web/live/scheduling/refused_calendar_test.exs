@@ -189,6 +189,24 @@ defmodule TymeslotWeb.Live.Scheduling.RefusedCalendarTest do
     end
   end
 
+  @tag :capture_log
+  test "the organiser's notice keeps the usual form of address on a page informal to guests", %{
+    conn: conn
+  } do
+    %{profile: profile, user: user} =
+      BookingTestHelpers.seed_booking_account("1", "refusedinformal", "America/New_York")
+
+    profile |> Changeset.change(guest_address_form: "informal") |> Repo.update!()
+    flag_refused()
+
+    {:ok, view, _html} = conn |> sign_in(user) |> live("/#{profile.username}?locale=de")
+    assert render(view) =~ "Wähle eine Option"
+
+    notice = view |> element(@notice) |> render()
+    assert notice =~ "Ihr Kalender"
+    refute notice =~ "Dein"
+  end
+
   # A calendar that cannot be read refuses the organiser's own look at the
   # page as it refuses a guest's, but turned nobody away: only the guest's is
   # counted towards the unreadable-calendar alert.

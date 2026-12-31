@@ -247,8 +247,9 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarDays do
   # around a month — while the strip renders a week. Both are anchored on
   # the same `:week_start`, so a week touching the loaded month sits inside
   # the block, whether the arrows moved it there (`handle_week_navigation/2`
-  # refetches whenever they move the week's midpoint into another month) or
-  # `anchor_on/2` positioned it from a date. A day the map still lacks is
+  # refetches whenever the week reached is read from a month other than the
+  # loaded one, and the week always touches that month) or `anchor_on/2`
+  # positioned it from a date. A day the map still lacks is
   # answered below rather than guessed.
   #
   # Reading the absent day as `false` painted it exactly like a fully booked

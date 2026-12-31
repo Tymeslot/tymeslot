@@ -41,7 +41,7 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.YesNo do
           checked={@value == true}
           class="sr-only"
           phx-click="answer"
-          phx-value-value="true"
+          phx-value-choice="true"
           phx-value-question={@definition["id"]}
           phx-target={@myself}
           data-fact="answer"
@@ -67,7 +67,7 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.YesNo do
           checked={@value == false}
           class="sr-only"
           phx-click="answer"
-          phx-value-value="false"
+          phx-value-choice="false"
           phx-value-question={@definition["id"]}
           phx-target={@myself}
           data-fact="answer"

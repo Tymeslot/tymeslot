@@ -282,11 +282,6 @@ msgstr "%{service} успішно підключено!"
 msgid "Failed to connect %{service}. Please try again."
 msgstr "Не вдалося підключити %{service}. Будь ласка, спробуйте ще раз."
 
-#: lib/tymeslot_web/components/integrations/providers/generic_provider_form_component.ex
-#, elixir-autogen, elixir-format
-msgid "Save"
-msgstr "Зберегти"
-
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format
 msgid "Error"
@@ -354,26 +349,6 @@ msgstr "Провайдер відхилив збережені облікові 
 #, elixir-autogen, elixir-format
 msgid "You authenticated with a different account than the one linked to this integration. Please use the correct account."
 msgstr "Ви пройшли автентифікацію не тим обліковим записом, який прив'язаний до цієї інтеграції. Скористайтеся потрібним обліковим записом."
-
-#: lib/tymeslot_web/helpers/integration_providers.ex
-#, elixir-autogen, elixir-format
-msgid "✓ Custom provider configured - %{message}"
-msgstr "✓ Власного провайдера налаштовано - %{message}"
-
-#: lib/tymeslot_web/helpers/integration_providers.ex
-#, elixir-autogen, elixir-format
-msgid "✓ Google Meet connection verified - %{message}"
-msgstr "✓ Підключення до Google Meet перевірено - %{message}"
-
-#: lib/tymeslot_web/helpers/integration_providers.ex
-#, elixir-autogen, elixir-format
-msgid "✓ Microsoft Teams connection verified - %{message}"
-msgstr "✓ Підключення до Microsoft Teams перевірено - %{message}"
-
-#: lib/tymeslot_web/helpers/integration_providers.ex
-#, elixir-autogen, elixir-format
-msgid "✓ MiroTalk connection verified - %{message}"
-msgstr "✓ Підключення до MiroTalk перевірено - %{message}"
 
 #: lib/tymeslot/integrations/shared/reauth_handling.ex
 #, elixir-autogen, elixir-format
@@ -516,3 +491,28 @@ msgstr "Microsoft не надає особистим обліковим запи
 #, elixir-autogen, elixir-format
 msgid "%{name} is paused after repeated failures."
 msgstr "%{name} призупинено після неодноразових збоїв."
+
+#: lib/tymeslot_web/helpers/integration_providers.ex
+#, elixir-autogen, elixir-format
+msgid "Custom provider configured: %{message}"
+msgstr "Власного провайдера налаштовано: %{message}"
+
+#: lib/tymeslot_web/helpers/integration_providers.ex
+#, elixir-autogen, elixir-format
+msgid "Google Meet connection verified: %{message}"
+msgstr "Підключення до Google Meet перевірено: %{message}"
+
+#: lib/tymeslot_web/helpers/integration_providers.ex
+#, elixir-autogen, elixir-format
+msgid "Microsoft Teams connection verified: %{message}"
+msgstr "Підключення до Microsoft Teams перевірено: %{message}"
+
+#: lib/tymeslot_web/helpers/integration_providers.ex
+#, elixir-autogen, elixir-format
+msgid "MiroTalk connection verified: %{message}"
+msgstr "Підключення до MiroTalk перевірено: %{message}"
+
+#: lib/tymeslot/integrations/shared/reauth_handling.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot cannot use this connection at the moment because of a problem on the Tymeslot server. You do not need to reconnect it. Please try again later."
+msgstr "Tymeslot зараз не може використовувати це підключення через проблему на своєму сервері. Перепідключати його не потрібно. Спробуйте пізніше."

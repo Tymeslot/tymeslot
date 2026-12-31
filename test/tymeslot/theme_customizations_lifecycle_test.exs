@@ -41,22 +41,5 @@ defmodule Tymeslot.ThemeCustomizationsLifecycleTest do
       assert result.customization.settings["color_scheme"] == "purple"
       assert result.customization.settings["background_value"] == "gradient_2"
     end
-
-    test "get_for_user/2 returns customization by user_id", %{user: user, profile: profile} do
-      {:ok, _result} =
-        ThemeCustomizations.upsert_theme_customization(profile.id, "1", %{
-          "color_scheme" => "forest",
-          "background_type" => "gradient",
-          "background_value" => "gradient_4"
-        })
-
-      customization = ThemeCustomizations.get_for_user(user.id, "1")
-
-      assert customization.settings["color_scheme"] == "forest"
-    end
-
-    test "get_for_user/2 returns nil for non-existent user", %{} do
-      assert ThemeCustomizations.get_for_user(999_999, "1") == nil
-    end
   end
 end

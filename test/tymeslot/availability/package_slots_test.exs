@@ -141,12 +141,6 @@ defmodule Tymeslot.Availability.PackageSlotsTest do
 
       assert [{_date, [%{seats_left: 3}]}] = offered(single)
 
-      # The next date open for sign-up, full or not.
-      assert %{id: next} = PlannedSessions.next_open(single)
-      assert next == full.id
-
-      change!(full, registration_closes_at: DateTime.add(DateTime.utc_now(:second), -60))
-
       by_type = PlannedSessions.next_open_by_type([ctx.package, single])
       assert by_type[ctx.package.id] == nil
       assert by_type[single.id].id == open.id
@@ -172,6 +166,13 @@ defmodule Tymeslot.Availability.PackageSlotsTest do
       assert MapSet.size(SessionSlots.open_type_ids(few ++ more)) == 5
       assert queries() == for_few
       assert for_few > 0
+
+      assert map_size(PlannedSessions.next_open_by_type(few)) == 2
+      for_few_next = queries()
+
+      assert map_size(PlannedSessions.next_open_by_type(few ++ more)) == 5
+      assert queries() == for_few_next
+      assert for_few_next > 0
     end
   end
 

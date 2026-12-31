@@ -245,8 +245,8 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlug do
       # Chrome enforces form-action on every redirect that follows a form
       # post, so a host a form post redirects to must be listed here: the
       # Stripe Checkout and billing portal posts redirect to these two.
-      # Accepting an invitation with a sign-in provider
-      # leaves by a refresh instead, which form-action does not govern, so no
+      # Accepting an invitation with a sign-in provider, and signing out at one,
+      # leave by a refresh instead, which form-action does not govern, so no
       # provider host belongs here.
       "form-action 'self' https://billing.stripe.com https://checkout.stripe.com"
     ]

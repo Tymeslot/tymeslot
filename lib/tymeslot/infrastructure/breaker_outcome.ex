@@ -85,7 +85,7 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
   def permanent_credential_error?({:exception, message}) when is_binary(message),
     do: permanent_credential_error?(message)
 
-  # MiroTalk's and Whereby's connection tests: the server answered 401.
+  # MiroTalk's and Whereby's connection tests: the server refused the key.
   def permanent_credential_error?({:invalid_api_key, _message}), do: true
 
   def permanent_credential_error?(_reason), do: false
@@ -165,9 +165,14 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
 
   # Transport-level exception structs, matched by name so that neither Req nor
   # Mint has to be a compile-time dependency of this module.
+  # `Infrastructure.HTTPClient` returns Req's: it converts Mint's and Finch's.
   @transport_exceptions ~w(
-    Elixir.Req.TransportError Elixir.Mint.TransportError Elixir.Mint.HTTPError
+    Elixir.Req.TransportError Elixir.Req.HTTPError
+    Elixir.Mint.TransportError Elixir.Mint.HTTPError
   )a
+
+  # Why the HTTP client refused to put a request on the wire at all.
+  @unsendable_reasons ~w(invalid_request_target invalid_header_name invalid_header_value)a
 
   @doc """
   Classifies a (normalised) call result.
@@ -300,6 +305,13 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
   defp classify_error({:http_error, status}), do: classify_status(status)
 
   defp classify_error(reason) when reason in @transport_reasons, do: :failure
+
+  # Nothing was sent: the request itself is malformed (an API key with a line
+  # break in it, say), which is this tenant's data rather than an outage.
+  defp classify_error(%module{reason: reason})
+       when module in @transport_exceptions and is_tuple(reason) and
+              elem(reason, 0) in @unsendable_reasons,
+       do: :ignore
 
   defp classify_error(%module{}) when module in @transport_exceptions, do: :failure
 

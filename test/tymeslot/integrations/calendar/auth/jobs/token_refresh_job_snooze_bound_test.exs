@@ -15,9 +15,11 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobSnoozeBoundTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.Integrations.Calendar.Google.CalendarAPI
   alias Tymeslot.Integrations.Calendar.TokenRefreshJob
   alias Tymeslot.Integrations.Calendar.Tokens
   alias Tymeslot.Integrations.Shared.Lock
+  alias Tymeslot.Security.Encryption
 
   setup :verify_on_exit!
 
@@ -26,7 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobSnoozeBoundTest do
       insert(:calendar_integration,
         provider: "google",
         token_expires_at: DateTime.add(DateTime.utc_now(:second), -1, :hour),
-        refresh_token: "rt-123"
+        refresh_token_encrypted: Encryption.encrypt("rt-123")
       )
 
     %{args: %{"integration_id" => integration.id}, integration: integration}
@@ -69,15 +71,32 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobSnoozeBoundTest do
 
   describe "a rate limit that does not lift" do
     setup do
-      stub(GoogleCalendarAPIMock, :refresh_token, fn _integration ->
-        {:error, :rate_limited, "Too many requests"}
+      with_scoped_config(:tymeslot,
+        google_calendar_api_module: CalendarAPI,
+        google_oauth: [client_id: "google-id", client_secret: "google-secret"]
+      )
+
+      stub(Tymeslot.HTTPClientMock, :request, fn :post, _token_url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 429, headers: %{"retry-after" => ["120"]}, body: ""}}
       end)
 
       :ok
     end
 
-    test "waits while under the bound", %{args: args} do
-      assert {:snooze, _seconds} = perform_job(TokenRefreshJob, args, meta: %{"snoozed" => 10})
+    test "is waited out for as long as the provider asks, while under the bound",
+         %{args: args, integration: integration} do
+      assert {:snooze, 120} = perform_job(TokenRefreshJob, args, meta: %{"snoozed" => 10})
+
+      # Nothing is wrong with the grant, so its owner is not asked to reconnect.
+      refute Repo.reload!(integration).needs_reauth
+    end
+
+    test "is waited out ten minutes at a time when the provider asks for hours", %{args: args} do
+      stub(Tymeslot.HTTPClientMock, :request, fn :post, _token_url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 429, headers: %{"retry-after" => ["86400"]}, body: ""}}
+      end)
+
+      assert {:snooze, 600} = perform_job(TokenRefreshJob, args, [])
     end
 
     test "fails at the bound, so the remaining attempts back off and end", %{args: args} do

@@ -433,11 +433,6 @@ msgstr "Adres URL webhooka jest wymagany."
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
 #, elixir-autogen, elixir-format
-msgid "Webhook created successfully"
-msgstr "Webhook został utworzony"
-
-#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
-#, elixir-autogen, elixir-format
 msgid "Webhook deleted successfully"
 msgstr "Webhook został usunięty"
 
@@ -758,3 +753,8 @@ msgstr "Wyzwalany raz, gdy ktoś zarezerwuje serię sesji lub pakiet terminów, 
 #, elixir-autogen, elixir-format
 msgid "Triggers once when the remaining sessions of a series or dates of a package are cancelled together, instead of Meeting Cancelled for each one"
 msgstr "Wyzwalany raz, gdy pozostałe sesje serii lub terminy pakietu zostaną odwołane razem, zamiast „Spotkanie odwołane” dla każdej sesji i każdego terminu"
+
+#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Webhook created successfully. Copy its security token from this page; you can find it again by editing the webhook."
+msgstr "Webhook został utworzony. Skopiuj jego token bezpieczeństwa z tej strony; później znajdziesz go ponownie, edytując webhook."

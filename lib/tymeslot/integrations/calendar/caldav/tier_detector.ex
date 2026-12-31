@@ -25,6 +25,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalDAV.Breaker
   alias Tymeslot.Integrations.Calendar.CalDAV.Http, as: CalDAVHttp
+  alias Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
   alias Tymeslot.Integrations.Calendar.CalDAV.XmlHandler
 
@@ -54,14 +55,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   end
 
   def xml_contains_sync_token?(_other), do: false
-
-  @doc false
-  @spec xml_contains_ctag?(binary() | any()) :: boolean()
-  def xml_contains_ctag?(xml_body) when is_binary(xml_body) do
-    String.contains?(xml_body, "getctag")
-  end
-
-  def xml_contains_ctag?(_other), do: false
 
   @doc """
   Picks the best tier for a server that cannot serve `sync-collection`, even
@@ -137,15 +130,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
     end
   end
 
+  # Decided by the CTag itself: a server without the extension still names
+  # `getctag` in its answer, as a property it does not have.
   defp probe_ctag(calendar_url, client) do
-    response =
-      Breaker.run(client, [quiet: true], fn ->
-        CalDAVHttp.propfind_ctag(calendar_url, client.username, client.password)
-      end)
+    case SyncCollectionReport.fetch_ctag(calendar_url, client) do
+      {:ok, nil} ->
+        {:ok, 3}
 
-    case response do
-      {:ok, %Req.Response{body: ctag_xml}} ->
-        if xml_contains_ctag?(ctag_xml), do: {:ok, 2}, else: {:ok, 3}
+      {:ok, _ctag} ->
+        {:ok, 2}
 
       {:error, reason} when reason in [:forbidden | @unanswered] ->
         {:error, reason}

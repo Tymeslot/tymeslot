@@ -14,8 +14,7 @@ English word was convenient to respell in Cyrillic.
 
 ## 1. REGISTER
 
-**Formal «ви» / «ваш» everywhere.** Booking flow, emails, dashboard, admin, marketing.
-No exceptions. Never «ти».
+**Formal «ви» / «ваш» is the rule.** Dashboard, admin, account mail, marketing, and the first text of every guest string. «Ти» appears only as the second form for guests (below), and in the message a host sends to someone they know (§2, *Setup wizard*).
 
 Write the polite pronoun **lowercase** (`ви`, `ваш`, `вам`), not `Ви`. This is the modern
 Ukrainian convention for addressing an unknown reader, and it is already consistent across all
@@ -24,6 +23,72 @@ Ukrainian convention for addressing an unknown reader, and it is already consist
 Buttons take the **infinitive** (`Скасувати`, `Зберегти`, `Видалити`, `Від'єднати`).
 Instructions and prompts take the **2nd-person-plural imperative** (`Виберіть`, `Підключіть`,
 `Введіть`, `Підтвердьте`).
+
+### Second form for guests
+
+A host can choose to have their guests addressed as **ти**. Both forms sit in one msgstr, in a marker around the words that differ, always in this order: `<<usual|second>>`, so `<<Ваше|Твоє>> бронювання підтверджено`. Only the guest catalogues carry markers: `booking*`, `common`, `datetime`, `emails*`, `embed`, `errors`, `errors_input`, and `saas_booking` in the SaaS repo.
+
+**Markers**
+
+- The first texts, read on their own, are the ordinary **ви** translation. Whatever the second form needs, the first text does not change for it.
+- Mark whole words, and the smallest run that differs. Neighbouring words that both change share one marker (`<<Ви можете|Ти можеш>>`). At most two markers in a sentence; if it needs more, the whole sentence goes in one marker.
+- Placeholders, tags and spaces are the same on both sides. Punctuation common to both stays outside.
+- A plural is marked in all three forms or in none.
+- An entry whose English has *you*, *your* or *please* but whose Ukrainian reads the same in both forms gets the translator comment `# one form` above it. A text in a guest catalogue that is addressed to the host (`Ви отримали %{amount}`), who is always **ви**, gets `# host only`.
+- The checks find only **ви**, **вас**, **вам**, **вами** and **ваш…**. A bare verb (`Виберіть`, `маєте`, `Бажаєте`) gets past them, so read every guest entry.
+
+**Wording**
+
+- **ти, тебе, тобі, тобою, твій** are lowercase inside a sentence. Say **ти** where the first form says **ви**, and leave it out where the first form does.
+- **свій** stays where it refers to the subject: `<<Введіть|Введи>> свої дані`.
+- Prompts take the singular imperative: `Вибери`, `Обери`, `Введи`, `Підтвердь`, `Спробуй`, `Звернися`, `Зв'яжися`, `Скористайся`, `Відклич`. Infinitive buttons and `Знайдімо…` read the same in both forms.
+- **Never show the reader's gender.** The singular past tense (`ти забронював`), the conditional (`ти б отримав`) and short predicates such as `готовий`, `впевнений`, `присутній`, `записаний` all do. Rephrase with a form in **-но / -то**, a noun, or the present tense. No `(-ла)`, no slashes. The same goes for anybody else a text names, in every catalogue (below).
+- **Greetings do not change.** `Вітаю, %{name}!` and `Вітаємо, %{name}!` open both forms; **Привіт** is banned in the second form too.
+- **у / в.** `у вас` is fixed by the «в» that follows it, but `тебе` is not: after a vowel write **в тебе** (`Якщо в тебе виникнуть запитання`), and keep **у тебе** at the start of a sentence, after a consonant or after a colon. `у твоєму` stays **у** everywhere, because of the cluster «тв». Likewise `<<Заповніть усі|Заповни всі>>`, `<<вам усі|тобі всі>>`, `<<вас уже|тебе вже>>`, `<<вас у|тебе в>> призначений час` and `<<вас із|тебе з>> події`: when a word next to the marker changes its first letter, it goes inside.
+- No chummier than the first form: same terms, same length, no added particles or exclamation marks.
+
+| English | msgstr |
+|---|---|
+| Pick a time that works for you. | `<<Оберіть\|Обери>> зручний для <<вас\|тебе>> час.` |
+| You can cancel the whole package. | `<<Ви можете\|Ти можеш>> скасувати весь пакет.` |
+| Changed your mind? | `<<Передумали\|Змінилися плани>>?` |
+| Are you sure you want to cancel this appointment? | `<<Ви впевнені, що хочете\|Ти справді хочеш>> скасувати цю зустріч?` |
+| You've declined | `<<Ви відмовилися\|Запрошення відхилено>>` |
+| Ready to pick a new time? | `<<Готові обрати\|Оберемо>> новий час?` |
+| Will you be there? | `Чи <<будете ви присутні\|будеш ти на зустрічі>>?` |
+| Join when you're ready | `<<Приєднуйтесь, коли будете готові\|Приєднуйся, коли настане час>>` |
+| Ready to join when it's time? | `<<Готові\|Як>> приєднатися, коли настане час?` |
+| You have already booked this package. | `<<Ви вже забронювали цей пакет\|У тебе вже є бронювання цього пакета>>.` |
+| an event you're attending | `подію, на яку <<ви записані\|тебе записано>>` |
+| If you added the meeting to your calendar, … | `Якщо <<ви додали зустріч до свого календаря\|зустріч уже є у твоєму календарі>>, …` |
+| … as you asked. | `<<Як ви й просили,\|На твоє прохання>> …` |
+| If you did not make this booking, ignore this email. | `Якщо <<ви не робили цього бронювання\|це бронювання не твоє>>, <<проігноруйте\|проігноруй>> цей лист.` |
+| Voted before? | `<<Уже голосували\|Голосуєш не вперше>>?` |
+| Received this email unexpectedly? | `<<Не очікували цього листа\|Лист надійшов неочікувано>>?` |
+| Did you mean .%{suggestion}? | `<<Ви мали на увазі\|Можливо, має бути>> .%{suggestion}?` |
+| … and you have reached that. | `… і <<ви досягли цього ліміту\|цього ліміту вже досягнуто>>.` |
+
+(The backslash before `|` belongs to the table, not to the msgstr.)
+
+### Never show a person's gender
+
+No text shows the gender of a person, whether the reader or somebody it names. A name in a placeholder tells us nothing about gender, so no past tense agrees with it: neither the bare masculine (`%{name} скасував`), nor brackets (`скасував(-ла)`), nor slashes. A past tense that agrees with a noun of its own (`Учасник скасував своє місце`, `Організатор ще не підключив календар`) is fine while no name stands beside it. This covers every catalogue, the dashboard and the host's mail included.
+
+Names cannot be declined. Keep `%{name}` in the nominative where the sentence allows; otherwise put `учасник` in front of it and decline that (`учасника %{name}`, `учаснику %{name}`), or use `від %{name}`. Still say who acted, and never put something already done into the present (`скасовує`).
+
+| What happened | Wording |
+|---|---|
+| X invited you | `%{name} запрошує вас …`, `зустріч, на яку вас запрошує %{name}` |
+| The organiser cancelled an event or removed you | `%{name} повідомляє, що подію … скасовано`, `… що вас вилучено з події` |
+| The organiser updated an event | `%{name} повідомляє про зміни в події …` |
+| A participant moved or cancelled a booking | `… перенесено за рішенням учасника %{name}`, `… скасовано за рішенням учасника %{name}` |
+| A participant took a spot / cancelled it | `%{name} тепер серед учасників …` / `%{name} більше не бере участі, місце скасовано` |
+| Subject: X booked or cancelled N sessions | `Заброньовано %{count} сесії: %{attendee}`, `Скасовано %{count} сесії: %{attendee}` |
+| The series or package X booked | `серія учасника %{name}`, `пакет учасника %{name}` |
+| X did not answer / could not accept | `Відповідь від %{name} … не надійшла` / `%{name} не може прийняти …` |
+| X asked for something | `Запит від %{name} на …` |
+| X has been told | `Учаснику %{name} надіслано сповіщення` |
+| The host in the first person | `час у моєму календарі вже зарезервовано`, `до розмови все буде готово` |
 
 ---
 
@@ -84,6 +149,8 @@ Instructions and prompts take the **2nd-person-plural imperative** (`Вибер�
 | plan (pricing tier) | **тариф** |
 | billing | **оплата** / **виставлення рахунків** |
 | upgrade (the action) | **розширити**, e.g. `Розширити дозволи`. Never `Оновити`, which collides head-on with *Refresh* |
+| upgrade (to a higher plan) | **перейти на вищий тариф** (`Перейдіть на вищий тариф, щоб…`); never `оновити тариф` or `оновити підписку` |
+| discard (close the form for a new calendar event without saving it) | **не зберігати** (the button) / **закрити без збереження** (in a sentence); never `відхилити`, which is *decline* |
 | refresh | **оновити** |
 | payment | **платіж** / **оплата** |
 | payment receipt | **квитанція про оплату** |
@@ -96,7 +163,7 @@ Instructions and prompts take the **2nd-person-plural imperative** (`Вибер�
 | **lifetime** (a one-off perpetual licence) | **довічний** / **довічно** **[DECIDED]**; never `пожиттєво` |
 | forever (free forever) | **назавжди**, a different idea from *lifetime*; keep both |
 | **Live Preview** | **Перегляд наживо** **[DECIDED]**, distinct from plain *Preview* → **Попередній перегляд** |
-| **Unlisted** | **Прихований** |
+| **Unlisted** (a meeting type on no booking page, still bookable through its link) | **Поза списком**, invariable, also mid-sentence (`%{name} (поза списком)`); never `прихований`, which is only for *Hidden* (switched off, nobody can book it) |
 | Default (a badge / option label) | **Стандартний** |
 | by default (adverbial) | **за замовчуванням**; see §4 |
 | Failed (a status) | **Помилка** |
@@ -314,7 +381,7 @@ Latin-script `email` never appears inside a Ukrainian sentence, label, or subjec
 | **Live** (the wizard's last step and the badge on the page preview) | **Онлайн** |
 | **live** (a page that takes bookings), **go live** | **працює** / **запрацює** (`Ваша сторінка працює`, `щоб сторінка запрацювала`); never `вийти онлайн`, and never `Ви онлайн`, which reads as a chat presence status |
 | **look** (a theme, the wizard's step) | **оформлення**; never `вигляд` for *your look*, which reads as personal appearance |
-| a message the host sends to someone they know (`Hi %{name}, you can pick a time with me here`) | the informal **ти**, with **Привіт**: the host's own voice, the one exception to §1. Text addressed to anyone (the email-signature line) stays formal: `Запишіться до мене на зустріч: %{url}` |
+| a message the host sends to someone they know (`Hi %{name}, you can pick a time with me here`) | the informal **ти**, with **Привіт**: the host's own voice, one of the two exceptions in §1. Text addressed to anyone (the email-signature line) stays formal: `Запишіться до мене на зустріч: %{url}` |
 
 ### Calendar views
 
@@ -488,8 +555,7 @@ wrong for 22. If the count can vary freely, the source needs `dngettext`, not a 
   adjectives. System feedback is clean declarative: `Не вдалося оновити налаштування.`
   No filler, no exclamation marks except on genuine success.
 - **Transactional email**: polite, clear, human. Greeting **`Вітаю, %{name},`** for host-voice
-  mail (the platform writing on the host's behalf). Never `Привіт`: it is the informal
-  «ти»-register and clashes with the formal register used everywhere else.
+  mail (the platform writing on the host's behalf), in both forms of address (§1). Never `Привіт`: it is too familiar for mail to a guest, in the «ти» form as well.
 - **Booking flow (public)**: friendly, encouraging. The guest is not an operator: prefer plain
   language over product jargon where the two compete.
 
@@ -497,7 +563,7 @@ wrong for 22. If the count can vary freely, the source needs `dngettext`, not a 
 
 ## 9. ONE-LINE SUMMARY
 
-Formal lowercase **ви**. **обліковий запис** (never акаунт) · **застосунок** (never додаток) ·
+Formal lowercase **ви**; **ти** only as the second text of a guest marker, `<<ви|ти>>` (§1). **обліковий запис** (never акаунт) · **застосунок** (never додаток) ·
 **самостійний хостинг** (never селф-хостинг) · **провайдер** (integration) vs **постачальник**
 (vendor) · **подання** (calendar view) · **від'єднати** · **слот** · **некоректний** (bad value)
 vs **недійсний** (dead link) · **журнали** · **перевірка** · **електронна пошта** (never Latin

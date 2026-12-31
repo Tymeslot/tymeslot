@@ -74,23 +74,26 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.ApprovalSection 
           {dgettext("dashboard_meeting_form", "Answer within")}
         </label>
 
-        <div class="flex items-center gap-3">
+        <%!-- The error wraps under the input, inside its width, so the unit
+              keeps to an input's height (h-12) at the top. --%>
+        <div class="flex items-start gap-3">
           <.input
             type="number"
             id="approval-window-hours"
             name="meeting_type[approval_window_hours]"
-            class="w-32"
+            class="w-64 min-w-0"
             value={@approval_window_hours}
             min={@window_range.first}
             max={@window_range.last}
             step="1"
             placeholder={Constraints.default_approval_window_hours()}
+            errors={@errors}
             phx-change="update_approval_window"
             phx-debounce="500"
             phx-target={@myself}
             data-testid="approval-window-hours"
           />
-          <span class="text-token-sm text-tymeslot-600">
+          <span class="flex h-12 items-center text-token-sm text-tymeslot-600">
             {dngettext(
               "dashboard_meeting_form",
               "hour",
@@ -99,8 +102,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.ApprovalSection 
             )}
           </span>
         </div>
-
-        <p :for={error <- @errors} class="text-token-sm text-red-600">{error}</p>
 
         <p class="text-token-sm text-tymeslot-500">
           {dgettext(

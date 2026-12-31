@@ -224,6 +224,45 @@ defmodule Tymeslot.Media.TranscoderTest do
     end
   end
 
+  describe "transcode/3 of HDR footage with an ffmpeg that cannot tone map" do
+    @tag :tmp_dir
+    test "encodes it as it is rather than not at all", %{tmp_dir: tmp_dir} do
+      # Describes an HDR source when probed, and refuses the filter as a build
+      # without the zimg library does. `$0` for the same reason as above.
+      stub = Path.join(tmp_dir, "ffmpeg")
+
+      File.write!(stub, """
+      #!/bin/sh
+      echo "$*" >> "$0.runs"
+      case " $* " in
+        *zscale*)
+          echo "[AVFilterGraph @ 0x5581] No such filter: 'zscale'" >&2
+          exit 8 ;;
+        *" -y "*) exit 0 ;;
+      esac
+      echo "  Stream #0:0[0x1](und): Video: hevc (Main 10) (hvc1 / 0x31637668), yuv420p10le(tv, bt2020nc/bt2020/arib-std-b67), 1920x1080" >&2
+      exit 1
+      """)
+
+      File.chmod!(stub, 0o755)
+      source = Path.join(tmp_dir, "upload.mov")
+      File.write!(source, "video")
+      variant = [codec: "libx264", max_height: 1080, format: "mp4"]
+
+      assert :ok =
+               with_path(tmp_dir, fn ->
+                 Transcoder.transcode(source, Path.join(tmp_dir, "out.mp4"), variant)
+               end)
+
+      assert [_probe, mapped, plain] =
+               (stub <> ".runs") |> File.read!() |> String.split("\n", trim: true)
+
+      assert mapped =~ "tonemap"
+      refute plain =~ "zscale"
+      assert plain =~ "-pix_fmt yuv420p"
+    end
+  end
+
   describe "transcode/3 with an ffmpeg that never finishes" do
     @tag :tmp_dir
     test "kills it once the timeout passes and reports :timeout", %{tmp_dir: tmp_dir} do
@@ -231,10 +270,18 @@ defmodule Tymeslot.Media.TranscoderTest do
       output = Path.join(tmp_dir, "stalls-desktop.mp4")
       File.write!(source, "video")
 
-      # Records its pid beside itself, then becomes a process that would
-      # outlast the test by far. `$0` for the same reason as above.
+      # Answers the probe, which names no output to overwrite (`-y`). Asked to
+      # encode, it records its pid beside itself, then becomes a process that
+      # would outlast the test by far. `$0` for the same reason as above.
       stub = Path.join(tmp_dir, "ffmpeg")
-      File.write!(stub, "#!/bin/sh\necho $$ > \"$0.pid\"\nexec /bin/sleep 60\n")
+
+      File.write!(stub, """
+      #!/bin/sh
+      case " $* " in *" -y "*) ;; *) exit 1 ;; esac
+      echo $$ > "$0.pid"
+      exec /bin/sleep 60
+      """)
+
       File.chmod!(stub, 0o755)
 
       # Long enough for the stub to have forked and written its pid before it

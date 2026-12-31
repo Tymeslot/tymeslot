@@ -34,7 +34,7 @@ defmodule Tymeslot.Emails.Templates.PollHostNudge do
     locale = host_locale(poll)
     host_name = PollHost.display_name(poll)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_host(locale, fn ->
       copy = copy(variant, poll.title)
       mjml_content = mjml_content(copy, PollStandings.mjml(poll, locale), results_url)
 

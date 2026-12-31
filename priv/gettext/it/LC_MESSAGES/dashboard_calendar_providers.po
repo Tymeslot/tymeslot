@@ -14,7 +14,7 @@ msgstr ""
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/caldav_reconnect_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Calendar reconnected"
-msgstr "Calendario riconnesso"
+msgstr "Calendario ricollegato"
 
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/caldav_reconnect_modal.ex
 #, elixir-autogen, elixir-format
@@ -215,6 +215,7 @@ msgstr "Seleziona i calendari da sincronizzare per i controlli di disponibilità
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/caldav_reconnect_modal.ex
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings/config_view_component.ex
+#: lib/tymeslot_web/live/onboarding_live/calendar_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Server URL"
 msgstr "URL del server"
@@ -274,6 +275,7 @@ msgstr "Calendario senza nome"
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings/config_view_component.ex
+#: lib/tymeslot_web/live/onboarding_live/calendar_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Username"
 msgstr "Nome utente"
@@ -292,6 +294,7 @@ msgstr "Il mio calendario"
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
 #: lib/tymeslot_web/live/dashboard/calendar_settings/config_view_component.ex
+#: lib/tymeslot_web/live/onboarding_live/calendar_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Password"
 msgstr "Password"

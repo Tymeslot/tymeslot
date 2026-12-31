@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.VideoTest do
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema
   alias Tymeslot.Integrations.Video
+  alias Tymeslot.Integrations.Video.Rooms
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Meetings.MeetingListQueries
   alias Tymeslot.Repo
@@ -53,6 +54,35 @@ defmodule Tymeslot.Integrations.VideoTest do
       assert integration.name == "My MiroTalk"
     end
 
+    test "connects a MiroTalk on a custom HTTPS port and gets rooms from that port" do
+      user = insert(:user)
+
+      attrs = %{
+        "name" => "My MiroTalk",
+        "base_url" => "https://mirotalk.test:8443",
+        "api_key" => "valid-key"
+      }
+
+      # Only the server on the saved port answers, as another site on the same
+      # host's port 443 would not know the API.
+      stub(Tymeslot.HTTPClientMock, :post, fn
+        "https://mirotalk.test:8443/api/v1/meeting", _body, _headers, _opts ->
+          body = Jason.encode!(%{"meeting" => "https://mirotalk.test:8443/join/room1"})
+          {:ok, %Req.Response{status: 200, body: body}}
+
+        _other_url, _body, _headers, _opts ->
+          {:ok, %Req.Response{status: 404, body: ""}}
+      end)
+
+      assert {:ok, integration} =
+               Video.create_integration(user.id, :mirotalk, attrs, recent_auth(user.id))
+
+      assert {:ok, context} =
+               Rooms.create_meeting_room(user.id, integration_id: integration.id)
+
+      assert context.room_data.meeting_url == "https://mirotalk.test:8443/join/room1"
+    end
+
     test "returns error if mirotalk connection test fails" do
       user = insert(:user)
 
@@ -64,7 +94,7 @@ defmodule Tymeslot.Integrations.VideoTest do
 
       # Mock connection failure
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 401, body: "Unauthorized"}}
+        {:ok, %Req.Response{status: 403, body: ~s({"error":"Unauthorized!"})}}
       end)
 
       assert {:error, {:invalid_api_key, "Invalid API key - Authentication failed"}} =

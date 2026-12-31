@@ -439,6 +439,8 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTeamsTest do
 
     test "attaches the meeting without naming a provider and keeps the teams.live.com link",
          %{meeting: meeting} do
+      meeting |> Changeset.change(attendee_name: "Tom & Co") |> Repo.update!()
+
       assert :ok = perform_job(VideoRoomWorker, %{"meeting_id" => meeting.id})
 
       assert_received {:graph, :patch, url, body}
@@ -448,7 +450,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTeamsTest do
       updated = Repo.get!(MeetingSchema, meeting.id)
       assert updated.video_room_id == "AAMk-booking-event"
       assert updated.meeting_url == @live_join_url
-      assert updated.attendee_video_url =~ ~r{^https://teams\.live\.com/meet/9377\?}
+      assert updated.attendee_video_url == @live_join_url <> "&displayName=Tom%20%26%20Co"
       assert updated.organizer_video_url =~ ~r{^https://teams\.live\.com/meet/9377\?}
     end
   end

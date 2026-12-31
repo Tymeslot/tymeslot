@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.AnswersTest do
   test "are the answers, needing only the meeting type" do
     assert Answers.key() == :answers
     assert Answers.requires(%{}) == [:meeting_type]
-    assert Answers.events() == [:answer]
+    assert Answers.events() == [:answer, :toggle_answer]
   end
 
   test "are needed only when the meeting type has questions" do
@@ -32,6 +32,17 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.AnswersTest do
 
     assert {:noreply, socket} = Answers.handle(socket, :answer, {"company", "Acme"})
     assert socket.assigns.engine.answers["company"] == "Acme"
+  end
+
+  test "a toggled choice is applied to the answer the engine holds" do
+    question = %{question("topics") | "type" => "multi_select"}
+    socket = socket(%{engine: Engine.answer(Engine.init([question]), "topics", ["design"])})
+
+    assert {:noreply, socket} = Answers.handle(socket, :toggle_answer, {"topics", "pricing"})
+    assert Enum.sort(socket.assigns.engine.answers["topics"]) == ["design", "pricing"]
+
+    assert {:noreply, socket} = Answers.handle(socket, :toggle_answer, {"topics", "design"})
+    assert socket.assigns.engine.answers["topics"] == ["pricing"]
   end
 
   describe "known?/1" do

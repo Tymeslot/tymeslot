@@ -4,6 +4,8 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider.RoundTripTest do
   @moduletag :calendar
   @moduletag sync: :global_state
 
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
+
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.DebugCalendarProvider
   alias Tymeslot.Integrations.Calendar.DebugStore
@@ -11,6 +13,9 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider.RoundTripTest do
   @client %{user_id: 1}
 
   setup do
+    # A series is expanded over the sync window around now, which has to take
+    # in the June 2026 events below.
+    freeze_clock(~U[2026-06-01 00:00:00Z])
     start_supervised!(DebugStore)
     # Use the empty pattern so only the events we create appear in list_events.
     DebugStore.set_pattern(:empty)

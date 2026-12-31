@@ -19,22 +19,22 @@ msgstr "%{amount} rimborsato per «%{title}»"
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "%{amount} returned to your card"
-msgstr "%{amount} rimborsato sulla tua carta"
+msgstr "%{amount} rimborsato sulla <<tua|sua>> carta"
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has updated an event you're attending."
-msgstr "%{name} ha modificato un evento a cui partecipi."
+msgstr "%{name} ha modificato un evento a cui <<partecipi|Lei partecipa>>."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has updated every occurrence of a repeating event you're attending."
-msgstr "%{name} ha modificato tutte le occorrenze di un evento ricorrente a cui partecipi."
+msgstr "%{name} ha modificato tutte le occorrenze di un evento ricorrente a cui <<partecipi|Lei partecipa>>."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has updated this and every following occurrence of a repeating event you're attending."
-msgstr "%{name} ha modificato questa e tutte le occorrenze successive di un evento ricorrente a cui partecipi."
+msgstr "%{name} ha modificato questa e tutte le occorrenze successive di un evento ricorrente a cui <<partecipi|Lei partecipa>>."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
@@ -76,6 +76,7 @@ msgstr "POSTO ANNULLATO:"
 msgid "Cancelled"
 msgstr "Annullato"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelling does not refund anything on its own. Issue or decline the refund under Payments in your dashboard."
@@ -114,87 +115,87 @@ msgstr "Campo"
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting %{organizer} invited you to has been cancelled."
-msgstr "Ciao %{guest}, la riunione a cui %{organizer} ti ha invitato è stata annullata."
+msgstr "<<Ciao|Buongiorno>> %{guest}, la riunione <<a cui %{organizer} ti ha invitato|per cui %{organizer} le ha inviato un invito>> è stata annullata."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to has been cancelled."
-msgstr "Ciao %{guest}, l'appuntamento con %{organizer} a cui %{booker} ti ha invitato è stato annullato."
+msgstr "<<Ciao|Buongiorno>> %{guest}, la riunione con %{organizer} <<a cui %{booker} ti ha invitato|per cui %{booker} le ha inviato un invito>> è stata annullata."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest},"
-msgstr "Ciao %{guest},"
+msgstr "<<Ciao|Buongiorno>> %{guest},"
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - %{amount} of your %{original} payment has been refunded."
-msgstr "Ciao %{name} - è stato rimborsato un importo di %{amount} sul tuo pagamento originale di %{original}."
+msgstr "<<Ciao|Buongiorno>> %{name} - è stato rimborsato un importo di %{amount} sul <<tuo|suo>> pagamento originale di %{original}."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - our appointment has been cancelled. I'm sorry for the inconvenience."
-msgstr "Ciao %{name}, il nostro appuntamento è stato annullato. Mi scuso per il disagio."
+msgstr "<<Ciao|Buongiorno>> %{name}, il nostro appuntamento è stato annullato. Mi scuso per il disagio."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - you've given up your spot in %{meeting} on %{on_date}."
-msgstr "Ciao %{name}, hai rinunciato al tuo posto per %{meeting} %{on_date}."
+msgstr "<<Ciao|Buongiorno>> %{name}, <<hai rinunciato al tuo|ha rinunciato al suo>> posto per %{meeting} %{on_date}."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - your payment of %{amount} has been refunded in full."
-msgstr "Ciao %{name} - il tuo pagamento di %{amount} è stato interamente rimborsato."
+msgstr "<<Ciao|Buongiorno>> %{name} - il <<tuo|suo>> pagamento di %{amount} è stato interamente rimborsato."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name},"
-msgstr "Ciao %{name},"
+msgstr "<<Ciao|Buongiorno>> %{name},"
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, %{amount} of your %{original} payment has been refunded."
-msgstr "Ciao %{name}, è stato rimborsato un importo di %{amount} sul tuo pagamento originale di %{original}."
+msgstr "<<Ciao|Buongiorno>> %{name}, è stato rimborsato un importo di %{amount} sul <<tuo|suo>> pagamento originale di %{original}."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name}, your payment of %{amount} has been refunded in full."
-msgstr "Ciao %{name}, il tuo pagamento di %{amount} è stato interamente rimborsato."
+msgstr "<<Ciao|Buongiorno>> %{name}, il <<tuo|suo>> pagamento di %{amount} è stato interamente rimborsato."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi - %{amount} of your %{original} payment has been refunded."
-msgstr "Ciao - è stato rimborsato un importo di %{amount} sul tuo pagamento originale di %{original}."
+msgstr "<<Ciao|Buongiorno>> - è stato rimborsato un importo di %{amount} sul <<tuo|suo>> pagamento originale di %{original}."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi - your payment of %{amount} has been refunded in full."
-msgstr "Ciao - il tuo pagamento di %{amount} è stato interamente rimborsato."
+msgstr "<<Ciao|Buongiorno>> - il <<tuo|suo>> pagamento di %{amount} è stato interamente rimborsato."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi, %{amount} of your %{original} payment has been refunded."
-msgstr "Ciao, è stato rimborsato un importo di %{amount} sul tuo pagamento originale di %{original}."
+msgstr "<<Ciao|Buongiorno>>, è stato rimborsato un importo di %{amount} sul <<tuo|suo>> pagamento originale di %{original}."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Hi, your payment of %{amount} has been refunded in full."
-msgstr "Ciao, il tuo pagamento di %{amount} è stato interamente rimborsato."
+msgstr "<<Ciao|Buongiorno>>, il <<tuo|suo>> pagamento di %{amount} è stato interamente rimborsato."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "If you added the meeting to your calendar, the attached file removes it there."
-msgstr "Se hai aggiunto la riunione al tuo calendario, il file allegato la rimuove."
+msgstr "Se <<hai aggiunto la riunione al tuo|ha aggiunto la riunione al suo>> calendario, il file allegato la rimuove."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "If you have any questions, please don't hesitate to reach out."
-msgstr "Per qualsiasi domanda, non esitare a contattarmi."
+msgstr "Per qualsiasi domanda, non <<esitare|esiti>> a contattarmi."
 
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "If you have any questions, please reply to this email and %{name} will be happy to help."
-msgstr "Se hai domande, rispondi a questa email e %{name} sarà felice di aiutarti."
+msgstr "<<Se hai domande, rispondi a questa email e %{name} sarà felice di aiutarti.|Se ha domande, risponda a questa email e %{name} sarà felice di aiutarla.>>"
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
@@ -281,6 +282,7 @@ msgstr "Rimborsato"
 msgid "Refunded amount: %{amount}"
 msgstr "Importo rimborsato: %{amount}"
 
+# one form
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Refunds typically take 5–10 business days to appear on your original payment method, depending on your bank."
@@ -314,7 +316,7 @@ msgstr "Il partecipante è stato informato dell'annullamento."
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting %{organizer} invited you to has been cancelled."
-msgstr "La riunione a cui %{organizer} ti ha invitato è stata annullata."
+msgstr "La riunione <<a cui %{organizer} ti ha invitato|per cui %{organizer} le ha inviato un invito>> è stata annullata."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -324,7 +326,7 @@ msgstr "Per gli altri la riunione si svolge come previsto."
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to has been cancelled."
-msgstr "L'appuntamento con %{organizer} a cui %{booker} ti ha invitato è stato annullato."
+msgstr "La riunione con %{organizer} <<a cui %{booker} ti ha invitato|per cui %{booker} le ha inviato un invito>> è stata annullata."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -359,7 +361,7 @@ msgstr "Visita:"
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "We're writing to confirm that your appointment has been cancelled."
-msgstr "Ti scriviamo per confermare che il tuo appuntamento è stato annullato."
+msgstr "<<Ti|Le>> scriviamo per confermare che il <<tuo|suo>> appuntamento è stato annullato."
 
 #: lib/tymeslot/emails/templates/event_update_notification.ex
 #, elixir-autogen, elixir-format
@@ -374,18 +376,19 @@ msgstr "Cosa è cambiato"
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Would you like to book another time?"
-msgstr "Vuoi prenotare un altro orario?"
+msgstr "<<Vuoi|Vuole>> prenotare un altro orario?"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Would you like to schedule a new appointment?"
-msgstr "Vuoi fissare un nuovo appuntamento?"
+msgstr "<<Vuoi|Vuole>> fissare un nuovo appuntamento?"
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "You don't need to do anything. If you added the meeting to your calendar, the attached file marks it as cancelled there."
-msgstr "Non devi fare nulla. Se hai aggiunto l'appuntamento al tuo calendario, il file allegato lo segna come annullato."
+msgstr "Non <<devi|deve>> fare nulla. Se <<hai aggiunto la riunione al tuo|ha aggiunto la riunione al suo>> calendario, il file allegato la segna come annullata."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "You still hold %{amount} for this booking."
@@ -394,13 +397,14 @@ msgstr "Hai ancora %{amount} per questa prenotazione."
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "Your payment was refunded."
-msgstr "Il tuo pagamento è stato rimborsato."
+msgstr "Il <<tuo|suo>> pagamento è stato rimborsato."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "with %{name}"
 msgstr "con %{name}"
 
+# one form
 #: lib/tymeslot/emails/templates/booking_payment_refunded.ex
 #, elixir-autogen, elixir-format
 msgid "your host"
@@ -416,6 +420,7 @@ msgstr "La riunione «%{title}» è stata annullata."
 msgid "Meeting Cancelled - %{date}: %{title}"
 msgstr "Riunione annullata - %{date}: %{title}"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Your guests have been notified of the cancellation."
@@ -453,6 +458,7 @@ msgstr "Rimborsi in corso"
 msgid "Refunds outstanding"
 msgstr "Rimborsi in sospeso"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "You still hold %{amount} from %{count} participant. Refund it under Payments in your dashboard if you need to."
@@ -460,6 +466,7 @@ msgid_plural "You still hold %{amount} from %{count} participants. Refund them u
 msgstr[0] "Hai ancora %{amount} da %{count} partecipante. Se necessario, rimborsa l'importo nella sezione Pagamenti della tua dashboard."
 msgstr[1] "Hai ancora %{amount} da %{count} partecipanti. Se necessario, rimborsali nella sezione Pagamenti della tua dashboard."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_cancellation/refund_notice.ex
 #, elixir-autogen, elixir-format
 msgid "%{amount} from %{count} participant can't be refunded automatically: the payment is older than the 60-day refund window. Refund it from your Stripe dashboard."
@@ -470,4 +477,4 @@ msgstr[1] "Non è possibile rimborsare automaticamente %{amount} a %{count} part
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "This was one date of your package. The package's page shows the dates that still go ahead."
-msgstr "Questa era una delle date del tuo pacchetto. Sulla pagina del pacchetto trovi le date ancora in programma."
+msgstr "Questa era una delle date del <<tuo|suo>> pacchetto. Sulla pagina del pacchetto <<trovi|trova>> le date ancora in programma."

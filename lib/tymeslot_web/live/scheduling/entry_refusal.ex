@@ -5,7 +5,8 @@ defmodule TymeslotWeb.Live.Scheduling.EntryRefusal do
 
   The entry (`TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry`) refuses a
   meeting type it cannot open: one the organiser has no type for, one with no
-  times open, or an invitation-only type without a valid link
+  times open, an invitation-only type without a valid link, or a paid type
+  whose link is valid while the organiser cannot take payments
   (`InvitationMessages`). It flashes the reason and redirects to the
   organiser's profile.
 
@@ -39,6 +40,7 @@ defmodule TymeslotWeb.Live.Scheduling.EntryRefusal do
     used: "invitation-used",
     expired: "invitation-expired",
     revoked: "invitation-revoked",
+    unsellable: "invitation-unsellable",
     required: "invitation-required"
   }
 

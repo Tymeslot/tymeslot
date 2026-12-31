@@ -30,13 +30,6 @@ defmodule Tymeslot.Availability.AvailabilityActionsOwnershipTest do
       assert breaks_for_day(their_day.id) == []
     end
 
-    test "add_quick_break refuses another profile's day", %{mine: mine, their_day: their_day} do
-      assert {:error, :not_found} =
-               AvailabilityActions.add_quick_break(mine.profile_id, their_day.id, "12:00", 30)
-
-      assert breaks_for_day(their_day.id) == []
-    end
-
     test "update_day_hours refuses another profile's schedule", %{mine: mine, theirs: theirs} do
       assert {:error, :not_found} =
                AvailabilityActions.update_day_hours(

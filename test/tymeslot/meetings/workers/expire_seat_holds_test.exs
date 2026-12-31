@@ -138,6 +138,19 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHoldsTest do
     assert %{status: :released, released_reason: :failed} = SeatHolds.get(hold.id)
   end
 
+  # Its session is over, so Stripe is not asked about it again.
+  test "an overdue hold whose payment has failed is released", ctx do
+    {hold, payment} =
+      overdue_hold(ctx, 10, status: :failed, provider_checkout_id: "cs_sweep_failed")
+
+    assert {:ok, %{released: 1, errors: 0}} = perform_job(ExpireSeatHolds, %{})
+
+    assert %{status: :released, released_reason: :failed} = SeatHolds.get(hold.id)
+    assert Repo.reload!(payment).status == :failed
+    assert Repo.get!(MeetingSchema, ctx.meeting.id).status == :expired
+    assert StripeStub.requests(:retrieve_checkout_session) == []
+  end
+
   test "a session Stripe still reports open is left for a later run", ctx do
     {hold, payment} = overdue_hold(ctx, 10, provider_checkout_id: "cs_sweep_open")
     stripe_reports(%{"status" => "open", "payment_status" => "unpaid"})

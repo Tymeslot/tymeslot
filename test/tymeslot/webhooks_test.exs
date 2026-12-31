@@ -15,6 +15,7 @@ defmodule Tymeslot.WebhooksTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.Security.Encryption
   alias Tymeslot.Webhooks
   alias Tymeslot.Workers.WebhookWorker
 
@@ -426,6 +427,27 @@ defmodule Tymeslot.WebhooksTest do
       webhook = insert(:webhook)
 
       assert {:error, :not_found} = Webhooks.test_webhook(insert(:user).id, webhook.id)
+    end
+
+    test "sends the stored token and a signature made with it" do
+      test_pid = self()
+      token = "ts_stored-token"
+      webhook = insert(:webhook, webhook_token_encrypted: Encryption.encrypt(token))
+
+      expect(Tymeslot.HTTPClientMock, :post, fn _url, body, headers, _opts ->
+        send(test_pid, {:posted, body, Map.new(headers)})
+        {:ok, %Req.Response{status: 200, body: "OK"}}
+      end)
+
+      assert :ok = Webhooks.test_webhook(webhook.user_id, webhook.id)
+
+      assert_received {:posted, body, headers}
+      assert headers["X-Tymeslot-Token"] == token
+
+      assert {:ok, sent_at, 0} = DateTime.from_iso8601(headers["X-Tymeslot-Timestamp"])
+
+      assert headers["X-Tymeslot-Signature"] ==
+               Webhooks.sign(token, DateTime.to_unix(sent_at), body)
     end
 
     test "sends nothing while the plan doesn't include automations" do

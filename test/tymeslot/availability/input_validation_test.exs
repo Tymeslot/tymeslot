@@ -130,51 +130,6 @@ defmodule Tymeslot.Availability.InputValidationTest do
     end
   end
 
-  describe "validate_quick_break_input/2" do
-    test "accepts valid start time and duration" do
-      params = %{"start" => "12:00", "duration" => "30"}
-      assert {:ok, sanitized} = InputValidation.validate_quick_break_input(params)
-      assert sanitized["start"] == "12:00"
-      assert sanitized["duration"] == "30"
-    end
-
-    test "rejects zero duration" do
-      params = %{"start" => "12:00", "duration" => "0"}
-      assert {:error, errors} = InputValidation.validate_quick_break_input(params)
-      assert Map.has_key?(errors, :duration)
-    end
-
-    test "rejects negative duration" do
-      params = %{"start" => "12:00", "duration" => "-10"}
-      assert {:error, errors} = InputValidation.validate_quick_break_input(params)
-      assert Map.has_key?(errors, :duration)
-    end
-
-    test "rejects duration exceeding 480 minutes" do
-      params = %{"start" => "12:00", "duration" => "481"}
-      assert {:error, errors} = InputValidation.validate_quick_break_input(params)
-      assert Map.has_key?(errors, :duration)
-    end
-
-    test "accepts maximum allowed duration (480 minutes)" do
-      params = %{"start" => "12:00", "duration" => "480"}
-      assert {:ok, sanitized} = InputValidation.validate_quick_break_input(params)
-      assert sanitized["duration"] == "480"
-    end
-
-    test "rejects non-numeric duration" do
-      params = %{"start" => "12:00", "duration" => "one hour"}
-      assert {:error, errors} = InputValidation.validate_quick_break_input(params)
-      assert Map.has_key?(errors, :duration)
-    end
-
-    test "rejects invalid start time format" do
-      params = %{"start" => "noon", "duration" => "30"}
-      assert {:error, errors} = InputValidation.validate_quick_break_input(params)
-      assert Map.has_key?(errors, :start_time)
-    end
-  end
-
   describe "validate_day_selections/2" do
     test "accepts comma-separated valid day numbers" do
       assert {:ok, days} = InputValidation.validate_day_selections("1,3,5")

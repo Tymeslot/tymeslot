@@ -149,12 +149,6 @@ defmodule Tymeslot.MeetingPaymentsTest do
       assert MeetingPayments.connect_display_state(nil) == :not_connected
     end
 
-    test "maps a soft-deleted account to :deleted" do
-      account = %{deleted_at: DateTime.utc_now(), details_submitted: true}
-
-      assert MeetingPayments.connect_display_state(account) == :deleted
-    end
-
     test "maps an unsubmitted account to :incomplete" do
       account = %{deleted_at: nil, details_submitted: false}
 

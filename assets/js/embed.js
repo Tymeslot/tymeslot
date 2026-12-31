@@ -44,9 +44,11 @@
    * visitor's browser languages (as the booking page itself chooses), then the
    * host page's `<html lang>`, then English. A regional form resolves to its
    * language (`pt-BR` to `pt`) unless the pair is a locale of its own
-   * (`pt-PT`, keyed `pt-pt`), as on the server. A booking-only locale (`BOOKING_ONLY`) is used
-   * only when the embed names it: a booking page offers one only once its host
-   * adds it, so a browser preference alone does not get it.
+   * (`pt-PT`, keyed `pt-pt`), as on the server.
+   * The script cannot know which form of address the host chose for guests
+   * (`config :tymeslot, :address_forms`), so in a language with two forms every
+   * sentence is worded to suit both, addressing nobody. The button labels
+   * (`book`, `close`) are commands, which read the same in either form.
    * The iframe's own `title` stays "Booking Widget" in every language: the
    * resize listener finds its iframes by it.
    */
@@ -65,7 +67,7 @@
       unavailable: 'Rezervační systém není dostupný.',
       loading: 'Načítání rezervační stránky...',
       slow: 'Rezervační widget se načítá příliš dlouho.',
-      retry: 'Zkontrolujte připojení nebo stránku obnovte.',
+      retry: 'Může pomoci zkontrolovat připojení nebo obnovit stránku.',
       close: 'Zavřít rezervační widget',
       dialog: 'Rezervační widget'
     },
@@ -74,7 +76,7 @@
       unavailable: 'Buchungssystem nicht verfügbar.',
       loading: 'Buchungsseite wird geladen...',
       slow: 'Das Buchungs-Widget lädt zu lange.',
-      retry: 'Bitte prüfen Sie Ihre Verbindung oder laden Sie die Seite neu.',
+      retry: 'Bitte die Verbindung prüfen oder die Seite neu laden.',
       close: 'Buchungs-Widget schließen',
       dialog: 'Buchungs-Widget'
     },
@@ -83,7 +85,7 @@
       unavailable: 'Sistema de reservas no disponible.',
       loading: 'Cargando la página de reservas...',
       slow: 'El widget de reservas tarda demasiado en cargarse.',
-      retry: 'Comprueba tu conexión o recarga la página.',
+      retry: 'Conviene comprobar la conexión o recargar la página.',
       close: 'Cerrar el widget de reservas',
       dialog: 'Widget de reservas'
     },
@@ -92,7 +94,7 @@
       unavailable: 'Système de réservation indisponible.',
       loading: 'Chargement de la page de réservation...',
       slow: 'Le widget de réservation met trop de temps à se charger.',
-      retry: 'Vérifiez votre connexion ou actualisez la page.',
+      retry: 'Merci de vérifier la connexion ou d’actualiser la page.',
       close: 'Fermer le widget de réservation',
       dialog: 'Widget de réservation'
     },
@@ -101,7 +103,7 @@
       unavailable: 'Sistema di prenotazione non disponibile.',
       loading: 'Caricamento della pagina di prenotazione...',
       slow: 'Il widget di prenotazione impiega troppo a caricarsi.',
-      retry: 'Controlla la connessione o ricarica la pagina.',
+      retry: 'Conviene controllare la connessione o ricaricare la pagina.',
       close: 'Chiudi il widget di prenotazione',
       dialog: 'Widget di prenotazione'
     },
@@ -110,7 +112,7 @@
       unavailable: 'Boekingssysteem niet beschikbaar.',
       loading: 'Boekingspagina wordt geladen...',
       slow: 'Het laden van de boekingswidget duurt te lang.',
-      retry: 'Controleer je verbinding of vernieuw de pagina.',
+      retry: 'Controleer de verbinding of vernieuw de pagina.',
       close: 'Boekingswidget sluiten',
       dialog: 'Boekingswidget'
     },
@@ -119,7 +121,7 @@
       unavailable: 'System rezerwacji jest niedostępny.',
       loading: 'Wczytywanie strony rezerwacji...',
       slow: 'Widżet rezerwacji wczytuje się zbyt długo.',
-      retry: 'Sprawdź połączenie lub odśwież stronę.',
+      retry: 'Warto sprawdzić połączenie lub odświeżyć stronę.',
       close: 'Zamknij widżet rezerwacji',
       dialog: 'Widżet rezerwacji'
     },
@@ -146,14 +148,11 @@
       unavailable: 'Система бронювання недоступна.',
       loading: 'Завантаження сторінки бронювання...',
       slow: 'Віджет бронювання завантажується надто довго.',
-      retry: 'Перевірте з’єднання або оновіть сторінку.',
+      retry: 'Варто перевірити з’єднання або оновити сторінку.',
       close: 'Закрити віджет бронювання',
       dialog: 'Віджет бронювання'
     }
   };
-
-  // The `booking_only:` codes of `config :tymeslot, :locales`.
-  const BOOKING_ONLY = ['nl'];
 
   function languageCode(locale) {
     const tag = String(locale || '').toLowerCase().replace(/_/g, '-');
@@ -172,10 +171,7 @@
   }
 
   function text(key, locale) {
-    const fallbacks = fallbackLanguages().map(languageCode).filter(function(c) {
-      return BOOKING_ONLY.indexOf(c) === -1;
-    });
-    const code = [languageCode(locale)].concat(fallbacks).find(function(c) {
+    const code = [locale].concat(fallbackLanguages()).map(languageCode).find(function(c) {
       return Object.prototype.hasOwnProperty.call(STRINGS, c);
     }) || 'en';
     return STRINGS[code][key] || STRINGS.en[key];
@@ -502,6 +498,15 @@
     });
   });
 
+  // The height reserved for a frame until the booking page reports its own,
+  // when the embedder names none. The first screen settles anywhere between
+  // about 270 and 1600px (theme, number of meeting types, entry page), so no
+  // value fits them all. 600 was chosen by measuring every theme: it is close
+  // to a typical first screen, and on most windows it already carries what
+  // follows the embed below the fold, where growing further moves nothing the
+  // visitor can see. Much more, and short pages shrink into view instead.
+  const DEFAULT_INITIAL_HEIGHT = 600;
+
   var UTM_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 
   /**
@@ -602,7 +607,7 @@
     // handler). For column embeds there is no floor — the wrapper tracks
     // content height exactly.
     const rawInitial = options.initialHeight || options.minHeight;
-    const initialHeight = Math.min(Math.max(parseInt(rawInitial, 10) || 400, 200), 2000);
+    const initialHeight = Math.min(Math.max(parseInt(rawInitial, 10) || DEFAULT_INITIAL_HEIGHT, 200), 2000);
     const maxWidth = Math.min(Math.max(parseInt(options.maxWidth, 10) || defaultMaxWidth, 200), 2000);
     const wrapper = document.createElement('div');
     wrapper.style.position = 'relative';
@@ -945,7 +950,7 @@
       requestAnimationFrame(function() {
         // For a max-height-only container, the cap is the *max-height* value —
         // NOT container.clientHeight, which at this point is just the wrapper's
-        // initial placeholder (e.g. 400px). Capping at the placeholder would
+        // initial placeholder (e.g. 600px). Capping at the placeholder would
         // pin the embed there forever, so it could never grow to the
         // embedder's e.g. 800px max-height. When the container has an explicit
         // inline height, clientHeight is the right (fixed) value.
@@ -1044,9 +1049,11 @@
         iframe.style.minHeight = '0';
 
         // Cap at viewport height so the iframe scrolls if content exceeds it.
-        // Don't pre-set the wrapper height — let it shrink-wrap to actual
-        // content once the iframe reports its size via postMessage.
+        // The placeholder height is held to the same cap, so a short window
+        // never shows a popup taller than itself while the page loads; the
+        // wrapper then follows the content the iframe reports via postMessage.
         var maxH = modalContentMaxHeight();
+        wrapper.style.height = Math.min(parseInt(wrapper.style.height, 10), maxH) + 'px';
         wrapper.style.minHeight = '0';
         // The container no longer clips (the close button sits outside it),
         // so the frame rounds and clips the iframe itself.

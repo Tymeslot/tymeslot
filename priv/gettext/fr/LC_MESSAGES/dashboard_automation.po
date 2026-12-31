@@ -437,11 +437,6 @@ msgstr "L’URL du webhook est requise."
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
 #, elixir-autogen, elixir-format
-msgid "Webhook created successfully"
-msgstr "Webhook créé avec succès"
-
-#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
-#, elixir-autogen, elixir-format
 msgid "Webhook deleted successfully"
 msgstr "Webhook supprimé avec succès"
 
@@ -555,7 +550,7 @@ msgstr "Échec : %{reason}"
 #: lib/tymeslot_web/live/dashboard/automation/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Still checking — please try again in a moment."
-msgstr "Vérification en cours — veuillez réessayer dans un instant."
+msgstr "Vérification en cours. Veuillez réessayer dans un instant."
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_card.ex
 #, elixir-autogen, elixir-format
@@ -761,3 +756,8 @@ msgstr "Se déclenche une seule fois lorsqu’une personne réserve une série d
 #, elixir-autogen, elixir-format
 msgid "Triggers once when the remaining sessions of a series or dates of a package are cancelled together, instead of Meeting Cancelled for each one"
 msgstr "Se déclenche une seule fois lorsque les séances restantes d’une série ou les dates restantes d’un pack sont annulées ensemble, au lieu de « Réunion annulée » pour chaque séance ou date"
+
+#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Webhook created successfully. Copy its security token from this page; you can find it again by editing the webhook."
+msgstr "Webhook créé avec succès. Copiez son jeton de sécurité depuis cette page ; vous pourrez le retrouver en modifiant le webhook."

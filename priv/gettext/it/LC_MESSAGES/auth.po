@@ -163,11 +163,6 @@ msgstr "Accedi a Tymeslot"
 msgid "Logged out successfully."
 msgstr "Disconnessione effettuata con successo."
 
-#: lib/tymeslot_web/components/auth/session/login_component.ex
-#, elixir-autogen, elixir-format
-msgid "Logging in..."
-msgstr "Accesso in corso..."
-
 #: lib/tymeslot_web/components/auth/session/password_reset_component.ex
 #, elixir-autogen, elixir-format
 msgid "New Password"
@@ -254,12 +249,6 @@ msgid "Send Reset Instructions"
 msgstr "Invia le istruzioni di reimpostazione"
 
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
-#: lib/tymeslot_web/components/auth/session/password_reset_component.ex
-#, elixir-autogen, elixir-format
-msgid "Sending..."
-msgstr "Invio in corso..."
-
-#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
 msgid "Sent to"
 msgstr "Inviata a"
@@ -274,11 +263,6 @@ msgstr "Imposta la nuova password"
 #, elixir-autogen, elixir-format
 msgid "Sign up"
 msgstr "Registrati"
-
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
-#, elixir-autogen, elixir-format
-msgid "Signing up..."
-msgstr "Registrazione in corso..."
 
 #: lib/tymeslot_web/components/auth/registration/signup_component.ex
 #, elixir-autogen, elixir-format
@@ -356,6 +340,7 @@ msgid "Welcome Back!"
 msgstr "Bentornato!"
 
 #: lib/tymeslot_web/controllers/auth/session_controller.ex
+#: lib/tymeslot_web/live/auth_live/verification_events.ex
 #, elixir-autogen, elixir-format
 msgid "Your email has been successfully verified! Please log in to continue."
 msgstr "La tua email è stata verificata con successo! Accedi per continuare."
@@ -755,6 +740,7 @@ msgid "Restore my account"
 msgstr "Ripristina il mio account"
 
 #: lib/tymeslot_web/controllers/auth/account_restore_html.ex
+#: lib/tymeslot_web/controllers/auth/session_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Sign out"
 msgstr "Esci"
@@ -896,3 +882,14 @@ msgstr "Indirizzo sbagliato? Ricomincia"
 #, elixir-autogen, elixir-format
 msgid "Welcome back. Your account has been restored, but your booking page offers no times, because the calendar server refuses access to %{names}."
 msgstr "Ti diamo il bentornato. Il tuo account è stato ripristinato, ma la tua pagina di prenotazione non offre fasce orarie, perché il server di calendario nega l'accesso a %{names}."
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#, elixir-autogen, elixir-format
+msgid "Start again with %{provider}"
+msgstr "Ricomincia con %{provider}"
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#: lib/tymeslot_web/live/auth_live/verification_events.ex
+#, elixir-autogen, elixir-format
+msgid "We couldn't send you a verification email just now. Please try again later."
+msgstr "Al momento non riusciamo a inviarti l'email di verifica. Riprova più tardi."

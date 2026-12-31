@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackFormComponent do
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Slack
   alias TymeslotWeb.Dashboard.Automation.EventSubscriptions
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Live.Shared.DocsUrl
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
@@ -142,7 +143,12 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackFormComponent do
     ~H"""
     <div class="space-y-8">
       <%!-- Toolbar --%>
-      <.section_header icon="hero-bolt" title={form_title(@mode)} class="mb-10">
+      <.section_header
+        id={FormFocus.title_id(:slack)}
+        icon="hero-bolt"
+        title={form_title(@mode)}
+        class="mb-10"
+      >
         <:actions>
           <.icon_button
             icon="hero-x-mark"
@@ -158,6 +164,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackFormComponent do
         id="slack-form"
         novalidate
         phx-change="slack_validate"
+        phx-auto-recover="slack_recover"
         phx-submit={submit_event(@mode)}
         phx-target={@parent_component}
         class="space-y-8"
@@ -332,10 +339,8 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackFormComponent do
             !@loading? && dgettext("dashboard_automation_chat", "Refresh channel list from Slack")
           }
         >
-          <.icon
-            name="hero-arrow-path"
-            class={"w-4 h-4 shrink-0" <> if(@loading?, do: " animate-spin", else: "")}
-          />
+          <.spinner :if={@loading?} class="w-4 h-4 shrink-0" aria-hidden="true" />
+          <.icon :if={!@loading?} name="hero-arrow-path" class="w-4 h-4 shrink-0" />
           {dgettext("dashboard_automation_chat", "Refresh")}
         </.action_button>
       </div>

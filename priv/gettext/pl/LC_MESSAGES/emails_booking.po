@@ -19,13 +19,15 @@ msgstr "Zapłacono %{amount}"
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "%{booker} has invited you as a guest to this meeting with %{organizer}."
-msgstr "%{booker} zaprasza cię jako gościa na to spotkanie (organizator: %{organizer})."
+msgstr "%{booker} zaprasza <<cię jako gościa na to spotkanie|Państwa na to spotkanie w roli gościa>> (organizator: %{organizer})."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has moved your meeting."
 msgstr "%{name} zmienia termin spotkania."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has scheduled a meeting with you."
@@ -55,12 +57,12 @@ msgstr "Pozdrawiam"
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "CAN YOU STILL MAKE IT?"
-msgstr "TERMIN NADAL CI PASUJE?"
+msgstr "<<TERMIN NADAL CI PASUJE|CZY TERMIN NADAL PAŃSTWU ODPOWIADA>>?"
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Can you still make it?"
-msgstr "Termin nadal ci pasuje?"
+msgstr "<<Termin nadal ci pasuje|Czy termin nadal Państwu odpowiada>>?"
 
 #: lib/tymeslot/emails/shared/template_helper.ex
 #, elixir-autogen, elixir-format
@@ -103,6 +105,7 @@ msgstr "Data: %{date}"
 msgid "Does the new time not work?"
 msgstr "Nowy termin nie pasuje?"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
 msgid "Funds will arrive on your usual Stripe payout schedule."
@@ -111,41 +114,41 @@ msgstr "Środki trafią do ciebie zgodnie ze zwykłym harmonogramem wypłat Stri
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - %{booker} has invited you as a guest to this meeting with %{organizer}."
-msgstr "Cześć, %{guest} – %{booker} zaprasza cię jako gościa na to spotkanie (organizator: %{organizer})."
+msgstr "<<Cześć|Dzień dobry>>, %{guest} – %{booker} zaprasza <<cię jako gościa na to spotkanie|Państwa na to spotkanie w roli gościa>> (organizator: %{organizer})."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to has been moved to a new time."
-msgstr "Cześć, %{guest} – spotkanie, na które zaprasza cię %{booker} (organizator: %{organizer}), zostało przeniesione na nowy termin."
+msgstr "<<Cześć|Dzień dobry>>, %{guest} – spotkanie, na które zaprasza <<cię|Państwa>> %{booker} (organizator: %{organizer}), zostało przeniesione na nowy termin."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to is coming up."
-msgstr "Cześć, %{guest} – spotkanie, na które zaprasza cię %{booker} (organizator: %{organizer}), odbędzie się już wkrótce."
+msgstr "<<Cześć|Dzień dobry>>, %{guest} – spotkanie, na które zaprasza <<cię|Państwa>> %{booker} (organizator: %{organizer}), odbędzie się już wkrótce."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest},"
-msgstr "Cześć, %{guest},"
+msgstr "<<Cześć|Dzień dobry>>, %{guest},"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - I've blocked the time on my calendar and I'm looking forward to our meeting."
-msgstr "Cześć, %{name} – ten termin jest już zablokowany w moim kalendarzu i cieszę się na nasze spotkanie."
+msgstr "<<Cześć|Dzień dobry>>, %{name} – ten termin jest już zablokowany w moim kalendarzu i cieszę się na nasze spotkanie."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - our appointment has been moved. Here's the new time, and my calendar is already updated."
-msgstr "Cześć, %{name} – nasze spotkanie zostało przeniesione. Oto nowy termin; mój kalendarz jest już zaktualizowany."
+msgstr "<<Cześć|Dzień dobry>>, %{name} – nasze spotkanie zostało przeniesione. Oto nowy termin; mój kalendarz jest już zaktualizowany."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name},"
-msgstr "Cześć, %{name},"
+msgstr "<<Cześć|Dzień dobry>>, %{name},"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
@@ -159,6 +162,7 @@ msgstr "Poprowadź spotkanie wideo"
 msgid "I'm looking forward to our conversation!"
 msgstr "Już nie mogę się doczekać naszej rozmowy!"
 
+# one form
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "I'm looking forward to our meeting. I've blocked the time on my calendar and will be ready for you."
@@ -184,8 +188,9 @@ msgstr "Dołącz do spotkania wideo"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Join when you're ready"
-msgstr "Dołącz, kiedy zechcesz"
+msgstr "<<Dołącz, kiedy zechcesz|Można dołączyć w dogodnej chwili>>"
 
+# one form
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
@@ -238,7 +243,7 @@ msgstr "Zmiana planów?"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Need to make changes?"
-msgstr "Chcesz coś zmienić?"
+msgstr "<<Chcesz coś zmienić|Potrzebne zmiany>>?"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
@@ -298,12 +303,12 @@ msgstr "Poprzedni termin"
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "QUESTIONS?"
-msgstr "MASZ PYTANIA?"
+msgstr "<<MASZ PYTANIA|PYTANIA>>?"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Questions? %{contact_info}"
-msgstr "Masz pytania? %{contact_info}"
+msgstr "<<Masz pytania|Pytania>>? %{contact_info}"
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
@@ -374,6 +379,7 @@ msgstr "START ZA %{time_until}"
 msgid "Same link, new time"
 msgstr "Ten sam link, nowy termin"
 
+# one form
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "See you %{time_until}!"
@@ -414,12 +420,12 @@ msgstr "Spotkanie już wkrótce"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to has been moved to a new time."
-msgstr "Spotkanie, na które zaprasza cię %{booker} (organizator: %{organizer}), zostało przeniesione na nowy termin."
+msgstr "Spotkanie, na które zaprasza <<cię|Państwa>> %{booker} (organizator: %{organizer}), zostało przeniesione na nowy termin."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to is coming up."
-msgstr "Spotkanie, na które zaprasza cię %{booker} (organizator: %{organizer}), odbędzie się już wkrótce."
+msgstr "Spotkanie, na które zaprasza <<cię|Państwa>> %{booker} (organizator: %{organizer}), odbędzie się już wkrótce."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
@@ -440,23 +446,23 @@ msgstr "Zobacz potwierdzenie: %{url}"
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "WILL YOU BE THERE AT THE NEW TIME?"
-msgstr "BĘDZIESZ W NOWYM TERMINIE?"
+msgstr "<<BĘDZIESZ|BĘDĄ PAŃSTWO>> W NOWYM TERMINIE?"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "WILL YOU BE THERE?"
-msgstr "BĘDZIESZ?"
+msgstr "<<BĘDZIESZ|BĘDĄ PAŃSTWO NA SPOTKANIU>>?"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Will you be there at the new time?"
-msgstr "Będziesz w nowym terminie?"
+msgstr "<<Będziesz|Będą Państwo>> w nowym terminie?"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Will you be there?"
-msgstr "Będziesz?"
+msgstr "<<Będziesz|Będą Państwo na spotkaniu>>?"
 
 #: lib/tymeslot/emails/shared/template_helper.ex
 #, elixir-autogen, elixir-format
@@ -471,18 +477,20 @@ msgstr "Tak, będę: %{url}"
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You can change your response any time using the buttons above."
-msgstr "Swoją odpowiedź możesz zmienić w każdej chwili przyciskami powyżej."
+msgstr "<<Swoją odpowiedź możesz|Odpowiedź można>> zmienić w każdej chwili przyciskami powyżej."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You can change your response any time using the links above."
-msgstr "Swoją odpowiedź możesz zmienić w każdej chwili linkami powyżej."
+msgstr "<<Swoją odpowiedź możesz|Odpowiedź można>> zmienić w każdej chwili linkami powyżej."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
 msgid "You received %{amount}"
 msgstr "Otrzymano %{amount}"
 
+# one form
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You're booked."
@@ -491,29 +499,30 @@ msgstr "Rezerwacja potwierdzona."
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You're invited"
-msgstr "Masz zaproszenie"
+msgstr "<<Masz zaproszenie|Zaproszenie na spotkanie>>"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You're invited - %{date} with %{name}"
-msgstr "Masz zaproszenie – %{date}, %{name}"
+msgstr "<<Masz zaproszenie|Zaproszenie na spotkanie>> – %{date}, %{name}"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You're invited!"
-msgstr "Masz zaproszenie!"
+msgstr "<<Masz zaproszenie|Zaproszenie na spotkanie>>!"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You've been added as a guest"
-msgstr "Dodano cię jako gościa"
+msgstr "Dodano <<cię jako gościa|Państwa do listy gości>>"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Your earlier response applied to the previous time, so please let us know again."
-msgstr "Wcześniejsza odpowiedź dotyczyła poprzedniego terminu, więc daj nam znać ponownie."
+msgstr "Wcześniejsza odpowiedź dotyczyła poprzedniego terminu, więc <<daj nam znać ponownie|prosimy o ponowną odpowiedź>>."
 
+# one form
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Your meeting has moved."
@@ -537,22 +546,22 @@ msgstr "Przypomnienie: nasze spotkanie za %{time_until}"
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} has invited you as a guest to this meeting."
-msgstr "%{organizer} zaprasza cię jako gościa na to spotkanie."
+msgstr "%{organizer} zaprasza <<cię jako gościa na to spotkanie|Państwa na to spotkanie w roli gościa>>."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - %{organizer} has invited you as a guest to this meeting."
-msgstr "Cześć, %{guest} – %{organizer} zaprasza cię jako gościa na to spotkanie."
+msgstr "<<Cześć|Dzień dobry>>, %{guest} – %{organizer} zaprasza <<cię jako gościa na to spotkanie|Państwa na to spotkanie w roli gościa>>."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting %{organizer} invited you to has been moved to a new time."
-msgstr "Cześć, %{guest} – spotkanie, na które zaprasza cię %{organizer}, zostało przeniesione na nowy termin."
+msgstr "<<Cześć|Dzień dobry>>, %{guest} – spotkanie, na które zaprasza <<cię|Państwa>> %{organizer}, zostało przeniesione na nowy termin."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting %{organizer} invited you to has been moved to a new time."
-msgstr "Spotkanie, na które zaprasza cię %{organizer}, zostało przeniesione na nowy termin."
+msgstr "Spotkanie, na które zaprasza <<cię|Państwa>> %{organizer}, zostało przeniesione na nowy termin."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
@@ -564,42 +573,42 @@ msgstr "Otwórz w panelu"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - your spot has moved from %{from} to %{to}."
-msgstr "Cześć %{name}, twoje miejsce zostało przeniesione z %{from} na %{to}."
+msgstr "<<Cześć|Dzień dobry>>, %{name}, <<twoje|Państwa>> miejsce zostało przeniesione z %{from} na %{to}."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - your spot has moved to %{to}."
-msgstr "Cześć %{name}, twoje miejsce zostało przeniesione na %{to}."
+msgstr "<<Cześć|Dzień dobry>>, %{name}, <<twoje|Państwa>> miejsce zostało przeniesione na %{to}."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Spot moved - %{date} with %{name}"
-msgstr "Miejsce przeniesione - %{date} z %{name}"
+msgstr "Miejsce przeniesione – %{date}, %{name}"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Your spot has moved from %{from} to %{to}."
-msgstr "Twoje miejsce zostało przeniesione z %{from} na %{to}."
+msgstr "<<Twoje|Państwa>> miejsce zostało przeniesione z %{from} na %{to}."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Your spot has moved to %{to}."
-msgstr "Twoje miejsce zostało przeniesione na %{to}."
+msgstr "<<Twoje|Państwa>> miejsce zostało przeniesione na %{to}."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Your spot has moved."
-msgstr "Twoje miejsce zostało przeniesione."
+msgstr "<<Twoje|Państwa>> miejsce zostało przeniesione."
 
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} now ends at %{to} instead of %{from}. It still starts at the same time, so your answer stands."
-msgstr "Cześć, %{guest} – spotkanie z %{organizer} kończy się teraz o %{to} zamiast o %{from}. Zaczyna się o tej samej porze, więc twoja odpowiedź pozostaje aktualna."
+msgstr "<<Cześć|Dzień dobry>>, %{guest} – spotkanie (organizator: %{organizer}) kończy się teraz o %{to} zamiast o %{from}. Zaczyna się o tej samej porze, więc <<twoja|Państwa>> odpowiedź pozostaje aktualna."
 
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - our meeting now ends at %{to} instead of %{from}. It still starts at the same time, and my calendar is already updated."
-msgstr "Cześć, %{name} – nasze spotkanie kończy się teraz o %{to} zamiast o %{from}. Zaczyna się o tej samej porze; mój kalendarz jest już zaktualizowany."
+msgstr "<<Cześć|Dzień dobry>>, %{name} – nasze spotkanie kończy się teraz o %{to} zamiast o %{from}. Zaczyna się o tej samej porze; mój kalendarz jest już zaktualizowany."
 
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
@@ -626,11 +635,13 @@ msgstr "Ten sam link, nowa godzina zakończenia"
 msgid "The meeting now ends at %{time}."
 msgstr "Spotkanie kończy się teraz o %{time}."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
 msgid "You received: %{amount} (before Stripe processing fees)"
 msgstr "Otrzymano: %{amount} (przed odliczeniem opłat Stripe)"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "You moved this meeting in your calendar."
@@ -646,16 +657,19 @@ msgstr "Ankieta potwierdzona"
 msgid "Poll confirmed: %{title} - %{date}"
 msgstr "Ankieta potwierdzona: %{title} – %{date}"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "You moved this meeting."
 msgstr "To spotkanie zostało przez ciebie przeniesione."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Your guests have been notified of the new time."
 msgstr "Twoi goście zostali powiadomieni o nowym terminie."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Your poll is confirmed, and everyone on it is invited."
@@ -669,12 +683,12 @@ msgstr "⏰ %{title} za %{time_until}"
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting %{organizer} invited you to is coming up."
-msgstr "Cześć, %{guest} – spotkanie, na które zaprasza cię %{organizer}, odbędzie się już wkrótce."
+msgstr "<<Cześć|Dzień dobry>>, %{guest} – spotkanie, na które zaprasza <<cię|Państwa>> %{organizer}, odbędzie się już wkrótce."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting %{organizer} invited you to is coming up."
-msgstr "Spotkanie, na które zaprasza cię %{organizer}, odbędzie się już wkrótce."
+msgstr "Spotkanie, na które zaprasza <<cię|Państwa>> %{organizer}, odbędzie się już wkrótce."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
@@ -687,22 +701,22 @@ msgstr[2] "Za %{count} miejsc"
 #: lib/tymeslot/emails/shared/meeting/calendar_links.ex
 #, elixir-autogen, elixir-format
 msgid "ADD IT TO YOUR CALENDAR:"
-msgstr "DODAJ SPOTKANIE DO KALENDARZA:"
+msgstr "<<DODAJ SPOTKANIE|DODAWANIE SPOTKANIA>> DO KALENDARZA:"
 
 #: lib/tymeslot/emails/shared/meeting/calendar_links.ex
 #, elixir-autogen, elixir-format
 msgid "ADD THE NEW TIME TO YOUR CALENDAR:"
-msgstr "DODAJ NOWY TERMIN DO KALENDARZA:"
+msgstr "<<DODAJ NOWY TERMIN|DODAWANIE NOWEGO TERMINU>> DO KALENDARZA:"
 
 #: lib/tymeslot/emails/shared/meeting/calendar_links.ex
 #, elixir-autogen, elixir-format
 msgid "Add it to your calendar"
-msgstr "Dodaj spotkanie do kalendarza"
+msgstr "<<Dodaj spotkanie|Dodawanie spotkania>> do kalendarza"
 
 #: lib/tymeslot/emails/shared/meeting/calendar_links.ex
 #, elixir-autogen, elixir-format
 msgid "Add the new time to your calendar"
-msgstr "Dodaj nowy termin do kalendarza"
+msgstr "<<Dodaj nowy termin|Dodawanie nowego terminu>> do kalendarza"
 
 #: lib/tymeslot/emails/shared/meeting/calendar_links.ex
 #, elixir-autogen, elixir-format
@@ -724,6 +738,7 @@ msgstr "Spotkanie zaplanowane"
 msgid "Meeting scheduled: %{title} - %{date}"
 msgstr "Spotkanie zaplanowane: %{title} – %{date}"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Your meeting is set, and everyone on it is invited."
@@ -732,33 +747,36 @@ msgstr "Twoje spotkanie jest zaplanowane, a wszyscy jego uczestnicy są zaprosze
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the video link for the meeting with %{organizer} wasn't ready earlier, so here it is."
-msgstr "Cześć, %{guest} – link do spotkania wideo (organizator: %{organizer}) nie był wcześniej gotowy, więc otrzymujesz go teraz."
+msgstr "<<Cześć|Dzień dobry>>, %{guest} – link do spotkania wideo (organizator: %{organizer}) nie był wcześniej gotowy, więc <<otrzymujesz go|otrzymują go Państwo>> teraz."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - the video link for our meeting wasn't ready earlier, so here it is."
-msgstr "Cześć, %{name} – link do naszego spotkania wideo nie był wcześniej gotowy, więc przesyłam go teraz."
+msgstr "<<Cześć|Dzień dobry>>, %{name} – link do naszego spotkania wideo nie był wcześniej gotowy, więc przesyłam go teraz."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "The time hasn't changed. Open the attached calendar file to add the link to your calendar entry."
-msgstr "Termin się nie zmienił. Otwórz załączony plik kalendarza, aby uzupełnić wpis w kalendarzu o link."
+msgstr "Termin się nie zmienił. <<Otwórz|Proszę otworzyć>> załączony plik kalendarza, aby uzupełnić wpis w kalendarzu o link."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Video link"
 msgstr "Link wideo"
 
+# one form
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Your video link - %{date} with %{name}"
 msgstr "Link do spotkania wideo – %{date}, %{name}"
 
+# one form
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Your video link is ready."
 msgstr "Link do spotkania wideo jest gotowy."
 
+# one form
 #: lib/tymeslot/emails/shared/template_helper.ex
 #, elixir-autogen, elixir-format
 msgid "Manage your package"
@@ -767,12 +785,12 @@ msgstr "Zarządzaj pakietem"
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the video link you had for the meeting with %{organizer} no longer works. Please use this one instead."
-msgstr "Cześć, %{guest}! Dotychczasowy link do spotkania wideo (organizator: %{organizer}) już nie działa. Zamiast niego użyj tego linku."
+msgstr "<<Cześć|Dzień dobry>>, %{guest}! Dotychczasowy link do spotkania wideo (organizator: %{organizer}) już nie działa. Zamiast niego <<użyj|proszę użyć>> tego linku."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - the video link you had for our meeting no longer works. Please use this one instead."
-msgstr "Cześć, %{name}! Dotychczasowy link do naszego spotkania wideo już nie działa. Zamiast niego użyj tego linku."
+msgstr "<<Cześć|Dzień dobry>>, %{name}! Dotychczasowy link do naszego spotkania wideo już nie działa. Zamiast niego <<użyj|proszę użyć>> tego linku."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
@@ -782,8 +800,9 @@ msgstr "Nowy link do spotkania wideo – %{date}, %{name}"
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Only the link is new. Open the attached calendar file to replace the old one in your calendar entry."
-msgstr "Zmienił się tylko link. Otwórz załączony plik kalendarza, aby zastąpić stary link we wpisie w kalendarzu."
+msgstr "Zmienił się tylko link. <<Otwórz|Proszę otworzyć>> załączony plik kalendarza, aby zastąpić stary link we wpisie w kalendarzu."
 
+# one form
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Your video link has changed."
@@ -792,4 +811,4 @@ msgstr "Link do spotkania wideo się zmienił."
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} now ends at %{to} instead of %{from}. It still starts at the same time."
-msgstr "Cześć, %{guest} – spotkanie z %{organizer} kończy się teraz o %{to} zamiast o %{from}. Zaczyna się o tej samej porze."
+msgstr "<<Cześć|Dzień dobry>>, %{guest} – spotkanie (organizator: %{organizer}) kończy się teraz o %{to} zamiast o %{from}. Zaczyna się o tej samej porze."

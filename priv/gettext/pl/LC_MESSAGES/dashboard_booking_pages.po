@@ -175,9 +175,9 @@ msgstr "Ta strona rezerwacji jest w twoim obecnym planie tylko do odczytu. Przej
 #, elixir-autogen, elixir-format
 msgid "This meeting type is listed only on this page and will be unlisted everywhere, bookable only by its direct link:"
 msgid_plural "These meeting types are listed only on this page and will be unlisted everywhere, bookable only by their direct links:"
-msgstr[0] "Ten typ spotkania jest wyświetlany tylko na tej stronie i zostanie ukryty wszędzie; będzie można go zarezerwować tylko przez bezpośredni link:"
-msgstr[1] "Te typy spotkań są wyświetlane tylko na tej stronie i zostaną ukryte wszędzie; będzie można je zarezerwować tylko przez ich bezpośrednie linki:"
-msgstr[2] "Te typy spotkań są wyświetlane tylko na tej stronie i zostaną ukryte wszędzie; będzie można je zarezerwować tylko przez ich bezpośrednie linki:"
+msgstr[0] "Ten typ spotkania jest wyświetlany tylko na tej stronie i wszędzie znajdzie się poza listą; będzie można go zarezerwować tylko przez bezpośredni link:"
+msgstr[1] "Te typy spotkań są wyświetlane tylko na tej stronie i wszędzie znajdą się poza listą; będzie można je zarezerwować tylko przez ich bezpośrednie linki:"
+msgstr[2] "Te typy spotkań są wyświetlane tylko na tej stronie i wszędzie znajdą się poza listą; będzie można je zarezerwować tylko przez ich bezpośrednie linki:"
 
 #: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
 #, elixir-autogen, elixir-format

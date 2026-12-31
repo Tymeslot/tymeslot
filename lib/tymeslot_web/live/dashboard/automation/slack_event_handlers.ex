@@ -17,14 +17,14 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlers do
   def handle("slack_show_webhook_form", params, socket),
     do: FormHandlers.handle_show_webhook_form(params, socket)
 
-  def handle("slack_show_form", params, socket),
-    do: FormHandlers.handle_show_form(params, socket)
-
   def handle("slack_close_form", params, socket),
     do: FormHandlers.handle_close_form(params, socket)
 
   def handle("slack_validate", params, socket),
     do: FormHandlers.handle_validate(params, socket)
+
+  def handle("slack_recover", params, socket),
+    do: FormHandlers.handle_recover(params, socket)
 
   def handle("slack_validate_field", params, socket),
     do: FormHandlers.handle_validate_field(params, socket)

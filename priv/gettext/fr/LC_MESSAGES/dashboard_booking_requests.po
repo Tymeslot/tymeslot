@@ -21,7 +21,7 @@ msgstr[1] "%{count} séances"
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has been sent the confirmation and the calendar invite."
-msgstr "%{name} a reçu la confirmation et l’invitation d’agenda."
+msgstr "%{name} a reçu la confirmation et l’invitation de calendrier."
 
 #: lib/tymeslot_web/live/meeting_request_live/view.ex
 #, elixir-autogen, elixir-format

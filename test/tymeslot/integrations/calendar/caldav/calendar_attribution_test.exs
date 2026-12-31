@@ -33,8 +33,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.CalendarAttributionTest do
       uid: uid,
       href: href,
       summary: "Event #{uid}",
-      dtstart: ~U[2030-03-15 10:00:00Z],
-      dtend: ~U[2030-03-15 11:00:00Z]
+      start_time: ~U[2030-03-15 10:00:00Z],
+      end_time: ~U[2030-03-15 11:00:00Z]
     }
   end
 

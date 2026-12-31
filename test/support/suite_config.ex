@@ -19,8 +19,6 @@ defmodule Tymeslot.Test.SuiteConfig do
   # Slow/external suites are opt-in — run them explicitly with `--include`
   # (or `--only`), e.g. `mix test --only e2e`.
   @default_exclude_tags [
-    backup_tests: true,
-    oauth_integration: true,
     calendar_integration: true,
     stripe_live: true,
     e2e: true,

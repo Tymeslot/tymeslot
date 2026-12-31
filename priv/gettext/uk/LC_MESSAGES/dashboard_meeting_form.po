@@ -147,12 +147,6 @@ msgstr "Для цього облікового запису не знайден�
 msgid "Payments"
 msgstr "Платежі"
 
-#: lib/tymeslot_web/helpers/context_errors.ex
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
-#, elixir-autogen, elixir-format
-msgid "Please select a video provider for video meetings"
-msgstr "Виберіть відеосервіс для відеозустрічей"
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format
 msgid "Price (%{currency})"
@@ -839,7 +833,7 @@ msgstr "Спершу виберіть ім'я користувача на сто
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/visibility_section.ex
 #, elixir-autogen, elixir-format
 msgid "Hidden from your booking pages. Each invitation link books one appointment."
-msgstr "Приховано з ваших сторінок бронювання. Кожне посилання із запрошенням бронює одну зустріч."
+msgstr "Не показується на ваших сторінках бронювання. Кожне посилання із запрошенням бронює одну зустріч."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format

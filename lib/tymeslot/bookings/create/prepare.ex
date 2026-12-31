@@ -91,7 +91,6 @@ defmodule Tymeslot.Bookings.Create.Prepare do
       form_data: form_data,
       organizer_user_id: organizer_user_id,
       meeting_type_id: Map.get(meeting_params, :meeting_type_id),
-      video_integration_id: Map.get(meeting_params, :video_integration_id),
       location_option_id: Map.get(meeting_params, :location_option_id),
       location_phone: Map.get(meeting_params, :location_phone),
       location_video_integration_id: Map.get(meeting_params, :location_video_integration_id),

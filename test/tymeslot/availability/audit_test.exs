@@ -6,6 +6,7 @@ defmodule Tymeslot.Availability.AuditTest do
   import ExUnit.CaptureIO
   import Mox
 
+  alias Tymeslot.Availability
   alias Tymeslot.Availability.Audit
   alias Tymeslot.CalendarMock
 
@@ -41,6 +42,26 @@ defmodule Tymeslot.Availability.AuditTest do
     offset = rem(8 - Date.day_of_week(today), 7)
     offset = if offset == 0, do: 7, else: offset
     Date.add(today, offset)
+  end
+
+  # The host's calendar takes a whole-day event on `date` just after the month
+  # view has read it, which throws the cached read away, so the day's times are
+  # worked out from the calendar with that event in it.
+  defp stub_calendar_filling_up_after_first_read(user_id, date) do
+    all_day = %{
+      uid: "added-meanwhile",
+      start_time: DateTime.new!(date, ~T[00:00:00], "Etc/UTC"),
+      end_time: DateTime.new!(Date.add(date, 1), ~T[00:00:00], "Etc/UTC")
+    }
+
+    expect(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
+      Availability.changed(user_id)
+      {:ok, []}
+    end)
+
+    stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
+      {:ok, [all_day]}
+    end)
   end
 
   describe "run/2" do
@@ -99,6 +120,32 @@ defmodule Tymeslot.Availability.AuditTest do
 
       assert result.disagreements == []
       assert result.checked_days == 15
+    end
+
+    test "reports and prints the days the month view and the day's times disagree on" do
+      username = "audit-changed-#{System.unique_integer([:positive])}"
+      profile = setup_bookable_profile(username)
+      monday = future_monday()
+
+      stub_calendar_filling_up_after_first_read(profile.user_id, monday)
+
+      report =
+        capture_io(fn ->
+          assert {:ok, result} = Audit.run(username, start_date: monday, horizon_days: 2)
+
+          assert result.disagreements == [
+                   %{
+                     date: monday,
+                     day_of_week: 1,
+                     month_view_says_bookable: true,
+                     per_day_has_slots: false,
+                     per_day_slot_count: 0
+                   }
+                 ]
+        end)
+
+      assert report =~ "MISMATCH - 1 disagreement(s)"
+      assert report =~ "#{monday} (Mon): month says BOOKABLE but per-day has 0 slots"
     end
 
     test "respects :duration_minutes option" do

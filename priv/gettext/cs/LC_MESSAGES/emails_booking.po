@@ -19,13 +19,15 @@ msgstr "Zaplaceno %{amount}"
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "%{booker} has invited you as a guest to this meeting with %{organizer}."
-msgstr "Jako hosta vás na tuto schůzku s uživatelem %{organizer} pozval uživatel %{booker}."
+msgstr "Jako hosta <<vás|tě>> na tuto schůzku s uživatelem %{organizer} zve %{booker}."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has moved your meeting."
-msgstr "%{name} přesunul(a) vaši schůzku."
+msgstr "Účastník %{name} přesunul vaši schůzku."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has scheduled a meeting with you."
@@ -55,12 +57,12 @@ msgstr "S pozdravem"
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "CAN YOU STILL MAKE IT?"
-msgstr "MŮŽETE SE STÁLE ZÚČASTNIT?"
+msgstr "<<MŮŽETE|MŮŽEŠ>> SE STÁLE ZÚČASTNIT?"
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Can you still make it?"
-msgstr "Můžete se stále zúčastnit?"
+msgstr "<<Můžete|Můžeš>> se stále zúčastnit?"
 
 #: lib/tymeslot/emails/shared/template_helper.ex
 #, elixir-autogen, elixir-format
@@ -101,8 +103,9 @@ msgstr "Datum: %{date}"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Does the new time not work?"
-msgstr "Nový termín vám nevyhovuje?"
+msgstr "Nový termín <<vám|ti>> nevyhovuje?"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
 msgid "Funds will arrive on your usual Stripe payout schedule."
@@ -111,42 +114,43 @@ msgstr "Peníze dorazí podle vašeho obvyklého výplatního plánu Stripe."
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - %{booker} has invited you as a guest to this meeting with %{organizer}."
-msgstr "Dobrý den, %{guest}, jako hosta vás na tuto schůzku s uživatelem %{organizer} pozval uživatel %{booker}."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, jako hosta <<vás|tě>> na tuto schůzku s uživatelem %{organizer} zve %{booker}."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to has been moved to a new time."
-msgstr "Dobrý den, %{guest}, schůzka s %{organizer}, na kterou vás pozval(a) %{booker}, byla přesunuta na nový čas."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s hostitelem %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla přesunuta na nový čas."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} that %{booker} invited you to is coming up."
-msgstr "Dobrý den, %{guest}, blíží se schůzka s %{organizer}, na kterou vás pozval %{booker}."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, blíží se schůzka s hostitelem %{organizer}, na kterou <<vás|tě>> zve %{booker}."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest},"
-msgstr "Dobrý den, %{guest},"
+msgstr "<<Dobrý den|Ahoj>>, %{guest},"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - I've blocked the time on my calendar and I'm looking forward to our meeting."
-msgstr "Dobrý den, %{name}, termín mám zapsaný v kalendáři a těším se na naši schůzku."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, termín mám zapsaný v kalendáři a těším se na naši schůzku."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - our appointment has been moved. Here's the new time, and my calendar is already updated."
-msgstr "Dobrý den %{name} - naše schůzka byla přesunuta. Zde je nový termín, můj kalendář je již aktualizovaný."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, naše schůzka byla přesunuta. Zde je nový termín, můj kalendář je již aktualizovaný."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name},"
-msgstr "Dobrý den, %{name},"
+msgstr "<<Dobrý den|Ahoj>>, %{name},"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
@@ -162,7 +166,7 @@ msgstr "Těším se na náš rozhovor."
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "I'm looking forward to our meeting. I've blocked the time on my calendar and will be ready for you."
-msgstr "Těším se na naši schůzku. Termín mám zapsaný v kalendáři a budu pro vás k dispozici."
+msgstr "Těším se na naši schůzku. Termín mám zapsaný v kalendáři a budu pro <<vás|tebe>> k dispozici."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
@@ -184,13 +188,13 @@ msgstr "Připojit se k videoschůzce"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Join when you're ready"
-msgstr "Připojte se, až budete chtít"
+msgstr "<<Připojte|Připoj>> se, až <<budete|budeš>> chtít"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Looking forward to meeting you!"
-msgstr "Těším se na setkání s vámi."
+msgstr "Těším se na setkání s <<vámi|tebou>>."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
@@ -232,14 +236,15 @@ msgstr "NOVÉ DETAILY SCHŮZKY:"
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Need to change plans?"
-msgstr "Potřebujete změnit plány?"
+msgstr "<<Potřebujete|Potřebuješ>> změnit plány?"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Need to make changes?"
-msgstr "Potřebujete něco změnit?"
+msgstr "<<Potřebujete|Potřebuješ>> něco změnit?"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "New Appointment Booked!"
@@ -303,7 +308,7 @@ msgstr "DOTAZY?"
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Questions? %{contact_info}"
-msgstr "Máte dotazy? %{contact_info}"
+msgstr "<<Máte|Máš>> dotazy? %{contact_info}"
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
@@ -324,7 +329,7 @@ msgstr "PŘIPOMENUTÍ: schůzka začíná za %{time_until}"
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Ready to join when it's time?"
-msgstr "Připojte se, až přijde čas"
+msgstr "<<Připojte|Připoj>> se, až přijde čas"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
@@ -339,7 +344,7 @@ msgstr "Připomínka"
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Reminder: the meeting with %{name} is in %{time_until}"
-msgstr "Připomenutí: schůzka s %{name} začíná za %{time_until}"
+msgstr "Připomenutí: schůzka s hostitelem %{name} začíná za %{time_until}"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
@@ -374,6 +379,7 @@ msgstr "ZAČÍNÁ ZA %{time_until}"
 msgid "Same link, new time"
 msgstr "Stejný odkaz, nový čas"
 
+# one form
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "See you %{time_until}!"
@@ -414,12 +420,12 @@ msgstr "Schůzka se blíží"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to has been moved to a new time."
-msgstr "Schůzka s %{organizer}, na kterou vás pozval(a) %{booker}, byla přesunuta na nový čas."
+msgstr "Schůzka s hostitelem %{organizer}, na kterou <<vás|tě>> zve %{booker}, byla přesunuta na nový čas."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting with %{organizer} that %{booker} invited you to is coming up."
-msgstr "Blíží se schůzka s %{organizer}, na kterou vás pozval %{booker}."
+msgstr "Blíží se schůzka s hostitelem %{organizer}, na kterou <<vás|tě>> zve %{booker}."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
@@ -440,23 +446,23 @@ msgstr "Zobrazit doklad: %{url}"
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "WILL YOU BE THERE AT THE NEW TIME?"
-msgstr "ZÚČASTNÍTE SE V NOVÉM ČASE?"
+msgstr "<<ZÚČASTNÍTE|ZÚČASTNÍŠ>> SE V NOVÉM ČASE?"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "WILL YOU BE THERE?"
-msgstr "ZÚČASTNÍTE SE?"
+msgstr "<<ZÚČASTNÍTE|ZÚČASTNÍŠ>> SE?"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Will you be there at the new time?"
-msgstr "Zúčastníte se v novém čase?"
+msgstr "<<Zúčastníte|Zúčastníš>> se v novém čase?"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Will you be there?"
-msgstr "Zúčastníte se?"
+msgstr "<<Zúčastníte|Zúčastníš>> se?"
 
 #: lib/tymeslot/emails/shared/template_helper.ex
 #, elixir-autogen, elixir-format
@@ -471,18 +477,20 @@ msgstr "Ano, zúčastním se: %{url}"
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You can change your response any time using the buttons above."
-msgstr "Svou odpověď můžete kdykoli změnit pomocí tlačítek výše."
+msgstr "Svou odpověď <<můžete|můžeš>> kdykoli změnit pomocí tlačítek výše."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You can change your response any time using the links above."
-msgstr "Svou odpověď můžete kdykoli změnit pomocí odkazů výše."
+msgstr "Svou odpověď <<můžete|můžeš>> kdykoli změnit pomocí odkazů výše."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
 msgid "You received %{amount}"
 msgstr "Náleží vám %{amount}"
 
+# one form
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You're booked."
@@ -491,8 +499,9 @@ msgstr "Schůzka je zarezervována."
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You're invited"
-msgstr "Máte pozvánku"
+msgstr "<<Máte|Máš>> pozvánku"
 
+# one form
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You're invited - %{date} with %{name}"
@@ -501,23 +510,23 @@ msgstr "Pozvánka na schůzku: %{date} – %{name}"
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You're invited!"
-msgstr "Máte pozvánku!"
+msgstr "<<Máte|Máš>> pozvánku!"
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "You've been added as a guest"
-msgstr "Jste na schůzce jako host"
+msgstr "<<Jste|Jsi>> na schůzce jako host"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Your earlier response applied to the previous time, so please let us know again."
-msgstr "Vaše dřívější odpověď platila pro původní čas, dejte nám prosím vědět znovu."
+msgstr "<<Vaše|Tvoje>> dřívější odpověď platila pro původní čas, <<dejte|dej>> nám prosím vědět znovu."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Your meeting has moved."
-msgstr "Vaše schůzka byla přesunuta."
+msgstr "<<Vaše|Tvoje>> schůzka byla přesunuta."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
@@ -537,22 +546,22 @@ msgstr "Připomínka: schůzka za %{time_until}"
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} has invited you as a guest to this meeting."
-msgstr "Jako hosta vás na tuto schůzku zve %{organizer}."
+msgstr "Jako hosta <<vás|tě>> na tuto schůzku zve %{organizer}."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - %{organizer} has invited you as a guest to this meeting."
-msgstr "Dobrý den, %{guest}, jako hosta vás na tuto schůzku zve %{organizer}."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, jako hosta <<vás|tě>> na tuto schůzku zve %{organizer}."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting %{organizer} invited you to has been moved to a new time."
-msgstr "Dobrý den, %{guest}, schůzka, na kterou vás zve %{organizer}, byla přesunuta na nový čas."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka, na kterou <<vás|tě>> zve %{organizer}, byla přesunuta na nový čas."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting %{organizer} invited you to has been moved to a new time."
-msgstr "Schůzka, na kterou vás zve %{organizer}, byla přesunuta na nový čas."
+msgstr "Schůzka, na kterou <<vás|tě>> zve %{organizer}, byla přesunuta na nový čas."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
@@ -564,42 +573,42 @@ msgstr "Otevřít v přehledu"
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - your spot has moved from %{from} to %{to}."
-msgstr "Dobrý den, %{name}, vaše místo bylo přesunuto z %{from} na %{to}."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, <<vaše|tvoje>> místo bylo přesunuto z %{from} na %{to}."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - your spot has moved to %{to}."
-msgstr "Dobrý den, %{name}, vaše místo bylo přesunuto na %{to}."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, <<vaše|tvoje>> místo bylo přesunuto na %{to}."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Spot moved - %{date} with %{name}"
-msgstr "Místo přesunuto - %{date} s %{name}"
+msgstr "Místo přesunuto: %{date} – %{name}"
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Your spot has moved from %{from} to %{to}."
-msgstr "Vaše místo bylo přesunuto z %{from} na %{to}."
+msgstr "<<Vaše|Tvoje>> místo bylo přesunuto z %{from} na %{to}."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Your spot has moved to %{to}."
-msgstr "Vaše místo bylo přesunuto na %{to}."
+msgstr "<<Vaše|Tvoje>> místo bylo přesunuto na %{to}."
 
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Your spot has moved."
-msgstr "Vaše místo bylo přesunuto."
+msgstr "<<Vaše|Tvoje>> místo bylo přesunuto."
 
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} now ends at %{to} instead of %{from}. It still starts at the same time, so your answer stands."
-msgstr "Dobrý den, %{guest}, schůzka s %{organizer} nyní končí v %{to} místo v %{from}. Začíná stále ve stejný čas, vaše odpověď proto platí dál."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s hostitelem %{organizer} nyní končí v %{to} místo v %{from}. Začíná stále ve stejný čas, <<vaše|tvoje>> odpověď proto platí dál."
 
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - our meeting now ends at %{to} instead of %{from}. It still starts at the same time, and my calendar is already updated."
-msgstr "Dobrý den %{name} - naše schůzka nyní končí v %{to} místo v %{from}. Začíná stále ve stejný čas, můj kalendář je již aktualizovaný."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, naše schůzka nyní končí v %{to} místo v %{from}. Začíná stále ve stejný čas, můj kalendář je již aktualizovaný."
 
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
@@ -626,11 +635,13 @@ msgstr "Stejný odkaz, nový čas konce"
 msgid "The meeting now ends at %{time}."
 msgstr "Schůzka nyní končí v %{time}."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
 msgid "You received: %{amount} (before Stripe processing fees)"
-msgstr "Obdrželi jste: %{amount} (před odečtením poplatků Stripe za zpracování plateb)"
+msgstr "Náleží vám: %{amount} (před odečtením poplatků Stripe za zpracování plateb)"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "You moved this meeting in your calendar."
@@ -646,16 +657,19 @@ msgstr "Anketa potvrzena"
 msgid "Poll confirmed: %{title} - %{date}"
 msgstr "Anketa potvrzena: %{title} – %{date}"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "You moved this meeting."
-msgstr "Tuto schůzku jste přesunuli."
+msgstr "Tato schůzka byla přesunuta z vaší strany."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_rescheduled.ex
 #, elixir-autogen, elixir-format
 msgid "Your guests have been notified of the new time."
 msgstr "Vaši hosté byli informováni o novém termínu."
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Your poll is confirmed, and everyone on it is invited."
@@ -669,12 +683,12 @@ msgstr "⏰ %{title} za %{time_until}"
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting %{organizer} invited you to is coming up."
-msgstr "Dobrý den, %{guest}, blíží se schůzka, na kterou vás zve %{organizer}."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, blíží se schůzka, na kterou <<vás|tě>> zve %{organizer}."
 
 #: lib/tymeslot/emails/templates/appointment_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting %{organizer} invited you to is coming up."
-msgstr "Blíží se schůzka, na kterou vás zve %{organizer}."
+msgstr "Blíží se schůzka, na kterou <<vás|tě>> zve %{organizer}."
 
 #: lib/tymeslot/emails/templates/appointment_confirmation/payment_blocks.ex
 #, elixir-autogen, elixir-format
@@ -687,22 +701,22 @@ msgstr[2] "Za %{count} míst"
 #: lib/tymeslot/emails/shared/meeting/calendar_links.ex
 #, elixir-autogen, elixir-format
 msgid "ADD IT TO YOUR CALENDAR:"
-msgstr "PŘIDEJTE SI SCHŮZKU DO KALENDÁŘE:"
+msgstr "<<PŘIDEJTE|PŘIDEJ>> SI SCHŮZKU DO KALENDÁŘE:"
 
 #: lib/tymeslot/emails/shared/meeting/calendar_links.ex
 #, elixir-autogen, elixir-format
 msgid "ADD THE NEW TIME TO YOUR CALENDAR:"
-msgstr "PŘIDEJTE SI NOVÝ TERMÍN DO KALENDÁŘE:"
+msgstr "<<PŘIDEJTE|PŘIDEJ>> SI NOVÝ TERMÍN DO KALENDÁŘE:"
 
 #: lib/tymeslot/emails/shared/meeting/calendar_links.ex
 #, elixir-autogen, elixir-format
 msgid "Add it to your calendar"
-msgstr "Přidejte si schůzku do kalendáře"
+msgstr "<<Přidejte|Přidej>> si schůzku do kalendáře"
 
 #: lib/tymeslot/emails/shared/meeting/calendar_links.ex
 #, elixir-autogen, elixir-format
 msgid "Add the new time to your calendar"
-msgstr "Přidejte si nový termín do kalendáře"
+msgstr "<<Přidejte|Přidej>> si nový termín do kalendáře"
 
 #: lib/tymeslot/emails/shared/meeting/calendar_links.ex
 #, elixir-autogen, elixir-format
@@ -724,6 +738,7 @@ msgstr "Schůzka naplánována"
 msgid "Meeting scheduled: %{title} - %{date}"
 msgstr "Schůzka naplánována: %{title} – %{date}"
 
+# host only
 #: lib/tymeslot/emails/templates/appointment_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Your meeting is set, and everyone on it is invited."
@@ -732,23 +747,24 @@ msgstr "Vaše schůzka je naplánována a všichni její účastníci jsou pozv�
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the video link for the meeting with %{organizer} wasn't ready earlier, so here it is."
-msgstr "Dobrý den, %{guest}, odkaz na videoschůzku s uživatelem %{organizer} dříve nebyl k dispozici, proto ho dostáváte až nyní."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, odkaz na videoschůzku s uživatelem %{organizer} dříve nebyl k dispozici, proto ho <<dostáváte|dostáváš>> až nyní."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - the video link for our meeting wasn't ready earlier, so here it is."
-msgstr "Dobrý den, %{name}, odkaz na naši videoschůzku dříve nebyl k dispozici, proto ho dostáváte až nyní."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, odkaz na naši videoschůzku dříve nebyl k dispozici, proto ho <<dostáváte|dostáváš>> až nyní."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "The time hasn't changed. Open the attached calendar file to add the link to your calendar entry."
-msgstr "Čas schůzky se nezměnil. Chcete-li odkaz přidat k události ve svém kalendáři, otevřete přiložený soubor kalendáře."
+msgstr "Čas schůzky se nezměnil. <<Chcete-li|Pokud chceš>> odkaz přidat k události ve svém kalendáři, <<otevřete|otevři>> přiložený soubor kalendáře."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Video link"
 msgstr "Odkaz na videoschůzku"
 
+# one form
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Your video link - %{date} with %{name}"
@@ -757,8 +773,9 @@ msgstr "Odkaz na videoschůzku: %{date} – %{name}"
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Your video link is ready."
-msgstr "Váš odkaz na videoschůzku je připraven."
+msgstr "<<Váš|Tvůj>> odkaz na videoschůzku je připraven."
 
+# one form
 #: lib/tymeslot/emails/shared/template_helper.ex
 #, elixir-autogen, elixir-format
 msgid "Manage your package"
@@ -767,12 +784,12 @@ msgstr "Spravovat balíček"
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the video link you had for the meeting with %{organizer} no longer works. Please use this one instead."
-msgstr "Dobrý den, %{guest}, původní odkaz na videoschůzku s uživatelem %{organizer} už nefunguje. Použijte prosím místo něj tento."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, původní odkaz na videoschůzku s uživatelem %{organizer} už nefunguje. <<Použijte|Použij>> prosím místo něj tento."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{name} - the video link you had for our meeting no longer works. Please use this one instead."
-msgstr "Dobrý den, %{name}, původní odkaz na naši videoschůzku už nefunguje. Použijte prosím místo něj tento."
+msgstr "<<Dobrý den|Ahoj>>, %{name}, původní odkaz na naši videoschůzku už nefunguje. <<Použijte|Použij>> prosím místo něj tento."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
@@ -782,14 +799,14 @@ msgstr "Nový odkaz na videoschůzku: %{date} – %{name}"
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Only the link is new. Open the attached calendar file to replace the old one in your calendar entry."
-msgstr "Nový je jen odkaz. Chcete-li jím nahradit ten původní v události ve svém kalendáři, otevřete přiložený soubor kalendáře."
+msgstr "Nový je jen odkaz. <<Chcete-li jím|Pokud jím chceš>> nahradit ten původní v události ve svém kalendáři, <<otevřete|otevři>> přiložený soubor kalendáře."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Your video link has changed."
-msgstr "Váš odkaz na videoschůzku se změnil."
+msgstr "<<Váš|Tvůj>> odkaz na videoschůzku se změnil."
 
 #: lib/tymeslot/emails/templates/meeting_end_changed.ex
 #, elixir-autogen, elixir-format
 msgid "Hi %{guest} - the meeting with %{organizer} now ends at %{to} instead of %{from}. It still starts at the same time."
-msgstr "Dobrý den, %{guest}, schůzka s %{organizer} nyní končí v %{to} místo v %{from}. Začíná stále ve stejný čas."
+msgstr "<<Dobrý den|Ahoj>>, %{guest}, schůzka s hostitelem %{organizer} nyní končí v %{to} místo v %{from}. Začíná stále ve stejný čas."

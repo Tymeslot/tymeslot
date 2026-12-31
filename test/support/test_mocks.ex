@@ -61,18 +61,6 @@ defmodule Tymeslot.TestMocks do
         assert length(conflicts) == 1
       end
 
-  ### Error Scenario Tests
-
-  For testing error handling and resilience:
-
-      setup do
-        setup_error_mocks(:calendar_failure)
-      end
-
-      test "handles calendar failure gracefully" do
-        assert {:error, _} = fetch_calendar_events()
-      end
-
   ## Available Mock Types
 
   ### 1. Calendar Services
@@ -94,11 +82,6 @@ defmodule Tymeslot.TestMocks do
   ### 4. All Services
 
       setup_all_mocks()  # Sets up all services with success defaults
-
-  ### 5. Error Scenarios
-
-      setup_error_mocks(:calendar_failure)
-      setup_error_mocks(:email_failure)
 
   ## Mock Expectations vs Stubs
 
@@ -130,7 +113,6 @@ defmodule Tymeslot.TestMocks do
 
   - `:events` - List of calendar events to return (default: `[]`)
   - `:result` - Override the result tuple (default: `{:ok, events}`)
-  - `:google_oauth_url` / `:outlook_oauth_url` - Authorization URLs
   """
   @spec setup_calendar_mocks(keyword()) :: term()
   defdelegate setup_calendar_mocks(opts \\ []), to: Mocks.Calendar, as: :setup
@@ -155,7 +137,7 @@ defmodule Tymeslot.TestMocks do
 
   ## Options
 
-  - `:send_result` - Result returned by every send_* function (default: `:ok`)
+  - `:send_result` - Result returned by every send_* function (default: `{:ok, :sent}`)
   """
   @spec setup_email_mocks(keyword()) :: term()
   defdelegate setup_email_mocks(opts \\ []), to: Mocks.Email, as: :setup
@@ -195,26 +177,5 @@ defmodule Tymeslot.TestMocks do
     setup_email_mocks()
     setup_subscription_mocks()
     setup_http_client_mocks()
-  end
-
-  @doc """
-  Sets up mocks for error scenarios to test failure handling and resilience.
-
-  ## Available Error Types
-
-  - `:calendar_failure` - Calendar sync fails, email works
-  - `:email_failure` - Email delivery fails, calendar works
-  """
-  @spec setup_error_mocks(atom()) :: term()
-  def setup_error_mocks(error_type) do
-    case error_type do
-      :calendar_failure ->
-        setup_calendar_mocks(result: {:error, "Calendar connection failed"})
-        setup_email_mocks()
-
-      :email_failure ->
-        setup_calendar_mocks()
-        setup_email_mocks(send_result: {:error, "Email delivery failed"})
-    end
   end
 end

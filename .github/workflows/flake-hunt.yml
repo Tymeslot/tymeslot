@@ -62,9 +62,11 @@ jobs:
         include:
           - variant: idle
             erl_flags: ""
+            postgres: 16
             hogs_per_cpu: 0
           - variant: loaded
             erl_flags: "+S 1:1"
+            postgres: 19
             hogs_per_cpu: 1
     # Only run on GitHub, not Gitea
     if: github.server_url == 'https://github.com'
@@ -76,8 +78,15 @@ jobs:
     # left to the default.
     timeout-minutes: 300
     services:
+      # A PostgreSQL version per variant, both of which verify.yml leaves out.
+      # The idle one runs on the version Cloudron provides before its release
+      # 10.1, older than the minimum for a database an operator runs themselves:
+      # raise it once README-Cloudron.md asks for a newer Cloudron. The loaded one
+      # runs on the newest release, so that a problem with it shows up here before
+      # an operator meets it: raise it when a new major version is released
+      # (https://www.postgresql.org/support/versioning/).
       postgres:
-        image: postgres:16
+        image: postgres:${{ matrix.postgres }}
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]

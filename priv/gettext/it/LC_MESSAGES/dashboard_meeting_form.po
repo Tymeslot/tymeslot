@@ -147,12 +147,6 @@ msgstr "Nessun calendario trovato per questo account."
 msgid "Payments"
 msgstr "Pagamenti"
 
-#: lib/tymeslot_web/helpers/context_errors.ex
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
-#, elixir-autogen, elixir-format
-msgid "Please select a video provider for video meetings"
-msgstr "Seleziona un provider video per le riunioni video"
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format
 msgid "Price (%{currency})"
@@ -521,7 +515,7 @@ msgstr "Le prenotazioni di gruppo non possono chiedere il numero di telefono a o
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need a single video provider. Edit the location so it uses just one."
-msgstr "Le prenotazioni di gruppo richiedono un solo fornitore video. Modifica il luogo in modo che ne usi solo uno."
+msgstr "Le prenotazioni di gruppo richiedono un solo provider video. Modifica il luogo in modo che ne usi solo uno."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
@@ -561,7 +555,7 @@ msgstr "Le prenotazioni di gruppo richiedono una sola sede salvata. Modifica il 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings need a single video provider. Keep just one."
-msgstr "Le prenotazioni di gruppo richiedono un solo fornitore video. Tienine solo uno."
+msgstr "Le prenotazioni di gruppo richiedono un solo provider video. Tienine solo uno."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_rules.ex
 #, elixir-autogen, elixir-format

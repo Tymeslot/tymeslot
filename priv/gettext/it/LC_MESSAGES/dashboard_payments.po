@@ -120,11 +120,6 @@ msgstr "Scollega il tuo account Stripe da Tymeslot. I pagamenti esistenti restan
 msgid "Disconnect your Stripe account from Tymeslot? Existing payments remain visible, but new paid bookings will fail until you reconnect."
 msgstr "Scollegare il tuo account Stripe da Tymeslot? I pagamenti esistenti restano visibili, ma le nuove prenotazioni a pagamento falliranno fino a quando non ricollegherai l'account."
 
-#: lib/tymeslot_web/live/dashboard/payments_settings/status_card.ex
-#, elixir-autogen, elixir-format
-msgid "Disconnected"
-msgstr "Scollegato"
-
 #: lib/tymeslot_web/components/dashboard/meetings/participant_payment_pill.ex
 #: lib/tymeslot_web/live/dashboard/payments_settings/payments_table.ex
 #, elixir-autogen, elixir-format
@@ -339,11 +334,6 @@ msgstr "Questo pagamento è oggetto di contestazione e deve essere gestito nella
 #, elixir-autogen, elixir-format
 msgid "Total received"
 msgstr "Totale ricevuto"
-
-#: lib/tymeslot_web/live/dashboard/payments_settings/status_card.ex
-#, elixir-autogen, elixir-format
-msgid "Your Stripe account is disconnected. Reconnect to accept payments again."
-msgstr "Il tuo account Stripe è scollegato. Ricollegalo per accettare di nuovo pagamenti."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/refund_modal.ex
 #, elixir-autogen, elixir-format
@@ -624,7 +614,7 @@ msgstr "Impossibile verificare lo stato dell'abbonamento. Riprova."
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "These bookings were confirmed, then expired when a request to move them went unanswered. They are not refunded automatically: refund them here or in Stripe."
-msgstr "Queste prenotazioni erano state confermate, poi sono scadute perché una richiesta di spostamento è rimasta senza risposta. Non vengono rimborsate automaticamente: rimborsale da qui o in Stripe."
+msgstr "Queste prenotazioni erano state confermate, poi sono scadute perché una richiesta di riprogrammazione è rimasta senza risposta. Non vengono rimborsate automaticamente: rimborsale da qui o in Stripe."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/settle_only.ex
 #, elixir-autogen, elixir-format

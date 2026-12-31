@@ -129,17 +129,6 @@ defmodule Tymeslot.ProfilesContextTest do
       assert updated.username == new_username
     end
 
-    test "update_username respects rate limits" do
-      user = insert(:user)
-      profile = insert(:profile, user: user)
-
-      # We don't want to test the exact limit of the RateLimiter here,
-      # but that Profiles.update_username calls it.
-      # In a real scenario, we might mock RateLimiter, but for now we just verify it works.
-      new_username = "user#{System.unique_integer([:positive])}"
-      assert {:ok, _result} = Profiles.change_username(profile, new_username)
-    end
-
     test "update_username does not use up a change on a username it rejects" do
       user = insert(:user)
       profile = insert(:profile, user: user, username: "ctx-sarah")
@@ -458,6 +447,24 @@ defmodule Tymeslot.ProfilesContextTest do
 
     test "update_timezone rejects invalid timezone", %{profile: profile} do
       assert {:error, _reason} = Profiles.update_timezone(profile, "Not/AReal_Zone")
+    end
+
+    test "update_timezone tells the user's other subscribed processes, not the one it runs in",
+         %{profile: %{user_id: user_id} = profile} do
+      :ok = Profiles.subscribe_to_timezone(user_id)
+
+      {:ok, _updated} = Profiles.update_timezone(profile, "America/New_York")
+      refute_receive {:timezone_changed, _user_id, _timezone}, 50
+
+      {:ok, _updated} =
+        Task.await(Task.async(fn -> Profiles.update_timezone(profile, "Asia/Tokyo") end))
+
+      assert_receive {:timezone_changed, ^user_id, "Asia/Tokyo"}
+
+      {:error, _reason} =
+        Task.await(Task.async(fn -> Profiles.update_timezone(profile, "Not/AReal_Zone") end))
+
+      refute_receive {:timezone_changed, _user_id, _timezone}, 50
     end
   end
 

@@ -217,12 +217,12 @@ msgstr "além do limite de antecedência"
 msgid "inside the minimum notice"
 msgstr "dentro da antecedência mínima"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_times.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} does not exist on %{on_date} because the clocks go forward, so the time was saved as %{saved}."
 msgstr "%{time} não existe em %{on_date} porque os relógios avançam, por isso a hora foi guardada como %{saved}."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_times.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} happens twice on %{on_date} because the clocks go back, so the earlier one (%{zone}) was saved."
 msgstr "%{time} ocorre duas vezes em %{on_date} porque os relógios recuam, por isso foi guardada a primeira ocorrência (%{zone})."
@@ -327,7 +327,7 @@ msgstr "As inscrições para uma das datas encerraram, por isso o pacote não po
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/scheduling_rules_section.ex
 #, elixir-autogen, elixir-format
 msgid "The notice and the booking window don't apply to a package: it can be booked until its first date starts, or registration for one of its dates closes."
-msgstr "A antecedência mínima e a janela de marcação não se aplicam a um pacote: pode ser marcado até ao início da primeira data ou até encerrarem as inscrições para uma das datas."
+msgstr "A antecedência mínima e o limite de antecedência não se aplicam a um pacote: pode ser marcado até ao início da primeira data ou até encerrarem as inscrições para uma das datas."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/limits_section.ex
 #, elixir-autogen, elixir-format
@@ -367,3 +367,8 @@ msgstr[1] "Ao mudar a data, a hora ou a duração, as %{count} pessoas inscritas
 #, elixir-autogen, elixir-format
 msgid "This date can't last that long at this time. Please choose a shorter length or another time."
 msgstr "Esta data não pode ter uma duração tão longa a esta hora. Escolha uma duração mais curta ou outra hora."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_zone.ex
+#, elixir-autogen, elixir-format
+msgid "Your time zone has changed. The times you are entering here are still in %{timezone}."
+msgstr "O seu fuso horário mudou. As horas que está a introduzir aqui continuam no fuso horário %{timezone}."

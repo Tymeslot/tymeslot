@@ -15,7 +15,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypesListComponent do
   attr :currency, :string, default: "eur"
   attr :venues, :list, default: []
   attr :group_bookings_allowed, :boolean, default: true
-  attr :payments_accepted, :boolean, default: true
+  attr :payments_access, :any, default: :ok, doc: "`PaymentAccess.host_access/2`"
   attr :next_dates, :map, default: %{}, doc: "fixed-date type id => its next open date, or nil"
   attr :timezone, :string, default: "Etc/UTC"
   attr :time_format, :string, default: "24h"
@@ -63,7 +63,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypesListComponent do
                 next_date={Map.get(@next_dates, type.id, :not_fixed)}
                 timezone={@timezone}
                 time_format={@time_format}
-                payments_accepted={@payments_accepted}
+                payments_access={@payments_access}
                 unlisted={BookingPages.unlisted?(@page_memberships, type)}
                 link_path={@link_paths[type.id]}
                 myself={@parent_myself}
@@ -101,6 +101,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypesListComponent do
   def add_meeting_type_button(assigns) do
     ~H"""
     <.action_button
+      id={add_button_id()}
       icon="hero-plus"
       phx-click="toggle_add_form"
       phx-target={@parent_myself}
@@ -109,4 +110,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypesListComponent do
     </.action_button>
     """
   end
+
+  @doc "The id of the button that opens the add form."
+  @spec add_button_id() :: String.t()
+  def add_button_id, do: "add-meeting-type-button"
 end

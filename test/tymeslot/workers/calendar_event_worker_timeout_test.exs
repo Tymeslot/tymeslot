@@ -17,16 +17,19 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTimeoutTest do
   describe "perform/1 - timeout handling" do
     test "snoozes on timeout when CalDAV operation blocks" do
       # The calendar timeout is 90s in production and read from config, so
-      # this lowers it to 50ms rather than waiting out the real one; the
-      # branch under test is the same either way.
+      # this lowers it to a second rather than waiting out the real one; the
+      # branch under test is the same either way. Any shorter and a loaded
+      # machine can reach it while the task is still loading the meeting:
+      # stopping the task in the middle of a query closes the sandbox
+      # connection it shares with this test.
       meeting = insert(:meeting)
 
       Mox.stub(Tymeslot.CalendarMock, :create_event, fn _event_data, _user_id ->
-        # Block indefinitely — Task.yield will time out after 90s
+        # Never returns, so the deadline always decides.
         Process.sleep(:infinity)
       end)
 
-      with_scoped_config(:tymeslot, :calendar_timeout_ms, 50)
+      with_scoped_config(:tymeslot, :calendar_timeout_ms, 1_000)
 
       assert {:snooze, 300} =
                perform_job(CalendarEventWorker, %{

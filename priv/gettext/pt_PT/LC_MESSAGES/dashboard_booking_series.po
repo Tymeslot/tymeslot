@@ -147,7 +147,7 @@ msgstr "Com a marcação de séries ativada, isto aplica-se apenas à primeira s
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_section.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking window (%{days} days) applies to the first session only. Later sessions can be booked up to 12 months ahead."
-msgstr "A sua janela de marcação (%{days} dias) aplica-se apenas à primeira sessão. As sessões seguintes podem ser marcadas com uma antecedência de até 12 meses."
+msgstr "O seu limite de antecedência (%{days} dias) aplica-se apenas à primeira sessão. As sessões seguintes podem ser marcadas com uma antecedência de até 12 meses."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/series_handlers.ex
 #, elixir-autogen, elixir-format

@@ -3,9 +3,9 @@ defmodule Tymeslot.Precommit.Tee do
   A `Collectable` that writes each chunk of a command's output to standard
   output as it arrives and keeps a copy, for `System.cmd/3`'s `:into` option.
 
-  `Tymeslot.Precommit.Runner` streams its compile steps live, and also has to
-  read what they printed afterwards: an exit status of zero does not mean the
-  step printed no warnings.
+  `Tymeslot.Precommit.Runner` streams the steps it runs one at a time, and also
+  reads what they printed afterwards: for the failures it closes with, and
+  because a compile step can print warnings and still exit zero.
   """
 
   defstruct chunks: []

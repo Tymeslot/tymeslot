@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailableTest do
   import Tymeslot.Factory
 
   alias Ecto.Changeset
+  alias Phoenix.Component
   alias Phoenix.LiveView.Socket
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
@@ -549,6 +550,19 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailableTest do
       assert returned.assigns.selected_date == "2099-01-01"
     end
 
+    test "leaves a calendar the booker has moved where it is" do
+      today = Date.utc_today()
+      tomorrow = today |> Date.add(1) |> Date.to_string()
+      socket = socket_with(%{tomorrow => true})
+      next_week = Date.add(socket.assigns.current_week_start, 7)
+      moved = Component.assign(socket, :current_week_start, next_week)
+
+      assert {returned, :done} = NextAvailable.apply(moved)
+      assert returned.assigns.current_week_start == next_week
+      assert returned.assigns.selected_date == nil
+      assert returned.assigns.auto_select_settled == true
+    end
+
     test "lands a reschedule on a day like any other booking" do
       # A reschedule link carries no date, so there is nothing to preserve and
       # nothing to defer to. Standing down here left the emptiest grid to the
@@ -730,6 +744,12 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailableTest do
   defp socket_with(availability_map, overrides \\ []) do
     today = Date.utc_today()
 
+    position = %{
+      current_year: today.year,
+      current_month: today.month,
+      current_week_start: Date.beginning_of_week(today, :monday)
+    }
+
     assigns =
       %{
         __changed__: %{},
@@ -740,10 +760,8 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailableTest do
         selected_time: nil,
         is_rescheduling: Keyword.get(overrides, :is_rescheduling, false),
         month_availability_map: availability_map,
-        current_year: today.year,
-        current_month: today.month,
+        calendar_landing: Map.put(position, :selected_date, nil),
         week_start: :monday,
-        current_week_start: Date.beginning_of_week(today, :monday),
         user_timezone: "Etc/UTC",
         booking_window_days: Keyword.get(overrides, :advance_booking_days, 90),
         organizer_user_id: 1,
@@ -752,6 +770,6 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailableTest do
         calendar_error: nil
       }
 
-    %Socket{assigns: assigns}
+    %Socket{assigns: Map.merge(assigns, position)}
   end
 end

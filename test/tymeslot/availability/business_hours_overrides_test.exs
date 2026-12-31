@@ -8,6 +8,8 @@ defmodule Tymeslot.Availability.BusinessHoursOverridesTest do
 
   @moduletag :availability
 
+  import Tymeslot.Test.ClockHelpers
+
   alias Tymeslot.Availability.BusinessHours
   alias Tymeslot.Availability.Calculate
   alias Tymeslot.Availability.WeeklySchedule
@@ -25,15 +27,19 @@ defmodule Tymeslot.Availability.BusinessHoursOverridesTest do
     %{schedule: schedule}
   end
 
-  describe "business_day?/2 with overrides" do
-    test "unavailable override marks a normally-available day as not a business day", %{
-      schedule: schedule
-    } do
-      WeeklySchedule.upsert_day_availability(schedule.id, 1, %{
-        is_available: true,
-        start_time: ~T[09:00:00],
-        end_time: ~T[17:00:00]
-      })
+  describe "the days the booking page draws as bookable" do
+    # The week strip renders each day through this function
+    # (`CalendarDays.business_hours_lookup/5`), so it is where an override
+    # that opens a day without hours becomes a day a visitor can click into and
+    # find empty. The clock is frozen just before the dates, so that nothing but
+    # the hours decides.
+    setup do
+      freeze_clock(~U[2026-04-01 12:00:00Z])
+    end
+
+    test "an unavailable override closes a normally-available day", %{schedule: schedule} do
+      open_weekday(schedule, 1)
+      assert bookable?(@monday, schedule)
 
       insert(:availability_override,
         schedule: schedule,
@@ -42,12 +48,10 @@ defmodule Tymeslot.Availability.BusinessHoursOverridesTest do
         reason: "Public holiday"
       )
 
-      refute BusinessHours.business_day?(@monday, schedule.id)
+      refute bookable?(@monday, schedule)
     end
 
-    test "custom_hours override marks a normally-unavailable day as a business day", %{
-      schedule: schedule
-    } do
+    test "a custom_hours override opens a normally-unavailable day", %{schedule: schedule} do
       insert(:availability_override,
         schedule: schedule,
         date: @saturday,
@@ -56,10 +60,10 @@ defmodule Tymeslot.Availability.BusinessHoursOverridesTest do
         end_time: ~T[14:00:00]
       )
 
-      assert BusinessHours.business_day?(@saturday, schedule.id)
+      assert bookable?(@saturday, schedule)
     end
 
-    test "available override with no hours leaves a normally-unavailable day closed", %{
+    test "an available override with no hours leaves a normally-unavailable day closed", %{
       schedule: schedule
     } do
       insert(:availability_override,
@@ -68,31 +72,14 @@ defmodule Tymeslot.Availability.BusinessHoursOverridesTest do
         override_type: :available
       )
 
-      refute BusinessHours.business_day?(@saturday, schedule.id)
-    end
-
-    test "available override with no hours agrees with the hours the day offers", %{
-      schedule: schedule
-    } do
-      insert(:availability_override,
-        schedule: schedule,
-        date: @saturday,
-        override_type: :available
-      )
-
+      refute bookable?(@saturday, schedule)
       assert BusinessHours.owner_windows([@saturday], schedule.id, "Etc/UTC", %{}) == []
-
-      refute BusinessHours.business_day?(@saturday, schedule.id)
     end
 
-    test "available override opens a day the weekly pattern already has hours for", %{
+    test "an available override keeps a day the weekly pattern has hours for open", %{
       schedule: schedule
     } do
-      WeeklySchedule.upsert_day_availability(schedule.id, 6, %{
-        is_available: true,
-        start_time: ~T[10:00:00],
-        end_time: ~T[14:00:00]
-      })
+      open_weekday(schedule, 6)
 
       insert(:availability_override,
         schedule: schedule,
@@ -100,66 +87,27 @@ defmodule Tymeslot.Availability.BusinessHoursOverridesTest do
         override_type: :available
       )
 
-      assert BusinessHours.business_day?(@saturday, schedule.id)
+      assert bookable?(@saturday, schedule)
     end
 
-    test "with no override falls through to weekly schedule", %{schedule: schedule} do
-      WeeklySchedule.upsert_day_availability(schedule.id, 1, %{
-        is_available: true,
-        start_time: ~T[09:00:00],
-        end_time: ~T[17:00:00]
-      })
+    test "with no override the weekly schedule decides", %{schedule: schedule} do
+      open_weekday(schedule, 1)
 
-      assert BusinessHours.business_day?(@monday, schedule.id)
-      refute BusinessHours.business_day?(@saturday, schedule.id)
-    end
-  end
-
-  describe "the booking page's reading of a day with no hours" do
-    # The week strip renders each day through this function
-    # (`CalendarDays.business_hours_lookup/5`), so it is where an override
-    # that opens a day without hours becomes a day a visitor can click into and
-    # find empty. The date is chosen forward of today and inside the advance
-    # booking window, or the day is unbookable for reasons that have nothing to
-    # do with the override.
-    setup %{schedule: schedule} do
-      today = Date.utc_today()
-      saturday = Date.add(today, rem(13 - Date.day_of_week(today), 7) + 7)
-
-      %{schedule: schedule, saturday: saturday}
+      assert bookable?(@monday, schedule)
+      refute bookable?(@saturday, schedule)
     end
 
-    test "an available override with no hours does not open the day", %{
-      schedule: schedule,
-      saturday: saturday
-    } do
-      insert(:availability_override,
-        schedule: schedule,
-        date: saturday,
-        override_type: :available
-      )
-
-      refute Calculate.day_bookable_by_business_hours?(saturday, "Etc/UTC", %{
-               schedule_id: schedule.id
-             })
+    defp open_weekday(schedule, day_of_week) do
+      {:ok, _day} =
+        WeeklySchedule.upsert_day_availability(schedule.id, day_of_week, %{
+          is_available: true,
+          start_time: ~T[09:00:00],
+          end_time: ~T[17:00:00]
+        })
     end
 
-    test "the same day opens once the override names hours", %{
-      schedule: schedule,
-      saturday: saturday
-    } do
-      insert(:availability_override,
-        schedule: schedule,
-        date: saturday,
-        override_type: :custom_hours,
-        start_time: ~T[10:00:00],
-        end_time: ~T[14:00:00]
-      )
-
-      assert Calculate.day_bookable_by_business_hours?(saturday, "Etc/UTC", %{
-               schedule_id: schedule.id
-             })
-    end
+    defp bookable?(date, schedule),
+      do: Calculate.day_bookable_by_business_hours?(date, "Etc/UTC", %{schedule_id: schedule.id})
   end
 
   describe "owner_windows/4 with overrides" do

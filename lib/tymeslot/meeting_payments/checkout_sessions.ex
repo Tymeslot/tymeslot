@@ -54,9 +54,10 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   alias Tymeslot.Utils.UrlBuilder
 
   # How long a checkout can be paid, counted from just before the call that
-  # opens it: the shortest Stripe allows, which documents a session's
-  # `expires_at` as 30 minutes to 24 hours after it is created.
-  @session_expiry_seconds 30 * 60
+  # opens it. Stripe documents a session's `expires_at` as 30 minutes to 24
+  # hours after it is created, so this is its minimum and a minute for the call
+  # to arrive.
+  @session_expiry_seconds 31 * 60
 
   # A seat hold is taken before its checkout opens, so it outlives the
   # session by this much: the seat transaction and the round trip to the
@@ -112,10 +113,10 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   payment (`seat_payment`) for the whole amount, owned by the hold's meeting
   and linked to the hold.
 
-  The session expires as every checkout does, 30 minutes after it is
-  created, and the hold a little after it (`hold_expiry_seconds/0`), so the
-  seats are never released while the checkout can still be paid. A hold
-  that is no longer held, or would lapse before the session, is refused as
+  The session expires as every checkout does (`session_expires_at/0`), and
+  the hold a little after it (`hold_expiry_seconds/0`), so the seats are
+  never released while the checkout can still be paid. A hold that is no
+  longer held, or would lapse before the session, is refused as
   `:hold_expired` before anything is written. `embedded: true` as for
   `create_session_for_booking/2`.
 
@@ -465,7 +466,12 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
     }
   end
 
-  defp session_expires_at do
+  @doc """
+  When a checkout opened now stops being payable: 31 minutes from now, to the
+  second.
+  """
+  @spec session_expires_at() :: DateTime.t()
+  def session_expires_at do
     Clock.utc_now()
     |> DateTime.truncate(:second)
     |> DateTime.add(@session_expiry_seconds, :second)

@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Submission do
 
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.InputValidation
+  alias Tymeslot.MeetingTypes.OptionalNumber
   alias Tymeslot.MeetingTypes.RedirectUrl
   alias Tymeslot.Utils.SanitizeMerge
   alias Tymeslot.Validation.Constraints
@@ -64,8 +65,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Submission do
     |> Map.merge(guest_params(assigns))
     |> Map.merge(gate_params(assigns))
     |> Map.merge(redirect_params(assigns))
-    |> Map.merge(booking_limit_params(assigns))
-    |> Map.merge(Map.get(assigns, :scheduling_rules) || %{})
+    |> Map.merge(optional_number_params(assigns))
     |> maybe_put_custom_fields(assigns)
     |> maybe_put_payment(assigns)
     |> maybe_put_max_participants(assigns)
@@ -207,13 +207,45 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Submission do
   defp to_param(nil), do: ""
   defp to_param(value), do: to_string(value)
 
-  # Each booking limit, posted empty when the host set none.
-  defp booking_limit_params(assigns) do
-    limits = Map.get(assigns, :booking_limits) || %{}
+  # Each booking limit and scheduling rule, posted empty when the host set
+  # none. One that is refused is not posted: the stored one is, so a save of
+  # another field neither fails on it nor clears the setting.
+  defp optional_number_params(assigns) do
+    typed = optional_numbers(assigns)
 
-    Map.new(
-      ~w(max_bookings_per_day max_bookings_per_week max_bookings_per_month),
-      &{&1, to_param(limits[&1])}
+    Map.new(OptionalNumber.fields(), fn field ->
+      name = Atom.to_string(field)
+
+      number =
+        case OptionalNumber.check(field, typed[name]) do
+          {:ok, number} -> number
+          {:error, _error} -> Map.get(Map.get(assigns, :type) || %{}, field)
+        end
+
+      {name, to_param(number)}
+    end)
+  end
+
+  defp optional_numbers(assigns) do
+    Map.merge(
+      Map.get(assigns, :booking_limits) || %{},
+      Map.get(assigns, :scheduling_rules) || %{}
+    )
+  end
+
+  @doc """
+  The booking limits and scheduling rules whose input holds a value
+  `OptionalNumber` refuses. Auto-save then keeps the stored number, the error
+  beside the input, and the form marked unsaved until it is fixed or cleared,
+  as for a pending redirect address (`pending_redirect_url_invalid?/1`).
+  """
+  @spec pending_invalid_numbers(map()) :: [atom()]
+  def pending_invalid_numbers(assigns) do
+    typed = optional_numbers(assigns)
+
+    Enum.filter(
+      OptionalNumber.fields(),
+      &match?({:error, _error}, OptionalNumber.check(&1, typed[Atom.to_string(&1)]))
     )
   end
 

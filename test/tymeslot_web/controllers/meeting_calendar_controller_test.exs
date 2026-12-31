@@ -12,6 +12,7 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
   @moduletag :controllers
   @moduletag :meetings
 
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -301,6 +302,20 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
       assert conn.status == 404
     end
 
+    test "a refused seat's page is in the form its host addresses guests in", %{
+      conn: conn,
+      profile: profile,
+      meeting: meeting,
+      seat: seat
+    } do
+      profile |> Changeset.change(guest_address_form: "informal") |> Repo.update!()
+      gone = insert(:participant, meeting: meeting, cancelled_at: DateTime.utc_now(:second))
+      assert_refused_informally(conn, ~p"/seat/#{gone.management_token}/calendar.ics")
+
+      meeting |> Changeset.change(status: :cancelled) |> Repo.update!()
+      assert_refused_informally(conn, ~p"/seat/#{seat.management_token}/calendar.ics")
+    end
+
     test "404s for a token naming no seat", %{conn: conn} do
       conn = get(conn, ~p"/seat/not-a-real-token/calendar.ics")
 
@@ -393,6 +408,18 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
       body = refusal_page(conn, 404)
       assert body =~ ~s(lang="de")
       refute body =~ @unavailable
+    end
+
+    test "addresses the visitor in the host's form",
+         %{conn: conn, user: user, profile: profile} do
+      profile |> Changeset.change(guest_address_form: "informal") |> Repo.update!()
+      meeting = confirmed_meeting(organizer_user: user, status: :cancelled)
+
+      conn
+      |> put_req_header("accept-language", "de")
+      |> get(~p"/#{profile.username}/meeting/#{meeting.uid}/google-calendar")
+      |> refusal_page(404)
+      |> assert_addressed("Die aktuellen Details findest du", "finden Sie")
     end
 
     test "404s when the meeting belongs to a different organiser (IDOR guard)",
@@ -554,6 +581,14 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
       end
     end
 
+    test "is refused in the form its host addresses guests in",
+         %{conn: conn, meeting: meeting, guest: guest} do
+      insert(:profile, user: meeting.organizer_user, guest_address_form: "informal")
+      {:ok, _declined} = Guests.record_rsvp(guest.rsvp_token, :declined)
+
+      assert_refused_informally(conn, ~p"/guest/#{guest.rsvp_token}/google-calendar")
+    end
+
     test "is refused for a token naming no guest", %{conn: conn} do
       assert_guest_refused(conn, %{rsvp_token: "not-a-real-token"})
     end
@@ -592,6 +627,14 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
 
       assert_guest_refused(conn, guest)
     end
+  end
+
+  defp assert_refused_informally(conn, path) do
+    conn
+    |> put_req_header("accept-language", "de")
+    |> get(path)
+    |> refusal_page(404)
+    |> assert_addressed("Die aktuellen Details findest du", "finden Sie")
   end
 
   defp assert_guest_refused(conn, guest) do

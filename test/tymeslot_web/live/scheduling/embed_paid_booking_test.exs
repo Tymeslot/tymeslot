@@ -35,7 +35,6 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
   alias Ecto.Changeset
-  alias Phoenix.LiveViewTest
   alias Tymeslot.AppEnv
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Meetings.MeetingSchema
@@ -159,7 +158,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
       _drain = :sys.get_state(view.pid)
 
       # Iframe stays put — no external redirect was issued.
-      assert_no_redirect(view, checkout_url)
+      refute_redirected(view)
 
       # JS hook gets the URL to open in a new tab.
       assert_push_event(view, "payment_redirect_open_tab", %{url: ^checkout_url})
@@ -722,15 +721,4 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
   end
 
   defp meetings_for(user), do: Repo.all(where(MeetingSchema, organizer_user_id: ^user.id))
-
-  # `assert_redirect/3` raises with `ExUnit.AssertionError` on timeout and
-  # `ArgumentError` when the LiveView never redirected at all — both mean
-  # "view stayed put", which is what the embed flow guarantees.
-  defp assert_no_redirect(view, expected_to) do
-    LiveViewTest.assert_redirect(view, expected_to, 50)
-    flunk("expected the embedded LV to NOT redirect to #{expected_to}")
-  rescue
-    ExUnit.AssertionError -> :ok
-    ArgumentError -> :ok
-  end
 end

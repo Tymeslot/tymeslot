@@ -58,7 +58,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentRescheduled do
     report_url = ReportLine.url(appointment_details)
     locale = RecipientLocale.attendee_locale(appointment_details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(appointment_details), fn ->
       attendee_video_url = JoinUrl.for(:attendee, appointment_details)
 
       meeting_details = TemplateHelper.attendee_meeting_details(appointment_details, :attendee)
@@ -122,7 +122,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentRescheduled do
     # Guests inherit the booker's locale, as their invitation does.
     locale = RecipientLocale.attendee_locale(appointment_details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, RecipientLocale.guest_form(appointment_details), fn ->
       guest_name = Map.get(appointment_details, :guest_name) || guest_email
       guest_video_url = JoinUrl.for(:guest, appointment_details)
 
@@ -196,7 +196,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentRescheduled do
   def render(:organizer, organizer_email, appointment_details) do
     locale = organizer_locale(appointment_details)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_host(locale, fn ->
       organizer_video_url = JoinUrl.for(:organizer, appointment_details)
       meeting_details = TemplateHelper.organizer_meeting_details(appointment_details)
 

@@ -104,6 +104,65 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.LocationsEditorTest do
     end
   end
 
+  describe "reordering the locations" do
+    defp three_locations do
+      [
+        office(),
+        %LocationOption{
+          id: "loc-call",
+          kind: :phone,
+          label: "Ring us",
+          details: "+44",
+          position: 1
+        },
+        %LocationOption{
+          id: "loc-shop",
+          kind: :custom,
+          label: "The workshop",
+          details: "Unit 4",
+          position: 2
+        }
+      ]
+    end
+
+    # What the list's drag hook pushes once a row is dropped.
+    defp drop(view, ids) do
+      view |> element("[data-testid='locations-list']") |> render_hook("reorder", %{"ids" => ids})
+    end
+
+    defp stored_order(view, meeting_type, user) do
+      view
+      |> reload(meeting_type, user)
+      |> Map.fetch!(:locations)
+      |> Enum.sort_by(& &1.position)
+      |> Enum.map(&{&1.id, &1.position})
+    end
+
+    test "stores the dropped order and shows it", %{user: user} = ctx do
+      {view, meeting_type} = open_editor(ctx, three_locations())
+
+      drop(view, ["loc-shop", "loc-office", "loc-call"])
+
+      assert stored_order(view, meeting_type, user) ==
+               [{"loc-shop", 0}, {"loc-office", 1}, {"loc-call", 2}]
+
+      assert has_element?(view, "[data-testid='location-row'][data-index='0']", "The workshop")
+      assert has_element?(view, "[data-testid='location-row'][data-index='1']", "Our office")
+      assert has_element?(view, "[data-testid='location-row'][data-index='2']", "Ring us")
+    end
+
+    test "ignores an order that drops, repeats or invents a location", %{user: user} = ctx do
+      {view, meeting_type} = open_editor(ctx, three_locations())
+
+      drop(view, ["loc-shop", "loc-office"])
+      drop(view, ["loc-shop", "loc-office", "loc-call", "loc-call"])
+      drop(view, ["loc-shop", "loc-office", "loc-elsewhere"])
+
+      assert stored_order(view, meeting_type, user) ==
+               [{"loc-office", 0}, {"loc-call", 1}, {"loc-shop", 2}]
+    end
+  end
+
   describe "adding a location" do
     test "persists it alongside the existing one", %{user: user} = ctx do
       {view, meeting_type} = open_editor(ctx, [office()])

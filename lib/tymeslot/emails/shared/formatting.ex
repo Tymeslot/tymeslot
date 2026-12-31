@@ -327,31 +327,47 @@ defmodule Tymeslot.Emails.Shared.Formatting do
 
   @doc """
   Formats how long before a meeting a reminder goes out ("30 minutes",
-  "1 hour") in `locale`, from the payload's `reminder_raw`.
+  "1 hour") in `locale`, from the payload's `reminder_raw`, for standing alone
+  or before "before" ("%{label} before the appointment"). After "in" it is
+  `format_time_until/2`.
 
-  These carry the "time until" context because the label is always consumed
-  after a preposition ("in %{label}", "%{label} before the meeting"). Case
-  languages inflect it there: Ukrainian needs the accusative "за 1 годину",
-  where `format_duration/2`'s bare duration needs the nominative "1 година".
-  Same English words, different grammar, hence a separate msgctxt.
+  These carry the "time until" context because case languages inflect the
+  label: Ukrainian needs the accusative "за 1 годину", where
+  `format_duration/2`'s bare duration needs the nominative "1 година". Same
+  English words, different grammar, hence a separate msgctxt.
 
   The shared payload is built in the attendee's locale, so an email to anyone
   else formats the label here, in that recipient's locale, rather than
   reusing the payload's ready-made string.
   """
   @spec format_reminder_label(%{value: term(), unit: term()}, String.t()) :: String.t()
-  def format_reminder_label(%{value: value, unit: unit}, locale) do
+  def format_reminder_label(reminder, locale) do
+    format_lead_time(reminder, locale, fn
+      "hours", value -> dpngettext("emails", "time until", "hour", "hours", value)
+      "days", value -> dpngettext("emails", "time until", "day", "days", value)
+      _minutes, value -> dpngettext("emails", "time until", "minute", "minutes", value)
+    end)
+  end
+
+  @doc """
+  `format_reminder_label/2` as it reads after "in" ("in %{label}", "Starting
+  in %{time_until}"), where German takes the dative: "in 2 Tagen", against
+  "2 Tage vor dem Termin".
+  """
+  @spec format_time_until(%{value: term(), unit: term()}, String.t()) :: String.t()
+  def format_time_until(reminder, locale) do
+    format_lead_time(reminder, locale, fn
+      "hours", value -> dpngettext("emails", "after in", "hour", "hours", value)
+      "days", value -> dpngettext("emails", "after in", "day", "days", value)
+      _minutes, value -> dpngettext("emails", "after in", "minute", "minutes", value)
+    end)
+  end
+
+  defp format_lead_time(%{value: value, unit: unit}, locale, unit_word) do
     value = Reminders.parse_reminder_value(value)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
-      unit_word =
-        case Reminders.normalize_reminder_unit(unit) do
-          "hours" -> dpngettext("emails", "time until", "hour", "hours", value)
-          "days" -> dpngettext("emails", "time until", "day", "days", value)
-          _minutes -> dpngettext("emails", "time until", "minute", "minutes", value)
-        end
-
-      "#{value} #{unit_word}"
+      "#{value} #{unit_word.(Reminders.normalize_reminder_unit(unit), value)}"
     end)
   end
 

@@ -5,8 +5,7 @@ defmodule Tymeslot.Test.CalendarGridHelpers do
   boundary, an occurrence id built from the start time.
 
   The times are never defaulted. A test states them in its own scenario
-  attributes (`@event %{summary: ..., start_at: ~U[...], end_at: ~U[...]}`)
-  or builds them with `today_at/1`, so no assertion silently depends on the
+  attributes (`@event %{summary: ..., start_at: ~U[...], end_at: ~U[...]}`), so no assertion silently depends on the
   clock. A test that does not care when its event happens should call
   `insert(:provider_calendar_event, calendar_integration: integration)`
   directly instead.
@@ -42,8 +41,4 @@ defmodule Tymeslot.Test.CalendarGridHelpers do
 
     insert(:provider_calendar_event, base |> Map.merge(scenario) |> Map.merge(Map.new(attrs)))
   end
-
-  @doc "Today (UTC) at `time`, for grid tests that must land on the visible day."
-  @spec today_at(Time.t()) :: DateTime.t()
-  def today_at(%Time{} = time), do: DateTime.new!(Date.utc_today(), time, "Etc/UTC")
 end

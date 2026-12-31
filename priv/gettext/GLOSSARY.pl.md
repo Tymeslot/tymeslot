@@ -5,7 +5,9 @@ Termbase for the Polish catalogues. Settle a term here before using a new one.
 ## Tone and style
 
 - **Informal second person singular** to the signed-in user and to booking visitors:
-  "twoje spotkania", "Zaloguj się", "Wybierz termin". Never "Pan/Pani", never "Państwo".
+  "twoje spotkania", "Zaloguj się", "Wybierz termin". Never "Pan/Pani". "Państwo" appears only in
+  the second text of a marker in the guest catalogues, for hosts who chose the formal form: see
+  "Second form for guests" below. The dashboard, account mail and marketing have no second form.
 - **Lowercase pronouns**: "ty", "twój", "ci", "cię", "ciebie", capitalised only at the start
   of a sentence. The capitalised "Twój" belongs to a letter to one named person; our strings
   address an unknown reader, and Polish interfaces (Google, Apple, Microsoft) write it lowercase.
@@ -41,6 +43,50 @@ Termbase for the Polish catalogues. Settle a term here before using a new one.
   "przez konto %{provider}", "w kalendarzu %{calendar}", "Podłączono usługę %{service}".
 - Example addresses use the reserved domains: "jan.kowalski@example.com", never a real
   Polish domain such as "przyklad.pl".
+
+### Second form for guests
+
+A host can choose to have guests addressed formally. The guest catalogues therefore carry both forms in one msgstr, in a marker around the words that differ: `<<ty text|formal text>>`, always in that order. The first text is the usual one and follows every rule above; the second is read only by guests of a host who chose the formal form.
+
+**Markers**
+
+- Whole words, the smallest run that differs, at most two markers in a sentence; beyond that, or when the word order changes, the whole sentence goes in one marker. No nesting. Both texts hold the same placeholders and spacing.
+- A plural is marked in all three forms or in none.
+- An entry whose English says "you" but whose Polish reads the same in both forms has the comment `# one form` above it and no marker. A text addressed to the host inside a guest catalogue ("Twoi goście zostali powiadomieni…") has `# host only`.
+- *ty* often shows only in the verb ("masz", "możesz", "chcesz", "wybierz", "znajdziesz") and no check finds it there: read every new guest entry.
+
+**Wording of the second text**
+
+- **Impersonal first.** In short interface texts and errors: "Prosimy wybrać datę", "Można dodać…", "Nie trzeba…", "Nie można…". English "please try again" is always "Prosimy spróbować ponownie".
+- **Otherwise "Państwo"**, capitalised, with the third person plural: "mają Państwo", "mogą Państwo", "Państwa rezerwacja", "wysłaliśmy Państwu". At most once in a sentence: where the usual form says "twój" and "dla ciebie" together, drop one. Never "Pan/Pani", never "Państwo" with the second person ("możecie").
+- **"Prosimy" or "proszę".** The pages, system mail and poll mail speak as "we": "prosimy" + infinitive. A mail in which the host writes in the first person ("muszę zmienić termin", "przesyłam go teraz") uses "proszę" + infinitive.
+- **"Należy"** for a requirement in the validation messages of `errors` and `errors_input` that is no request ("należy wybrać kanał", "Należy usunąć część integracji").
+- **Buttons, links and menu items keep the imperative in both forms** ("Zarezerwuj spotkanie", "Odwołaj", "Dodaj do kalendarza", "Spróbuj ponownie"): they are commands to the program, and formal Polish sites write them the same way. No marker.
+- **Headings, page titles and field prompts are not buttons.** A heading becomes a noun phrase ("Wybór daty", "Rezerwacja serii", "Zmiana terminu spotkania", "Odwołanie spotkania", "Państwa dane"), a prompt "Prosimy wybrać…". A search field names what to type ("Miasto, kraj lub strefa czasowa…"), without "Szukaj". The same English can be a heading in one place and a button in another ("Report this page"): the `#:` reference decides.
+- **A pronoun object stands between "prosimy" and the infinitive**: "Prosimy go otworzyć", "Prosimy je sprawdzić", not "Prosimy otworzyć go".
+- **Questions with "chcesz"** become a short noun question when they introduce a hint ("Potrzebne zmiany?"), or "Czy chcą Państwo…?" when the guest is really asked. "Zmieniasz zdanie?" is "Zmiana planów?".
+- **Greeting:** "Cześć" is "Dzień dobry", with the same punctuation around the name. "Pozdrawiam" and "Do zobaczenia" suit both forms and stay.
+- **"zaprasza cię jako gościa"** is "zaprasza Państwa na to spotkanie w roli gościa": "Państwa jako gościa" clashes in number. **"łącznie z tobą"** in a head count is "łącznie z osobą rezerwującą", since "z Państwem" does not count as one person.
+
+| English | First text | Second text |
+|---|---|---|
+| Please try again. | Spróbuj ponownie. | Prosimy spróbować ponownie. |
+| Select a Date (heading) | Wybierz datę | Wybór daty |
+| Enter Your Details (heading) | Podaj swoje dane | Państwa dane |
+| Please select a date (error) | Wybierz datę | Prosimy wybrać datę |
+| Your timezone | Twoja strefa czasowa | Państwa strefa czasowa |
+| You can add up to %{count} guest. | Możesz dodać maksymalnie %{count} gościa. | Można dodać maksymalnie %{count} gościa. |
+| We'll call you | Zadzwonimy do ciebie | Zadzwonimy do Państwa |
+| Please contact the host for a new one. | Poproś organizatora o nowy. | Prosimy zwrócić się do organizatora o nowy. |
+| You already have a spot at this time. | Masz już zarezerwowane miejsce w tym terminie. | Mają już Państwo zarezerwowane miejsce w tym terminie. |
+| We've let %{name} know you can't make it. | %{name} już wie, że nie dasz rady. | %{name} już wie, że nie mogą Państwo przyjść. |
+| Pick a time that works for you. | Wybierz termin, który ci pasuje. | Prosimy wybrać dogodny termin. |
+| Hi %{name}, | Cześć, %{name}, | Dzień dobry, %{name}, |
+| Could you please select a new time that works for you? | Czy możesz wybrać nowy termin, który ci odpowiada? | Czy mogą Państwo wybrać nowy, dogodny termin? |
+| Please use this one instead. (host's own mail) | Zamiast niego użyj tego linku. | Zamiast niego proszę użyć tego linku. |
+| You're invited | Masz zaproszenie | Zaproszenie na spotkanie |
+| Will you be there? | Będziesz? | Będą Państwo na spotkaniu? |
+| Your vote is needed | Czekamy na twój głos | Czekamy na Państwa głos |
 
 ## Placeholders and grammatical case
 
@@ -154,7 +200,7 @@ fragment: read how the code uses it.
 | location (of a meeting) | lokalizacja |
 | localisation (language settings) | język i region |
 | recommended | zalecane |
-| unlisted (meeting type) | ukryty |
+| unlisted (meeting type: on no booking page, but anyone with its link can book it) | poza listą (invariable: badge "Poza listą", "%{name} (poza listą)", in a sentence "znajdzie się poza listą"). Never "ukryty", which is only for *hidden* |
 | permissive / strict | mniej / bardziej restrykcyjny |
 | browser notification | powiadomienie w przeglądarce |
 | test (a connection) | przetestuj |

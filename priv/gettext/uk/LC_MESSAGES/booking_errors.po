@@ -94,7 +94,7 @@ msgstr "Не вдалося створити зустріч"
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to process booking. Please try again."
-msgstr "Не вдалося обробити бронювання. Спробуйте ще раз."
+msgstr "Не вдалося обробити бронювання. <<Спробуйте|Спробуй>> ще раз."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -104,7 +104,7 @@ msgstr "Не вдалося зберегти зустріч у базі дани
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Host could not be found. Please refresh and try again."
-msgstr "Організатора не знайдено. Оновіть сторінку та спробуйте ще раз."
+msgstr "Організатора не знайдено. <<Оновіть|Онови>> сторінку та <<спробуйте|спробуй>> ще раз."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -124,42 +124,42 @@ msgstr "Для бронювання потрібно вказати органі
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Payments are not available for this booking. Please contact the host."
-msgstr "Оплата для цього бронювання недоступна. Зверніться до організатора."
+msgstr "Оплата для цього бронювання недоступна. <<Зверніться|Звернися>> до організатора."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Please fill in all required fields before submitting."
-msgstr "Заповніть усі обов'язкові поля перед надсиланням."
+msgstr "<<Заповніть усі|Заповни всі>> обов'язкові поля перед надсиланням."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Please select a date"
-msgstr "Будь ласка, виберіть дату"
+msgstr "Будь ласка, <<виберіть|вибери>> дату"
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Please select a date and time"
-msgstr "Будь ласка, виберіть дату та час"
+msgstr "Будь ласка, <<виберіть|вибери>> дату та час"
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Please select a meeting duration"
-msgstr "Будь ласка, виберіть тривалість зустрічі"
+msgstr "Будь ласка, <<виберіть|вибери>> тривалість зустрічі"
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Please select a time"
-msgstr "Будь ласка, виберіть час"
+msgstr "Будь ласка, <<виберіть|вибери>> час"
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "The guest email must differ from your own address"
-msgstr "Електронна адреса гостя має відрізнятися від вашої власної"
+msgstr "Електронна адреса гостя має відрізнятися від <<вашої|твоєї>> власної"
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "The host is no longer accepting bookings for this period. Please pick a different day."
-msgstr "Організатор більше не приймає бронювання на цей період. Виберіть інший день."
+msgstr "Організатор більше не приймає бронювання на цей період. <<Виберіть|Вибери>> інший день."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -174,32 +174,32 @@ msgstr "Це групове бронювання: кожен учасник пе
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This is your current time. Pick a different time to move your spot."
-msgstr "Це ваш поточний час. Оберіть інший час, щоб перенести своє місце."
+msgstr "Це <<ваш|твій>> поточний час. <<Оберіть|Обери>> інший час, щоб перенести своє місце."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This meeting could not be found. Please refresh and try again."
-msgstr "Цю зустріч не знайдено. Оновіть сторінку та спробуйте ще раз."
+msgstr "Цю зустріч не знайдено. <<Оновіть|Онови>> сторінку та <<спробуйте|спробуй>> ще раз."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This meeting type is no longer available. Please go back and select another."
-msgstr "Цей тип зустрічі більше недоступний. Поверніться назад і виберіть інший."
+msgstr "Цей тип зустрічі більше недоступний. <<Поверніться|Повернися>> назад і <<виберіть|вибери>> інший."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This meeting type is no longer available. Please refresh the page."
-msgstr "Цей тип зустрічі більше недоступний. Оновіть сторінку."
+msgstr "Цей тип зустрічі більше недоступний. <<Оновіть|Онови>> сторінку."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This spot can no longer be moved. Cancel it and book a new time instead, or contact the host."
-msgstr "Це місце більше не можна перенести. Скасуйте його та забронюйте новий час або зв'яжіться з організатором."
+msgstr "Це місце більше не можна перенести. <<Скасуйте його та забронюйте новий час або зв'яжіться з організатором|Скасуй його та забронюй новий час або зв'яжися з організатором>>."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This time slot is no longer available. Please select a different time."
-msgstr "Цей часовий слот більше недоступний. Виберіть інший час."
+msgstr "Цей часовий слот більше недоступний. <<Виберіть|Вибери>> інший час."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -209,18 +209,19 @@ msgstr "Потрібно вказати назву"
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "We couldn't check the host's calendar right now. Please try again in a few minutes."
-msgstr "Зараз не вдалося перевірити календар організатора. Спробуйте ще раз за кілька хвилин."
+msgstr "Зараз не вдалося перевірити календар організатора. <<Спробуйте|Спробуй>> ще раз за кілька хвилин."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "We couldn't start the payment process. Please try again."
-msgstr "Не вдалося розпочати процес оплати. Спробуйте ще раз."
+msgstr "Не вдалося розпочати процес оплати. <<Спробуйте|Спробуй>> ще раз."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "You already have a spot at this time. Check your email for your booking confirmation."
-msgstr "У вас уже є місце на цей час. Перевірте лист із підтвердженням бронювання."
+msgstr "У <<вас уже|тебе вже>> є місце на цей час. <<Перевірте|Перевір>> лист із підтвердженням бронювання."
 
+# one form
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "You cannot book more than %{days} days in advance"
@@ -229,7 +230,7 @@ msgstr "Бронювати можна щонайбільше на %{days} дн. 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This meeting was arranged by a poll, so only its host can move it. If the new time doesn't suit you, reply to your invitation."
-msgstr "Цю зустріч призначено за опитуванням, тому лише організатор може її перенести. Якщо новий час вам не підходить, дайте відповідь на запрошення."
+msgstr "Цю зустріч призначено за опитуванням, тому лише організатор може її перенести. Якщо новий час <<вам|тобі>> не підходить, <<дайте|дай>> відповідь на запрошення."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -244,7 +245,7 @@ msgstr "Фіксовану дату переносять у її типі зус
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to create meeting. Please try again."
-msgstr "Не вдалося створити зустріч. Спробуйте ще раз."
+msgstr "Не вдалося створити зустріч. <<Спробуйте|Спробуй>> ще раз."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -254,7 +255,7 @@ msgstr "Ця сторінка бронювання зараз не може по
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This invitation link has already been used or is no longer valid. Please contact the host for a new one."
-msgstr "Це посилання із запрошенням уже використали або воно більше не дійсне. Попросіть організатора надіслати нове."
+msgstr "Це посилання із запрошенням уже використали або воно більше не дійсне. <<Попросіть|Попроси>> організатора надіслати нове."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -264,27 +265,27 @@ msgstr "Цей тип зустрічі можна забронювати лиш�
 #: lib/tymeslot_web/live/scheduling/invitation_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This invitation link has expired. Please contact the host for a new one."
-msgstr "Термін дії цього посилання із запрошенням минув. Попросіть організатора надіслати нове."
+msgstr "Термін дії цього посилання із запрошенням минув. <<Попросіть|Попроси>> організатора надіслати нове."
 
 #: lib/tymeslot_web/live/scheduling/invitation_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This invitation link is no longer valid. Please contact the host for a new one."
-msgstr "Це посилання із запрошенням більше не дійсне. Попросіть організатора надіслати нове."
+msgstr "Це посилання із запрошенням більше не дійсне. <<Попросіть|Попроси>> організатора надіслати нове."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This booking is not confirmed yet. Confirm it from the link in your email first."
-msgstr "Це бронювання ще не підтверджено. Спершу підтвердьте його за посиланням у листі."
+msgstr "Це бронювання ще не підтверджено. Спершу <<підтвердьте|підтвердь>> його за посиланням у листі."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This booking is not confirmed yet. If you do not confirm it, it will be released on its own."
-msgstr "Це бронювання ще не підтверджено. Якщо ви його не підтвердите, слот звільниться автоматично."
+msgstr "Це бронювання ще не підтверджено. Якщо <<ви його не підтвердите|ти його не підтвердиш>>, слот звільниться автоматично."
 
 #: lib/tymeslot_web/live/scheduling/invitation_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This invitation link has already been used to book an appointment. To change it, use the link in the email we sent you."
-msgstr "За цим посиланням із запрошенням уже забронювали зустріч. Щоб змінити її, скористайтеся посиланням у листі, який ми вам надіслали."
+msgstr "За цим посиланням із запрошенням уже забронювали зустріч. Щоб змінити її, <<скористайтеся|скористайся>> посиланням у листі, який ми <<вам|тобі>> надіслали."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -294,22 +295,22 @@ msgstr "Запит на перенесення вже очікує на відп
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose a number of sessions this meeting type offers."
-msgstr "Виберіть кількість сесій, яку пропонує цей тип зустрічі."
+msgstr "<<Виберіть|Вибери>> кількість сесій, яку пропонує цей тип зустрічі."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Some of your sessions are no longer available. Please review them."
-msgstr "Деякі з ваших сесій більше недоступні. Перегляньте їх."
+msgstr "Деякі з <<ваших|твоїх>> сесій більше недоступні. <<Перегляньте|Переглянь>> їх."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This meeting type is booked as a series. Please choose your sessions."
-msgstr "Цей тип зустрічі бронюється як серія. Виберіть свої сесії."
+msgstr "Цей тип зустрічі бронюється як серія. <<Виберіть|Вибери>> свої сесії."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Two of your sessions overlap. Please choose different times."
-msgstr "Дві з ваших сесій накладаються. Виберіть інший час."
+msgstr "Дві з <<ваших|твоїх>> сесій накладаються. <<Виберіть|Вибери>> інший час."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -329,42 +330,42 @@ msgstr "Ця сесія належить до запиту, який очіку�
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Guests can only be added to a single booking. Please remove your guests to book a series."
-msgstr "Гостей можна додати лише до одиничного бронювання. Щоб забронювати серію, видаліть своїх гостей."
+msgstr "Гостей можна додати лише до одиничного бронювання. Щоб забронювати серію, <<видаліть|видали>> своїх гостей."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "The request to pick a new time for this meeting has lapsed, so it is no longer booked. You're welcome to book a new time."
-msgstr "Запит на вибір нового часу для цієї зустрічі втратив чинність, тому вона більше не заброньована. Ви можете забронювати новий час."
+msgstr "Запит на вибір нового часу для цієї зустрічі втратив чинність, тому вона більше не заброньована. <<Ви можете|Ти можеш>> забронювати новий час."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "A payment for this email is still open for this time. Finish that payment, or try again in about half an hour."
-msgstr "Для цієї адреси електронної пошти вже є незавершена оплата на цей час. Завершіть її або спробуйте ще раз приблизно через пів години."
+msgstr "Для цієї адреси електронної пошти вже є незавершена оплата на цей час. <<Завершіть|Заверши>> її або <<спробуйте|спробуй>> ще раз приблизно через пів години."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "Your guests can't be invited right now. Please remove them to book, or try again later."
-msgstr "Зараз неможливо запросити ваших гостей. Щоб забронювати, видаліть їх або спробуйте пізніше."
+msgstr "Зараз неможливо запросити <<ваших|твоїх>> гостей. Щоб забронювати, <<видаліть|видали>> їх або <<спробуйте|спробуй>> пізніше."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "To change this booking, please contact the host. You can reply to your confirmation email."
-msgstr "Щоб змінити це бронювання, зв'яжіться з організатором. Ви можете відповісти на лист із підтвердженням."
+msgstr "Щоб змінити це бронювання, <<зв'яжіться|зв'яжися>> з організатором. <<Ви можете|Ти можеш>> відповісти на лист із підтвердженням."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "A payment for this email is still open for this package. Finish that payment, or try again in about half an hour."
-msgstr "Для цієї адреси електронної пошти вже є незавершена оплата за цей пакет. Завершіть її або спробуйте ще раз приблизно через пів години."
+msgstr "Для цієї адреси електронної пошти вже є незавершена оплата за цей пакет. <<Завершіть|Заверши>> її або <<спробуйте|спробуй>> ще раз приблизно через пів години."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "The dates of a package belong together, so you can't move or cancel just one. You can cancel the whole package."
-msgstr "Дати пакета нероздільні, тому перенести чи скасувати лише одну з них не можна. Ви можете скасувати весь пакет."
+msgstr "Дати пакета нероздільні, тому перенести чи скасувати лише одну з них не можна. <<Ви можете|Ти можеш>> скасувати весь пакет."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "The dates of this package have changed. Please check them before you book."
-msgstr "Дати цього пакета змінилися. Перевірте їх, перш ніж бронювати."
+msgstr "Дати цього пакета змінилися. <<Перевірте|Перевір>> їх, перш ніж бронювати."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -374,7 +375,7 @@ msgstr "Цей пакет більше не можна забронювати: �
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "You have already booked this package. Check your email for your booking confirmation."
-msgstr "Ви вже забронювали цей пакет. Перевірте лист із підтвердженням бронювання."
+msgstr "<<Ви вже забронювали цей пакет|У тебе вже є бронювання цього пакета>>. <<Перевірте|Перевір>> лист із підтвердженням бронювання."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
@@ -384,9 +385,14 @@ msgstr "Дати цього типу зустрічі тепер бронюют�
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This meeting type is no longer booked as a package. Please choose a date and time."
-msgstr "Цей тип зустрічі більше не бронюється одним пакетом. Виберіть дату й час."
+msgstr "Цей тип зустрічі більше не бронюється одним пакетом. <<Виберіть|Вибери>> дату й час."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "The host has changed how long this meeting lasts. Please check the new times and choose again."
-msgstr "Організатор змінив тривалість цієї зустрічі. Перегляньте нові слоти й виберіть ще раз."
+msgstr "Організатор змінив тривалість цієї зустрічі. <<Перегляньте|Переглянь>> нові слоти й <<виберіть|вибери>> ще раз."
+
+#: lib/tymeslot_web/live/scheduling/invitation_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting can't be booked at the moment. Please contact the host."
+msgstr "Цю зустріч зараз не можна забронювати. <<Зверніться|Звернися>> до організатора."

@@ -119,7 +119,7 @@ defmodule Tymeslot.Security.UniversalSanitizer do
         SecurityLogger.log_blocked_input(field, "invalid_encoding", metadata)
       end
 
-      {:error, dgettext("errors", "Invalid text encoding")}
+      {:error, dgettext("errors_input", "Invalid text encoding")}
     end
   end
 
@@ -148,7 +148,7 @@ defmodule Tymeslot.Security.UniversalSanitizer do
           })
 
           {:error,
-           dgettext("errors", "Input exceeds maximum size (%{max_input_bytes} bytes)",
+           dgettext("errors_input", "Input exceeds maximum size (%{max_input_bytes} bytes)",
              max_input_bytes: max_input_bytes
            )}
       end
@@ -364,7 +364,7 @@ defmodule Tymeslot.Security.UniversalSanitizer do
 
         _mode ->
           {:error,
-           dgettext("errors", "Input exceeds maximum length (%{max_length} characters)",
+           dgettext("errors_input", "Input exceeds maximum length (%{max_length} characters)",
              max_length: max_length
            )}
       end

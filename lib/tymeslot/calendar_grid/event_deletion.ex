@@ -89,6 +89,8 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.Attendee
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.EventCopies
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarResourceQueries
@@ -291,6 +293,14 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   `:unaddressable_series` when its cached row does not say which occurrence
   or series it is, and with `:unconfirmed` when the calendar answered 404
   but could not say whether the event is gone (see the moduledoc).
+
+  The row cached under the event's uid may have come to stand for another copy
+  of the same meeting, as far as their ids tell (`EventCopies.same_event?/3`).
+  That copy, its row and its booking are left alone. An event outside any series
+  is deleted all the same, at its own address; a member of a series, which only
+  its row could address, is refused with `:another_copy`, and so is one that may
+  itself be a booking's, whose attendees are to be told, or that has gone from its
+  address.
   """
   @spec delete_event(pos_integer(), event(), scope(), [option()]) ::
           {:ok, deleted()} | {:error, failure()}
@@ -305,6 +315,81 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   defp delete_allowed(user_id, event, scope, notify?) do
     stored = Occurrence.cached_row(event)
 
+    cond do
+      same_event?(event, stored) -> delete_stored(user_id, event, stored, scope, notify?)
+      scope == :occurrence and not notify? -> delete_beside(user_id, event, stored)
+      true -> another_copy()
+    end
+  end
+
+  # Deletes `event` while the row under its uid, `stored`, is another copy's.
+  # Nothing of what is kept by that uid is touched: it is the other copy's now.
+  defp delete_beside(
+         user_id,
+         %{uid: uid, calendar_integration_id: integration_id} = event,
+         stored
+       ) do
+    with :single <- Occurrence.series_family(stored),
+         false <- own_booking?(event),
+         {:ok, _deleted} <-
+           CalendarEvents.delete_confirmed(
+             uid,
+             {integration_id, user_id},
+             DeletionAddress.single(event, stored)
+           ) do
+      {:ok,
+       %{
+         uid: uid,
+         integration_id: integration_id,
+         linked_meeting: :none,
+         attendees_notified: :none
+       }}
+    else
+      {:error, {:unconfirmed, cause}} -> unconfirmed(user_id, event, cause)
+      # The lookup found the other copy, which says nothing about this one.
+      {:error, :not_found} -> another_copy()
+      {:error, reason} -> {:error, %{reason: reason, retry: :not_queued}}
+      _series_or_booking -> another_copy()
+    end
+  end
+
+  # Whether the meeting linked to `event` may be booked in it rather than in the
+  # other copy. A CalDAV one records no event id, so nothing tells which it is.
+  defp own_booking?(%{provider_event_id: event_id} = event) do
+    case ExternalCalendar.find_meeting_by_calendar_event(
+           event.calendar_integration_id,
+           event_id,
+           event.uid
+         ) do
+      {:ok, meeting} -> meeting.provider_event_id in [nil, "", event_id]
+      {:error, :not_found} -> false
+    end
+  end
+
+  defp another_copy, do: {:error, %{reason: :another_copy, retry: :not_queued}}
+
+  # A date of a series is deleted at the address its row gives, and the row goes
+  # with the event deleted, so it has to stand for the event given. The
+  # integration is read only for an event with another id than before.
+  defp same_event?(event, stored) do
+    {_calendar, id} = before = place(event)
+
+    case place(stored) do
+      {_filed, now_id} when id == nil or now_id == id ->
+        true
+
+      now ->
+        case CalendarIntegrationQueries.get(event.calendar_integration_id) do
+          {:ok, integration} -> EventCopies.same_event?(integration, before, now)
+          _gone_or_unreadable -> false
+        end
+    end
+  end
+
+  defp place(event),
+    do: {Map.get(event, :provider_calendar_id), Map.get(event, :provider_event_id)}
+
+  defp delete_stored(user_id, event, stored, scope, notify?) do
     case Occurrence.series_family(stored) do
       :single -> delete_single_event(user_id, event, stored, notify?)
       :unsupported -> {:error, %{reason: :recurring_event, retry: :not_queued}}

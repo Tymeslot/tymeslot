@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document do
   """
 
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
@@ -29,6 +30,74 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document do
   @doc "Reads `document` as components."
   @spec components(String.t()) :: [component()]
   def components(document), do: document |> ContentLines.split() |> collect_components()
+
+  @doc """
+  Reads `document` as components for an edit of the occurrence `key` names, with
+  that key. `timezone` is the fallback of `series_zone/2`.
+
+  In a series that starts at a time the clocks skip, a date can be named by the
+  time shown on the first date: in the key, for a row a sync has not read again
+  yet, and in the `EXDATE`s and `RECURRENCE-ID`s an earlier version wrote. All of
+  them are answered by the time the series repeats at
+  (`ICalNormaliser.Expansion.repeated_at/3`). Only here can they be told, since a
+  split or a move gives the series another start.
+  """
+  @spec open(String.t(), String.t(), String.t() | nil) :: {[component()], String.t()}
+  def open(document, key, timezone) do
+    components = components(document)
+    zone = series_zone(components, timezone)
+
+    with {:vevent, items} <- Enum.find(components, &master?/1),
+         dtstart = ContentLines.find("DTSTART", properties(items)),
+         false <- Timing.date?(dtstart),
+         {:ok, written} <- Shift.wall(dtstart, zone, timezone),
+         {_shown, _written} = skipped <-
+           Expansion.skipped_start(written, Shift.placed(written, zone)) do
+      by_written_time(components, key, skipped, {zone, timezone})
+    else
+      _nothing_skipped -> {components, key}
+    end
+  end
+
+  defp by_written_time(components, key, skipped, {zone, _timezone} = zones) do
+    components =
+      Enum.map(components, fn
+        {:vevent, items} -> {:vevent, Enum.map(items, &slot_line(&1, skipped, zones))}
+        line -> line
+      end)
+
+    # A key is a wall clock of the series itself.
+    {components, slot_value("", key, skipped, {zone, zone})}
+  end
+
+  defp slot_line(line, skipped, zones) when is_binary(line) do
+    if ContentLines.property_name(line) in ["EXDATE", "RECURRENCE-ID"] do
+      {name_and_params, values} = ContentLines.split_value(line)
+
+      slots =
+        values |> String.split(",") |> Enum.map(&slot_value(name_and_params, &1, skipped, zones))
+
+      name_and_params <> ":" <> Enum.join(slots, ",")
+    else
+      line
+    end
+  end
+
+  defp slot_line(subcomponent, _skipped, _zones), do: subcomponent
+
+  # `value` in its own form; a date names no time.
+  defp slot_value(name_and_params, value, skipped, {zone, timezone}) do
+    line = name_and_params <> ":" <> value
+
+    with false <- Timing.date?(line),
+         {:ok, wall} <- Shift.wall(line, zone, timezone),
+         slot = Expansion.repeated_at(wall, skipped, zone),
+         {:ok, moved} <- Shift.shift_line(line, NaiveDateTime.diff(slot, wall)) do
+      moved |> ContentLines.split_value() |> elem(1)
+    else
+      _date_or_unreadable -> value
+    end
+  end
 
   @doc """
   Writes components back as a folded document. A document left without any

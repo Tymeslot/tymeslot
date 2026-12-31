@@ -66,7 +66,7 @@ defmodule TymeslotWeb.AuthLive.StateHelper do
   @spec transition_state(Phoenix.LiveView.Socket.t(), atom(), atom()) ::
           Phoenix.LiveView.Socket.t()
   def transition_state(socket, new_state, previous_state) do
-    assign(socket, current_state: new_state, previous_state: previous_state, loading: false)
+    assign(socket, current_state: new_state, previous_state: previous_state)
   end
 
   defp redirect_to_login(socket, message) do

@@ -62,7 +62,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
   test "the platform sender starts with a named switch and no SMTP configuration", context do
     {:ok, view, html} = live(context.conn, ~p"/dashboard/settings")
     assert html =~ "Use custom sending email"
-    refute html =~ "Using platform sender"
 
     assert has_element?(
              view,
@@ -71,7 +70,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
 
     refute has_element?(view, "#smtp-custom-settings")
     refute has_element?(view, "#user-smtp-form")
-    refute has_element?(view, "#smtp-enable")
+    assert offered_controls(view) == ["use-custom-smtp"]
 
     html = view |> element("#use-custom-smtp") |> render_click()
     assert has_element?(view, "#use-custom-smtp[aria-checked='true']")
@@ -126,7 +125,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingToggleTest do
     {:ok, current} = EmailSending.get_settings(context.user)
     refute current.enabled
 
-    refute has_element?(view, "#smtp-enable")
+    # Opening setup offers no way to switch the saved identity on untested.
+    assert offered_controls(view) ==
+             ~w(use-custom-smtp smtp-security-trigger smtp-test-save smtp-delete)
+
     view |> with_target("#email-sending-settings") |> render_click("enable_smtp")
     {:ok, current} = EmailSending.get_settings(context.user)
     refute current.enabled

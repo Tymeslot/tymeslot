@@ -47,6 +47,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
     LocalTime,
     PollAccess,
     PollDuration,
+    PollFocus,
     PollFormActions,
     PollFormAttrs,
     PollFormErrors,
@@ -137,6 +138,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
     ~H"""
     <div id={"poll-form-#{@id}"}>
       <.card
+        title_id={PollFocus.form_title_id()}
         icon={if @draft, do: "hero-pencil-square", else: "hero-plus-circle"}
         title={
           if @draft,

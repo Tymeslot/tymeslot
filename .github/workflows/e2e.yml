@@ -60,8 +60,12 @@ jobs:
     # session is still cut off long before the 360-minute platform default.
     timeout-minutes: 25
     services:
+      # The major version the Docker images and docker-compose.with-postgres.yml
+      # ship, which is also the oldest one the README supports; keep all three
+      # in step. The nightly excluded-suites and flake-hunt runs cover the newest
+      # release, and flake-hunt the older one Cloudron provides as well.
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]

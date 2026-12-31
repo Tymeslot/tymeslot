@@ -140,9 +140,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Creation do
     Component.assign(socket, :form_errors, ContextErrors.format_context_error(reason))
   end
 
-  defp error_message(:video_integration_required),
-    do: dgettext("dashboard_meeting_form", "Please select a video provider for video meetings")
-
   defp error_message(:invalid_duration),
     do: dgettext("dashboard_meeting_form", "Duration must be a valid number")
 

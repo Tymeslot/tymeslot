@@ -79,12 +79,12 @@ msgstr "Домен має некоректне закінчення (.%{tld})"
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Domain has an invalid domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "Домен має некоректне закінчення (.%{tld}). Ви мали на увазі .%{suggestion}?"
+msgstr "Домен має некоректне закінчення (.%{tld}). <<Ви мали на увазі|Можливо, має бути>> .%{suggestion}?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Domain has an unrecognised domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "Домен має нерозпізнане закінчення (.%{tld}). Ви мали на увазі .%{suggestion}?"
+msgstr "Домен має нерозпізнане закінчення (.%{tld}). <<Ви мали на увазі|Можливо, має бути>> .%{suggestion}?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
@@ -144,12 +144,12 @@ msgstr "Електронна адреса має некоректне закін
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Email has an invalid domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "Електронна адреса має некоректне закінчення (.%{tld}). Ви мали на увазі .%{suggestion}?"
+msgstr "Електронна адреса має некоректне закінчення (.%{tld}). <<Ви мали на увазі|Можливо, має бути>> .%{suggestion}?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Email has an unrecognised domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "Електронна адреса має нерозпізнане закінчення (.%{tld}). Ви мали на увазі .%{suggestion}?"
+msgstr "Електронна адреса має нерозпізнане закінчення (.%{tld}). <<Ви мали на увазі|Можливо, має бути>> .%{suggestion}?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
@@ -174,7 +174,7 @@ msgstr "В електронній адресі бракує частини пе�
 #: lib/tymeslot/security/url_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Enter a full address starting with https://, for example https://example.com"
-msgstr "Введіть повну адресу, що починається з https://, наприклад https://example.com"
+msgstr "<<Введіть|Введи>> повну адресу, що починається з https://, наприклад https://example.com"
 
 #: lib/tymeslot/integrations/shared/integration_name_validator.ex
 #, elixir-autogen, elixir-format
@@ -329,32 +329,32 @@ msgstr "Номер телефону має бути текстом"
 #: lib/tymeslot/security/field_validators/note_ack_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please acknowledge to continue"
-msgstr "Підтвердьте, щоб продовжити"
+msgstr "<<Підтвердьте|Підтвердь>>, щоб продовжити"
 
 #: lib/tymeslot/security/field_validators/select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose an option"
-msgstr "Виберіть варіант"
+msgstr "<<Виберіть|Вибери>> варіант"
 
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at least %{min}"
-msgstr "Виберіть щонайменше %{min}"
+msgstr "<<Виберіть|Вибери>> щонайменше %{min}"
 
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at least one option"
-msgstr "Виберіть хоча б один варіант"
+msgstr "<<Виберіть|Вибери>> хоча б один варіант"
 
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at most %{max}"
-msgstr "Виберіть щонайбільше %{max}"
+msgstr "<<Виберіть|Вибери>> щонайбільше %{max}"
 
 #: lib/tymeslot/security/field_validators/select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose one of the available options"
-msgstr "Виберіть один із доступних варіантів"
+msgstr "<<Виберіть|Вибери>> один із доступних варіантів"
 
 #: lib/tymeslot/security/url_validation.ex
 #, elixir-autogen, elixir-format
@@ -459,7 +459,7 @@ msgstr "URL має бути текстом"
 #: lib/tymeslot/security/url_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Use HTTPS for non-local servers"
-msgstr "Для нелокальних серверів використовуйте HTTPS"
+msgstr "Для нелокальних серверів <<використовуйте|використовуй>> HTTPS"
 
 #: lib/tymeslot/security/field_validators/username_validator.ex
 #, elixir-autogen, elixir-format
@@ -544,3 +544,18 @@ msgstr "Пароль має містити щонайменше один спе�
 #, elixir-autogen, elixir-format
 msgid "Password must contain at least one uppercase letter"
 msgstr "Пароль має містити щонайменше одну велику літеру"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum length (%{max_length} characters)"
+msgstr "Введений текст перевищує максимальну кількість символів (%{max_length})"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
+msgstr "Введений текст перевищує максимальний розмір (%{max_input_bytes} Б)"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Invalid text encoding"
+msgstr "Некоректне кодування тексту"

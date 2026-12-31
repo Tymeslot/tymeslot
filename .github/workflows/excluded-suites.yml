@@ -30,8 +30,12 @@ jobs:
     # Only run on GitHub, not Gitea
     if: github.server_url == 'https://github.com'
     services:
+      # The newest PostgreSQL release, so that a problem with it shows up here
+      # before an operator meets it. verify.yml covers the oldest supported
+      # version, which is the one the Docker images ship. Raise this when a new
+      # major version is released: https://www.postgresql.org/support/versioning/
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
@@ -84,14 +88,16 @@ jobs:
       - name: oauth_integration
         if: ${{ !cancelled() }}
         run: mix test --only oauth_integration
-      # Only the hermetic half of `:calendar_integration` runs here, hence the
-      # explicit path. The other module tagged with it,
-      # test/tymeslot/integrations/calendar/baikal_integration_test.exs, drives
-      # a live Baikal CalDAV server on localhost:8800 and expects it to already
-      # hold a `testuser` account and a calendar named "Test Calendar". A plain
+      # Only the hermetic module of `:calendar_integration` runs here, hence the
+      # explicit path. The three others tagged with it, under
+      # test/tymeslot/integrations/calendar/, each drive a live server:
+      # nextcloud_integration_test.exs, exchange_integration_test.exs and
+      # baikal_integration_test.exs, whose moduledocs say what they need. The
+      # last wants a Baikal CalDAV server on localhost:8800 that already holds
+      # a `testuser` account and a calendar named "Test Calendar". A plain
       # `ckulka/baikal:latest` service container has neither — they come from
       # the web installer — so there is no image to point this at. Until one
-      # exists, running that module here would fail every night for a reason
+      # exists, running them here would fail every night for a reason
       # nobody can act on. Widen this step the moment a seeded image lands.
       - name: calendar_integration
         if: ${{ !cancelled() }}

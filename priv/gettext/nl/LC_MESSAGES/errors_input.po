@@ -79,12 +79,12 @@ msgstr "Domein heeft een ongeldige domeinextensie (.%{tld})"
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Domain has an invalid domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "Domein heeft een ongeldige domeinextensie (.%{tld}). Bedoel je .%{suggestion}?"
+msgstr "Domein heeft een ongeldige domeinextensie (.%{tld}). <<Bedoel je|Bedoelt u>> .%{suggestion}?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Domain has an unrecognised domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "Domein heeft een onbekende domeinextensie (.%{tld}). Bedoel je .%{suggestion}?"
+msgstr "Domein heeft een onbekende domeinextensie (.%{tld}). <<Bedoel je|Bedoelt u>> .%{suggestion}?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
@@ -144,12 +144,12 @@ msgstr "E-mailadres heeft een ongeldige domeinextensie (.%{tld})"
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Email has an invalid domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "E-mailadres heeft een ongeldige domeinextensie (.%{tld}). Bedoel je .%{suggestion}?"
+msgstr "E-mailadres heeft een ongeldige domeinextensie (.%{tld}). <<Bedoel je|Bedoelt u>> .%{suggestion}?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Email has an unrecognised domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "E-mailadres heeft een onbekende domeinextensie (.%{tld}). Bedoel je .%{suggestion}?"
+msgstr "E-mailadres heeft een onbekende domeinextensie (.%{tld}). <<Bedoel je|Bedoelt u>> .%{suggestion}?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
@@ -329,28 +329,33 @@ msgstr "Telefoonnummer moet tekst zijn"
 #: lib/tymeslot/security/field_validators/note_ack_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please acknowledge to continue"
-msgstr "Bevestig dat je dit hebt gelezen om door te gaan"
+msgstr "Bevestig dat <<je|u>> dit hebt gelezen om door te gaan"
 
+# one form
 #: lib/tymeslot/security/field_validators/select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose an option"
 msgstr "Kies een optie"
 
+# one form
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at least %{min}"
 msgstr "Kies er minstens %{min}"
 
+# one form
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at least one option"
 msgstr "Kies minstens één optie"
 
+# one form
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at most %{max}"
 msgstr "Kies er maximaal %{max}"
 
+# one form
 #: lib/tymeslot/security/field_validators/select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose one of the available options"
@@ -364,7 +369,7 @@ msgstr "Privé- en lokale netwerkadressen zijn niet toegestaan"
 #: lib/tymeslot/security/field_validators/select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Selection must be a single option"
-msgstr "Je kunt maar één optie kiezen"
+msgstr "<<Je|U>> kunt maar één optie kiezen"
 
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
@@ -541,3 +546,18 @@ msgstr "Wachtwoord moet minstens één speciaal teken bevatten"
 #, elixir-autogen, elixir-format
 msgid "Password must contain at least one uppercase letter"
 msgstr "Wachtwoord moet minstens één hoofdletter bevatten"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum length (%{max_length} characters)"
+msgstr "Invoer is te lang (maximaal %{max_length} tekens)"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
+msgstr "Invoer is te groot (maximaal %{max_input_bytes} bytes)"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Invalid text encoding"
+msgstr "Ongeldige tekencodering"

@@ -43,13 +43,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.CreationTest do
       refute socket.assigns.is_edit
     end
 
-    test "flashes and marks the field for video_integration_required" do
-      socket = Creation.apply_result({:error, :video_integration_required}, mock_socket())
-
-      assert_receive {:flash, {:error, _message}}
-      assert hd(socket.assigns.form_errors[:video_integration]) =~ "select a video provider"
-    end
-
     test "flashes and marks the field for invalid_duration" do
       socket = Creation.apply_result({:error, :invalid_duration}, mock_socket())
 

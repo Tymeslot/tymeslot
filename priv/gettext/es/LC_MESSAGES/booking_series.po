@@ -14,12 +14,12 @@ msgstr ""
 #: lib/tymeslot/booking_series/rule.ex
 #, elixir-autogen, elixir-format
 msgid "%{frequency} %{day} at %{time}"
-msgstr "%{frequency} %{day} a las %{time}"
+msgstr "%{frequency} %{day}, %{time}"
 
 #: lib/tymeslot/booking_series/rule.ex
 #, elixir-autogen, elixir-format
 msgid "%{frequency} at %{time}"
-msgstr "%{frequency} a las %{time}"
+msgstr "%{frequency}, %{time}"
 
 #: lib/tymeslot/booking_series/rule.ex
 #, elixir-autogen, elixir-format
@@ -303,14 +303,14 @@ msgstr[1] "%{count} sesiones, la primera el %{date}"
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "Add a session"
-msgstr "Añadir una sesión"
+msgstr "Agregar una sesión"
 
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "Add at least %{count} more session to continue."
 msgid_plural "Add at least %{count} more sessions to continue."
-msgstr[0] "Añade al menos %{count} sesión más para continuar."
-msgstr[1] "Añade al menos %{count} sesiones más para continuar."
+msgstr[0] "<<Agrega|Agregue>> al menos %{count} sesión más para continuar."
+msgstr[1] "<<Agrega|Agregue>> al menos %{count} sesiones más para continuar."
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
@@ -362,19 +362,19 @@ msgstr "Comprobando disponibilidad…"
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "Choose between %{min} and %{max} sessions."
-msgstr "Elige entre %{min} y %{max} sesiones."
+msgstr "<<Elige|Elija>> entre %{min} y %{max} sesiones."
 
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "Choose your %{count} session"
 msgid_plural "Choose your %{count} sessions"
-msgstr[0] "Elige tu %{count} sesión"
-msgstr[1] "Elige tus %{count} sesiones"
+msgstr[0] "<<Elige tu|Elija su>> %{count} sesión"
+msgstr[1] "<<Elige tus|Elija sus>> %{count} sesiones"
 
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "Choose your sessions"
-msgstr "Elige tus sesiones"
+msgstr "<<Elige tus|Elija sus>> sesiones"
 
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
@@ -454,7 +454,7 @@ msgstr "Una sesión más"
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Overlaps another of your sessions"
-msgstr "Coincide con otra de tus sesiones"
+msgstr "Coincide con otra de <<tus|sus>> sesiones"
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
@@ -470,7 +470,7 @@ msgstr "Reprogramar"
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Some sessions aren't available at this time. Pick another time for your first session, or book fewer sessions."
-msgstr "Algunas sesiones no están disponibles a esta hora. Elige otro horario para tu primera sesión o reserva menos sesiones."
+msgstr "Algunas sesiones no están disponibles a esta hora. <<Elige otro horario para tu primera sesión o reserva menos sesiones.|Elija otro horario para su primera sesión o reserve menos sesiones.>>"
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
@@ -497,34 +497,34 @@ msgstr "Total: %{amount}"
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Try again"
-msgstr "Inténtalo de nuevo"
+msgstr "<<Inténtalo|Inténtelo>> de nuevo"
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "We couldn't check the host's calendar just now. Please try again in a moment."
-msgstr "Ahora mismo no pudimos consultar el calendario del anfitrión. Inténtalo de nuevo en un momento."
+msgstr "Ahora mismo no pudimos consultar el calendario del anfitrión. <<Inténtalo|Inténtelo>> de nuevo en un momento."
 
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "We've emailed you all the details."
-msgstr "Te enviamos todos los detalles por correo."
+msgstr "<<Te|Le>> enviamos todos los detalles por correo."
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "You already have this session"
-msgstr "Ya tienes esta sesión"
+msgstr "<<Ya tienes|Usted ya tiene>> esta sesión"
 
 #: lib/tymeslot_web/themes/shared/series_chooser.ex
 #, elixir-autogen, elixir-format
 msgid "You're booking just this session:"
-msgstr "Vas a reservar solo esta sesión:"
+msgstr "<<Vas|Usted va>> a reservar solo esta sesión:"
 
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "Your request for %{count} session has been sent"
 msgid_plural "Your request for %{count} sessions has been sent"
-msgstr[0] "Enviamos tu solicitud de %{count} sesión"
-msgstr[1] "Enviamos tu solicitud de %{count} sesiones"
+msgstr[0] "Enviamos <<tu|su>> solicitud de %{count} sesión"
+msgstr[1] "Enviamos <<tu|su>> solicitud de %{count} sesiones"
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
@@ -557,7 +557,7 @@ msgstr[1] "Solicitar %{count} sesiones"
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} hasn't answered your request yet."
-msgstr "%{host} aún no respondió a tu solicitud."
+msgstr "%{host} aún no respondió a <<tu|la>> solicitud."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -596,7 +596,7 @@ msgstr "Cancelada"
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelling doesn't refund your payment automatically. Contact %{host} about a refund."
-msgstr "Al cancelar, el pago no se reembolsa automáticamente. Para el reembolso, ponte en contacto con %{host}."
+msgstr "Al cancelar, el pago no se reembolsa automáticamente. Para el reembolso, <<ponte|póngase>> en contacto con %{host}."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -631,12 +631,12 @@ msgstr "Pasada"
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The sessions could not be cancelled. Please try again."
-msgstr "No se pudieron cancelar las sesiones. Inténtalo de nuevo."
+msgstr "No se pudieron cancelar las sesiones. <<Inténtalo|Inténtelo>> de nuevo."
 
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "This series could not be found. Check the link in your email."
-msgstr "No encontramos esta serie. Revisa el enlace de tu correo."
+msgstr "No encontramos esta serie. <<Revisa|Revise>> el enlace de <<tu|su>> correo."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -652,8 +652,8 @@ msgstr "Retirar solicitud"
 #, elixir-autogen, elixir-format
 msgid "Withdraw your request for %{count} session? This can't be undone."
 msgid_plural "Withdraw your request for %{count} sessions? This can't be undone."
-msgstr[0] "¿Retirar tu solicitud de %{count} sesión? No se puede deshacer."
-msgstr[1] "¿Retirar tu solicitud de %{count} sesiones? No se puede deshacer."
+msgstr[0] "¿Retirar <<tu|su>> solicitud de %{count} sesión? No se puede deshacer."
+msgstr[1] "¿Retirar <<tu|su>> solicitud de %{count} sesiones? No se puede deshacer."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -668,22 +668,22 @@ msgstr "Sí, retirarla"
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "Your remaining sessions are cancelled. We've emailed you."
-msgstr "Cancelamos tus sesiones restantes. Te enviamos un correo."
+msgstr "Cancelamos <<tus|sus>> sesiones restantes. <<Te|Le>> enviamos un correo."
 
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "Your request is withdrawn. We've emailed you."
-msgstr "Tu solicitud quedó retirada. Te enviamos un correo."
+msgstr "<<Tu|Su>> solicitud quedó retirada. <<Te|Le>> enviamos un correo."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "Your sessions"
-msgstr "Tus sesiones"
+msgstr "<<Tus|Sus>> sesiones"
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "your host"
-msgstr "tu anfitrión"
+msgstr "<<tu|su>> anfitrión"
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -700,12 +700,12 @@ msgstr "sesión %{position}, %{when}"
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each session now stands."
-msgstr "El anfitrión ha respondido a tu solicitud mientras tanto, así que no se ha retirado nada. La lista muestra cómo está ahora cada sesión."
+msgstr "El anfitrión ha respondido a <<tu|la>> solicitud mientras tanto, así que no se ha retirado nada. La lista muestra cómo está ahora cada sesión."
 
 #: lib/tymeslot_web/themes/shared/series_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Your payment is still open"
-msgstr "Tu pago sigue pendiente"
+msgstr "<<Tu|Su>> pago sigue pendiente"
 
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
@@ -737,8 +737,8 @@ msgstr "Cancelar todas las fechas restantes"
 #, elixir-autogen, elixir-format
 msgid "Cancel the %{count} upcoming date of your package? This can't be undone."
 msgid_plural "Cancel all %{count} upcoming dates of your package? This can't be undone."
-msgstr[0] "¿Cancelar %{count} próxima fecha de tu paquete? No se puede deshacer."
-msgstr[1] "¿Cancelar las %{count} próximas fechas de tu paquete? No se puede deshacer."
+msgstr[0] "¿Cancelar %{count} próxima fecha de <<tu|su>> paquete? No se puede deshacer."
+msgstr[1] "¿Cancelar las %{count} próximas fechas de <<tu|su>> paquete? No se puede deshacer."
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -748,7 +748,7 @@ msgstr "Mantener mi paquete"
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "Manage your package"
-msgstr "Gestionar tu paquete"
+msgstr "Gestionar <<tu|su>> paquete"
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -763,21 +763,21 @@ msgstr "Ya no quedaba nada por cancelar. La lista muestra en qué estado está c
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The dates could not be cancelled. Please try again."
-msgstr "No se pudieron cancelar las fechas. Inténtalo de nuevo."
+msgstr "No se pudieron cancelar las fechas. <<Inténtalo|Inténtelo>> de nuevo."
 
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each date now stands."
-msgstr "El anfitrión respondió a tu solicitud mientras tanto, así que no se retiró nada. La lista muestra en qué estado está ahora cada fecha."
+msgstr "El anfitrión respondió a <<tu|la>> solicitud mientras tanto, así que no se retiró nada. La lista muestra en qué estado está ahora cada fecha."
 
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The remaining dates of your package are cancelled. We've emailed you."
-msgstr "Cancelamos las fechas restantes de tu paquete. Te enviamos un correo."
+msgstr "Cancelamos las fechas restantes de <<tu|su>> paquete. <<Te|Le>> enviamos un correo."
 
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "Your package of %{count} date is booked"
 msgid_plural "Your package of %{count} dates is booked"
-msgstr[0] "Tu paquete de %{count} fecha está reservado"
-msgstr[1] "Tu paquete de %{count} fechas está reservado"
+msgstr[0] "<<Tu|Su>> paquete de %{count} fecha está reservado"
+msgstr[1] "<<Tu|Su>> paquete de %{count} fechas está reservado"

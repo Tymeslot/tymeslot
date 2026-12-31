@@ -398,6 +398,44 @@ defmodule TymeslotWeb.Dashboard.VideoSettings.NextcloudTalkFormTest do
       assert Encryption.decrypt(row.client_secret_encrypted) == "New-App-Password"
     end
 
+    test "takes both credentials again when the stored ones cannot be read, and renames without them",
+         %{conn: conn, user: user} do
+      integration =
+        insert(:talk_video_integration,
+          user: user,
+          base_url: @server,
+          needs_reauth: true,
+          client_id_encrypted: :crypto.strong_rand_bytes(40),
+          client_secret_encrypted: :crypto.strong_rand_bytes(40)
+        )
+
+      # A rename says nothing about the credentials, so it repairs nothing.
+      assert {:ok, %{name: "Renamed", needs_reauth: true}} =
+               Video.update_integration(user.id, integration.id, %{
+                 "name" => "Renamed",
+                 "base_url" => @server,
+                 "client_id" => "",
+                 "client_secret" => ""
+               })
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=video")
+      open_edit_dialog(view, integration)
+      expect_capabilities("organiser", "New-App-Password")
+
+      view
+      |> form("#edit-video-integration-form",
+        integration: %{client_id: "organiser", client_secret: "New-App-Password"}
+      )
+      |> render_submit()
+
+      assert render(view) =~ "Integration updated successfully"
+
+      assert {:ok, %{client_id: "organiser", client_secret: "New-App-Password"} = read} =
+               Video.get_integration(user.id, integration.id)
+
+      refute read.needs_reauth
+    end
+
     test "asks for the app password again before moving to a different server", %{
       conn: conn,
       user: user

@@ -1,9 +1,8 @@
 defmodule Tymeslot.ThemeCustomizations.PresetsKindsTest do
   @moduledoc """
   Each kind of preset lives in a module of its own under `presets/`, and the
-  `Presets` facade answers from them: the per-kind getters return each
-  module's `all/0`, and `find_preset_by_id/2` and `take/2` reach every preset
-  of every kind.
+  `Presets` facade answers from them: `find_preset_by_id/2` and `take/2`
+  reach every preset of every kind.
   """
   use ExUnit.Case, async: true
 
@@ -19,14 +18,9 @@ defmodule Tymeslot.ThemeCustomizations.PresetsKindsTest do
   alias Tymeslot.ThemeCustomizations.Presets.Videos
   alias Tymeslot.Utils.Colour
 
-  @kinds [
-    {:color_scheme, ColourSchemes, &Presets.get_color_schemes/0},
-    {:gradient, Gradients, &Presets.get_gradient_presets/0},
-    {:image, Images, &Presets.get_image_presets/0},
-    {:video, Videos, &Presets.get_video_presets/0}
-  ]
+  @kinds [color_scheme: ColourSchemes, gradient: Gradients, image: Images, video: Videos]
 
-  for {kind, module, _getter} <- @kinds do
+  for {kind, module} <- @kinds do
     @kind kind
     @module module
 
@@ -50,12 +44,6 @@ defmodule Tymeslot.ThemeCustomizations.PresetsKindsTest do
 
         assert Presets.take(@kind, ids) == Enum.map(ids, &{&1, Map.fetch!(@module.all(), &1)})
       end
-    end
-  end
-
-  test "the per-kind getters are the kind modules' catalogues" do
-    for {_kind, module, getter} <- @kinds do
-      assert getter.() == module.all()
     end
   end
 

@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatUpdatesTest do
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.RateLimiter.Limits
   alias Tymeslot.TestMocks
+  alias TymeslotWeb.BookingDriver
 
   setup :verify_on_exit!
 
@@ -74,7 +75,7 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatUpdatesTest do
   end
 
   @tag :capture_log
-  test "seat_update refreshes counts and preserves the selection", %{
+  test "seat_update preserves the selection", %{
     conn: conn,
     profile: profile,
     meeting_type: meeting_type
@@ -99,18 +100,58 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatUpdatesTest do
     view = navigate_to_booking_form(conn, profile, nil)
     # The first broadcast in a quiet period refreshes immediately, so the
     # burst that follows lands inside its debounce window.
-    send(view.pid, {:seat_update, meeting_type.id})
-    _drain = :sys.get_state(view.pid)
+    timer = refresh_then_burst(view, meeting_type)
+    assert Process.read_timer(timer)
 
     send(view.pid, {:seat_update, meeting_type.id})
     send(view.pid, {:seat_update, meeting_type.id})
-    send(view.pid, {:seat_update, meeting_type.id})
-    state = :sys.get_state(view.pid)
 
     # Exactly one trailing refresh is scheduled behind the burst, not one per
     # message: three redundant timers would mean three uncached refetches
     # instead of one once the window elapses.
-    assert Process.read_timer(state.socket.assigns.seat_update_timer_ref)
+    assert :sys.get_state(view.pid).socket.assigns.seat_update_timer_ref == timer
+  end
+
+  @tag :capture_log
+  test "a burst after the trailing refresh has run gets a trailing refresh of its own", %{
+    conn: conn,
+    profile: profile,
+    meeting_type: meeting_type
+  } do
+    view = navigate_to_booking_form(conn, profile, nil)
+
+    first_timer = refresh_then_burst(view, meeting_type)
+    assert Process.cancel_timer(first_timer)
+
+    # The debounce window passes, and the timer's own message arrives.
+    :sys.replace_state(
+      view.pid,
+      &update_in(&1.socket.assigns.seat_update_refreshed_at, fn at -> at - :timer.hours(1) end)
+    )
+
+    second_timer = refresh_then_burst(view, meeting_type)
+    assert Process.read_timer(second_timer)
+  end
+
+  @tag :capture_log
+  test "a seat booked by someone else leaves the open page one spot fewer", %{
+    conn: conn,
+    profile: profile,
+    meeting_type: meeting_type
+  } do
+    meeting_type |> Changeset.change(last_spots_threshold: 2) |> Repo.update!()
+
+    watcher = navigate_to_booking_form(conn, profile, nil)
+    BookingDriver.back(watcher)
+    time = :sys.get_state(watcher.pid).socket.assigns.selected_time
+    badge = "[data-fact='time'][data-value='#{time}'] [data-testid='seat-badge']"
+    assert has_element?(watcher, badge, "2 spots left")
+
+    # The booking's own broadcast reaches the watcher.
+    profile |> open_rivals_form() |> book_as_rival()
+    _drain = :sys.get_state(watcher.pid)
+
+    assert has_element?(watcher, badge, "1 spot left")
   end
 
   @tag :capture_log
@@ -204,13 +245,24 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatUpdatesTest do
   defp fill_watchers_slot(conn, profile, meeting_type, before_booking \\ fn _view -> :ok end) do
     watcher = navigate_to_booking_form(conn, profile, nil)
 
-    rival = navigate_to_booking_form(build_conn(), profile, nil)
+    rival = open_rivals_form(profile)
     send(rival.pid, {:step_event, :booking, :toggle_guests, nil})
     send(rival.pid, {:step_event, :booking, :add_guest, "companion@example.com"})
 
     # The booking itself broadcasts a seat update to the watcher too.
     before_booking.(watcher)
 
+    book_as_rival(rival)
+
+    send(watcher.pid, {:seat_update, meeting_type.id})
+    _drain = :sys.get_state(watcher.pid)
+    watcher
+  end
+
+  # The rival is on the booking form, with the same first slot chosen.
+  defp open_rivals_form(profile), do: navigate_to_booking_form(build_conn(), profile, nil)
+
+  defp book_as_rival(rival) do
     rival
     |> form("form[phx-submit='submit']", %{
       "booking" => %{"name" => "Rival", "email" => "rival@example.com", "message" => ""}
@@ -218,10 +270,14 @@ defmodule TymeslotWeb.Live.Scheduling.GroupSeatUpdatesTest do
     |> render_submit()
 
     wait_until(fn -> render(rival) =~ "rival@example.com" end)
+  end
 
-    send(watcher.pid, {:seat_update, meeting_type.id})
-    _drain = :sys.get_state(watcher.pid)
-    watcher
+  # One broadcast refreshes at once, the next is left to the trailing timer,
+  # which is returned.
+  defp refresh_then_burst(view, meeting_type) do
+    send(view.pid, {:seat_update, meeting_type.id})
+    send(view.pid, {:seat_update, meeting_type.id})
+    :sys.get_state(view.pid).socket.assigns.seat_update_timer_ref
   end
 
   # Past the limit, with nothing left of what the page's last charge covered.

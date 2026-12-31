@@ -8,7 +8,7 @@ The guiding principle behind every call below: **prefer standard Czech over a tr
 
 ## 1. REGISTER
 
-**Formal `vy` / `váš` everywhere.** Booking flow, e-mails, dashboard, admin, marketing. No exceptions. Never `ty`.
+**Formal `vy` / `váš` is the usual form.** Dashboard, admin, account mail, marketing, and the first text of everything guests read. `ty` appears in two places only: the second text of a guest marker (*Second form for guests*, below) and the message a host shares with someone they know (§2).
 
 Write the polite pronoun **lowercase** (`vy`, `váš`, `vám`, `vás`), not `Vy`. Capitalised `Vy` belongs to personal correspondence addressed to one named individual; our strings address an unknown reader. This applies to transactional e-mail too, even though e-mail is where translators most often reach for the capital.
 
@@ -24,11 +24,49 @@ Never address one user with a masculine plural predicate. `Are you sure you want
 
 **Escape hatch, last resort:** the bracketed form `přihlášen(a)`. Permitted only in dense admin or legal text where no restructuring works. Never in marketing, the booking flow, or e-mail. Never the slash form `přihlášen/a`.
 
+### Second form for guests
+
+A host can choose to have their guests addressed as `ty`. Both forms then sit in one msgstr, usual form first: `<<vy text|ty text>>`. Everything a guest reads on the booking pages and in guest e-mail has one; nothing outside the guest catalogues may.
+
+**The marker**
+
+- Whole words, the smallest run that differs, at most two markers in a sentence. If it needs more, or the word order changes, one marker holds the whole run. Punctuation, spaces and words common to both stay outside.
+- Both texts hold the same `%{placeholders}` and tags. In a plural, all three `msgstr[n]` are marked or none is.
+- The first text is the ordinary `vy` translation and follows every other rule in this file.
+- An entry that addresses the reader in English (*you*, *your*, *please*) but whose Czech does not, and so does not change with the form, gets the translator comment `# one form` above its references instead. That covers impersonal Czech (*Rezervaci nelze vytvořit…*). Lines in guest mail templates that only the host reads (*Vaši hosté byli informováni…*) keep `vy` and get `# host only`.
+- Look at the verb, not only the pronoun: *Vyberte datum*, *Máte hotovo!*, *Hlasujete jako…* carry no pronoun, so no check finds them.
+
+**The wording**
+
+- Lowercase inside a sentence: `ty`, `tebe`, `tobě`, `ti`, `tvůj`. The clitic takes the clitic's place: *vám → ti*, *vás → tě*, but after a preposition *pro tebe*, *na tebe*, *s tebou*, *o tobě*.
+- `tvůj`: the long form **tvoje** for the feminine and neuter nominative, the neuter accusative and the plural (*tvoje schůzka*, *tvoje místo*, *tvoje hosty*), feminine accusative **tvou** (*tvou žádost*), other cases **tvého, tvé, tvým, tvých**. Never *tvá* or *tvojí*. `svůj` stays wherever the reader is the subject.
+- **No gender.** The `vy` past tense hides the reader's gender (*přidali jste*), the `ty` one shows it (*přidal jsi*), and so do *abys viděl* and *mohl bys*. Never use them, nor *přidal(a) jsi*. Rephrase with the present tense, a noun or the thing as the subject.
+- `Chcete-li`, `Máte-li` → **`Pokud chceš`**, **`Pokud máš`**; *chceš-li* is bookish.
+- The greeting `Dobrý den` → **`Ahoj`**, with a comma before the name. The sign-off **S pozdravem** and *prosím* stay.
+- Nothing chummier than the form itself: no slang, no added exclamation marks. Infinitive buttons (*Zrušit schůzku*) and buttons in the guest's own voice (*Nemohu se zúčastnit*) read the same in both forms and need nothing.
+- Sample values follow the form: *vase.jmeno@example.com* → *tvoje.jmeno@example.com*, the whole address in the marker.
+
+In the table the backslash before `|` is Markdown's; the catalogue has a bare `|`.
+
+| Case | msgstr |
+|---|---|
+| imperative | `<<Vyberte\|Vyber>> prosím jiné datum` |
+| verb and pronoun | `<<Zadejte\|Zadej>> číslo, na které <<vám\|ti>> máme zavolat.` |
+| possessive | `<<Vaše\|Tvoje>> rezervace je potvrzena` |
+| greeting | `<<Dobrý den\|Ahoj>>, %{name}, <<vaše\|tvoje>> rezervace zatím není potvrzena.` |
+| plural | `<<Můžete\|Můžeš>> přidat až %{count} hosta.` / `… hosty.` / `… hostů.` |
+| conditional | `<<Chcete-li\|Pokud chceš>> tuto rezervaci změnit, <<kontaktujte\|kontaktuj>> prosím hostitele.` |
+| more than two changes | `<<Zrušte ho a zarezervujte si nový čas, nebo kontaktujte\|Zruš ho a zarezervuj si nový čas, nebo kontaktuj>> hostitele.` |
+| *abyste* + past | `<<Vyberte\|Vyber>> prosím datum, <<abyste viděli\|aby se zobrazily>> volné termíny` |
+| past tense → present | `Pokud <<máte\|máš>> schůzku v kalendáři, přiložený soubor ji tam označí jako zrušenou.` |
+| past tense → passive | `<<Zkontrolujte prosím, že jste z e-mailu zkopírovali celý odkaz, nebo se obraťte\|Zkontroluj prosím, že je odkaz z e-mailu zkopírovaný celý, nebo se obrať>> na pořadatele schůzky.` |
+| participle → noun | `Uživatel %{name} zrušil událost, na kterou <<jste byli pozváni\|máš pozvánku>>.` |
+
 ### Imperatives vs infinitives
 
 **Buttons, menu commands, and link labels take the infinitive:** `Uložit`, `Zrušit`, `Smazat`, `Odeslat`, `Pokračovat`, `Zavřít`, `Odpojit`. This is the Czech convention in every major localised product (Microsoft, Apple, Google), it is the shortest form, and (decisively for us) the infinitive carries no gender or number, so it never collides with §1's agreement problem.
 
-**Instructions, prompts, and helper text take the 2nd-person-plural imperative:** `Vyberte datum`, `Zadejte e-mailovou adresu`, `Připojte kalendář`, `Potvrďte svou účast`. The dividing line is whether the string *is* the control (infinitive) or *tells the user to operate* a control (imperative).
+**Instructions, prompts, and helper text take the 2nd-person-plural imperative:** `Vyberte datum`, `Zadejte e-mailovou adresu`, `Připojte kalendář`, `Potvrďte svou účast` (in a guest's second text the singular one: `Vyber datum`). The dividing line is whether the string *is* the control (infinitive) or *tells the user to operate* a control (imperative).
 
 ---
 
@@ -54,7 +92,7 @@ Genitive singular and genitive plural are given wherever a translator will need 
 | organiser | **organizátor**: a distinct role from *hostitel*; keep them distinct | m.a. | organizátora | organizátoři | organizátorů |
 | attendee | **účastník** | m.a. | účastníka | účastníci | účastníků |
 | guest | **host** (note the trap: English *host* is Czech **hostitel**, English *guest* is Czech **host**) | m.a. | hosta | hosté | hostů |
-| invitee | **pozvaný** where it means an invited person, **host** where it means guest | m.a. (adj. decl.) | pozvaného | pozvaní | pozvaných |
+| invitee | **pozvaný** where it means an invited person, **host** where it means guest. The person who books a meeting type is a guest, so *invitee* in the meeting-type form is **host** (*Žádat hosty o potvrzení e-mailu*), except in the section on extra guests, where **pozvaní** keeps them apart from the **hosté** they bring | m.a. (adj. decl.) | pozvaného | pozvaní | pozvaných |
 | invitation (to an account or an organisation) / pending invitations | **pozvánka** / **Čekající pozvánky**, never the verbal noun *pozvání*; revoke → **zrušit pozvánku**, accept → **přijmout pozvánku**. Mind agreement: *Pozvánka byla odeslána*, *Platnost pozvánky vypršela*. The invite-only meeting-type feature keeps its own fixed phrases: **odkaz na pozvání**, **jen na pozvání** | f. | pozvánky | pozvánky | pozvánek |
 | buffer | **časová rezerva** **[DECIDED]**: always both words, so it can never be misread as *rezervace* | f. | časové rezervy | časové rezervy | časových rezerv |
 | minimum notice | **minimální předstih** | m.i. | předstihu | n/a | n/a |
@@ -195,7 +233,7 @@ A host has one **main page** at `/<username>` and may add extra **booking pages*
 | Live (the step name, the badge, and *go live* / *is live*) | **online** **[DECIDED]**: step and badge **Online**, *You're live* → **Jste online**, *Almost live* → **Téměř online**, *isn't live yet* → **zatím není online**, *goes live* → **bude online**. The dashboard's *goes live* for a draft booking page stays **zveřejní se** |
 | free/busy | **volno/obsazeno** (*Free/busy feed* → **Kanál volno/obsazeno**); *when you're busy* → **kdy máte obsazeno** (never *zaneprázdnění*, which forces a gender); *free times* → **volné termíny** |
 | app-specific password (Apple) | **heslo pro konkrétní aplikaci**, Apple's own term; the section is **Hesla pro konkrétní aplikace**. Apple ID / Apple Account → **účet Apple** (*Apple ID email* → **E-mail účtu Apple**, *Apple ID password* → **heslo k účtu Apple**) |
-| text the host sends to someone they know (the share message and its subject) | **tykání**, the one sanctioned exception to §1: *Hi %{name}, you can pick a time with me here: %{url}* → **Ahoj %{name}, tady si u mě můžeš vybrat termín: %{url}**. The e-mail signature line (*Book a time with me: %{url}*) addresses strangers and stays formal: **Rezervujte si u mě termín: %{url}** |
+| text the host sends to someone they know (the share message and its subject) | **tykání**, in every form of address (the other place for `ty` is a guest marker's second text, §1): *Hi %{name}, you can pick a time with me here: %{url}* → **Ahoj %{name}, tady si u mě můžeš vybrat termín: %{url}**. The e-mail signature line (*Book a time with me: %{url}*) addresses strangers and stays formal: **Rezervujte si u mě termín: %{url}** |
 
 ### Verbs: always give the aspect the string needs
 
@@ -413,6 +451,8 @@ Note all three axes moving together: the adjective (`čekající` → `čekajíc
 2. **A declinable noun absorbs the case**: the primary escape hatch. `Meeting with %{name}` → **`Schůzka s uživatelem %{name}`**; `Refund %{attendee} for %{meeting_type}.` → **`Vrátit platbu účastníkovi %{attendee} za typ schůzky %{meeting_type}.`** The Czech noun carries the ending; the placeholder stays untouched.
 3. **A colon or dash frame** where brevity matters: **`Hostitel: %{name}`**, **`Schůzka – %{name}`**.
 
+**Which noun carries the case.** `hostitel` for the person being booked (*schůzka s hostitelem %{organizer}*, *Žádost hostitele %{organizer} o výběr nového termínu…*), `účastník` for the person who booked or who votes in a poll (*Vaše rezervace s účastníkem %{name} byla zrušena.*, *Zamítnout žádost účastníka %{name}…*), `uživatel` only where the role is not known. `od %{…}` and `ze strany %{…}` are the same fault as `s %{…}`, and so is a name as a bare object: *Remove %{name} from the poll* → **`Odebrat účastníka %{name} z ankety`**, *We emailed %{name}…* → **`Poslali jsme účastníkovi %{name} e-mail…`**. A title or a subject takes the dash and no noun: *%{meeting_type} with %{name}* → **`%{meeting_type} – %{name}`**, *Spot moved - %{date} with %{name}* → **`Místo přesunuto: %{date} – %{name}`**.
+
 **English possessives must be restructured, not calqued.** A msgid like `"%{name}'s booking"` has no Czech equivalent: the possessive suffix `-ův/-ova/-ovo` would have to agree with the gender of the possessor *and* of the possessed noun, and would have to inflect the name itself. Write **`rezervace uživatele %{name}`** or **`rezervace – %{name}`** instead.
 
 **Prepositions inside pre-formatted fragments.** `Bookings available up to %{advance}` interpolates a whole phrase (`90 days in advance`). Translate the fragment so it stands alone in the nominative (`90 dní dopředu`) and frame the host string without a preposition: **`Rezervace až %{advance}`**.
@@ -423,11 +463,11 @@ Note all three axes moving together: the adjective (`čekající` → `čekajíc
 
 - **Marketing**: warm, direct, confident. Not stiff corporate Czech, and not calqued English. Rephrase idioms rather than translating them word for word; `stop the back-and-forth and start booking` becomes a Czech sentence, not a Czech-shaped English one. Keep `vy`, but let the sentences breathe. Headlines should land as headlines.
 - **Dashboard / admin UI**: terse, functional. Buttons are infinitives, toggle states are neuter participles (`Zapnuto` / `Vypnuto`), system feedback is clean declarative: `Nastavení se nepodařilo aktualizovat.` No filler, no exclamation marks except on genuine success.
-- **Transactional e-mail**: polite, clear, human. Greeting **`Dobrý den, %{name},`**, never `Ahoj`, which is the `ty` register and clashes with everything else. Sign-off `Best,` → **`S pozdravem`**, standing alone on its line with no comma. Apologies stay courteous and in the present tense, which is gender-free: `Omlouvám se za případné komplikace.` Much of `emails.pot` is written in the host's first-person voice; keep it first person, and avoid past-tense first-person forms, which would force a gender on the host.
+- **Transactional e-mail**: polite, clear, human. Greeting **`Dobrý den, %{name},`**; `Ahoj` is the `ty` register and belongs only in a guest marker's second text (§1). Sign-off `Best,` → **`S pozdravem`**, standing alone on its line with no comma. Apologies stay courteous and in the present tense, which is gender-free: `Omlouvám se za případné komplikace.` Much of `emails.pot` is written in the host's first-person voice; keep it first person, and avoid past-tense first-person forms, which would force a gender on the host.
 - **Booking flow (public)**: friendly, encouraging, and free of product jargon. The guest is not an operator: `Please select a date to see available times` → **`Vyberte prosím datum, abyste viděli volné termíny.`** Success is upbeat but not shouty: `You're All Set!` → **`Máte hotovo!`**
 
 ---
 
 ## 10. ONE-LINE SUMMARY
 
-Formal lowercase **vy**; buttons take the **infinitive**, prompts the 2nd-person-plural imperative; restructure away from gendered participles. **schůzka** (meeting and appointment) · **rezervace** (booking) · **termín** (slot) · **událost** (calendar event) · **typ schůzky** / **Typy schůzek** · **hostitel** (host) vs **host** (guest) vs **organizátor** · **časová rezerva** (buffer) · **časové pásmo** · **nástěnka** (dashboard) · **motiv** (theme) · **poskytovatel** · **předplatné** / **tarif** · **vlastní** (custom). Three plural forms, `[2]` covering **zero** and 5+. Keep **Tymeslot** (uninflected, fronted by *aplikace* / *služba* after a case-governing preposition), **Google Calendar**, brand names, env vars and `%{…}` verbatim. **období pro rezervace** (booking window) · **zálohování dat** (backups) vs **záloha** (deposit) · **bezplatný tarif** in prose, **Zdarma** only as the label. Use `„…“`, `–` for ranges and separators (never `—`), `…`, `15. 3. 2026`, `14:30`, `1 234,56`, `1 200 Kč`, sentence-case headings, and a non-breaking space after every single-letter preposition.
+Formal lowercase **vy**, with **ty** as the second text in guest catalogues (`<<vy|ty>>`, §1); buttons take the **infinitive**, prompts the 2nd-person-plural imperative; restructure away from gendered participles. **schůzka** (meeting and appointment) · **rezervace** (booking) · **termín** (slot) · **událost** (calendar event) · **typ schůzky** / **Typy schůzek** · **hostitel** (host) vs **host** (guest) vs **organizátor** · **časová rezerva** (buffer) · **časové pásmo** · **nástěnka** (dashboard) · **motiv** (theme) · **poskytovatel** · **předplatné** / **tarif** · **vlastní** (custom). Three plural forms, `[2]` covering **zero** and 5+. Keep **Tymeslot** (uninflected, fronted by *aplikace* / *služba* after a case-governing preposition), **Google Calendar**, brand names, env vars and `%{…}` verbatim. **období pro rezervace** (booking window) · **zálohování dat** (backups) vs **záloha** (deposit) · **bezplatný tarif** in prose, **Zdarma** only as the label. Use `„…“`, `–` for ranges and separators (never `—`), `…`, `15. 3. 2026`, `14:30`, `1 234,56`, `1 200 Kč`, sentence-case headings, and a non-breaking space after every single-letter preposition.

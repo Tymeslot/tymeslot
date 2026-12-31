@@ -56,7 +56,7 @@ The "Never" column lists forms that must not appear in `pt_PT`, most of them Bra
 | screen | **ecrã** | tela |
 | team | **equipa** | equipe |
 | mobile phone | **telemóvel** | celular |
-| expire | **expirar** (a request lapsing: **caducar**) | |
+| expire | **expirar** (a link, session, invitation, meeting or booking); a request lapsing unanswered (booking, series or reschedule request): **caducar** | |
 | link | **ligação** (the word "link" only in code-like context) | link in running text |
 | email (address) | **e-mail** / **endereço de e-mail** | email |
 | settings | **definições** | configurações |
@@ -131,6 +131,8 @@ These settle terms that earlier drafts translated more than one way. Use exactly
 | photo | **fotografia** | foto |
 | upgrade (plan) | **mudar para um plano superior** | fazer upgrade |
 | paused | **em pausa** | pausado |
+| booking window (how many days ahead a meeting type can be booked) | **limite de antecedência**, the label of its field | janela de marcação |
+| dismiss (a notice, a toast) | **Dispensar** (*Fechar* is only for "Close") | |
 | end (time) | **fim**, **hora de fim** | término |
 | Stripe account | **conta Stripe** | conta do Stripe |
 | too many | **demasiados / demasiadas**; "too large" **demasiado grande** | muitas tentativas, demais |

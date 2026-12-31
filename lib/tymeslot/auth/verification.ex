@@ -142,10 +142,15 @@ defmodule Tymeslot.Auth.Verification do
   `opts` carries the client (`:ip`, `:user_agent`, `:browser`) and `:honeypot`, `true`
   when the resend comes from the decoy screen shown to a sign-up caught by the
   honeypot or the headless browser check; such resends are audited as bot
-  traffic.
+  traffic. `:tell_outcome`, `true` only for a requester who has already been
+  told that this account's email did not go out (a provider sign-in to it,
+  see `Tymeslot.Auth.SocialAuthentication.admit/3`), reports the account's own
+  allowance like the address's, a failed send as `:not_sent` and an account
+  verified since, from another device say, as `:already_verified`: there is
+  nothing left to hide from them, and "sent" would be untrue.
   """
   @spec resend_verification_email_by_email(String.t() | nil, keyword()) ::
-          :ok | {:error, :rate_limited, String.t()}
+          :ok | {:error, :rate_limited, String.t()} | {:error, :not_sent | :already_verified}
   def resend_verification_email_by_email(email, opts) do
     ip = opts[:ip]
 
@@ -153,7 +158,7 @@ defmodule Tymeslot.Auth.Verification do
       RateLimit.with_limit(
         RateLimiter.check(:verification_ip, ip),
         [event: "email_verification", identifier: nil, ip: ip, user_agent: opts[:user_agent]],
-        fn -> email |> unverified_user() |> resend_quietly(opts) end
+        fn -> email |> account() |> resend(opts) end
       )
 
     if opts[:honeypot], do: audit_honeypot_resend(result, opts)
@@ -196,33 +201,43 @@ defmodule Tymeslot.Auth.Verification do
 
   def send_link_after_sign_in(_verified_user, _opts), do: :ok
 
-  defp unverified_user(nil), do: nil
+  defp account(nil), do: nil
 
-  defp unverified_user(email) do
+  defp account(email) do
     case Config.user_queries_module().get_user_by_email(email) do
-      {:ok, %{verified_at: nil} = user} -> user
-      _verified_or_unknown -> nil
+      {:ok, user} -> user
+      _unknown -> nil
     end
   end
 
-  defp resend_quietly(nil, _opts), do: :ok
+  defp resend(%{verified_at: nil} = user, opts) do
+    result =
+      RateLimit.with_limit(
+        RateLimiter.check(:verification_user, user.id),
+        [event: "email_verification", identifier: user.id, ip: opts[:ip]],
+        fn ->
+          with {:error, reason} <- issue_and_send(user, opts[:browser]) do
+            Logger.error("Verification resend failed",
+              user_id: user.id,
+              reason: LogFormat.reason(reason)
+            )
 
-  defp resend_quietly(user, opts) do
-    RateLimit.with_limit(
-      RateLimiter.check(:verification_user, user.id),
-      [event: "email_verification", identifier: user.id, ip: opts[:ip]],
-      fn ->
-        with {:error, reason} <- issue_and_send(user, opts[:browser]) do
-          Logger.error("Verification resend failed",
-            user_id: user.id,
-            reason: LogFormat.reason(reason)
-          )
+            {:error, :not_sent}
+          end
         end
-      end
-    )
+      )
 
-    :ok
+    if opts[:tell_outcome], do: outcome(result), else: :ok
   end
+
+  # No email goes out: the account is verified, or there is none.
+  defp resend(account, opts), do: if(opts[:tell_outcome], do: nothing_sent(account), else: :ok)
+
+  defp nothing_sent(nil), do: {:error, :not_sent}
+  defp nothing_sent(_verified), do: {:error, :already_verified}
+
+  defp outcome({:ok, _user}), do: :ok
+  defp outcome(refused_or_failed), do: refused_or_failed
 
   # Private functions
 

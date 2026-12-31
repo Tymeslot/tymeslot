@@ -517,32 +517,16 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
   end
 
   # The cancellation policy checks in `CancelSeat.execute/1` all run before
-  # the transaction, off a single read. Two concurrent cancels of the same
-  # seat can both pass those checks off the same stale, still-live read
-  # before either commits. Without a re-check under the meeting lock, the
-  # loser blindly re-cancels an already-cancelled participant and re-runs
-  # the last-leaver side effects — scheduling a calendar "update" job that
-  # would resurrect the event the winner just deleted, and re-notifying the
-  # organiser of a meeting that is already gone.
+  # the transaction, off reads taken without a lock. Two concurrent cancels of
+  # the same seat can both pass those checks off the same stale, still-live
+  # read before either commits. Without a re-check under the meeting lock, the
+  # loser blindly re-cancels an already-cancelled participant and re-runs the
+  # last-leaver side effects, scheduling a calendar "update" job that would
+  # resurrect the event the winner just deleted, and re-notifying the organiser
+  # of a meeting that is already gone.
   test "a concurrent double-cancel of the last seat does not resurrect the calendar event",
        %{meeting_type: meeting_type, meeting: %{organizer_user_id: organizer_user_id}} do
-    # A meeting with a single live participant from the start, so the only
-    # calendar job either concurrent call could legitimately produce is the
-    # winner's "delete" — no prior seat cancellation on this meeting means no
-    # legitimate "update" job to confuse the assertion below with.
-    solo_params = %{
-      date: Date.add(Date.utc_today(), 9),
-      time: "14:00",
-      duration: "30min",
-      user_timezone: "America/New_York",
-      organizer_user_id: organizer_user_id,
-      meeting_type_id: meeting_type.id
-    }
-
-    assert {:ok, solo_meeting} =
-             Create.execute(solo_params, %{"name" => "Solo Leaver", "email" => "solo@example.com"})
-
-    [participant] = ParticipantQueries.list_live_for_meeting(solo_meeting.id)
+    {solo_meeting, participant} = book_solo_seat(meeting_type, organizer_user_id)
 
     results =
       1..2
@@ -551,19 +535,71 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
       end)
       |> Task.await_many(5_000)
 
-    assert Enum.count(results, &(&1 == {:ok, :meeting_cancelled})) == 1
-    assert Enum.count(results, &(&1 == {:error, :already_cancelled})) == 1
+    # Which refusal the loser gets depends on where the winner's commit lands.
+    # Between its read of the seat and its read of the meeting, it sees a live
+    # seat on a cancelled meeting; before or after both, a cancelled seat.
+    assert [{:error, refusal}, {:ok, :meeting_cancelled}] = Enum.sort(results)
+    assert refusal in [:already_cancelled, :meeting_cancelled]
 
-    assert Repo.get!(MeetingSchema, solo_meeting.id).status == :cancelled
+    assert_cancelled_and_event_only_deleted(solo_meeting)
+  end
+
+  # The loser of two cancels that has read both the seat and the meeting before
+  # the winner commits: only the seat's re-read under the lock keeps the
+  # cancelled meeting from answering as though the organiser had cancelled it.
+  # The winner is committed right after the loser reads the meeting.
+  test "a second cancel that read the seat still live is refused as already cancelled",
+       %{meeting_type: meeting_type, meeting: %{organizer_user_id: organizer_user_id}} do
+    {solo_meeting, participant} = book_solo_seat(meeting_type, organizer_user_id)
+    test_pid = self()
+    Process.put(:winner_due, true)
+
+    TelemetryCapture.attach_handler([[:tymeslot, :repo, :query]], fn _event,
+                                                                     _measurements,
+                                                                     query ->
+      if query.source == "meetings" && Process.delete(:winner_due) do
+        send(test_pid, {:winner, CancelSeat.execute(participant.management_token)})
+      end
+    end)
+
+    assert {:error, :already_cancelled} = CancelSeat.execute(participant.management_token)
+    assert_received {:winner, {:ok, :meeting_cancelled}}
+
+    assert_cancelled_and_event_only_deleted(solo_meeting)
+  end
+
+  # A meeting with a single live participant from the start, so the only
+  # calendar job a cancel of its seat could legitimately produce is a
+  # "delete": no earlier seat cancellation has queued an "update" of its own.
+  defp book_solo_seat(meeting_type, organizer_user_id) do
+    params = %{
+      date: Date.add(Date.utc_today(), 9),
+      time: "14:00",
+      duration: "30min",
+      user_timezone: "America/New_York",
+      organizer_user_id: organizer_user_id,
+      meeting_type_id: meeting_type.id
+    }
+
+    assert {:ok, meeting} =
+             Create.execute(params, %{"name" => "Solo Leaver", "email" => "solo@example.com"})
+
+    assert [participant] = ParticipantQueries.list_live_for_meeting(meeting.id)
+
+    {meeting, participant}
+  end
+
+  defp assert_cancelled_and_event_only_deleted(meeting) do
+    assert Repo.get!(MeetingSchema, meeting.id).status == :cancelled
 
     assert_enqueued(
       worker: CalendarEventWorker,
-      args: %{"action" => "delete", "meeting_id" => solo_meeting.id}
+      args: %{"action" => "delete", "meeting_id" => meeting.id}
     )
 
     refute_enqueued(
       worker: CalendarEventWorker,
-      args: %{"action" => "update", "meeting_id" => solo_meeting.id}
+      args: %{"action" => "update", "meeting_id" => meeting.id}
     )
   end
 end

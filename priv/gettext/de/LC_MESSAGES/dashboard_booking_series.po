@@ -244,7 +244,7 @@ msgstr "Bitte geben Sie einen gültigen Teilrückerstattungsbetrag ein."
 #: lib/tymeslot_web/components/dashboard/meetings/decline_request_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Every session is released immediately and %{name} is told none was confirmed."
-msgstr "Alle Termine werden sofort freigegeben, und %{name} erfährt, dass keiner davon bestätigt wurde."
+msgstr "Alle Termine werden sofort wieder frei, und %{name} erfährt, dass keiner davon bestätigt wurde."
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
@@ -319,7 +319,7 @@ msgstr "Die Termine konnten nicht abgesagt werden. Bitte versuchen Sie es erneut
 #: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "This action cannot be undone. The attendee is sent one email listing every cancelled session. Sessions that already took place stay as they are."
-msgstr "Diese Aktion kann nicht rückgängig gemacht werden. Der Teilnehmer erhält eine einzige E-Mail mit allen abgesagten Terminen. Bereits stattgefundene Termine bleiben unverändert."
+msgstr "Diese Aktion kann nicht rückgängig gemacht werden. Der Teilnehmer erhält eine einzige E-Mail mit allen abgesagten Terminen. Termine, die bereits stattgefunden haben, bleiben unverändert."
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
 #, elixir-autogen, elixir-format
@@ -532,7 +532,7 @@ msgstr "Der Anteil am Preis des Terminpakets, der auf die noch anstehenden Termi
 #: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "This action cannot be undone. The attendee is sent one email listing every cancelled date. The dates stay on your calendar, and those that already took place stay as they are."
-msgstr "Diese Aktion kann nicht rückgängig gemacht werden. Der Teilnehmer erhält eine einzige E-Mail mit allen abgesagten Terminen. Die Termine bleiben in Ihrem Kalender, und bereits stattgefundene Termine bleiben unverändert."
+msgstr "Diese Aktion kann nicht rückgängig gemacht werden. Der Teilnehmer erhält eine einzige E-Mail mit allen abgesagten Terminen. Die Termine bleiben in Ihrem Kalender, und Termine, die bereits stattgefunden haben, bleiben unverändert."
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format

@@ -9,7 +9,9 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.OptionCard do
   keyboard/screen-reader users get the standard semantics.
 
   The input carries the markup contract's `data-fact="answer"`, the question
-  id as `data-question` and the value it sends as `data-value`.
+  id as `data-question` and the value it sends as `data-value`. It sends that
+  value as `choice`: LiveView's client drops `value` from the click of a
+  checkbox being unticked, even one given as `phx-value-value`.
   """
   use Phoenix.Component
 
@@ -22,7 +24,7 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.OptionCard do
     doc: "Either \"radio\" or \"checkbox\" — controls the native input element."
 
   attr :name, :string, default: "value"
-  attr :value, :string, required: true, doc: "Option value submitted by the input."
+  attr :value, :string, required: true, doc: "The option's value, sent as `choice`."
   attr :selected?, :boolean, required: true
   attr :event, :string, required: true, doc: "Phoenix event name fired on click."
   attr :myself, :any, required: true
@@ -49,7 +51,7 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.OptionCard do
         checked={@selected?}
         class="sr-only"
         phx-click={@event}
-        phx-value-value={@value}
+        phx-value-choice={@value}
         phx-value-question={@question}
         phx-target={@myself}
         data-fact="answer"

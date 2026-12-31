@@ -30,6 +30,7 @@ defmodule Tymeslot.Integrations.Stripe.LiveTest do
   alias Tymeslot.Integrations.Stripe.PaymentIntents
   alias Tymeslot.Integrations.Stripe.Refunds
   alias Tymeslot.Integrations.Stripe.Subscriptions
+  alias Tymeslot.MeetingPayments.CheckoutSessions, as: BookingCheckouts
   alias Tymeslot.MeetingPayments.Providers.Stripe.Checkouts
   alias Tymeslot.StripeLiveFlow
   alias Tymeslot.StripeLiveReport
@@ -530,8 +531,8 @@ defmodule Tymeslot.Integrations.Stripe.LiveTest do
       # of a method the account does not have.
       excluded_payment_method_types: Checkouts.slow_method_types(),
       client_reference_id: "live-#{unix}",
-      # Stripe's minimum is 30 minutes from when the call arrives.
-      expires_at: System.os_time(:second) + 31 * 60,
+      # The lifetime a booking's checkout asks for, which Stripe has to accept.
+      expires_at: DateTime.to_unix(BookingCheckouts.session_expires_at()),
       success_url: "https://example.test/paid?session_id={CHECKOUT_SESSION_ID}",
       cancel_url: "https://example.test/cancel",
       locale: "en"

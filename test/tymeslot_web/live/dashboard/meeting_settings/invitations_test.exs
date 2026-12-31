@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsTest do
   import Tymeslot.Factory
 
   alias Ecto.Changeset
+  alias Tymeslot.Features.DefaultAccessChecker
   alias Tymeslot.Invitations
   alias Tymeslot.Invitations.InvitationSchema
   alias Tymeslot.Meetings.MeetingSchema
@@ -421,6 +422,54 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.InvitationsTest do
              |> Invitations.resolve()
 
     assert id == invitation.id
+  end
+
+  describe "a paid type" do
+    setup %{user: user} do
+      with_scoped_config(:tymeslot, :feature_access_checker, DefaultAccessChecker)
+      with_scoped_config(:tymeslot, :meeting_payments_enabled, true)
+
+      type =
+        insert(:meeting_type,
+          user: user,
+          invitation_only: true,
+          payment_required: true,
+          price_cents: 5000
+        )
+
+      %{type: type, invitation: invite!(user, type)}
+    end
+
+    test "whose host can't take payments offers no link to copy or create, and says why", ctx do
+      view = open_editor(ctx.conn, ctx.type)
+      reason = "Not offered to guests until payments are reconnected"
+
+      for button <- ["#copy-invitation-#{ctx.invitation.id}", "#{panel(ctx.type)}-create"] do
+        assert has_element?(view, "#{button}[aria-disabled='true']")
+        assert has_element?(view, "#{button}-tip", reason)
+      end
+
+      refute has_element?(view, "#copy-invitation-#{ctx.invitation.id}[data-copy-text]")
+
+      # A submit that gets past the button creates nothing.
+      view |> element("#{panel(ctx.type)}-form") |> render_submit(%{"invitation" => %{}})
+      assert has_element?(view, "[data-testid='invitation-form-error']", reason)
+      assert Repo.aggregate(InvitationSchema, :count) == 1
+
+      view |> element("#{row(ctx.invitation)} [phx-click='ask_revoke']") |> render_click()
+      assert has_element?(view, "#{panel(ctx.type)}-revoke-modal")
+    end
+
+    test "whose host can take payments offers both", ctx do
+      insert(:connect_account, user: ctx.user, default_currency: "eur", charges_enabled: true)
+      view = open_editor(ctx.conn, ctx.type)
+
+      assert copied_url(view, ctx.invitation) =~ "/invite/#{ctx.invitation.token}"
+      refute has_element?(view, "#{panel(ctx.type)} [aria-disabled='true']")
+
+      view |> element("#{panel(ctx.type)}-form") |> render_submit(%{"invitation" => %{}})
+      assert Repo.aggregate(InvitationSchema, :count) == 2
+    end
   end
 
   test "group bookings cannot be switched on for an invitation-only type", ctx do

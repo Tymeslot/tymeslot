@@ -866,3 +866,9 @@ msgstr "Fügen Sie einen Gast hinzu, um einen Tymeslot-Termin zu senden."
 #, elixir-autogen, elixir-format
 msgid "%{calendar} can't hold all of the event's reminders, so some were not carried."
 msgstr "%{calendar} kann nicht alle Erinnerungen des Ereignisses aufnehmen, daher wurden einige nicht übernommen."
+
+#: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
+#: lib/tymeslot_web/live/dashboard/calendar/panel_new_form.ex
+#, elixir-autogen, elixir-format
+msgid "Times in this form are in %{timezone}, your time zone when you opened it."
+msgstr "Die Zeiten in diesem Formular beziehen sich auf %{timezone}, Ihre Zeitzone beim Öffnen."

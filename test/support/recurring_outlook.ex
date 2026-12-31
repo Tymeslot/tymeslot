@@ -7,7 +7,8 @@ defmodule Tymeslot.Test.RecurringOutlook do
 
   An occurrence's UID is made of its master's and the date the series puts it
   on, as Exchange makes it, so that a series moved by a day gives each occurrence
-  the UID its neighbour had. A `calendarView/delta` lists every event, and names
+  the UID its neighbour had. A `calendarView/delta` lists every event, an
+  occurrence never changed on its own by its identity and timing alone, and names
   as removed those the one before it listed that are gone.
   `Tymeslot.Test.FakeOutlookGraph` plays a mailbox whose single events are moved
   and deleted by somebody else.
@@ -184,7 +185,13 @@ defmodule Tymeslot.Test.RecurringOutlook do
   end
 
   defp listed(%{recurrence: nil} = event), do: [master(event)]
-  defp listed(event), do: [master(event) | occurrences(event)]
+  defp listed(event), do: [master(event) | event |> occurrences() |> Enum.map(&stub/1)]
+
+  # An occurrence never changed on its own is listed by its identity and timing.
+  defp stub(%{"type" => "occurrence"} = occurrence),
+    do: Map.take(occurrence, ~w(id type seriesMasterId start end))
+
+  defp stub(exception), do: exception
 
   defp occurrences(event),
     do: event |> RecurringEvents.occurrences() |> Enum.map(&shown(event, &1))

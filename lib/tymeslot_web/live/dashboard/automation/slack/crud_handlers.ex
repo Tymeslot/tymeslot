@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.CrudHandlers do
   alias Tymeslot.Slack
   alias Tymeslot.Slack.InputValidation, as: SlackInputValidation
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Dashboard.Automation.Slack.FormHandlers
   alias TymeslotWeb.Helpers.FormErrors
@@ -102,7 +103,8 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.CrudHandlers do
          |> assign(:slack_form_data, integration)
          |> assign(:slack_form_timestamp, System.system_time())
          |> assign(:slack_form_errors, %{})
-         |> assign(:slack_form_values, edit_form_values(integration, mode))}
+         |> assign(:slack_form_values, edit_form_values(integration, mode))
+         |> FormFocus.opened(:slack)}
 
       {:error, _reason} ->
         Flash.error(dgettext("dashboard_automation_chat", "Slack integration not found"))
@@ -115,7 +117,8 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.CrudHandlers do
   def handle_show_channel_picker(%{"id" => id}, socket) do
     case AutomationHelpers.get_slack_for_user(socket, id) do
       {:ok, integration} ->
-        {:noreply, FormHandlers.open_oauth_form(socket, integration)}
+        {:noreply,
+         socket |> FormHandlers.open_oauth_form(integration) |> FormFocus.opened(:slack)}
 
       {:error, _reason} ->
         Flash.error(dgettext("dashboard_automation_chat", "Slack integration not found"))
@@ -198,6 +201,7 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.CrudHandlers do
     |> assign(:slack_form_data, nil)
     |> assign(:slack_form_errors, %{})
     |> assign(:slack_form_values, %{})
+    |> FormFocus.closed(:slack, socket.assigns.slack_form_data)
   end
 
   defp edit_mode_for(%{app_mode: :oauth}), do: :oauth_existing

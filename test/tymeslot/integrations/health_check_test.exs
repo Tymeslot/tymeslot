@@ -176,12 +176,12 @@ defmodule Tymeslot.Integrations.HealthCheckTest do
       assert status.last_error_class == :transient
     end
 
-    test "treats http 429 as transient" do
+    test "treats a rate limit as transient" do
       user = insert(:user)
       integration = insert(:calendar_integration, user: user, is_active: true, provider: "google")
 
       expect(GoogleCalendarAPIMock, :list_primary_events, 1, fn _int, _start, _end ->
-        {:http_error, 429, "Too Many Requests"}
+        {:error, :rate_limited, "Too many requests"}
       end)
 
       run_health_checks()
@@ -192,36 +192,18 @@ defmodule Tymeslot.Integrations.HealthCheckTest do
       assert status.last_error_class == :transient
     end
 
-    test "treats rate limited message as transient" do
+    test "handles a crash whose message is not valid UTF-8" do
       user = insert(:user)
       integration = insert(:calendar_integration, user: user, is_active: true, provider: "google")
 
       expect(GoogleCalendarAPIMock, :list_primary_events, 1, fn _int, _start, _end ->
-        {:error, :rate_limited, "Rate limited"}
+        raise "Unreadable answer: " <> <<255>>
       end)
 
       run_health_checks()
 
-      status = health_status(:calendar, integration.id)
-      assert status.status == :healthy
-      assert status.failures == 0
-      assert status.last_error_class == :transient
-    end
-
-    test "handles non-utf8 error messages without crashing" do
-      user = insert(:user)
-      integration = insert(:calendar_integration, user: user, is_active: true, provider: "google")
-
-      expect(GoogleCalendarAPIMock, :list_primary_events, 1, fn _int, _start, _end ->
-        {:error, <<255>>}
-      end)
-
-      run_health_checks()
-
-      # Non-UTF-8 garbage from a provider is opaque — under the conservative
-      # classification policy we default unknown errors to `:transient` rather
-      # than `:hard`. The system must remain stable and not increment failure
-      # counters on input it cannot meaningfully classify.
+      # An exception can quote a provider's bytes in its message. The check has
+      # to survive them, and an error it cannot classify is `:transient`.
       status = health_status(:calendar, integration.id)
       assert status.status == :healthy
       assert status.failures == 0

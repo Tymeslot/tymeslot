@@ -811,14 +811,14 @@ msgstr "Видалити нагадування %{label}"
 #, elixir-autogen, elixir-format
 msgid "%{count} guest hasn't been invited yet. Discard?"
 msgid_plural "%{count} guests haven't been invited yet. Discard?"
-msgstr[0] "%{count} гість ще не отримав запрошення. Відхилити?"
-msgstr[1] "%{count} гості ще не отримали запрошення. Відхилити?"
-msgstr[2] "%{count} гостей ще не отримали запрошення. Відхилити?"
+msgstr[0] "%{count} гість ще не отримав запрошення. Закрити без збереження?"
+msgstr[1] "%{count} гості ще не отримали запрошення. Закрити без збереження?"
+msgstr[2] "%{count} гостей ще не отримали запрошення. Закрити без збереження?"
 
 #: lib/tymeslot_web/live/dashboard/calendar/discard_draft_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Discard"
-msgstr "Відхилити"
+msgstr "Не зберігати"
 
 #: lib/tymeslot_web/live/dashboard/calendar/discard_draft_modal.ex
 #, elixir-autogen, elixir-format
@@ -869,3 +869,9 @@ msgstr "Додайте гостя, щоб надіслати зустріч Tyme
 #, elixir-autogen, elixir-format
 msgid "%{calendar} can't hold all of the event's reminders, so some were not carried."
 msgstr "Календар %{calendar} не вміщує всі нагадування події, тому частину з них не перенесено."
+
+#: lib/tymeslot_web/live/dashboard/calendar/client_strings.ex
+#: lib/tymeslot_web/live/dashboard/calendar/panel_new_form.ex
+#, elixir-autogen, elixir-format
+msgid "Times in this form are in %{timezone}, your time zone when you opened it."
+msgstr "Час у цій формі вказано в часовому поясі %{timezone}, який був вашим, коли ви її відкрили."

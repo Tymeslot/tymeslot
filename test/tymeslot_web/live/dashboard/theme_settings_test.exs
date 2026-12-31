@@ -38,24 +38,17 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsTest do
       end
     end
 
-    test "offers only the real themes, with no coming-soon teaser", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/dashboard/pages")
-
-      assert has_element?(view, "h2", "Quill")
-      html = render(view)
-      refute html =~ "More Styles Coming Soon"
-      refute html =~ "Our design team is busy crafting new themes"
-    end
-
     test "selects a theme and persists it", %{conn: conn, profile: profile} do
       {:ok, view, _html} = live(conn, ~p"/dashboard/pages")
 
-      view
-      |> element("[phx-click='select_theme'][phx-value-theme='2']")
-      |> render_click()
+      card = &"[phx-click='select_theme'][phx-value-theme='#{&1}']"
+      assert has_element?(view, card.("1"), "Current style")
+
+      view |> element(card.("2")) |> render_click()
 
       assert Repo.reload!(profile).booking_theme == "2"
-      assert render(view) =~ "Current style"
+      assert has_element?(view, card.("2"), "Current style")
+      refute has_element?(view, card.("1"), "Current style")
     end
 
     test "locks Live Preview, focusable and explained, until a calendar is connected", %{

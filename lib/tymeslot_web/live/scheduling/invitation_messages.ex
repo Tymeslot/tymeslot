@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Live.Scheduling.InvitationMessages do
 
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
 
-  @type reason :: :used | :expired | :revoked | :required
+  @type reason :: :used | :expired | :revoked | :unsellable | :required
 
   @doc "The booker's copy for why an invitation link did not open the booking."
   @spec message(reason()) :: String.t()
@@ -33,6 +33,15 @@ defmodule TymeslotWeb.Live.Scheduling.InvitationMessages do
     dgettext(
       "booking_errors",
       "This invitation link is no longer valid. Please contact the host for a new one."
+    )
+  end
+
+  # The link itself is fine, and the guest can do nothing about the host's
+  # payments, so the copy names neither.
+  def message(:unsellable) do
+    dgettext(
+      "booking_errors",
+      "This meeting can't be booked at the moment. Please contact the host."
     )
   end
 

@@ -15,8 +15,12 @@ jobs:
     # Only run on GitHub, not Gitea
     if: github.server_url == 'https://github.com'
     services:
+      # The major version the Docker images and docker-compose.with-postgres.yml
+      # ship, which is also the oldest one the README supports; keep all three
+      # in step. The nightly excluded-suites and flake-hunt runs cover the newest
+      # release, and flake-hunt the older one Cloudron provides as well.
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
@@ -98,6 +102,13 @@ jobs:
           echo "${CLIFF_SHA256}  /tmp/git-cliff.tar.gz" | sha256sum -c -
           sudo tar -xzf /tmp/git-cliff.tar.gz -C /usr/local/bin --strip-components=1 "git-cliff-${CLIFF_VERSION}/git-cliff"
           git-cliff --version
+      # test/tymeslot/media/transcoder_ffmpeg_test.exs encodes real clips, and
+      # skips itself where ffmpeg is missing, as it is on this runner image.
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -n 1
       # The compile step above stops at lib/ and test/support/; the test files
       # are compiled as the suite loads them, so their warnings need this flag.
       - run: mix test --warnings-as-errors

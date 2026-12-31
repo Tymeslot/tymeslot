@@ -110,6 +110,30 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Engine do
     }
   end
 
+  @doc """
+  Answers a question made of checkboxes with one of them clicked: adds
+  `choice` to the answer the state holds, or takes it off again. An id the
+  definitions do not carry, or a question without checkboxes, changes nothing.
+  """
+  @spec toggle(t(), String.t(), any()) :: t()
+  def toggle(%__MODULE__{} = s, id, choice) do
+    current = Map.get(s.answers, id)
+
+    case Enum.find(s.definitions, &(&1["id"] == id)) do
+      %{"type" => "note"} -> answer(s, id, toggle_note(current, choice))
+      %{"type" => "multi_select"} -> answer(s, id, toggle_option(current || [], choice))
+      _no_checkboxes -> s
+    end
+  end
+
+  # A note is one checkbox, whose answer is the acknowledgement or none.
+  defp toggle_note(%{"confirmed" => true}, _acknowledgement), do: nil
+  defp toggle_note(_unconfirmed, acknowledgement), do: acknowledgement
+
+  defp toggle_option(ticked, option) do
+    if option in ticked, do: List.delete(ticked, option), else: [option | ticked]
+  end
+
   @spec next(t()) :: {:ok, t()} | {:error, t()}
   def next(%__MODULE__{definitions: []} = s), do: {:error, s}
 

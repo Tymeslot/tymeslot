@@ -38,6 +38,8 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
     Urls
   }
 
+  alias Tymeslot.Utils.LocaleFormat
+
   @intent :alert
 
   @sentences %{
@@ -102,7 +104,8 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
   end
 
   # Every copy has the same shape: a subject, the lead paragraphs, a callout
-  # and its title, and the settings button.
+  # and its title, and the settings button. The first lead follows the
+  # greeting's comma, so German starts it in lower case.
   defp copy(_user, "purged", _changed_at) do
     %{
       subject: dgettext("emails_account", "The credentials for your custom sender were removed"),
@@ -214,7 +217,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
     TemplateHelper.compile_system_template(
       mjml_content,
       copy.subject,
-      hd(copy.lead),
+      LocaleFormat.capitalize_first(hd(copy.lead)),
       intent: @intent,
       eyebrow: dgettext("emails_account", "Security"),
       stage_title: copy.subject

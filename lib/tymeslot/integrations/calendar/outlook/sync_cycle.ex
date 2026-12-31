@@ -293,7 +293,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   defp feed_kind({:calendar, _id}), do: :calendar
 
   defp error_class({:error, type, _message}) when is_atom(type),
-    do: ErrorAnalysis.classify_error(type)
+    do: DeltaSync.failure_class(type)
 
   defp error_class({:error, reason}), do: ErrorAnalysis.classify_error(reason)
   defp error_class(_other), do: :hard

@@ -169,7 +169,7 @@ describe('EmbedPreview', () => {
   test('the modal opens at the height cap, because a preview never self-reports', () => {
     // iframe_embed.js bails out of embedded mode on ?preview=true, so no
     // resize message ever arrives and embed.js would leave its wrapper at the
-    // 400px placeholder — a letterbox over a full-height standalone page.
+    // 600px placeholder — a letterbox over a full-height standalone page.
     const hook = mountHook('popup');
     hook.el.querySelector('button').click();
 

@@ -52,6 +52,14 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
   END:VCALENDAR
   """
 
+  @caldav_occurrence %{
+    provider: "caldav",
+    uid: "series_20261102T080000",
+    provider_event_id: "/cal/series.ics",
+    recurrence_rule: "FREQ=WEEKLY;COUNT=3",
+    provider_metadata: %{"uid" => "series"}
+  }
+
   setup :verify_on_exit!
 
   setup do
@@ -70,6 +78,14 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
       token_expires_at: DateTime.add(DateTime.utc_now(), 3600),
       oauth_scope: "https://www.googleapis.com/auth/calendar",
       calendar_list: [%{"id" => "work", "name" => "Work", "selected" => true}]
+    )
+  end
+
+  defp caldav_pair(user) do
+    insert_list(2, :calendar_integration,
+      user: user,
+      provider: "caldav",
+      calendar_paths: ["work"]
     )
   end
 
@@ -256,21 +272,8 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
     test "invites the guests of a new series when it moves", context do
       %{user: user} = context
 
-      [caldav, other] =
-        insert_list(2, :calendar_integration,
-          user: user,
-          provider: "caldav",
-          calendar_paths: ["work"]
-        )
-
-      event =
-        synced_event(caldav, ["ada@example.com"], %{
-          provider: "caldav",
-          uid: "series_20261102T080000",
-          provider_event_id: "/cal/series.ics",
-          recurrence_rule: "FREQ=WEEKLY;COUNT=3",
-          provider_metadata: %{"uid" => "series"}
-        })
+      [caldav, other] = caldav_pair(user)
+      event = synced_event(caldav, ["ada@example.com"], @caldav_occurrence)
 
       hold_guests(user, event, "series", [])
 
@@ -471,10 +474,12 @@ defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
       assert_told_once(event)
     end
 
-    # The copy was made from the series as the calendar holds it.
-    test "says nothing of a change that never reached the calendar", context do
-      %{user: user, calendar: calendar, other: other} = context
-      event = told_occurrence(user, calendar, %{sync_state: "pending_update"})
+    # The copy was made from the series as the calendar holds it. A change of
+    # one date waits in the offline queue only where it was queued before the
+    # grid refused to queue those.
+    test "says nothing of a change that never reached the calendar", %{user: user} do
+      [caldav, other] = caldav_pair(user)
+      event = told(user, caldav, Map.put(@caldav_occurrence, :sync_state, "locally_modified"))
 
       assert {:ok, _moved} = move_series(user, event, other)
       assert gone?(event)

@@ -421,15 +421,55 @@ msgstr "Vaše překlady (%{language}) zůstanou zachovány: zaškrtněte jazyk z
 
 #: lib/tymeslot_web/live/dashboard/languages/translation_status.ex
 #, elixir-autogen, elixir-format
-msgid "Booking page in every interface language; your texts are translated into %{languages}."
-msgstr "Rezervační stránka ve všech jazycích rozhraní; vaše texty se překládají do: %{languages}."
+msgid "Booking page in every language; your texts are translated into %{languages}."
+msgstr "Rezervační stránka ve všech jazycích; vaše texty se překládají do: %{languages}."
 
 #: lib/tymeslot_web/live/dashboard/languages/settings_tab.ex
 #, elixir-autogen, elixir-format
-msgid "Invitees can choose any language Tymeslot's interface is available in, and any other language ticked below. Turn this off to choose the languages yourself."
-msgstr "Hosté si mohou zvolit libovolný jazyk, ve kterém je k dispozici rozhraní aplikace Tymeslot, a také jakýkoli další jazyk zaškrtnutý níže. Vypněte, pokud chcete jazyky vybrat sami."
+msgid "Invitees can choose any of the languages below. Turn this off to choose the languages yourself."
+msgstr "Hosté si mohou zvolit libovolný jazyk uvedený níže. Vypněte, pokud chcete jazyky vybrat sami."
 
 #: lib/tymeslot_web/live/dashboard/languages/settings_tab.ex
 #, elixir-autogen, elixir-format
-msgid "Offer every interface language"
-msgstr "Nabízet všechny jazyky rozhraní"
+msgid "Offer every language"
+msgstr "Nabízet všechny jazyky"
+
+#: lib/tymeslot_web/live/dashboard/languages_component.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't save the form of address."
+msgstr "Způsob oslovování se nepodařilo uložit."
+
+#: lib/tymeslot_web/live/dashboard/languages_component.ex
+#, elixir-autogen, elixir-format
+msgid "Form of address saved"
+msgstr "Způsob oslovování uložen"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Formal"
+msgstr "Vykání"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "How to address guests"
+msgstr "Jak oslovovat hosty"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Informal"
+msgstr "Tykání"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Usual for each language"
+msgstr "Podle zvyklostí jazyka"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Use default"
+msgstr "Použít výchozí"
+
+#: lib/tymeslot_web/live/dashboard/languages/guest_address_card.ex
+#, elixir-autogen, elixir-format
+msgid "Used on all your booking pages and in emails to guests. Texts you write yourself are not changed."
+msgstr "Platí pro všechny vaše rezervační stránky a e-maily hostům. Vaše vlastní texty zůstanou beze změny."

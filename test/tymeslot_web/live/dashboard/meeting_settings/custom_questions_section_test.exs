@@ -27,6 +27,17 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.CustomQuestionsSectionTest do
     :ok
   end
 
+  @editor "#custom-question-editor-form"
+  @remove_option "#{@editor} [phx-click='remove_option']"
+
+  defp remove_first_option(view),
+    do: view |> element("#{@remove_option}[phx-value-index='0']") |> render_click()
+
+  defp stored_options(meeting_type) do
+    [question] = Repo.reload!(meeting_type).custom_fields
+    Enum.map(question.options, & &1.label)
+  end
+
   # Helper — opens the meeting type form for a given meeting type via the edit
   # action and removes the default reminder so the form's hidden
   # `reminder_config` inputs do not confuse `render_submit/1`.
@@ -55,8 +66,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.CustomQuestionsSectionTest do
 
       view |> element("button", "Add question") |> render_click()
 
-      # Editor modal should appear
-      assert render(view) =~ "Add question"
+      assert has_element?(view, @editor)
 
       view
       |> form("form[phx-submit='save']", %{"definition" => %{"label" => "Company name"}})
@@ -147,6 +157,61 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.CustomQuestionsSectionTest do
       html = render(view)
       assert html =~ "New label"
       refute html =~ "Old label"
+    end
+  end
+
+  describe "removing options from a stored choice question" do
+    setup %{conn: conn, user: user} do
+      meeting_type =
+        insert(:meeting_type,
+          user: user,
+          custom_fields: [
+            %{
+              id: UUID.generate(),
+              type: "single_select",
+              label: "Topic",
+              required: false,
+              position: 0,
+              options: [
+                %{key: "design", label: "Design"},
+                %{key: "pricing", label: "Pricing"},
+                %{key: "support", label: "Support"}
+              ]
+            }
+          ]
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/meeting-settings")
+      open_edit_form(view, meeting_type)
+      view |> element("[phx-click='edit_question']") |> render_click()
+
+      %{view: view, meeting_type: meeting_type}
+    end
+
+    test "saves the ones left", %{view: view, meeting_type: meeting_type} do
+      remove_first_option(view)
+      view |> element(@editor) |> render_submit()
+
+      refute has_element?(view, @editor)
+      assert ["Pricing", "Support"] = stored_options(meeting_type)
+    end
+
+    test "is refused when none is left", %{view: view, meeting_type: meeting_type} do
+      for _option <- 1..3, do: remove_first_option(view)
+      view |> element(@editor) |> render_submit()
+
+      assert has_element?(view, "#{@editor} .field-error", "must have at least 2 options")
+      assert ["Design", "Pricing", "Support"] = stored_options(meeting_type)
+    end
+
+    test "is kept while the host goes on editing", %{view: view} do
+      for _option <- 1..3, do: remove_first_option(view)
+
+      view
+      |> form(@editor, %{"definition" => %{"label" => "Your topic"}})
+      |> render_change()
+
+      refute has_element?(view, @remove_option)
     end
   end
 

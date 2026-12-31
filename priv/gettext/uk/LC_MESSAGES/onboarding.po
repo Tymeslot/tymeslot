@@ -167,11 +167,6 @@ msgstr "Груповий тип зустрічі тепер може прийм�
 msgid "Charge for your group sessions"
 msgstr "Приймайте оплату за групові зустрічі"
 
-#: lib/tymeslot/onboarding/dashboard_tour.ex
-#, elixir-autogen, elixir-format
-msgid "Go create your first meeting type - and let people book you."
-msgstr "Створіть свій перший тип зустрічі - і дайте людям змогу бронювати у вас зустрічі."
-
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
 msgid "A live metrics dashboard for your instance"
@@ -191,3 +186,8 @@ msgstr "Переглядайте помилки, які зафіксував в�
 #, elixir-autogen, elixir-format
 msgid "When something goes wrong, Tymeslot records it, and as an admin you can now look through those errors yourself. Errors of the same kind are grouped, with a stack trace and when each last happened. Resolve one you have dealt with, or mute a known one to stop its alerts. You'll find the Errors button in Admin Settings."
 msgstr "Коли щось іде не так, Tymeslot це фіксує, і тепер ви як адміністратор можете самі переглядати ці помилки. Однотипні помилки згруповано; для кожної групи показано трасування стека й час останнього випадку. Позначте вирішеною помилку, з якою вже розібралися, або заглушіть відому, щоб більше не отримувати сповіщень про неї. Кнопку «Помилки» ви знайдете на сторінці «Налаштування адміністратора»."
+
+#: lib/tymeslot/onboarding/dashboard_tour.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types are what people book with you. Add, change or remove them any time from the menu."
+msgstr "Типи зустрічей - це те, що у вас бронюють. Додавайте, змінюйте або видаляйте їх будь-коли через меню."

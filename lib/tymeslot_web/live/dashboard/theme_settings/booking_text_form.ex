@@ -8,6 +8,10 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextForm do
   heading replaces in each of them: the themes open differently by default, and
   an organiser editing one field needs to see every sentence it displaces.
 
+  The defaults it shows and seeds are the lines a guest would read, so they are
+  in the host's form of address for guests (`GuestAddress`), while the form's
+  own labels address the host.
+
   ## Saving
 
   Every change persists on its own; there is no save button. Text edits autosave
@@ -45,9 +49,11 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextForm do
 
   alias Ecto.Changeset
   alias Phoenix.HTML.Form
+  alias Tymeslot.AddressForm
   alias Tymeslot.BookingPages
   alias Tymeslot.BookingPages.BookingPageSchema
   alias Tymeslot.Profiles
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Profiles.InputValidation
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Security.RateLimiter
@@ -170,7 +176,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextForm do
                 phx-debounce="600"
                 maxlength={Constraints.booking_heading_max_length()}
                 label={dgettext("dashboard_appearance", "Heading")}
-                placeholder={BookingText.default_heading(current_theme_key(@profile), name(@profile))}
+                placeholder={default_heading(current_theme_key(@profile), @profile)}
               >
                 <:label_suffix>
                   <TranslationStatus.mark status={@translation_status} path="booking_heading" />
@@ -213,7 +219,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextForm do
                   <li :for={{theme_name, theme_key} <- heading_defaults()}>
                     <span class="font-semibold">{theme_name}</span>
                     <span class="text-tymeslot-500">
-                      &ldquo;{BookingText.default_heading(theme_key, name(@profile))}&rdquo;
+                      &ldquo;{default_heading(theme_key, @profile)}&rdquo;
                     </span>
                     <span :if={theme_key == current_theme_key(@profile)} class="text-turquoise-600">
                       {dgettext("dashboard_appearance", "(your current theme)")}
@@ -347,22 +353,37 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextForm do
   end
 
   defp default_for(:booking_heading, profile),
-    do: BookingText.default_heading(current_theme_key(profile), name(profile))
+    do: default_heading(current_theme_key(profile), profile)
 
   # The greeting and the instruction seed from the current theme's own line,
   # blank included: a voice may say nothing for either (Paper greets nobody,
   # Folio gives no instruction), and switching the customisation on must not
   # put a line back on its page. Both are optional, so a blank seed saves.
-  defp default_for(:booking_greeting, profile),
-    do: BookingText.seed_greeting(name(profile), current_theme_key(profile))
+  defp default_for(:booking_greeting, profile) do
+    as_guest_reads(profile, fn ->
+      BookingText.seed_greeting(name(profile), current_theme_key(profile))
+    end)
+  end
 
-  defp default_for(:booking_instruction, profile),
-    do: BookingText.default_instruction(current_theme_key(profile))
+  defp default_for(:booking_instruction, profile) do
+    as_guest_reads(profile, fn ->
+      BookingText.default_instruction(current_theme_key(profile))
+    end)
+  end
 
   # The shared wording, shown only as a placeholder: a hint at what the line
   # is for, which the organiser may leave blank.
-  defp placeholder_for(:booking_greeting, profile), do: BookingText.seed_greeting(name(profile))
-  defp placeholder_for(:booking_instruction, _profile), do: BookingText.default_instruction()
+  defp placeholder_for(:booking_greeting, profile),
+    do: as_guest_reads(profile, fn -> BookingText.seed_greeting(name(profile)) end)
+
+  defp placeholder_for(:booking_instruction, profile),
+    do: as_guest_reads(profile, fn -> BookingText.default_instruction() end)
+
+  defp default_heading(theme_key, profile),
+    do: as_guest_reads(profile, fn -> BookingText.default_heading(theme_key, name(profile)) end)
+
+  defp as_guest_reads(profile, fun),
+    do: AddressForm.with_form(GuestAddress.of_profile(profile), fun)
 
   # Clearing on the way in is what makes a newer edit replace a held one: this
   # attempt supersedes it, and only a throttle puts anything back.

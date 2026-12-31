@@ -41,6 +41,7 @@ msgstr "Тривалість"
 msgid "Email:"
 msgstr "Електронна пошта:"
 
+# one form
 #: lib/tymeslot/emails/appointment_builder.ex
 #, elixir-autogen, elixir-format
 msgid "I'll send you a reminder %{label} before our appointment."
@@ -118,6 +119,7 @@ msgstr "Перенести:"
 msgid "TBD"
 msgstr "Уточнюється"
 
+# one form
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting room opens 5 minutes before your scheduled time."
@@ -163,15 +165,10 @@ msgstr[0] "хвилина"
 msgstr[1] "хвилини"
 msgstr[2] "хвилин"
 
-#: lib/tymeslot/emails/appointment_builder.ex
-#, elixir-autogen, elixir-format
-msgid "reply to this email"
-msgstr "відповісти на цей лист"
-
 #: lib/tymeslot/emails/shared/text.ex
 #, elixir-autogen, elixir-format
 msgid "Having trouble with the button? Copy and paste this link into your browser:"
-msgstr "Не працює кнопка? Скопіюйте та вставте це посилання у свій браузер:"
+msgstr "Не працює кнопка? <<Скопіюйте|Скопіюй>> та <<вставте|встав>> це посилання у свій браузер:"
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
@@ -189,7 +186,7 @@ msgstr "Телефонний дзвінок"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has invited you to an event."
-msgstr "%{name} запросив(-ла) вас на подію."
+msgstr "%{name} запрошує <<вас|тебе>> на подію."
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
@@ -199,7 +196,7 @@ msgstr "Запрошення до календаря – %{title}, %{on_date}"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "You're Invited"
-msgstr "Вас запрошено"
+msgstr "<<Вас|Тебе>> запрошено"
 
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #, elixir-autogen, elixir-format
@@ -305,7 +302,7 @@ msgstr "З турботою від"
 #: lib/tymeslot/emails/shared/mjml_email.ex
 #, elixir-autogen, elixir-format
 msgid "scheduling that respects your time"
-msgstr "планування, що поважає ваш час"
+msgstr "планування, що поважає <<ваш|твій>> час"
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
@@ -331,9 +328,9 @@ msgstr "Приєднатися до відеодзвінка"
 #, elixir-autogen, elixir-format
 msgid "You'll receive %{count} reminder before the appointment."
 msgid_plural "You'll receive %{count} reminders before the appointment."
-msgstr[0] "Ви отримаєте %{count} нагадування до початку зустрічі."
-msgstr[1] "Ви отримаєте %{count} нагадування до початку зустрічі."
-msgstr[2] "Ви отримаєте %{count} нагадувань до початку зустрічі."
+msgstr[0] "<<Ви отримаєте|Ти отримаєш>> %{count} нагадування до початку зустрічі."
+msgstr[1] "<<Ви отримаєте|Ти отримаєш>> %{count} нагадування до початку зустрічі."
+msgstr[2] "<<Ви отримаєте|Ти отримаєш>> %{count} нагадувань до початку зустрічі."
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
@@ -403,12 +400,12 @@ msgstr "Опис:"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has cancelled a recurring event you were invited to. Every occurrence is cancelled."
-msgstr "%{name} скасував(-ла) повторювану подію, на яку вас запросили. Усі її повторення скасовано."
+msgstr "%{name} повідомляє, що повторювану подію, на яку <<вас|тебе>> запросили, скасовано разом з усіма її повтореннями."
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has cancelled an event you were invited to."
-msgstr "%{name} скасував(-ла) подію, на яку вас запросили."
+msgstr "%{name} повідомляє, що подію, на яку <<вас|тебе>> запросили, скасовано."
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
@@ -458,7 +455,7 @@ msgstr "Адресу погодять після бронювання."
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "The address will be arranged with you after booking."
-msgstr "Адресу погодять з вами після бронювання."
+msgstr "Адресу погодять з <<вами|тобою>> після бронювання."
 
 #: lib/tymeslot/emails/appointment_builder.ex
 #, elixir-autogen, elixir-format
@@ -477,9 +474,9 @@ msgstr "Відкрити в панелі керування:"
 #, elixir-autogen, elixir-format
 msgid "Group session: you have one of %{count} spot."
 msgid_plural "Group session: you have one of %{count} spots."
-msgstr[0] "Групова зустріч: у вас одне з %{count} місць."
-msgstr[1] "Групова зустріч: у вас одне з %{count} місць."
-msgstr[2] "Групова зустріч: у вас одне з %{count} місць."
+msgstr[0] "Групова зустріч: у <<вас|тебе>> одне з %{count} місць."
+msgstr[1] "Групова зустріч: у <<вас|тебе>> одне з %{count} місць."
+msgstr[2] "Групова зустріч: у <<вас|тебе>> одне з %{count} місць."
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
@@ -509,7 +506,7 @@ msgstr "Гості"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has removed you from an event."
-msgstr "%{name} вилучив(-ла) вас із події."
+msgstr "%{name} повідомляє, що <<вас|тебе>> вилучено з події."
 
 #: lib/tymeslot/emails/shared/calendar_event_content.ex
 #: lib/tymeslot/emails/shared/meeting/description.ex
@@ -535,7 +532,7 @@ msgstr "Подія:"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "If the event is still in your calendar, you can delete it there."
-msgstr "Якщо подія досі є у вашому календарі, ви можете видалити її там."
+msgstr "Якщо подія досі є у <<вашому|твоєму>> календарі, <<ви можете|ти можеш>> видалити її там."
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
@@ -557,6 +554,7 @@ msgstr "Вилучено з події"
 msgid "Video call:"
 msgstr "Відеодзвінок:"
 
+# host only
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "Booked through your %{page} page"
@@ -570,17 +568,17 @@ msgstr "Перехід на %{host}"
 #: lib/tymeslot/emails/shared/report_line.ex
 #, elixir-autogen, elixir-format
 msgid "Received this email unexpectedly? %{report_link}"
-msgstr "Не очікували цього листа? %{report_link}"
+msgstr "<<Не очікували цього листа|Лист надійшов неочікувано>>? %{report_link}"
 
 #: lib/tymeslot/emails/shared/report_line.ex
 #, elixir-autogen, elixir-format
 msgid "Received this email unexpectedly? Report it: %{url}"
-msgstr "Не очікували цього листа? Поскаржтеся: %{url}"
+msgstr "<<Не очікували цього листа|Лист надійшов неочікувано>>? <<Поскаржтеся|Поскаржся>>: %{url}"
 
 #: lib/tymeslot/emails/shared/report_line.ex
 #, elixir-autogen, elixir-format
 msgid "Report it"
-msgstr "Поскаржтеся"
+msgstr "<<Поскаржтеся|Поскаржся>>"
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
@@ -594,9 +592,9 @@ msgstr[2] "%{count} осіб"
 #, elixir-autogen, elixir-format
 msgid "%{count} person, including you"
 msgid_plural "%{count} people, including you"
-msgstr[0] "%{count} особа разом із вами"
-msgstr[1] "%{count} особи разом із вами"
-msgstr[2] "%{count} осіб разом із вами"
+msgstr[0] "%{count} особа разом із <<вами|тобою>>"
+msgstr[1] "%{count} особи разом із <<вами|тобою>>"
+msgstr[2] "%{count} осіб разом із <<вами|тобою>>"
 
 #: lib/tymeslot/emails/shared/meeting/hero.ex
 #, elixir-autogen, elixir-format
@@ -613,12 +611,45 @@ msgstr "Кількість осіб:"
 #, elixir-autogen, elixir-format
 msgid "Group session: you have %{taken} of %{count} spot."
 msgid_plural "Group session: you have %{taken} of %{count} spots."
-msgstr[0] "Групова зустріч: у вас %{taken} з %{count} місця."
-msgstr[1] "Групова зустріч: у вас %{taken} з %{count} місць."
-msgstr[2] "Групова зустріч: у вас %{taken} з %{count} місць."
+msgstr[0] "Групова зустріч: у <<вас|тебе>> %{taken} з %{count} місця."
+msgstr[1] "Групова зустріч: у <<вас|тебе>> %{taken} з %{count} місць."
+msgstr[2] "Групова зустріч: у <<вас|тебе>> %{taken} з %{count} місць."
 
+# one form
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Manage your package:"
 msgstr "Керувати пакетом:"
+
+#: lib/tymeslot/emails/appointment_builder.ex
+#, elixir-autogen, elixir-format
+msgid "Reply to this email."
+msgstr "<<Дайте|Дай>> відповідь на цей лист."
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgctxt "after in"
+msgid "day"
+msgid_plural "days"
+msgstr[0] "день"
+msgstr[1] "дні"
+msgstr[2] "днів"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgctxt "after in"
+msgid "hour"
+msgid_plural "hours"
+msgstr[0] "годину"
+msgstr[1] "години"
+msgstr[2] "годин"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgctxt "after in"
+msgid "minute"
+msgid_plural "minutes"
+msgstr[0] "хвилину"
+msgstr[1] "хвилини"
+msgstr[2] "хвилин"

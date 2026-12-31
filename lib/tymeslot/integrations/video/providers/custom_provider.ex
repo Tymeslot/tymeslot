@@ -32,7 +32,7 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProvider do
 
   - Template URLs require a valid `meeting_id` in the config
   - Missing `meeting_id` for template URLs will return an error
-  - Processed URLs must not exceed 255 characters (database constraint)
+  - Processed URLs must not exceed `TemplateConfig.max_url_length/0` characters
 
   ## URL Validation
 
@@ -163,11 +163,7 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProvider do
       url ->
         # Validate template position first
         with :ok <- validate_template_position(url) do
-          # Replace template variables with sample values for testing
-          test_url =
-            String.replace(url, TemplateConfig.template_variable(), TemplateConfig.sample_hash())
-
-          LinkRoom.connection_test(test_url)
+          url |> fill_with_sample() |> LinkRoom.connection_test()
         end
     end
   end
@@ -197,19 +193,25 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProvider do
 
       url ->
         with :ok <- validate_template_position(url) do
-          # Test with a sample meeting_id to validate template URLs
-          test_url =
-            String.replace(url, TemplateConfig.template_variable(), TemplateConfig.sample_hash())
-
-          if LinkRoom.http_url?(test_url),
-            do: :ok,
-            else:
-              {:error,
-               dgettext(
-                 "integrations_video",
-                 "Invalid URL format. Please provide a valid HTTP/HTTPS URL."
-               )}
+          url |> fill_with_sample() |> validate_filled_url()
         end
+    end
+  end
+
+  # The sample is as long as every real hash, so a URL that passes with it
+  # passes for every booking.
+  defp fill_with_sample(url),
+    do: String.replace(url, TemplateConfig.template_variable(), TemplateConfig.sample_hash())
+
+  defp validate_filled_url(url) do
+    if LinkRoom.http_url?(url) do
+      LinkRoom.validate_length(url)
+    else
+      {:error,
+       dgettext(
+         "integrations_video",
+         "Invalid URL format. Please provide a valid HTTP/HTTPS URL."
+       )}
     end
   end
 

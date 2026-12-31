@@ -339,7 +339,7 @@ msgstr[2] "Poslali jsme %{count} účastníkům e-mail s novým časem konce a a
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "We emailed %{name} the new end time, with an updated calendar entry."
-msgstr "Poslali jsme %{name} e-mail s novým časem konce a aktualizovanou položkou kalendáře."
+msgstr "Poslali jsme účastníkovi %{name} e-mail s novým časem konce a aktualizovanou položkou kalendáře."
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
@@ -515,7 +515,7 @@ msgstr "Zamítnout:"
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
 msgid "For %{name}, that's %{time}."
-msgstr "Pro %{name} je to %{time}."
+msgstr "Pro účastníka %{name} je to %{time}."
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #: lib/tymeslot/emails/templates/reschedule_request_expired.ex
@@ -638,7 +638,7 @@ msgstr "Termín zůstává rezervovaný, dokud neodpovíte. Bez odpovědi do %{b
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
 msgid "The slot stays held for %{name} until you answer."
-msgstr "Termín zůstává rezervovaný pro %{name}, dokud neodpovíte."
+msgstr "Termín zůstává rezervovaný pro účastníka %{name}, dokud neodpovíte."
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
@@ -658,7 +658,7 @@ msgstr "Vaše žádost o přesunutí této schůzky propadla dřív, než nový
 #: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking with %{name} has been cancelled."
-msgstr "Vaše rezervace s %{name} byla zrušena."
+msgstr "Vaše rezervace s účastníkem %{name} byla zrušena."
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format

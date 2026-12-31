@@ -57,5 +57,25 @@ defmodule Tymeslot.Integrations.Calendar.ICalParserTextTest do
       assert {:ok, [event]} = ICalParser.parse(ical_content)
       assert event.description == text
     end
+
+    test "keeps an event whose description holds the lines of another" do
+      ical_content = """
+      BEGIN:VCALENDAR
+      VERSION:2.0
+      BEGIN:VEVENT
+      UID:pasted@example.com
+      DESCRIPTION:Pasted: BEGIN:VEVENT\\nSUMMARY:Lunch\\nEND:VEVENT
+      SUMMARY:Planning
+      DTSTART:20300115T100000Z
+      DTEND:20300115T110000Z
+      END:VEVENT
+      END:VCALENDAR
+      """
+
+      assert {:ok, [event], []} = ICalParser.parse_with_skipped(ical_content)
+      assert event.summary == "Planning"
+      assert event.description == "Pasted: BEGIN:VEVENT\nSUMMARY:Lunch\nEND:VEVENT"
+      assert event.start_time == ~U[2030-01-15 10:00:00Z]
+    end
   end
 end

@@ -14,18 +14,20 @@ msgstr ""
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} invited you to help pick a time for %{title}. Your vote is still outstanding."
-msgstr "%{host} zaprasza cię do wyboru terminu: %{title}. Twojego głosu wciąż brakuje."
+msgstr "%{host} zaprasza <<cię|Państwa>> do wyboru terminu: %{title}. <<Twojego|Państwa>> głosu wciąż brakuje."
 
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} is waiting for your vote on %{title}."
-msgstr "%{host} czeka na twój głos: %{title}."
+msgstr "%{host} czeka na <<twój|Państwa>> głos: %{title}."
 
+# one form
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Cast Your Vote"
 msgstr "Oddaj głos"
 
+# one form
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Cast your vote:"
@@ -34,7 +36,7 @@ msgstr "Oddaj głos:"
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Help %{host} lock in a time for %{title}."
-msgstr "%{host} czeka na twoją pomoc w ustaleniu terminu: %{title}."
+msgstr "%{host} czeka na <<twoją|Państwa>> pomoc w ustaleniu terminu: %{title}."
 
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
@@ -44,12 +46,12 @@ msgstr "Przypomnienie"
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Reminder: vote on \"%{title}\""
-msgstr "Przypomnienie: zagłosuj w ankiecie „%{title}”"
+msgstr "Przypomnienie: <<zagłosuj|prosimy o głos>> w ankiecie „%{title}”"
 
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Vote on %{title}"
-msgstr "Zagłosuj: %{title}"
+msgstr "<<Zagłosuj|Prosimy o głos>>: %{title}"
 
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #: lib/tymeslot/emails/templates/poll_invitation.ex
@@ -68,7 +70,7 @@ msgstr "Koniec głosowania:"
 #: lib/tymeslot/emails/templates/poll_deadline_reminder.ex
 #, elixir-autogen, elixir-format
 msgid "Your vote is needed"
-msgstr "Czekamy na twój głos"
+msgstr "Czekamy na <<twój|Państwa>> głos"
 
 #: lib/tymeslot/emails/templates/poll_invitation.ex
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
@@ -82,6 +84,7 @@ msgstr "%{host} szuka terminu: %{title}."
 msgid "Change My Responses"
 msgstr "Zmień odpowiedzi"
 
+# one form
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
 msgid "Change your responses:"
@@ -90,12 +93,13 @@ msgstr "Zmień odpowiedzi:"
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Didn't ask for this? Then you can ignore this email. Nothing is recorded unless the link is used."
-msgstr "Nie było prośby o ten link? Możesz zignorować tę wiadomość. Dopóki link nie zostanie użyty, nic nie jest zapisywane."
+msgstr "Nie było prośby o ten link? <<Możesz|Można>> zignorować tę wiadomość. Dopóki link nie zostanie użyty, nic nie jest zapisywane."
 
+# one form
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Here is your link to vote on %{title} for %{host}. Your responses count once you save them through it."
-msgstr "Oto osobisty link do głosowania w ankiecie %{title} od %{host}. Odpowiedzi będą liczone po zapisaniu ich przez ten link."
+msgstr "Oto osobisty link do głosowania w ankiecie %{title} (organizator: %{host}). Odpowiedzi będą liczone po zapisaniu ich przez ten link."
 
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
@@ -128,13 +132,13 @@ msgstr "Dziękujemy za głos"
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
 msgid "This link is yours alone: anyone who has it can change your responses, so please don't share it."
-msgstr "Ten link jest tylko dla ciebie: każdy, kto go ma, może zmienić odpowiedzi, więc nie udostępniaj go."
+msgstr "Ten link jest tylko <<dla ciebie|dla Państwa>>: każdy, kto go ma, może zmienić odpowiedzi, więc <<nie udostępniaj go|prosimy go nie udostępniać>>."
 
 #: lib/tymeslot/emails/templates/poll_invitation.ex
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "This link is yours alone: anyone who has it can change your responses, so please don't share it. Keep this email to come back later."
-msgstr "Ten link jest tylko dla ciebie: każdy, kto go ma, może zmienić odpowiedzi, więc nie udostępniaj go. Zachowaj tę wiadomość, aby wrócić później."
+msgstr "Ten link jest tylko <<dla ciebie|dla Państwa>>: każdy, kto go ma, może zmienić odpowiedzi, więc <<nie udostępniaj go|prosimy go nie udostępniać>>. <<Zachowaj|Warto zachować>> tę wiadomość, aby wrócić później."
 
 #: lib/tymeslot/emails/templates/poll_invitation.ex
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
@@ -147,53 +151,62 @@ msgstr "Zagłosuj teraz"
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Vote here:"
-msgstr "Głosuj tutaj:"
+msgstr "<<Głosuj tutaj|Zagłosować można tutaj>>:"
 
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
 msgid "Yes"
 msgstr "Tak"
 
+# one form
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
 msgid "Your email address is confirmed and your responses to %{title} count now. You can change them with the link below until voting closes."
 msgstr "Adres e-mail został potwierdzony, a odpowiedzi w ankiecie %{title} są teraz liczone. Do zakończenia głosowania można je zmienić przez link poniżej."
 
+# one form
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Your link to vote on \"%{title}\""
 msgstr "Link do głosowania w ankiecie „%{title}”"
 
+# one form
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Your link to vote on %{title}"
 msgstr "Link do głosowania w ankiecie %{title}"
 
+# one form
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
 msgid "Your responses"
 msgstr "Udzielone odpowiedzi"
 
+# one form
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
 msgid "Your responses to \"%{title}\""
 msgstr "Odpowiedzi w ankiecie „%{title}”"
 
+# one form
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
 msgid "Your responses to %{title}"
 msgstr "Odpowiedzi w ankiecie %{title}"
 
+# one form
 #: lib/tymeslot/emails/templates/poll_vote_receipt.ex
 #, elixir-autogen, elixir-format
 msgid "Your responses to %{title} count now."
 msgstr "Odpowiedzi w ankiecie %{title} są teraz liczone."
 
+# one form
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Your voting link"
 msgstr "Link do głosowania"
 
+# one form
 #: lib/tymeslot/emails/templates/poll_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} invites you to vote on \"%{title}\""
@@ -202,12 +215,12 @@ msgstr "%{host} zaprasza do głosowania w ankiecie „%{title}”"
 #: lib/tymeslot/emails/templates/poll_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} would like to know which of these times suit you. Open your personal link, mark each time, and save."
-msgstr "%{host} chce wiedzieć, które z tych terminów pasują. Otwórz osobisty link, zaznacz odpowiedź przy każdym terminie i zapisz."
+msgstr "%{host} chce wiedzieć, które z tych terminów pasują. <<Otwórz osobisty link, zaznacz|Prosimy otworzyć osobisty link, zaznaczyć>> odpowiedź przy każdym terminie i <<zapisz|zapisać>>."
 
 #: lib/tymeslot/emails/templates/poll_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "Help pick a time"
-msgstr "Pomóż wybrać termin"
+msgstr "<<Pomóż wybrać termin|Prosimy o pomoc w wyborze terminu>>"
 
 #: lib/tymeslot/emails/templates/poll_invitation.ex
 #, elixir-autogen, elixir-format
@@ -219,6 +232,7 @@ msgstr "Wiadomość od organizatora"
 msgid "Proposed times"
 msgstr "Proponowane terminy"
 
+# one form
 #: lib/tymeslot/emails/templates/poll_new_times.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} added times to the poll. Your earlier responses are kept; please answer the new times too."
@@ -264,11 +278,13 @@ msgstr "Ankieta odwołana"
 msgid "Poll cancelled: \"%{title}\""
 msgstr "Ankieta odwołana: „%{title}”"
 
+# one form
 #: lib/tymeslot/emails/templates/poll_cancelled.ex
 #, elixir-autogen, elixir-format
 msgid "%{host} has cancelled the poll %{title}, so no meeting will be scheduled from it. Thank you for your responses."
 msgstr "%{host} odwołuje ankietę %{title}, więc nie zostanie z niej ustalone spotkanie. Dziękujemy za odpowiedzi."
 
+# one form
 #: lib/tymeslot/emails/templates/poll_cancelled.ex
 #, elixir-autogen, elixir-format
 msgid "If you have questions, just reply to this email; your reply goes straight to %{host}."
@@ -277,12 +293,13 @@ msgstr "W razie pytań wystarczy odpowiedzieć na tę wiadomość – odpowiedź
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Didn't ask for this? Then you can ignore this email. Your saved responses stay as they are."
-msgstr "Nie było prośby o ten link? Możesz zignorować tę wiadomość. Zapisane odpowiedzi pozostaną bez zmian."
+msgstr "Nie było prośby o ten link? <<Możesz|Można>> zignorować tę wiadomość. Zapisane odpowiedzi pozostaną bez zmian."
 
+# one form
 #: lib/tymeslot/emails/templates/poll_participant_link.ex
 #, elixir-autogen, elixir-format
 msgid "Here is your link to vote on %{title} for %{host} again. The responses you saved already count, and you can change them through it at any time."
-msgstr "Oto ponownie osobisty link do głosowania w ankiecie %{title} od %{host}. Zapisane już odpowiedzi są liczone, a przez ten link można je w każdej chwili zmienić."
+msgstr "Oto ponownie osobisty link do głosowania w ankiecie %{title} (organizator: %{host}). Zapisane już odpowiedzi są liczone, a przez ten link można je w każdej chwili zmienić."
 
 #: lib/tymeslot/emails/templates/poll_cancelled.ex
 #, elixir-autogen, elixir-format
@@ -292,7 +309,7 @@ msgstr "%{host} odwołuje ankietę %{title}, więc nie zostanie z niej ustalone 
 #: lib/tymeslot/emails/shared/poll_place.ex
 #, elixir-autogen, elixir-format
 msgid "Video call. You get the link once a time is confirmed."
-msgstr "Rozmowa wideo. Link otrzymasz, gdy termin zostanie potwierdzony."
+msgstr "Rozmowa wideo. Link <<otrzymasz|otrzymają Państwo>>, gdy termin zostanie potwierdzony."
 
 #: lib/tymeslot/emails/shared/poll_place.ex
 #, elixir-autogen, elixir-format

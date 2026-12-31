@@ -2,8 +2,10 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
   @moduledoc """
   Handles calendar-related `handle_info/2` messages for `DashboardLive`.
 
-  Each public function accepts the message payload and the socket, returning
-  `{:noreply, socket}` so the caller can delegate directly.
+  Each `handle_*` function accepts the message payload and the socket,
+  returning `{:noreply, socket}` so the caller can delegate directly.
+  `failure_message/2` is what they say about a write that failed, for a page
+  with no calendar to put right.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -16,6 +18,43 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
   alias TymeslotWeb.Dashboard.CalendarEditMessages
   alias TymeslotWeb.Dashboard.CalendarRouting
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
+
+  @doc """
+  What is said about a failed write to an event, as the flash kind and the
+  message, from the tag of its result and what came with `:error`.
+  """
+  @spec failure_message(atom(), term()) :: {:warning | :error, String.t()}
+  def failure_message(:event_update_result, payload) do
+    if payload[:retry] == :queued,
+      do: {:warning, queued_message()},
+      else: {:error, update_failed_message(payload[:reason])}
+  end
+
+  def failure_message(:event_video_result, payload),
+    do: {:error, video_failed_message(payload[:reason])}
+
+  def failure_message(:event_move_result, payload) do
+    if payload[:series_to],
+      do: {:error, CalendarEditMessages.series_move_failed_message(payload[:reason])},
+      else: {:error, CalendarEditMessages.move_failed_message(payload[:reason])}
+  end
+
+  def failure_message(:event_writes_dropped, {reason, count}),
+    do: {:warning, CalendarEditMessages.dropped_message(reason, count)}
+
+  def failure_message(:create_ad_hoc_meeting_result, reason),
+    do: {:error, ad_hoc_failed_message(reason)}
+
+  @doc """
+  What is said about an event that moved to another calendar, as the flash
+  kind and the message, from what came with `:ok`.
+  """
+  @spec moved_message(keyword()) :: {:info | :warning, String.t()}
+  def moved_message(moved) do
+    if moved[:series_to],
+      do: CalendarEditMessages.series_moved_message(moved[:source], moved[:series_to]),
+      else: CalendarEditMessages.moved_message(moved[:source])
+  end
 
   @doc "Notifies the calendar on screen that upstream events have changed."
   @spec handle_calendar_events_updated(Phoenix.LiveView.Socket.t()) ::
@@ -82,15 +121,14 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
   defp queued_flash(socket) do
     if CalendarRouting.surface_on_screen?(socket),
       do: socket,
-      else:
-        put_flash(
-          socket,
-          :warning,
-          dgettext(
-            "dashboard_calendar_events",
-            "Your calendar could not be reached. The change is saved and will sync on the next attempt."
-          )
-        )
+      else: put_flash(socket, :warning, queued_message())
+  end
+
+  defp queued_message do
+    dgettext(
+      "dashboard_calendar_events",
+      "Your calendar could not be reached. The change is saved and will sync on the next attempt."
+    )
   end
 
   @doc """
@@ -160,6 +198,20 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
     dgettext(
       "dashboard_calendar_events",
       "This series' repeat rule cannot be split here. Please make this change in your calendar app."
+    )
+  end
+
+  defp update_failed_message(:not_on_rule) do
+    dgettext(
+      "dashboard_calendar_events",
+      "This date was added to the series outside its repeat rule, so the events after it cannot be changed from here. Please change this event on its own, or start from another date of the series."
+    )
+  end
+
+  defp update_failed_message(:start_skipped) do
+    dgettext(
+      "dashboard_calendar_events",
+      "The clocks change at the time of this event, so the events after it cannot be changed from here. Please start from the next event of the series."
     )
   end
 
@@ -254,9 +306,9 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
           source: source
         )
 
-        {:noreply, result_flash(socket, CalendarEditMessages.moved_message(source))}
+        {:noreply, result_flash(socket, moved_message(new_event_info))}
 
-      calendar ->
+      _calendar ->
         CalendarRouting.to_mounted(socket,
           action: :series_moved,
           moved_event: new_event_info[:original_event],
@@ -266,7 +318,7 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
         {:noreply,
          socket
          |> clear_flash(:info)
-         |> result_flash(CalendarEditMessages.series_moved_message(source, calendar))}
+         |> result_flash(moved_message(new_event_info))}
     end
   end
 
@@ -399,6 +451,7 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
   def handle_execute_create_ad_hoc_meeting(request, params, socket) do
     :ok =
       WriteTask.start(
+        socket.assigns.current_user.id,
         {:create_ad_hoc_meeting_result, request},
         fn -> EventCreation.run_create_ad_hoc_meeting(params) end,
         {:error, :crashed}

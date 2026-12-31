@@ -46,6 +46,28 @@ defmodule Tymeslot.MeetingTypes.FormProcessingTest do
     end
   end
 
+  describe "an optional number that is not a whole number" do
+    for field <- ~w(max_bookings_per_day min_advance_hours last_spots_threshold
+                    max_guests_per_booking) do
+      test "is refused for #{field}, keeping the stored one" do
+        field = String.to_existing_atom(unquote(field))
+        meeting_type = insert(:meeting_type, [{:user, insert(:user)}, {field, 5}])
+
+        params = %{"name" => "Chat", "duration" => "30", unquote(field) => "2.5"}
+
+        assert {:error, %Ecto.Changeset{} = changeset} =
+                 MeetingTypes.update_meeting_type_from_form(
+                   meeting_type,
+                   params,
+                   personal_ui_state()
+                 )
+
+        assert Keyword.keys(changeset.errors) == [field]
+        assert Map.fetch!(Repo.reload!(meeting_type), field) == 5
+      end
+    end
+  end
+
   describe "when creating meeting type from form" do
     test "creates in-person meeting type" do
       user = insert(:user)

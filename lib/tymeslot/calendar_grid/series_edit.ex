@@ -70,7 +70,9 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   the occurrences from the edited one on move to a new resource in the same
   calendar, which takes the edit, and the series' own resource ends before
   them. An edit of the series' first occurrence is an edit of every
-  occurrence, and is written as one. The series' rows are then deleted and a
+  occurrence, and is written as one, and one of a date the series lists beside
+  its rule is refused (`:not_on_rule`), since the rule could not repeat from it. The
+  series' rows are then deleted and a
   full sync requested, as for an edit of every occurrence, which brings back
   both halves; the series' recorded video rooms move to the new resource,
   whose occurrences carry its join link on
@@ -110,7 +112,9 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   though the join details in its description are. A repeat count the grid
   cannot count as the provider does, such as the second Monday of the month
   for ten months, is refused (`:unsupported_rule`) before anything is
-  written.
+  written, and so is an occurrence whose time the clocks skip on its date
+  (`:start_skipped`), which neither provider could start a series at, and a date
+  a Google series lists beside its rule (`:not_on_rule`).
 
   Occurrences from the split on that were edited or cancelled on their own
   are read before anything is written and carried to the new series once

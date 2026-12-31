@@ -38,7 +38,6 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
           | :ready
           | :unsupported_currency
           | :restricted
-          | :deleted
 
   @doc """
   Reads the host's account from its provider now and records what it says.
@@ -211,7 +210,6 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
   """
   @spec display_state(map() | nil) :: display_state()
   def display_state(nil), do: :not_connected
-  def display_state(%{deleted_at: dt}) when is_struct(dt, DateTime), do: :deleted
   def display_state(%{details_submitted: true} = account), do: submitted_state(account)
   def display_state(_account), do: :incomplete
 

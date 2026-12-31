@@ -541,3 +541,18 @@ msgstr "A senha precisa ter pelo menos um caractere especial"
 #, elixir-autogen, elixir-format
 msgid "Password must contain at least one uppercase letter"
 msgstr "A senha precisa ter pelo menos uma letra maiúscula"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum length (%{max_length} characters)"
+msgstr "O valor informado excede o tamanho máximo (%{max_length} caracteres)"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
+msgstr "O valor informado excede o tamanho máximo (%{max_input_bytes} bytes)"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Invalid text encoding"
+msgstr "Codificação de texto inválida"

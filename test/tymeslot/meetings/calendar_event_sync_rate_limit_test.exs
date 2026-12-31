@@ -7,6 +7,7 @@ defmodule Tymeslot.Meetings.CalendarEventSyncRateLimitTest do
   """
 
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :meetings
   @moduletag :integration
@@ -15,6 +16,7 @@ defmodule Tymeslot.Meetings.CalendarEventSyncRateLimitTest do
   import Tymeslot.Factory
 
   alias Tymeslot.Meetings.CalendarEventSync
+  alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
 
@@ -27,10 +29,11 @@ defmodule Tymeslot.Meetings.CalendarEventSyncRateLimitTest do
       {:error, {:rate_limited, 30}}
     end)
 
-    expect(Tymeslot.EmailServiceMock, :send_calendar_sync_error, 0, fn _meeting, _reason ->
-      :ok
-    end)
-
     assert {:error, {:rate_limited, 30}} = CalendarEventSync.create(meeting.id, 5)
+
+    refute_enqueued(
+      worker: EmailWorker,
+      args: %{"action" => "send_calendar_sync_error", "meeting_id" => meeting.id}
+    )
   end
 end

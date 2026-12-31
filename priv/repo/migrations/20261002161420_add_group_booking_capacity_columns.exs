@@ -16,9 +16,8 @@ defmodule Tymeslot.Repo.Migrations.AddGroupBookingCapacityColumns do
   def change do
     # Both defaults are the constant `1`, not a volatile expression, so from
     # PostgreSQL 11 onwards each add is a catalogue-only change: the default is
-    # recorded once and existing rows read it without a table rewrite. The
-    # project requires PostgreSQL 14 or newer (README), so every supported
-    # version takes the cheap path.
+    # recorded once and existing rows read it without a table rewrite. Every
+    # supported version is newer than that, so each takes the cheap path.
     alter table(:meeting_types) do
       # excellent_migrations:safety-assured-for-next-line column_added_with_default
       add :max_participants, :integer, default: 1, null: false

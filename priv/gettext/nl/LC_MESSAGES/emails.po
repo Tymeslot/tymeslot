@@ -44,7 +44,7 @@ msgstr "E-mail:"
 #: lib/tymeslot/emails/appointment_builder.ex
 #, elixir-autogen, elixir-format
 msgid "I'll send you a reminder %{label} before our appointment."
-msgstr "Ik stuur je %{label} voor onze afspraak een herinnering."
+msgstr "Ik stuur <<je|u>> %{label} voor onze afspraak een herinnering."
 
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #, elixir-autogen, elixir-format
@@ -118,6 +118,7 @@ msgstr "Verplaatsen:"
 msgid "TBD"
 msgstr "Nog te bepalen"
 
+# one form
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting room opens 5 minutes before your scheduled time."
@@ -162,15 +163,10 @@ msgid_plural "minutes"
 msgstr[0] "minuut"
 msgstr[1] "minuten"
 
-#: lib/tymeslot/emails/appointment_builder.ex
-#, elixir-autogen, elixir-format
-msgid "reply to this email"
-msgstr "Beantwoord deze e-mail"
-
 #: lib/tymeslot/emails/shared/text.ex
 #, elixir-autogen, elixir-format
 msgid "Having trouble with the button? Copy and paste this link into your browser:"
-msgstr "Werkt de knop niet? Kopieer deze link en plak hem in je browser:"
+msgstr "Werkt de knop niet? Kopieer deze link en plak hem in <<je|uw>> browser:"
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
@@ -187,7 +183,7 @@ msgstr "Telefoongesprek"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has invited you to an event."
-msgstr "%{name} heeft je uitgenodigd voor een afspraak."
+msgstr "%{name} heeft <<je|u>> uitgenodigd voor een afspraak."
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
@@ -197,7 +193,7 @@ msgstr "Agenda-uitnodiging: %{title} op %{on_date}"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "You're Invited"
-msgstr "Je bent uitgenodigd"
+msgstr "<<Je|U>> bent uitgenodigd"
 
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #, elixir-autogen, elixir-format
@@ -303,7 +299,7 @@ msgstr "Met zorg verstuurd door"
 #: lib/tymeslot/emails/shared/mjml_email.ex
 #, elixir-autogen, elixir-format
 msgid "scheduling that respects your time"
-msgstr "plannen met respect voor je tijd"
+msgstr "plannen met respect voor <<je|uw>> tijd"
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
@@ -329,8 +325,8 @@ msgstr "Deelnemen aan het videogesprek"
 #, elixir-autogen, elixir-format
 msgid "You'll receive %{count} reminder before the appointment."
 msgid_plural "You'll receive %{count} reminders before the appointment."
-msgstr[0] "Je krijgt %{count} herinnering voordat de afspraak begint."
-msgstr[1] "Je krijgt %{count} herinneringen voordat de afspraak begint."
+msgstr[0] "<<Je|U>> krijgt %{count} herinnering voordat de afspraak begint."
+msgstr[1] "<<Je|U>> krijgt %{count} herinneringen voordat de afspraak begint."
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
@@ -396,12 +392,12 @@ msgstr "Beschrijving:"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has cancelled a recurring event you were invited to. Every occurrence is cancelled."
-msgstr "%{name} heeft een terugkerende afspraak geannuleerd waarvoor je was uitgenodigd. De hele reeks gaat niet door."
+msgstr "%{name} heeft een terugkerende afspraak geannuleerd waarvoor <<je|u>> was uitgenodigd. De hele reeks gaat niet door."
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has cancelled an event you were invited to."
-msgstr "%{name} heeft een afspraak geannuleerd waarvoor je was uitgenodigd."
+msgstr "%{name} heeft een afspraak geannuleerd waarvoor <<je|u>> was uitgenodigd."
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
@@ -438,6 +434,7 @@ msgstr "Opmerking van de organisator"
 msgid "%{meeting_type} with %{name}"
 msgstr "%{meeting_type} met %{name}"
 
+# host only
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "The address is to be arranged with the booker."
@@ -451,7 +448,7 @@ msgstr "Het adres wordt na de boeking afgesproken."
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "The address will be arranged with you after booking."
-msgstr "Het adres wordt na de boeking met je afgesproken."
+msgstr "Het adres wordt na de boeking met <<je|u>> afgesproken."
 
 #: lib/tymeslot/emails/appointment_builder.ex
 #, elixir-autogen, elixir-format
@@ -469,8 +466,8 @@ msgstr "Openen in dashboard:"
 #, elixir-autogen, elixir-format
 msgid "Group session: you have one of %{count} spot."
 msgid_plural "Group session: you have one of %{count} spots."
-msgstr[0] "Groepssessie: je hebt de enige plek."
-msgstr[1] "Groepssessie: je hebt een van de %{count} plekken."
+msgstr[0] "Groepssessie: <<je|u>> hebt de enige plek."
+msgstr[1] "Groepssessie: <<je|u>> hebt een van de %{count} plekken."
 
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
@@ -500,7 +497,7 @@ msgstr "Gasten"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} has removed you from an event."
-msgstr "%{name} heeft je van een afspraak verwijderd."
+msgstr "%{name} heeft <<je|u>> van een afspraak verwijderd."
 
 #: lib/tymeslot/emails/shared/calendar_event_content.ex
 #: lib/tymeslot/emails/shared/meeting/description.ex
@@ -526,7 +523,7 @@ msgstr "Afspraak:"
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
 msgid "If the event is still in your calendar, you can delete it there."
-msgstr "Staat de afspraak nog in je agenda? Dan kun je die daar verwijderen."
+msgstr "Staat de afspraak nog in <<je|uw>> agenda? Dan <<kun je|kunt u>> die daar verwijderen."
 
 #: lib/tymeslot/emails/templates/calendar_invitation.ex
 #, elixir-autogen, elixir-format
@@ -548,6 +545,7 @@ msgstr "Verwijderd uit afspraak"
 msgid "Video call:"
 msgstr "Videogesprek:"
 
+# host only
 #: lib/tymeslot/emails/shared/formatting.ex
 #, elixir-autogen, elixir-format
 msgid "Booked through your %{page} page"
@@ -584,8 +582,8 @@ msgstr[1] "%{count} personen"
 #, elixir-autogen, elixir-format
 msgid "%{count} person, including you"
 msgid_plural "%{count} people, including you"
-msgstr[0] "%{count} persoon, inclusief jezelf"
-msgstr[1] "%{count} personen, inclusief jezelf"
+msgstr[0] "%{count} persoon, inclusief <<jezelf|uzelf>>"
+msgstr[1] "%{count} personen, inclusief <<jezelf|uzelf>>"
 
 #: lib/tymeslot/emails/shared/meeting/hero.ex
 #, elixir-autogen, elixir-format
@@ -602,11 +600,40 @@ msgstr "Geboekt voor:"
 #, elixir-autogen, elixir-format
 msgid "Group session: you have %{taken} of %{count} spot."
 msgid_plural "Group session: you have %{taken} of %{count} spots."
-msgstr[0] "Groepssessie: je hebt %{taken} van %{count} plek."
-msgstr[1] "Groepssessie: je hebt %{taken} van de %{count} plekken."
+msgstr[0] "Groepssessie: <<je|u>> hebt %{taken} van %{count} plek."
+msgstr[1] "Groepssessie: <<je|u>> hebt %{taken} van de %{count} plekken."
 
 #: lib/tymeslot/emails/shared/text_body_helper.ex
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Manage your package:"
-msgstr "Je pakket beheren:"
+msgstr "<<Je|Uw>> pakket beheren:"
+
+#: lib/tymeslot/emails/appointment_builder.ex
+#, elixir-autogen, elixir-format
+msgid "Reply to this email."
+msgstr "Beantwoord deze e-mail."
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgctxt "after in"
+msgid "day"
+msgid_plural "days"
+msgstr[0] "dag"
+msgstr[1] "dagen"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgctxt "after in"
+msgid "hour"
+msgid_plural "hours"
+msgstr[0] "uur"
+msgstr[1] "uur"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgctxt "after in"
+msgid "minute"
+msgid_plural "minutes"
+msgstr[0] "minuut"
+msgstr[1] "minuten"

@@ -4,44 +4,28 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessageTest do
   @moduletag :scheduling
   @moduletag :unit
 
+  alias Code.Typespec
+  alias Tymeslot.Bookings.Errors
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
 
-  # Keep in sync with `Tymeslot.Bookings.Errors.classified_error/0` — a new
-  # atom added there without a matching entry (and `message/1` clause) here
-  # should fail this test.
-  @classified_errors [
-    :meeting_type_inactive,
-    :meeting_type_not_found,
-    :slot_taken,
-    :session_length_changed,
-    :organizer_required,
-    :booking_failed,
-    :payments_unavailable,
-    :host_not_found,
-    :custom_field_errors,
-    :checkout_failed,
-    :meeting_not_found,
-    :failed_to_update_meeting,
-    :booking_limit_reached
-  ]
-
-  describe "message/1 with classified error atoms" do
+  describe "message/1 with classified errors" do
     test "covers every atom in Errors.classified_error/0 with a translated, non-leaking message" do
-      results =
-        for reason <- @classified_errors do
-          message = BookingErrorMessage.message(reason)
+      reasons = classified_error_atoms()
+      assert :invalid_count in reasons
 
-          assert is_binary(message) and message != "",
-                 "expected #{inspect(reason)} to render a non-empty string"
+      messages = Map.new(reasons, &{&1, BookingErrorMessage.message(&1)})
+      fallback = BookingErrorMessage.message(:some_unmapped_atom)
 
-          refute message =~ Atom.to_string(reason),
-                 "expected #{inspect(reason)} to be translated, not leaked as its atom name"
+      assert Enum.filter(reasons, &(messages[&1] in ["", fallback])) == []
+      assert Enum.filter(reasons, &(messages[&1] =~ Atom.to_string(&1))) == []
 
-          message
-        end
+      copies = Map.values(messages)
+      assert copies -- Enum.uniq(copies) == []
+    end
 
-      assert MapSet.size(MapSet.new(results)) == length(@classified_errors),
-             "expected every classified error atom to render a distinct message"
+    test "sessions of a series that are no longer free have copy of their own" do
+      assert BookingErrorMessage.message({:occurrences_unavailable, []}) ==
+               "Some of your sessions are no longer available. Please review them."
     end
   end
 
@@ -183,5 +167,18 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessageTest do
       assert BookingErrorMessage.voiced(:booking_limit_reached, "99") ==
                BookingErrorMessage.message(:booking_limit_reached)
     end
+  end
+
+  # Read from the type itself, so an atom added there without a `message/1`
+  # clause fails above. Its other members are the refusals, listed in
+  # `@refusals`, and `:occurrences_unavailable`, which carries the sessions.
+  defp classified_error_atoms do
+    {:ok, types} = Typespec.fetch_types(Errors)
+
+    [members] =
+      for {:type, {:classified_error, {:type, _line, :union, members}, []}} <- types,
+          do: members
+
+    for {:atom, _line, reason} <- members, do: reason
   end
 end

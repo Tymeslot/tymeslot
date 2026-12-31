@@ -28,6 +28,24 @@ defmodule Tymeslot.TestAffected.Naming do
   # file: `priv` would match nearly every module that reads anything.
   @min_named_segments 2
 
+  # How a source goes on after a parent directory it names as a whole: the
+  # path ends there, or its next segment is computed (`docs/OFL-#{family}`) or
+  # globbed. A literal segment names another file or directory below it.
+  @directory_end ~S"(?:(?!/?[\w.\-])|/[\w.\-]*(?:#\{|\*))"
+
+  # A file at the root is named by its bare name, which a path further down can
+  # end with too (`docs/README.md`), so nothing but `../` may lead up to it.
+  @at_root ~S"(?<![\w.\-])(?<![\w\-]/)"
+
+  # The gate's own path lists, and the paths its tests make up: they name files
+  # to sort them, never to read them.
+  @path_lists ~w[
+    dev_support/tooling/precommit/affected.ex
+    dev_support/tooling/test_affected/
+    test/dev_support/tooling/precommit/affected_test.exs
+    test/dev_support/tooling/test_affected/
+  ]
+
   defp contains?(source, pattern), do: :binary.match(source, pattern) != :nomatch
 
   @doc """
@@ -46,12 +64,45 @@ defmodule Tymeslot.TestAffected.Naming do
   end
 
   # The path itself, and each parent directory long enough to be specific.
-  defp needles(path) do
+  defp needles(path), do: [path | parents(path)]
+
+  defp parents(path) do
     segments = Path.split(path)
 
-    (length(segments) - 1)..@min_named_segments//-1
-    |> Enum.map(&(segments |> Enum.take(&1) |> Path.join()))
-    |> then(&[path | &1])
+    for count <- (length(segments) - 1)..@min_named_segments//-1,
+        do: segments |> Enum.take(count) |> Path.join()
+  end
+
+  @doc """
+  The files naming one of `paths`, which share a directory, or a parent
+  directory as a whole, split into test files and the rest.
+
+  Stricter than `named_by/2`, for files whose readers are all that is
+  selected: a source naming `assets/js/embed.js` does not name
+  `assets/js/app.js`, though it contains their directory, while one naming
+  `assets/js/` or `assets/js/*.js` names both. The gate's own path lists do not
+  count.
+  """
+  @spec readers([String.t(), ...], Selection.index()) :: {[String.t()], [String.t()]}
+  def readers([first | _rest] = paths, index) do
+    pattern = :binary.compile_pattern(paths ++ parents(first))
+    exact = Regex.compile!(Enum.map_join(paths, "|", &file_regex/1))
+    directory = Enum.map(parents(first), &Regex.compile!(Regex.escape(&1) <> @directory_end))
+
+    index.sources
+    |> Enum.filter(fn {file, source} ->
+      file not in paths and not String.starts_with?(file, @path_lists) and
+        contains?(source, pattern) and
+        Enum.any?([exact | directory], &Regex.match?(&1, source))
+    end)
+    |> Enum.map(fn {file, _source} -> file end)
+    |> Enum.sort()
+    |> Enum.split_with(&MapSet.member?(index.test_files, &1))
+  end
+
+  defp file_regex(path) do
+    before = if Path.dirname(path) == ".", do: @at_root, else: ""
+    before <> Regex.escape(path) <> ~S"(?![\w\-])"
   end
 
   @doc """

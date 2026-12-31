@@ -55,6 +55,21 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule.Until do
     do: date |> NaiveDateTime.new!(@end_of_day) |> NaiveDateTime.to_iso8601(:basic)
 
   @doc """
+  Writes `instant`, a bound no occurrence starts at, as an `UNTIL` value in
+  UTC. The last second of a UTC day is written as the second before it, since
+  `T235959Z` would be read as a local date (see `local_date/2`): west of UTC,
+  that date still holds the occurrences of the evening the series ends before.
+  """
+  @spec format_instant(DateTime.t()) :: String.t()
+  def format_instant(%DateTime{} = instant) do
+    value = instant |> DateTime.shift_zone!(@utc) |> DateTime.truncate(:second)
+
+    if DateTime.to_time(value) == @end_of_day,
+      do: value |> DateTime.add(-1, :second) |> DateTime.to_iso8601(:basic),
+      else: DateTime.to_iso8601(value, :basic)
+  end
+
+  @doc """
   The date the organiser picked: the date a UTC `UNTIL` falls on in
   `timezone`, or the date any other form spells. `:error` when the value
   holds no date.
@@ -72,7 +87,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule.Until do
   """
   @spec local_date(String.t(), String.t() | nil) :: {:ok, Date.t()} | :error
   def local_date(value, timezone) when is_binary(value) do
-    if String.ends_with?(value, @legacy_utc_end_of_day) do
+    if date_marker?(value) do
       basic_date(value)
     else
       case local_date_of_instant(value, timezone) do
@@ -81,6 +96,14 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule.Until do
       end
     end
   end
+
+  @doc """
+  Whether `value` is a local date marked with `T235959Z`, not an instant (see
+  `local_date/2`).
+  """
+  @spec date_marker?(String.t()) :: boolean()
+  def date_marker?(value) when is_binary(value),
+    do: String.ends_with?(value, @legacy_utc_end_of_day)
 
   @doc """
   The last instant a series may start at, read in `zone`, the zone its
@@ -92,7 +115,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule.Until do
   @spec instant(String.t(), String.t()) :: DateTime.t() | nil
   def instant(value, zone) when is_binary(value) do
     cond do
-      String.ends_with?(value, @legacy_utc_end_of_day) -> date_end(value, zone)
+      date_marker?(value) -> date_end(value, zone)
       String.ends_with?(value, "Z") -> written_instant(value)
       String.contains?(value, "T") -> wall_clock(value, zone)
       true -> date_end(value, zone)
@@ -126,7 +149,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule.Until do
   """
   @spec utc_instant(String.t()) :: DateTime.t() | nil
   def utc_instant(value) when is_binary(value) do
-    if String.ends_with?(value, "Z") and not String.ends_with?(value, @legacy_utc_end_of_day),
+    if String.ends_with?(value, "Z") and not date_marker?(value),
       do: written_instant(value)
   end
 

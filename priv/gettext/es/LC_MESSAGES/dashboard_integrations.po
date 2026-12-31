@@ -282,11 +282,6 @@ msgstr "%{service} se conectó correctamente."
 msgid "Failed to connect %{service}. Please try again."
 msgstr "No se pudo conectar %{service}. Inténtalo de nuevo."
 
-#: lib/tymeslot_web/components/integrations/providers/generic_provider_form_component.ex
-#, elixir-autogen, elixir-format
-msgid "Save"
-msgstr "Guardar"
-
 #: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
 #, elixir-autogen, elixir-format
 msgid "Error"
@@ -353,26 +348,6 @@ msgstr "El proveedor rechazó los datos de acceso guardados de esta integración
 #, elixir-autogen, elixir-format
 msgid "You authenticated with a different account than the one linked to this integration. Please use the correct account."
 msgstr "Iniciaste sesión con una cuenta distinta de la que está vinculada a esta integración. Usa la cuenta correcta."
-
-#: lib/tymeslot_web/helpers/integration_providers.ex
-#, elixir-autogen, elixir-format
-msgid "✓ Custom provider configured - %{message}"
-msgstr "✓ Proveedor personalizado configurado: %{message}"
-
-#: lib/tymeslot_web/helpers/integration_providers.ex
-#, elixir-autogen, elixir-format
-msgid "✓ Google Meet connection verified - %{message}"
-msgstr "✓ Conexión con Google Meet comprobada: %{message}"
-
-#: lib/tymeslot_web/helpers/integration_providers.ex
-#, elixir-autogen, elixir-format
-msgid "✓ Microsoft Teams connection verified - %{message}"
-msgstr "✓ Conexión con Microsoft Teams comprobada: %{message}"
-
-#: lib/tymeslot_web/helpers/integration_providers.ex
-#, elixir-autogen, elixir-format
-msgid "✓ MiroTalk connection verified - %{message}"
-msgstr "✓ Conexión con MiroTalk comprobada: %{message}"
 
 #: lib/tymeslot/integrations/shared/reauth_handling.ex
 #, elixir-autogen, elixir-format
@@ -463,7 +438,7 @@ msgstr "No se pudo duplicar este tipo de reunión. Revisa su configuración y vu
 #: lib/tymeslot_web/live/dashboard/service_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting type duplicated and switched off. Add its dates, then switch it on."
-msgstr "Tipo de reunión duplicado y desactivado. Añade sus fechas y luego actívalo."
+msgstr "Tipo de reunión duplicado y desactivado. Agrega sus fechas y luego actívalo."
 
 #: lib/tymeslot_web/live/dashboard/service_settings_component.ex
 #, elixir-autogen, elixir-format
@@ -511,3 +486,28 @@ msgstr "Microsoft no concede a las cuentas personales el permiso para los calend
 #, elixir-autogen, elixir-format
 msgid "%{name} is paused after repeated failures."
 msgstr "%{name} está en pausa tras varios fallos seguidos."
+
+#: lib/tymeslot_web/helpers/integration_providers.ex
+#, elixir-autogen, elixir-format
+msgid "Custom provider configured: %{message}"
+msgstr "Proveedor personalizado configurado: %{message}"
+
+#: lib/tymeslot_web/helpers/integration_providers.ex
+#, elixir-autogen, elixir-format
+msgid "Google Meet connection verified: %{message}"
+msgstr "Conexión con Google Meet comprobada: %{message}"
+
+#: lib/tymeslot_web/helpers/integration_providers.ex
+#, elixir-autogen, elixir-format
+msgid "Microsoft Teams connection verified: %{message}"
+msgstr "Conexión con Microsoft Teams comprobada: %{message}"
+
+#: lib/tymeslot_web/helpers/integration_providers.ex
+#, elixir-autogen, elixir-format
+msgid "MiroTalk connection verified: %{message}"
+msgstr "Conexión con MiroTalk comprobada: %{message}"
+
+#: lib/tymeslot/integrations/shared/reauth_handling.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot cannot use this connection at the moment because of a problem on the Tymeslot server. You do not need to reconnect it. Please try again later."
+msgstr "Tymeslot no puede usar esta conexión en este momento por un problema en el servidor de Tymeslot. No hace falta que la vuelvas a conectar. Inténtalo más tarde."

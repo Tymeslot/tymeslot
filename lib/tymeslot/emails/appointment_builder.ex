@@ -25,6 +25,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   alias Tymeslot.MeetingTypes.Reminders
   alias Tymeslot.Polls.PollQueries
   alias Tymeslot.Profiles
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.UrlBuilder
 
@@ -132,7 +133,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
     people = Seats.seats_taken(meeting.id)
 
     label =
-      Gettext.with_locale(TymeslotWeb.Gettext, details.organizer_locale, fn ->
+      RecipientLocale.with_host(details.organizer_locale, fn ->
         dngettext("emails", "%{count} participant", "%{count} participants", people)
       end)
 
@@ -214,12 +215,13 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
 
   defp build(meeting, reminder_interval) do
     attendee_locale = RecipientLocale.attendee_locale(meeting)
+    organizer_profile = organizer_profile(meeting)
+    address_form = GuestAddress.of_profile(organizer_profile)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, attendee_locale, fn ->
+    RecipientLocale.with_guest(attendee_locale, address_form, fn ->
       owner_timezone = owner_timezone(meeting)
       attendee_timezone = attendee_timezone(meeting, owner_timezone)
 
-      organizer_profile = organizer_profile(meeting)
       organizer_locale = RecipientLocale.locale_for_user_id(Map.get(meeting, :organizer_user_id))
 
       base_details = base_details(meeting, attendee_locale)
@@ -234,6 +236,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       |> Map.merge(url_details)
       |> Map.merge(reminder_details)
       |> Map.put(:attendee_locale, attendee_locale)
+      |> Map.put(:address_form, address_form)
       |> Map.put(:organizer_locale, organizer_locale)
       |> Map.put(:organizer_time_format, organizer_time_format(meeting, organizer_locale))
       |> Map.put(:booking_payment, booking_payment_for(meeting))
@@ -419,7 +422,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       organizer_email: meeting.organizer_email,
       organizer_title: meeting.organizer_title,
       organizer_avatar_url: Profiles.uploaded_avatar_url(organizer_profile),
-      organizer_contact_info: dgettext("emails", "reply to this email"),
+      organizer_contact_info: dgettext("emails", "Reply to this email."),
 
       # Attendee details
       attendee_name: meeting.attendee_name,
@@ -520,13 +523,14 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
 
   defp build_reminder_details_from_interval(%{value: value, unit: unit}) do
     reminder_label = localized_reminder_label(value, unit)
+    time_until = localized_time_until(value, unit)
 
     %{
       reminder_time: reminder_label,
       reminder_raw: %{value: value, unit: unit},
       default_reminder_time: reminder_label,
-      time_until: reminder_label,
-      time_until_friendly: dgettext("emails", "in %{label}", label: reminder_label),
+      time_until: time_until,
+      time_until_friendly: dgettext("emails", "in %{label}", label: time_until),
       reminders_enabled: true,
       reminders_summary:
         dgettext("emails", "Reminder %{label} before the appointment.", label: reminder_label)
@@ -547,13 +551,14 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
 
   defp handle_normalized_reminders([reminder], _meeting) do
     reminder_label = localized_reminder_label(reminder.value, reminder.unit)
+    time_until = localized_time_until(reminder.value, reminder.unit)
 
     %{
       reminder_time: reminder_label,
       reminder_raw: %{value: reminder.value, unit: reminder.unit},
       default_reminder_time: reminder_label,
-      time_until: reminder_label,
-      time_until_friendly: dgettext("emails", "in %{label}", label: reminder_label),
+      time_until: time_until,
+      time_until_friendly: dgettext("emails", "in %{label}", label: time_until),
       reminders_enabled: true,
       reminders_summary:
         dgettext("emails", "I'll send you a reminder %{label} before our appointment.",
@@ -569,13 +574,14 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       end)
 
     reminder_label = localized_reminder_label(closest.value, closest.unit)
+    time_until = localized_time_until(closest.value, closest.unit)
 
     %{
       reminder_time: reminder_label,
       reminder_raw: %{value: closest.value, unit: closest.unit},
       default_reminder_time: reminder_label,
-      time_until: reminder_label,
-      time_until_friendly: dgettext("emails", "in %{label}", label: reminder_label),
+      time_until: time_until,
+      time_until_friendly: dgettext("emails", "in %{label}", label: time_until),
       reminders_enabled: true,
       reminders_summary:
         dngettext(
@@ -643,6 +649,14 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   # attendee's); see `Formatting.format_reminder_label/2`.
   defp localized_reminder_label(value, unit) do
     Formatting.format_reminder_label(
+      %{value: value, unit: unit},
+      Gettext.get_locale(TymeslotWeb.Gettext)
+    )
+  end
+
+  # The same time as it reads after "in"; see `Formatting.format_time_until/2`.
+  defp localized_time_until(value, unit) do
+    Formatting.format_time_until(
       %{value: value, unit: unit},
       Gettext.get_locale(TymeslotWeb.Gettext)
     )

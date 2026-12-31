@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCard do
   alias Tymeslot.Webhooks.DeliveryStatus
   alias Tymeslot.Webhooks.DisableReason
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.IntegrationCard
+  alias TymeslotWeb.Dashboard.Automation.FormFocus
   alias TymeslotWeb.Dashboard.Automation.Helpers
 
   attr :webhook, :map, required: true
@@ -87,6 +88,7 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookCard do
       </:actions>
       <:end_actions>
         <.icon_button
+          id={FormFocus.edit_button_id(:webhook, @webhook.id)}
           icon="hero-pencil-square"
           label={dgettext("dashboard_automation", "Edit Webhook")}
           disabled={@paused}

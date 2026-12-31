@@ -98,11 +98,7 @@ defmodule Tymeslot.Emails.Shared.Meeting.CustomAnswersTest do
           custom_field_answers: %{id_a => "First", id_b => "Second"}
         })
 
-      assert html =~ "Alpha"
-      assert html =~ "First"
-      assert html =~ "Beta"
-      assert html =~ "Second"
-      assert String.contains?(html, "Alpha") and String.contains?(html, "Beta")
+      assert html =~ ~r/Alpha.*First.*Beta.*Second/s
     end
 
     test "sanitises XSS in field label" do

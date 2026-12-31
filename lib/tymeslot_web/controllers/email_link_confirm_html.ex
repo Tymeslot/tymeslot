@@ -7,6 +7,9 @@ defmodule TymeslotWeb.EmailLinkConfirmHTML do
   the button is pressed, as a CSRF-protected POST back to the same URL. Mail
   scanners that prefetch every link in a message therefore cannot consume the
   token before the recipient gets to it.
+
+  `continue/1` also passes a visitor on to an identity provider
+  (`TymeslotWeb.AuthControllerHelpers.leave_for/3`).
   """
 
   use TymeslotWeb, :html
@@ -32,18 +35,19 @@ defmodule TymeslotWeb.EmailLinkConfirmHTML do
   attr :href, :string, required: true, doc: "Where the reader goes on to"
   attr :icon, :string, required: true
   attr :title, :string, required: true
-  attr :body, :string, required: true
+  attr :body, :string, required: true, doc: "`nil` for none"
   attr :button, :string, required: true
 
   @doc """
-  The page for a link that needs a further step elsewhere before it can be
-  confirmed.
+  The page for something that goes on elsewhere: a link that needs a further
+  step before it can be confirmed, or a visitor on their way to an identity
+  provider.
   """
   @spec continue(map()) :: Phoenix.LiveView.Rendered.t()
   def continue(assigns) do
     ~H"""
     <.link_page icon={@icon} title={@title} body={@body}>
-      <.action_link href={@href} class="mt-6 w-full" data-testid="email-link-continue">
+      <.action_link href={@href} class="mt-6 w-full" data-testid="continue-link">
         {@button}
       </.action_link>
     </.link_page>
@@ -52,7 +56,7 @@ defmodule TymeslotWeb.EmailLinkConfirmHTML do
 
   attr :icon, :string, required: true
   attr :title, :string, required: true
-  attr :body, :string, required: true
+  attr :body, :string, required: true, doc: "`nil` for none"
   slot :inner_block, required: true
 
   defp link_page(assigns) do
@@ -64,7 +68,7 @@ defmodule TymeslotWeb.EmailLinkConfirmHTML do
         </div>
 
         <h1 class="mt-6 text-token-2xl font-bold text-tymeslot-800">{@title}</h1>
-        <p class="mt-2 text-token-base text-tymeslot-600">{@body}</p>
+        <p :if={@body} class="mt-2 text-token-base text-tymeslot-600">{@body}</p>
 
         {render_slot(@inner_block)}
       </div>

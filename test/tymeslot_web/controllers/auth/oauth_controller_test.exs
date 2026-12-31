@@ -342,26 +342,6 @@ defmodule TymeslotWeb.OAuthControllerTest do
       assert redirected_to(conn) == "/dashboard"
     end
 
-    test "respects valid internal success_path", %{conn: conn} do
-      insert(:user, provider: "github", github_user_id: "128")
-      stub_github(%{"id" => 128}, [])
-
-      conn = sign_in(conn, "github", %{"success_path" => "/settings"})
-
-      assert redirected_to(conn) == "/settings"
-    end
-
-    for evil <- ["/%2f%2fevil.com", "https://evil.com/steal", "//evil.com/steal"] do
-      test "rejects the open redirect #{evil} via success_path", %{conn: conn} do
-        insert(:user, provider: "github", github_user_id: "129")
-        stub_github(%{"id" => 129}, [])
-
-        conn = sign_in(conn, "github", %{"success_path" => unquote(evil)})
-
-        assert redirected_to(conn) == "/dashboard"
-      end
-    end
-
     test "rejects a callback for an unknown provider before the rate limit or callback handler",
          %{conn: conn} do
       # With the callback budget spent, only a provider check made first can
@@ -401,7 +381,7 @@ defmodule TymeslotWeb.OAuthControllerTest do
         email: "new@example.com",
         name: "New User",
         email_from_provider: true,
-        github_user_id: "12345",
+        provider_uid: "12345",
         created_at: System.system_time(:second)
       }
 

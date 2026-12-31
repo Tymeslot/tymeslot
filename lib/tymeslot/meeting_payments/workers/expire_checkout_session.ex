@@ -13,7 +13,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ExpireCheckoutSession do
 
   Stripe then sends `checkout.session.expired`, whose handler fails the
   payment (`Webhooks.FailAndExpire`), which takes it off the reconciliation
-  sweep. Retries stop well past the checkout's own 30-minute lifetime, by
+  sweep. Retries stop well past the checkout's own lifetime of 31 minutes, by
   when Stripe has expired it regardless.
   """
 

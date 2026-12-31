@@ -12,16 +12,20 @@ listed in section 9 and nowhere else, so they cannot hide in the middle of a tab
 
 ## 1. REGISTER
 
-**Informal `tú` everywhere.** Booking flow, emails, dashboard, admin, marketing. No
-exceptions. Never `usted`. **[DECIDED]**
+**Informal `tú` is the usual form.** Dashboard, admin, account mail and marketing use nothing
+else, and it is the first text of every guest string. Never `usted` there. **[DECIDED]**
+
+**One exception: the second text of a guest string is `usted`.** A host can choose to have
+their guests addressed formally, so the guest catalogues carry both forms in one msgstr; see
+*Second form for guests* below. **[DECIDED]**
 
 Plural is **`ustedes`**, never `vosotros`: `vosotros` is Spain-only and marks the text as
 European the moment a Latin American reads it. No voseo (`vos`, `elegí`, `tenés`) either:
 it is regional to the River Plate and Central America.
 
 Verb agreement follows throughout: `tu reunión`, `confirma`, `elige`, `inicia sesión`,
-`inténtalo de nuevo`, `te invitó`, `te avisaremos`, `para ti`, `contigo`. Never mix in a
-`usted`, a `su` that means the reader, or a `-e`/`-a` usted imperative (`elija`, `revise`,
+`inténtalo de nuevo`, `te invitó`, `te avisaremos`, `para ti`, `contigo`. In the usual form
+never mix in a `usted`, a `su` that means the reader, or a `-e`/`-a` usted imperative (`elija`, `revise`,
 `cancélela`); a single leak betrays the whole catalogue. `su`/`sus` stay where they mean a
 third party (`el asistente y su respuesta`).
 
@@ -29,6 +33,51 @@ In the `tú` register an imperative looks exactly like the third-person present 
 `muestra`, `permite`). A help text that **describes** what an option does therefore names
 its subject: `Esta opción muestra…`, `Con esta opción, Tymeslot envía…`, `Se reserva la
 franja…`, never a bare `Muestra…` that reads as an order.
+
+### Second form for guests
+
+In the guest catalogues (`booking*`, `common`, `datetime`, `emails` and its `emails_booking*` and `emails_polls` siblings, `embed`, `errors`, `errors_input`, and `saas_booking` in the SaaS repo) a string that addresses the guest holds both forms in one msgstr: `<<tú text|usted text>>`, always in that order. A guest of a host who chose the formal form reads the second text; everybody else reads the first.
+
+**Marker rules**
+
+- Whole words, and the smallest run that differs: `<<Elige|Elija>> una fecha`. Neighbouring words that both change share one marker: `<<Revisa tu|Revise su>> configuración`.
+- At most two markers in a sentence. If it needs more, or the word order changes, the whole sentence goes in one marker.
+- No nesting, one `|` per marker, the same placeholders, tags and spacing on both sides. Punctuation common to both stays outside.
+- A plural is marked in every `msgstr[n]` or in none.
+- A string that addresses the reader in English but reads the same in both forms carries the translator comment `# one form` above its msgid. A text said to the host inside a guest catalogue keeps `tú` and carries `# host only`.
+- Often only the verb shows the form (`elige`/`elija`, `puedes`/`puede`), and no check can see that. Read every string.
+
+**Wording of the `usted` text [DECIDED]**
+
+- Same terms, tone, length and punctuation as the first text; nothing stiffer than `usted` itself. No `le rogamos`, no `sírvase`.
+- **`usted` is written only where the verb alone would be unclear**: a heading or a sentence that opens with a third-person verb (`Usted ya reservó este paquete`, `Usted asistirá`), or a sentence after one about the host (`Usted puede elegir otro horario`). The same goes where another noun could be taken for the subject (`Sesión de grupo: usted tiene uno de 8 lugares`) and for a form shared with `yo` in mail written in the host's own voice (`el enlace que usted tenía para nuestra reunión`: a bare `tenía` reads as the host's). In a direct question with a one-word verb it follows the verb: `¿Asistirá usted?`. Imperatives never need it.
+- **`su` must be the reader's.** Where the host or anyone else is named before it, use the article (`usa estos datos para organizar la reunión`) or say whose it is with a verb (`la solicitud que usted envió`, `las respuestas que usted ya dio`). `del tuyo` becomes `del de usted`.
+- **`le` for the indirect object** (`Le enviamos`, `Le avisaremos`, `¿Cuándo le viene bien?`, `se le reembolsa el pago`), and `Se lo` before a direct object (`Se lo estamos reembolsando`). `llamar` and `ayudar` take `le` as well: `llamarle`, `ayudarle`.
+- **No `lo` or `la` for the reader**, which would show their gender, and no `le` in their place where the verb plainly takes a direct object. `te invitó a` becomes `le envió una invitación para`; in a relative clause, `para la que usted recibió una invitación de %{booker}`. `Te esperamos` becomes `Nos vemos`, `conocerte` becomes `conocernos`, `te quitó de` becomes `le retiró la invitación a`. Impersonal `se le` is fine: `Se le agregó a la lista de invitados`.
+- **No adjective or participle that shows the reader's gender**: `contándote a ti` becomes `contando con usted`, never `usted incluido`.
+- `Alcanzaste el límite` becomes the impersonal `Se alcanzó el límite`.
+
+**Worked examples**
+
+| Catalogue | msgstr |
+|---|---|
+| `booking` | `<<Elige\|Elija>> una fecha para ver los horarios disponibles` |
+| `booking` | `<<Te\|Le>> avisaremos por correo de la respuesta. Hasta entonces, el horario queda reservado para <<ti\|usted>>.` |
+| `booking` | `%{organizer} usa estos datos para organizar <<tu\|la>> reunión.` |
+| `booking` | `<<Contándote a ti\|Contando con usted>>, hasta %{count} personas` |
+| `booking_errors` | `Este lugar ya no se puede cambiar. <<Cancélalo y reserva otro horario, o ponte en contacto con el anfitrión.\|Cancélelo y reserve otro horario, o póngase en contacto con el anfitrión.>>` (three verbs, so the whole sentence) |
+| `booking_errors` | `<<Ya tienes\|Usted ya tiene>> un lugar a esta hora.` |
+| `booking_manage` | `<<Confirma\|Confirme>> para avisar a %{name} de que <<no puedes\|usted no puede>> asistir.` |
+| `booking_manage` | `<<Te esperamos\|Nos vemos>> a la hora prevista.` |
+| `booking_payments` | `<<Tu\|Su>> pago llegó demasiado tarde para confirmar esta reserva. <<Te\|Se>> lo estamos reembolsando.` |
+| `emails_booking` | `¿<<Asistirás\|Asistirá usted>>?` |
+| `emails_booking` | `%{booker} <<te invitó a\|le envió una invitación para>> esta reunión con %{organizer}.` |
+| `emails_booking` | `La reunión con %{organizer} <<a la que %{booker} te invitó\|para la que usted recibió una invitación de %{booker}>> cambió de horario.` |
+| `emails_booking_changes` | `Si <<tienes preguntas, escríbeme\|tiene preguntas, escríbame>>.` |
+| `emails_polls` | `%{host} espera <<tu voto\|que usted vote>> sobre %{title}.` |
+| `errors` | `<<Alcanzaste\|Se alcanzó>> el límite de %{limit} %{action} por %{window}. <<Inténtalo\|Inténtelo>> de nuevo en %{wait}.` |
+
+(The backslash before `|` belongs to this table only; a msgstr has a bare `|`.)
 
 ---
 
@@ -188,7 +237,8 @@ comment, so the ambiguity is visible rather than silently resolved.
 | amount (of money) | **cantidad**, or a rephrase (`la cantidad del reembolso`, `lo que se pagó por la reserva`) **[DECIDED]**; never `importe` (Spain) or `monto` (Latin America) |
 | card network (Visa, Mastercard: who holds a disputed payment's money) | **red de tarjetas** |
 | video | **video**, without an accent **[DECIDED]**; prefer **videollamada** where the meeting is meant (`las videollamadas están activadas`), keep `video` for the provider, link or file (`proveedor de video`, `enlace de video`) |
-| unlisted (a meeting type off the public page) | **oculto** **[DECIDED]** (never `no listado`, a calque) |
+| unlisted (a meeting type on no booking page, which anyone with its link can still book) | **fuera de la página** **[DECIDED]** (`Fuera de la página` as a badge, `%{name} (fuera de la página)`; in a sentence, `fuera de todas tus páginas de reservas`). Never `oculto` on its own, which reads as impossible to book, and never `no listado`, a calque |
+| hidden (taken out of view altogether: a calendar, a time nobody can book) / hide | **oculto** / **ocultar**; never for *unlisted*. A sentence that says where something is hidden keeps it (`Oculto en tus páginas de reservas, pero cualquiera que tenga … este enlace puede reservarlo`) |
 | optional | **opcional** |
 | save changes | **guardar los cambios** |
 | unsaved changes | **cambios sin guardar** |
@@ -505,7 +555,8 @@ router can actually serve. Section 7 is what makes that single variant defensibl
 
 ## 10. ONE-LINE SUMMARY
 
-Informal **tú**, plural **ustedes**, never `vosotros` or `vos`. **reunión** (booked meeting) ·
+Informal **tú**, plural **ustedes**, never `vosotros` or `vos`; guest strings carry a second,
+formal text in `<<tú|usted>>` (section 1). **reunión** (booked meeting) ·
 **reserva** · **tipo de reunión** · **franja horaria** (panel) / **horario** (guest
 texts) · **hora de inicio** / **hora de finalización** · **lugar** (seat) · **días libres** ·
 **expiró** (links, sessions) · **cantidad** · **Agregar** · **haz clic en** · **realizarse** ·

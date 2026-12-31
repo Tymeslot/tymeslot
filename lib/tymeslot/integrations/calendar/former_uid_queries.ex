@@ -6,12 +6,14 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
   An event names the uids its row may still be cached under
   (`CalendarEvent.former_uids`): those of some dates of a series in a time zone
   only its calendar knows, which were once told apart by another clock
-  (`ICalNormaliser.OwnClock`), and that of a changed date by its `RECURRENCE-ID`
+  (`ICalNormaliser.OwnClock`), or of one that starts at a time the clocks skip,
+  and that of a changed date by its `RECURRENCE-ID`
   as written, where that is not the form of its series
   (`ICalNormaliser.Expansion.slot_key/3`), and that of an event of a subscribed
   feed whose published UID others share, or shared (`Ics.Feed.parse/2`). Without
   this such an event would come back as a new one, without its colour, its busy or
-  free choice, its video and what its guests hold.
+  free choice, its video and what its guests hold. The former uids of an Outlook
+  event are the ones its id is cached under (`Outlook.CachedUids`).
 
   A video room recorded for the event under its former uid finds it again by the
   link its row keeps (`Tymeslot.CalendarGrid.EventVideoRooms.hand_to_link_holder/1`).
@@ -24,6 +26,7 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
   alias Tymeslot.Integrations.Calendar.BookabilityOverrideSchema
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.ColourOverride
+  alias Tymeslot.Integrations.Calendar.EventJobQueries
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.UndeliveredUpdateQueries
@@ -32,6 +35,9 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
 
   # What the organiser chose for an event, keyed by its cached uid.
   @choices [BookabilityOverrideSchema, ColourOverride]
+
+  # What a row alone holds, which no sync could give it again.
+  @kept_on_row [:video_link, :video_integration_id, :last_notified_state, :ical_sequence]
 
   # How many uids a query names before it reads all the integration's rows.
   @most_named 1000
@@ -106,6 +112,45 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
          do: :ok
   end
 
+  @doc """
+  Leaves the event of each of `claims` one row: takes over the row under its
+  former uid (`take_over/2`), or, when it has a row of its own as well, adds to
+  that one what only the former one has and deletes the former one.
+
+  For a claim known to be right by the provider's id for the event, as nothing
+  else says that the former row is the event's. The row under the uid the event
+  has now may be another copy of the same meeting, with another id: claim it only
+  for the event that is to take that row. What was kept for that event then
+  counts for more than what was kept for the copy it displaces.
+  """
+  @spec unite(pos_integer(), [claim()]) :: :ok | {:error, term()}
+  def unite(_integration_id, []), do: :ok
+
+  def unite(integration_id, claims) do
+    with {:ok, _merged} <-
+           IntegrationCacheQueries.under_lock(integration_id, fn ->
+             :ok = take_over(integration_id, claims)
+             merge(integration_id, twice_cached(integration_id, claims))
+           end),
+         do: :ok
+  end
+
+  @doc """
+  Forgets the colour and the busy or free choice kept under `uids`, the rows of
+  which are about to stand for another copy of the same meeting than the one
+  the choices were made for.
+  """
+  @spec forget_choices(pos_integer(), [String.t()]) :: :ok
+  def forget_choices(_integration_id, []), do: :ok
+
+  def forget_choices(integration_id, uids) do
+    Enum.each(@choices, fn schema ->
+      schema
+      |> where([c], c.calendar_integration_id == ^integration_id and c.provider_uid in ^uids)
+      |> Repo.delete_all()
+    end)
+  end
+
   @doc "The uids beginning with `prefix` that rows of the integration are cached under."
   @spec cached_from(pos_integer(), String.t()) :: MapSet.t(String.t())
   def cached_from(integration_id, prefix) do
@@ -178,14 +223,88 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
     rekey_rows(moves)
     kept = kept(integration_id)
 
-    for %{from: from_uid, to: to_uid} <- moves, kept?(kept, from_uid) do
-      Enum.each(@choices, &rekey_choice(&1, integration_id, from_uid, to_uid))
-      UndeliveredUpdateQueries.rekey(integration_id, from_uid, to_uid)
-      ChargedRecipientQueries.carry_over(integration_id, from_uid, to_uid)
-      SeriesEntryQueries.refile(integration_id, from_uid, to_uid)
-    end
+    for %{from: from_uid, to: to_uid} <- moves,
+        kept?(kept, from_uid),
+        do: rekey_kept(integration_id, from_uid, to_uid, :former)
 
     :ok
+  end
+
+  # Each row whose event has others under former uids, with those.
+  defp twice_cached(integration_id, claims) do
+    uids = Enum.flat_map(claims, fn {former_uid, event} -> [former_uid, event.uid] end)
+
+    rows =
+      ProviderCalendarEventSchema
+      |> where([e], e.calendar_integration_id == ^integration_id)
+      |> where_uid_in(uids)
+      |> select([e], struct(e, [:id, :uid, :provider_event_id | @kept_on_row]))
+      |> Repo.all()
+      |> Map.new(&{&1.uid, &1})
+
+    claims
+    |> Enum.filter(fn {former_uid, event} -> rows[former_uid] && rows[event.uid] end)
+    |> Enum.group_by(fn {_uid, event} -> rows[event.uid] end, fn {uid, _event} -> rows[uid] end)
+  end
+
+  defp merge(_integration_id, twice) when map_size(twice) == 0, do: :ok
+
+  defp merge(integration_id, twice) do
+    kept = kept(integration_id)
+
+    for {own, formers} <- twice do
+      merged = Enum.reduce(formers, own, &add/2)
+
+      ProviderCalendarEventSchema
+      |> where([e], e.id == ^own.id)
+      |> Repo.update_all(set: merged |> Map.take(@kept_on_row) |> Map.to_list())
+
+      for former <- formers,
+          kept?(kept, former.uid),
+          do: rekey_kept(integration_id, former.uid, own.uid, preferred(former, own))
+    end
+
+    merged = for {own, formers} <- twice, former <- formers, into: %{}, do: {former.id, own.id}
+    EventJobQueries.hand_over(merged)
+    Repo.delete_all(where(ProviderCalendarEventSchema, [e], e.id in ^Map.keys(merged)))
+    :ok
+  end
+
+  defp preferred(%{provider_event_id: id}, %{provider_event_id: id}), do: :own
+  defp preferred(_former, _displaced), do: :former
+
+  # `own` with what no read of the event gives a row back: its video, and what its
+  # guests were told last, in a sequence they must never be sent a lower number of.
+  # An email from either row goes out above what the guests hold (`SeriesEntries`),
+  # so the row with the higher sequence is the one they were told from last. The
+  # video and the last told of another event's row are not this event's.
+  defp add(former, own), do: add(former, own, preferred(former, own))
+
+  defp add(former, own, :former) do
+    sequence = max(own.ical_sequence, former.ical_sequence)
+    own |> Map.merge(Map.take(former, @kept_on_row)) |> Map.put(:ical_sequence, sequence)
+  end
+
+  defp add(former, own, :own) do
+    video = if own.video_link || own.video_integration_id, do: own, else: former
+    told = Enum.max_by([own, former], &{&1.last_notified_state != %{}, &1.ical_sequence})
+
+    %{
+      own
+      | video_link: video.video_link,
+        video_integration_id: video.video_integration_id,
+        last_notified_state: told.last_notified_state,
+        ical_sequence: max(own.ical_sequence, former.ical_sequence)
+    }
+  end
+
+  # `preferred` is the uid whose choice counts when one was made for each.
+  defp rekey_kept(integration_id, from_uid, to_uid, preferred) do
+    Enum.each(@choices, &rekey_choice(&1, integration_id, from_uid, to_uid, preferred))
+    UndeliveredUpdateQueries.rekey(integration_id, from_uid, to_uid)
+    ChargedRecipientQueries.carry_over(integration_id, from_uid, to_uid)
+    SeriesEntryQueries.refile(integration_id, from_uid, to_uid)
+    EventJobQueries.rekey(integration_id, from_uid, to_uid)
   end
 
   # By way of a uid no event has: the new one of a row can be the former one of
@@ -224,6 +343,7 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
       end
 
     [
+      EventJobQueries.event_uids(integration_id),
       UndeliveredUpdateQueries.event_uids(integration_id),
       SeriesEntryQueries.event_uids(integration_id),
       ChargedRecipientQueries.event_hashes(integration_id) | choices
@@ -235,15 +355,16 @@ defmodule Tymeslot.Integrations.Calendar.FormerUidQueries do
   defp kept?(kept, uid),
     do: uid in kept or ChargedRecipientSchema.event_hash(uid) in kept
 
-  # A choice made for the row taken over counts for more than one made for the
-  # row it replaces.
-  defp rekey_choice(schema, integration_id, from_uid, to_uid) do
+  # A choice made for a row taken over counts for more than one made for the
+  # row it replaces, and one made for a row that stays for more than one made
+  # for the row merged into it, unless that one is the event's and the other not.
+  defp rekey_choice(schema, integration_id, from_uid, to_uid, preferred) do
     choices = where(schema, [c], c.calendar_integration_id == ^integration_id)
-    made = where(choices, [c], c.provider_uid == ^from_uid)
+    former = where(choices, [c], c.provider_uid == ^from_uid)
+    own = where(choices, [c], c.provider_uid == ^to_uid)
+    {counts, other} = if preferred == :former, do: {former, own}, else: {own, former}
 
-    if Repo.exists?(made) do
-      choices |> where([c], c.provider_uid == ^to_uid) |> Repo.delete_all()
-      Repo.update_all(made, set: [provider_uid: to_uid])
-    end
+    if Repo.exists?(counts), do: Repo.delete_all(other)
+    Repo.update_all(former, set: [provider_uid: to_uid])
   end
 end

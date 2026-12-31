@@ -24,10 +24,7 @@ defmodule TymeslotWeb.Session.PasswordResetComponent do
   """
   @spec forgot_password_form(map()) :: Phoenix.LiveView.Rendered.t()
   def forgot_password_form(assigns) do
-    assigns =
-      assigns
-      |> Map.put_new(:errors, %{})
-      |> Map.put_new(:loading, false)
+    assigns = Map.put_new(assigns, :errors, %{})
 
     ~H"""
     <.auth_card_layout
@@ -42,7 +39,6 @@ defmodule TymeslotWeb.Session.PasswordResetComponent do
           novalidate
           class="space-y-6"
           phx-submit="submit_reset_request"
-          loading={@loading}
           csrf_token={@csrf_token}
         >
           <.input
@@ -59,23 +55,15 @@ defmodule TymeslotWeb.Session.PasswordResetComponent do
           />
 
           <%= if FormValidationHelpers.field_errors(@errors, :general) != [] do %>
-            <div class="mt-4 p-3 bg-red-50 border border-red-200 rounded-md">
+            <div class="mt-4 p-3 bg-red-50 border border-red-200 rounded-md" role="alert">
               <%= for message <- FormValidationHelpers.field_errors(@errors, :general) do %>
                 <p class="text-sm text-red-600">{message}</p>
               <% end %>
             </div>
           <% end %>
 
-          <.auth_button
-            type="submit"
-            class={if @loading, do: "opacity-50 cursor-not-allowed", else: ""}
-          >
-            <%= if @loading do %>
-              <.spinner class="-ml-1 mr-3 h-5 w-5 text-white" />
-              {dgettext("auth", "Sending...")}
-            <% else %>
-              {dgettext("auth", "Send Reset Instructions")}
-            <% end %>
+          <.auth_button type="submit">
+            {dgettext("auth", "Send Reset Instructions")}
           </.auth_button>
         </.auth_form>
       </:form>
@@ -169,12 +157,14 @@ defmodule TymeslotWeb.Session.PasswordResetComponent do
               id="password-input"
               name="password"
               type="password"
+              data-typed-secret
               label={dgettext("auth", "New Password")}
               placeholder={dgettext("auth", "Enter your new password")}
               required
               autofocus
               class="text-sm sm:text-base"
               aria-describedby="password-requirements"
+              errors={FormValidationHelpers.field_errors(@errors, :password)}
               icon="hero-lock-closed"
             >
               <:trailing_icon>
@@ -193,8 +183,10 @@ defmodule TymeslotWeb.Session.PasswordResetComponent do
               id="confirm-password-input"
               name="password_confirmation"
               type="password"
+              data-typed-secret
               label={dgettext("auth", "Confirm New Password")}
               placeholder={dgettext("auth", "Confirm your new password")}
+              errors={FormValidationHelpers.field_errors(@errors, :password_confirmation)}
               required
               class="text-sm sm:text-base"
               icon="hero-lock-closed"

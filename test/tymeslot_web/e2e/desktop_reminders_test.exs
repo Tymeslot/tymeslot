@@ -47,7 +47,6 @@ defmodule TymeslotWeb.E2E.DesktopRemindersTest do
   alias PlaywrightEx.BrowserContext
   alias Tymeslot.Availability.Cache
   alias Tymeslot.Integrations.Calendar.CalendarPreferencesQueries
-  alias Tymeslot.Profiles
   alias Tymeslot.TestMocks
 
   # Records what the hooks do with the browser's Notification API: each
@@ -82,10 +81,9 @@ defmodule TymeslotWeb.E2E.DesktopRemindersTest do
   # An organiser in UTC with a 24-hour clock and one Google calendar.
   defp organiser(conn, preferences) do
     {conn, user} =
-      log_in_via_browser(conn, %{dashboard_tour_seen_at: DateTime.utc_now(:second)})
-
-    {:ok, profile} = Profiles.get_or_create_profile(user.id)
-    {:ok, _profile} = Profiles.update_timezone(profile, "Etc/UTC")
+      log_in_via_browser(conn, %{dashboard_tour_seen_at: DateTime.utc_now(:second)},
+        timezone: "Etc/UTC"
+      )
 
     {:ok, _prefs} =
       CalendarPreferencesQueries.upsert(user.id, Map.merge(%{time_format: "24h"}, preferences))

@@ -498,6 +498,7 @@ msgstr "Smazat anketu"
 msgid "Delete this poll"
 msgstr "Smazat tuto anketu"
 
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
 #: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
 #, elixir-autogen, elixir-format
 msgid "Edit poll"
@@ -531,7 +532,7 @@ msgstr "Anketa smazána"
 #: lib/tymeslot_web/live/dashboard/polls/remove_participant_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Remove %{name} and their responses from this poll? They are not told."
-msgstr "Odebrat %{name} i s odpověďmi z této ankety? Dotyčný o tom nedostane zprávu."
+msgstr "Odebrat účastníka %{name} i s odpověďmi z této ankety? Zprávu o tom nedostane."
 
 #: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
 #: lib/tymeslot_web/live/dashboard/polls/remove_participant_modal.ex
@@ -714,7 +715,7 @@ msgstr "V poslední době odešlo příliš mnoho vašich pozvánek. Zkuste to p
 #: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
 #, elixir-autogen, elixir-format
 msgid "Remove %{name} from the poll"
-msgstr "Odebrat %{name} z ankety"
+msgstr "Odebrat účastníka %{name} z ankety"
 
 #: lib/tymeslot_web/live/dashboard/polls/poll_participant_list.ex
 #, elixir-autogen, elixir-format

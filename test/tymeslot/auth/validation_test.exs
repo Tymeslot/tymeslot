@@ -2,6 +2,7 @@ defmodule Tymeslot.Auth.ValidationTest do
   use Tymeslot.DataCase, async: true
   @moduletag :auth
 
+  alias Tymeslot.Auth
   alias Tymeslot.Auth.Validation
 
   describe "validate_new_password_input/1" do
@@ -19,6 +20,26 @@ defmodule Tymeslot.Auth.ValidationTest do
     test "anything else does not" do
       for value <- [nil, "", "false", false, "yes", 1],
           do: refute(Validation.terms_accepted?(value))
+    end
+  end
+
+  describe "normalise_email/1" do
+    test "gives a typed address the form a new account stores it in" do
+      for typed <- [" Ada.Lovelace@Example.COM ", "Jo\u0308RG@example.com", "a0xDEAD@example.com"] do
+        {:ok, account, _message} =
+          Auth.register_user(
+            %{"email" => typed, "password" => "ValidPassword123!", "terms_accepted" => "true"},
+            ip: "192.0.2.63",
+            via: :provisioning
+          )
+
+        assert Validation.normalise_email(typed) == account.email
+      end
+    end
+
+    test "is nil for what no account could be stored under" do
+      assert Enum.map(["", "   ", nil, %{}, <<255>>], &Validation.normalise_email/1) ==
+               [nil, nil, nil, nil, nil]
     end
   end
 

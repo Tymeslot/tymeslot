@@ -93,6 +93,28 @@ defmodule Tymeslot.Workers.ReregisterOutlookSubscriptionWorkerTest do
                "Microsoft rejected the stored credentials. Please reconnect the integration."
     end
 
+    # No request is expected: there is no token to make it with.
+    test "flags an integration whose credentials no longer decrypt, and discards" do
+      with_scoped_config(:tymeslot, :webhook_base_url, "https://hook.example.com")
+
+      integration =
+        insert(:calendar_integration,
+          provider: "outlook",
+          access_token_encrypted: :crypto.strong_rand_bytes(40),
+          refresh_token_encrypted: :crypto.strong_rand_bytes(40),
+          graph_subscription_id: "graph-sub-live",
+          graph_client_state: "client-state"
+        )
+
+      assert {:discard, reason} =
+               perform_job(ReregisterOutlookSubscriptionWorker, %{
+                 "calendar_integration_id" => integration.id
+               })
+
+      assert ReregisterOutlookSubscriptionWorker.expected_outcome?(reason)
+      assert Repo.reload!(integration).needs_reauth
+    end
+
     # `subscriptionRemoved`: the stored subscription is gone, so the first run
     # creates a replacement. A run the Oban lifeline repeats afterwards must
     # renew that replacement, not create a third subscription that would push

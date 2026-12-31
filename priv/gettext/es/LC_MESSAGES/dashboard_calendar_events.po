@@ -400,7 +400,7 @@ msgstr[1] "No se pudo enviar por correo la última actualización a estos invita
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
 #, elixir-autogen, elixir-format
 msgid "Add a title. A meeting without a main participant is known by its title."
-msgstr "Añade un título. Una reunión sin participante principal se reconoce por su título."
+msgstr "Agrega un título. Una reunión sin participante principal se reconoce por su título."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting_fields.ex
 #, elixir-autogen, elixir-format
@@ -533,3 +533,13 @@ msgstr "La serie de este evento cambió. Vuelve a abrir el evento para seguir ed
 #, elixir-autogen, elixir-format
 msgid "This series uses a time zone that only your calendar app knows, so it cannot be changed like this here. Please make this change in your calendar app."
 msgstr "Esta serie usa una zona horaria que solo conoce tu aplicación de calendario, y por eso no se puede cambiar así aquí. Haz este cambio en tu aplicación de calendario."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "The clocks change at the time of this event, so the events after it cannot be changed from here. Please start from the next event of the series."
+msgstr "El cambio de hora coincide con este evento, y por eso los eventos siguientes no se pueden cambiar desde aquí. Empieza desde el siguiente evento de la serie."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This date was added to the series outside its repeat rule, so the events after it cannot be changed from here. Please change this event on its own, or start from another date of the series."
+msgstr "Esta fecha se agregó a la serie fuera de su regla de repetición, y por eso los eventos siguientes no se pueden cambiar desde aquí. Cambia este evento por separado o empieza desde otra fecha de la serie."

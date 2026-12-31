@@ -92,6 +92,53 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.SchedulingRulesLiveTest do
     refute has_element?(view, "[data-testid='closed-window-warning']")
   end
 
+  # The type stores a 60-day window and two weeks' notice; its schedule's window
+  # is 14 days, which that notice would close.
+  for {field, refused} <- [
+        {"advance_booking_days", "2.5"},
+        {"advance_booking_days", "0"},
+        {"min_advance_hours", "9999"}
+      ] do
+    test "warns by the stored rule while #{field} holds the refused #{refused}", %{
+      conn: conn,
+      user: user,
+      default: default
+    } do
+      {:ok, _default} = Schedules.update_policy(default, %{advance_booking_days: 14})
+
+      meeting_type =
+        insert(:meeting_type, user: user, advance_booking_days: 60, min_advance_hours: 336)
+
+      view = open_editor(conn, meeting_type)
+      change_rule(view, unquote(field), unquote(refused))
+
+      assert has_element?(view, "#meeting-type-scheduling-rules-#{unquote(field)}-error")
+      refute has_element?(view, "[data-testid='closed-window-warning']")
+
+      # Clearing the window hands it back to the schedule, which closes it.
+      change_rule(view, "min_advance_hours", "336")
+      change_rule(view, "advance_booking_days", "")
+      assert has_element?(view, "[data-testid='closed-window-warning']")
+    end
+  end
+
+  test "a refused rule marks the Booking Rules tab until it is corrected", %{
+    conn: conn,
+    meeting_type: meeting_type
+  } do
+    view = open_editor(conn, meeting_type)
+    tab = "#meeting-type-form-tabs-tab-booking"
+
+    assert has_element?(view, tab)
+    refute has_element?(view, tab, "This tab contains errors")
+
+    change_rule(view, "min_advance_hours", "2.5")
+    assert has_element?(view, tab, "This tab contains errors")
+
+    change_rule(view, "min_advance_hours", "2")
+    refute has_element?(view, tab, "This tab contains errors")
+  end
+
   test "a value typed in is saved as this meeting type's own rule", %{
     conn: conn,
     user: user,
@@ -138,5 +185,58 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.SchedulingRulesLiveTest do
            )
 
     assert html =~ "must be less than or equal to 120"
+  end
+
+  test "a value that is not a whole number is refused, and the stored rule kept", %{
+    conn: conn,
+    user: user
+  } do
+    meeting_type = insert(:meeting_type, user: user, min_advance_hours: 48)
+    view = open_editor(conn, meeting_type)
+    notice = "#meeting-type-scheduling-rules-min_advance_hours"
+
+    change_rule(view, "min_advance_hours", "2.5")
+
+    assert MeetingTypes.get_meeting_type(meeting_type.id, user.id).min_advance_hours == 48
+    assert has_element?(view, ~s|#{notice}[value="2.5"]|)
+    assert has_element?(view, "#{notice}-error", "must be a whole number")
+    assert render(view) =~ "Unsaved changes"
+
+    # The refused rule stays marked while another one is saved.
+    change_rule(view, "buffer_before_minutes", "10")
+
+    saved = MeetingTypes.get_meeting_type(meeting_type.id, user.id)
+    assert {saved.buffer_before_minutes, saved.min_advance_hours} == {10, 48}
+    assert has_element?(view, "#{notice}-error", "must be a whole number")
+    assert render(view) =~ "Unsaved changes"
+
+    change_rule(view, "min_advance_hours", "")
+
+    assert MeetingTypes.get_meeting_type(meeting_type.id, user.id).min_advance_hours == nil
+    refute has_element?(view, "#{notice}-error")
+    assert render(view) =~ "All changes saved"
+  end
+
+  for field <-
+        ~w(buffer_before_minutes buffer_after_minutes min_advance_hours advance_booking_days) do
+    test "ties a refused #{field} to its input for screen readers, beside its hint", %{
+      conn: conn,
+      meeting_type: meeting_type
+    } do
+      view = open_editor(conn, meeting_type)
+      id = "meeting-type-scheduling-rules-#{unquote(field)}"
+
+      refute has_element?(view, "##{id}[aria-invalid]")
+
+      change_rule(view, unquote(field), "99999")
+
+      assert has_element?(
+               view,
+               "##{id}[aria-invalid='true'][aria-describedby='#{id}-error #{id}-hint']"
+             )
+
+      assert has_element?(view, "##{id}-error", "must be less than or equal to")
+      assert has_element?(view, "##{id}-hint")
+    end
   end
 end

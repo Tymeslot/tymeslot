@@ -13,6 +13,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestUnanswered do
   import Swoosh.Email
 
   alias Tymeslot.Emails.HostClock
+  alias Tymeslot.Emails.RecipientLocale
 
   alias Tymeslot.Emails.Shared.{
     BookingRequestLocation,
@@ -37,7 +38,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestUnanswered do
 
   @spec render(Meeting.t(), String.t()) :: Swoosh.Email.t()
   def render(%Meeting{} = meeting, locale) do
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_host(locale, fn ->
       clock = HostClock.for_meeting(meeting, locale)
       host_time = DateTimeUtils.convert_to_timezone(meeting.start_time, clock.timezone)
       details = meeting_details(meeting, host_time, clock)

@@ -242,9 +242,9 @@ msgstr[2] "Zamítnout vše (%{count})"
 #, elixir-autogen, elixir-format
 msgid "Decline the request from %{name} for %{count} session?"
 msgid_plural "Decline the request from %{name} for all %{count} sessions?"
-msgstr[0] "Zamítnout žádost od %{name} o %{count} termín?"
-msgstr[1] "Zamítnout žádost od %{name} o všechny %{count} termíny?"
-msgstr[2] "Zamítnout žádost od %{name} o všech %{count} termínů?"
+msgstr[0] "Zamítnout žádost účastníka %{name} o %{count} termín?"
+msgstr[1] "Zamítnout žádost účastníka %{name} o všechny %{count} termíny?"
+msgstr[2] "Zamítnout žádost účastníka %{name} o všech %{count} termínů?"
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format

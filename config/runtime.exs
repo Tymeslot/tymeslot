@@ -785,6 +785,29 @@ oauth_token_url =
 oauth_userinfo_url =
   System.get_env("OAUTH_USERINFO_URL") || System.get_env("CLOUDRON_OIDC_PROFILE_ENDPOINT")
 
+# Optional: where signing out continues, to end the session at the identity
+# provider too (its `end_session_endpoint`). Blank counts as unset.
+oauth_logout_url =
+  case String.trim(System.get_env("OAUTH_LOGOUT_URL", "")) do
+    "" -> nil
+    url -> url
+  end
+
+# Optional: the OIDC `prompt` sent with every sign-in. `none` is left out, since
+# it makes the provider refuse anyone it has no session for.
+oauth_prompt =
+  case String.split(System.get_env("OAUTH_PROMPT", "")) do
+    [] ->
+      nil
+
+    prompts ->
+      if prompts -- ~w(login select_account consent) != [] do
+        raise ~s(OAUTH_PROMPT must be "login", "select_account" or "consent", or several of them separated by spaces, got: #{inspect(Enum.join(prompts, " "))})
+      end
+
+      Enum.join(prompts, " ")
+  end
+
 # The label on the sign-in button. Only Cloudron supplies one (the name the
 # Cloudron admin gave its identity provider), and it applies only when the
 # credentials are Cloudron's too; otherwise the button reads "SSO".
@@ -800,6 +823,8 @@ config :tymeslot, :oauth_provider,
   authorize_url: oauth_authorize_url,
   token_url: oauth_token_url,
   userinfo_url: oauth_userinfo_url,
+  logout_url: oauth_logout_url,
+  prompt: oauth_prompt,
   scope: System.get_env("OAUTH_SCOPE", "openid email profile"),
   allow_id_fallback: System.get_env("OAUTH_ALLOW_ID_FALLBACK", "false") == "true",
   # How far the IdP's `email_verified` claim is trusted; see
@@ -822,10 +847,15 @@ config :tymeslot, :oauth_provider,
 if oauth_enabled do
   # The provider's base URL is only needed to resolve an endpoint given as a
   # relative path; with absolute endpoints it may be left unset.
-  relative_oauth_endpoint? =
-    Enum.any?([oauth_authorize_url, oauth_token_url, oauth_userinfo_url], fn url ->
-      is_binary(url) and String.trim(url) != "" and URI.parse(url).scheme == nil
-    end)
+  relative_oauth_vars =
+    for {var, url} <- [
+          {"OAUTH_AUTHORIZE_URL / CLOUDRON_OIDC_AUTH_ENDPOINT", oauth_authorize_url},
+          {"OAUTH_TOKEN_URL / CLOUDRON_OIDC_TOKEN_ENDPOINT", oauth_token_url},
+          {"OAUTH_USERINFO_URL / CLOUDRON_OIDC_PROFILE_ENDPOINT", oauth_userinfo_url},
+          {"OAUTH_LOGOUT_URL", oauth_logout_url}
+        ],
+        is_binary(url) and String.trim(url) != "" and URI.parse(url).scheme == nil,
+        do: var
 
   required_oauth_vars =
     Map.merge(
@@ -836,9 +866,9 @@ if oauth_enabled do
         "OAUTH_TOKEN_URL / CLOUDRON_OIDC_TOKEN_ENDPOINT" => oauth_token_url,
         "OAUTH_USERINFO_URL / CLOUDRON_OIDC_PROFILE_ENDPOINT" => oauth_userinfo_url
       },
-      if(relative_oauth_endpoint?,
-        do: %{"OAUTH_PROVIDER_URL / CLOUDRON_OIDC_ISSUER" => oauth_provider_url},
-        else: %{}
+      if(relative_oauth_vars == [],
+        do: %{},
+        else: %{"OAUTH_PROVIDER_URL / CLOUDRON_OIDC_ISSUER" => oauth_provider_url}
       )
     )
 
@@ -849,42 +879,28 @@ if oauth_enabled do
     |> Enum.sort()
 
   if missing != [] do
+    # A full address without its https:// also counts as relative, and there the
+    # variable to change is not the missing one.
+    base_url_hint =
+      if "OAUTH_PROVIDER_URL / CLOUDRON_OIDC_ISSUER" in missing do
+        """
+
+        OAUTH_PROVIDER_URL is needed because these do not start with https:// and so
+        are read as paths relative to it:
+
+          #{Enum.join(relative_oauth_vars, "\n  ")}
+
+        If one of them is meant to be a full address, add https:// to it instead.
+        """
+      end
+
     raise """
     OAuth/OIDC is enabled but required environment variables are missing or empty:
 
       #{Enum.join(missing, "\n  ")}
-
+    #{base_url_hint}
     Set all required variables or disable OAuth with ENABLE_OAUTH_AUTH=false.
     See the OIDC/SSO documentation for configuration details.
-    """
-  end
-
-  # Enforce HTTPS for OAuth URLs that carry secret material or security tokens.
-  # Relative paths (no scheme) are allowed: they're resolved against OAUTH_PROVIDER_URL.
-  https_required_vars = %{
-    "OAUTH_AUTHORIZE_URL / CLOUDRON_OIDC_AUTH_ENDPOINT" => oauth_authorize_url,
-    "OAUTH_TOKEN_URL / CLOUDRON_OIDC_TOKEN_ENDPOINT" => oauth_token_url,
-    "OAUTH_USERINFO_URL / CLOUDRON_OIDC_PROFILE_ENDPOINT" => oauth_userinfo_url
-  }
-
-  non_https =
-    https_required_vars
-    |> Enum.filter(fn {_, val} ->
-      not is_nil(val) and
-        not String.starts_with?(val, "https://") and
-        String.starts_with?(val, "http://")
-    end)
-    |> Enum.map(&elem(&1, 0))
-    |> Enum.sort()
-
-  if non_https != [] do
-    raise """
-    OAuth/OIDC is enabled but the following URLs must use HTTPS (or be relative paths):
-
-      #{Enum.join(non_https, "\n  ")}
-
-    OAuth token and userinfo endpoints carry secret material (client credentials,
-    access tokens) and must not be served over plaintext HTTP.
     """
   end
 

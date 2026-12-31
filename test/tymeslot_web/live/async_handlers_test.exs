@@ -125,7 +125,7 @@ defmodule TymeslotWeb.Live.AsyncHandlersTest do
         )
 
       stub(GoogleCalendarAPIMock, :list_calendars, fn _integration ->
-        {:error, :api_error}
+        {:error, :server_error, "HTTP 503"}
       end)
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")

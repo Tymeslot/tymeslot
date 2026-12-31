@@ -260,7 +260,7 @@ msgstr "Zamítnout žádost"
 #: lib/tymeslot_web/components/dashboard/meetings/decline_request_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Decline the request from %{name} for %{when}?"
-msgstr "Zamítnout žádost od %{name} na %{when}?"
+msgstr "Zamítnout žádost účastníka %{name} na %{when}?"
 
 #: lib/tymeslot_web/components/dashboard/meetings/decline_request_modal.ex
 #, elixir-autogen, elixir-format
@@ -295,7 +295,7 @@ msgstr "Žádosti"
 #: lib/tymeslot_web/components/dashboard/meetings/decline_request_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Shared with %{name} in the email they receive."
-msgstr "Sdíleno s %{name} v e-mailu, který obdrží."
+msgstr "Sdíleno s účastníkem %{name} v e-mailu, který obdrží."
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/request_actions.ex
 #, elixir-autogen, elixir-format

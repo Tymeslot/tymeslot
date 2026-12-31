@@ -16,9 +16,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesEditMasterTest do
   @moduletag :integrations
   @moduletag :unit
 
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
   import Tymeslot.Test.ICalSeriesFixtures
 
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series
+  alias Tymeslot.Integrations.Calendar.ICalParser
 
   @vtimezone vtimezone()
 
@@ -148,6 +150,65 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesEditMasterTest do
       master = master_of(edit!(document, "20260525T080000", changes, nil))
 
       assert "RRULE:FREQ=WEEKLY;UNTIL=20260601T093000Z" in master
+    end
+
+    # `T235959Z` would be read as a local date, and the last occurrence of a
+    # series moved past midnight would fall after it.
+    test "an UNTIL moved onto the last second of a UTC day stays an instant" do
+      document =
+        String.replace(
+          berlin_series(),
+          "RRULE:FREQ=WEEKLY",
+          "RRULE:FREQ=WEEKLY;UNTIL=20260601T215959Z"
+        )
+
+      changes = %{start_time: ~U[2026-05-04 10:00:00Z], end_time: ~U[2026-05-04 10:30:00Z]}
+
+      master = master_of(edit!(document, "20260504T100000", changes, nil))
+      assert "RRULE:FREQ=WEEKLY;UNTIL=20260601T235958Z" in master
+    end
+  end
+
+  # `T235959Z` marks a date as the end of a timed series. Moved as an instant,
+  # it would end the series a date early west of UTC, and a date late east of it.
+  describe "edit_master/4 moving a series whose UNTIL is a marked date" do
+    for {zone, rule, first, last_until, moves} <- [
+          {"America/Los_Angeles", "FREQ=WEEKLY", ~N[2026-05-11 19:00:00], "20260601",
+           [{1, :day, "20260602"}, {1, :hour, "20260601"}, {6, :hour, "20260602"}]},
+          {"Asia/Tokyo", "FREQ=DAILY", ~N[2026-05-11 08:00:00], "20260520",
+           [{1, :day, "20260521"}, {1, :hour, "20260520"}, {-9, :hour, "20260519"}]}
+        ],
+        {amount, unit, until} <- moves do
+      test "an UNTIL written T235959Z stays a date in #{zone}, moved by #{amount} #{unit}" do
+        freeze_clock(~U[2026-05-01 12:00:00Z])
+        zone = unquote(zone)
+        first = unquote(Macro.escape(first))
+        key = Calendar.strftime(first, "%Y%m%dT%H%M%S")
+
+        document =
+          "DTSTART;TZID=#{zone}:#{key}"
+          |> master()
+          |> String.replace(
+            "RRULE:FREQ=WEEKLY",
+            "RRULE:#{unquote(rule)};UNTIL=#{unquote(last_until)}T235959Z"
+          )
+          |> calendar()
+
+        start =
+          first
+          |> NaiveDateTime.add(unquote(amount), unquote(unit))
+          |> DateTime.from_naive!(zone)
+          |> DateTime.shift_zone!("Etc/UTC")
+
+        changes = %{start_time: start, end_time: DateTime.add(start, 30, :minute)}
+        moved = edit!(document, key, changes, nil)
+
+        assert "RRULE:#{unquote(rule)};UNTIL=#{unquote(until)}T235959Z" in master_of(moved)
+
+        before = normalised_events(document)
+        assert before != []
+        assert length(normalised_events(moved)) == length(before)
+      end
     end
   end
 
@@ -285,6 +346,51 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.SeriesEditMasterTest do
       [same_as_master, own_duration] = overrides_of(result)
       assert "DTEND;TZID=Europe/Berlin:20260511T144500" in same_as_master
       assert "DTEND;TZID=Europe/Berlin:20260518T150000" in own_duration
+    end
+  end
+
+  # The sync's parser reads a timed event with neither DTEND nor DURATION as
+  # ending where it starts, and one whose DURATION it cannot read as an hour
+  # long.
+  describe "edit_master/4 on a timed series that states no length it can use" do
+    defp weekly_from_4_may(length_line) do
+      "DTSTART:20260504T080000Z"
+      |> master()
+      |> String.replace("DURATION:PT30M\n", length_line)
+      |> calendar()
+    end
+
+    defp edited_length(document, starts, ends) do
+      result = edit!(document, "20260511T080000", %{start_time: starts, end_time: ends}, nil)
+      assert {:ok, [%{start_time: from, end_time: to}]} = ICalParser.parse(result)
+      {master_of(result), DateTime.diff(to, from, :minute)}
+    end
+
+    for minutes <- [30, 60, 90] do
+      test "stretches one with no length at all to #{minutes} minutes" do
+        ends = DateTime.add(~U[2026-05-11 08:00:00Z], unquote(minutes), :minute)
+
+        assert {_master, unquote(minutes)} =
+                 edited_length(weekly_from_4_may(""), ~U[2026-05-11 08:00:00Z], ends)
+      end
+    end
+
+    test "moves one with no length at all without giving it one" do
+      {master, 0} =
+        edited_length(weekly_from_4_may(""), ~U[2026-05-11 09:00:00Z], ~U[2026-05-11 09:00:00Z])
+
+      assert "DTSTART:20260504T090000Z" in master
+      refute Enum.any?(master, &String.starts_with?(&1, "DTEND"))
+    end
+
+    test "moves one with an unreadable DURATION as the hour it is shown as" do
+      {master, 60} =
+        "DURATION:about an hour\n"
+        |> weekly_from_4_may()
+        |> edited_length(~U[2026-05-11 09:00:00Z], ~U[2026-05-11 10:00:00Z])
+
+      assert "DTSTART:20260504T090000Z" in master
+      refute Enum.any?(master, &String.starts_with?(&1, "DTEND"))
     end
   end
 

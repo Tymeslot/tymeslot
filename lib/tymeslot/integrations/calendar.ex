@@ -47,6 +47,7 @@ defmodule Tymeslot.Integrations.Calendar do
   alias Tymeslot.Integrations.Calendar.Exchange.Creation, as: ExchangeCreation
   alias Tymeslot.Integrations.Calendar.Exchange.FreeBusy
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
+  alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Nextcloud.Login, as: NextcloudLogin
   alias Tymeslot.Integrations.Calendar.Orchestration.Workflows
@@ -182,6 +183,17 @@ defmodule Tymeslot.Integrations.Calendar do
   def get_integration(id, user_id) when is_integer(id) and is_integer(user_id) do
     Management.get_calendar_integration(id, user_id)
   end
+
+  @doc """
+  As `get_integration/2`, but an integration whose credentials no longer
+  decrypt is found too, with nil credentials: for its owner to reconnect,
+  test or disconnect it.
+  """
+  @spec get_stored_integration(integration_id(), user_id()) ::
+          {:ok, integration()} | {:error, :not_found}
+  defdelegate get_stored_integration(id, user_id),
+    to: IntegrationLookup,
+    as: :fetch_stored_integration_for_user
 
   @doc """
   The user's active Nextcloud calendar integrations, by id and name, for

@@ -19,37 +19,37 @@ msgstr "«%{title}» тепер закінчується о %{time} (%{date})"
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} booked a spot in your group meeting."
-msgstr "%{name} забронював(-ла) місце на вашій груповій зустрічі."
+msgstr "%{name} тепер серед учасників вашої групової зустрічі."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} cancelled their spot. No one else has confirmed a spot on this slot, so the meeting has been cancelled."
-msgstr "%{name} скасував(-ла) своє місце. Ніхто інший не підтвердив місце в цьому слоті, тому зустріч скасовано."
+msgstr "%{name} більше не бере участі, місце скасовано. Ніхто інший не підтвердив місце в цьому слоті, тому зустріч скасовано."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} cancelled their spot. Nobody is left on this slot, so the meeting has been cancelled and the time is free again."
-msgstr "%{name} скасував(-ла) своє місце. У цьому слоті більше нікого не лишилося, тому зустріч скасовано, а час знову вільний."
+msgstr "%{name} більше не бере участі, місце скасовано. У цьому слоті більше нікого не лишилося, тому зустріч скасовано, а час знову вільний."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} cancelled their spot. The meeting goes ahead for everyone else."
-msgstr "%{name} скасував(-ла) своє місце. Для всіх інших зустріч відбудеться за планом."
+msgstr "%{name} більше не бере участі, місце скасовано. Для всіх інших зустріч відбудеться за планом."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} moved their spot from %{from} to %{to}."
-msgstr "%{name} переніс(-ла) своє місце з %{from} на %{to}."
+msgstr "За рішенням учасника %{name} місце перенесено з %{from} на %{to}."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} moved their spot to %{to}."
-msgstr "%{name} переніс(-ла) своє місце на %{to}."
+msgstr "За рішенням учасника %{name} місце перенесено на %{to}."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} took a spot on this slot, so the meeting you were told had been cancelled goes ahead after all."
-msgstr "%{name} зайняв(-ла) місце в цьому слоті, тому зустріч, про скасування якої вас повідомили, усе ж відбудеться."
+msgstr "%{name} тепер займає місце в цьому слоті, тому зустріч, про скасування якої вас повідомили, усе ж відбудеться."
 
 #: lib/tymeslot/emails/templates/registration_closed.ex
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
@@ -168,7 +168,7 @@ msgstr "Зустріч відновлено: %{name} – %{date}"
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting cancelled: %{name} cancelled - %{date}"
-msgstr "Зустріч скасовано: %{name} скасував(-ла) – %{date}"
+msgstr "Зустріч скасовано: %{name} більше не бере участі – %{date}"
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
@@ -229,7 +229,7 @@ msgstr "Перенесено"
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
 msgid "Slot freed: %{name} cancelled - %{date}"
-msgstr "Слот звільнено: %{name} скасував(-ла) – %{date}"
+msgstr "Слот звільнено: %{name} більше не бере участі – %{date}"
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format
@@ -440,12 +440,12 @@ msgstr "Список також додано як файл CSV для елект
 #: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} asked to move their confirmed booking to this time, and the request wasn't answered before its deadline. The previous time had already been given up for it, so the booking has been cancelled. %{name} has been told and can book a new time."
-msgstr "%{name} попросив(-ла) перенести підтверджене бронювання на цей час, але на запит не відповіли до кінцевого терміну. Попередній час уже було звільнено для нього, тому бронювання скасовано. %{name} повідомлено, і можна забронювати новий час."
+msgstr "Запит від %{name} на перенесення підтвердженого бронювання на цей час залишився без відповіді до кінцевого терміну. Попередній час уже було звільнено для нього, тому бронювання скасовано. Учаснику %{name} надіслано сповіщення, і можна забронювати новий час."
 
 #: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} didn't pick a new time, so your meeting has expired."
-msgstr "%{name} не обрав(-ла) новий час, тому вашу зустріч протерміновано."
+msgstr "Відповідь від %{name} щодо нового часу не надійшла, тому вашу зустріч протерміновано."
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
 #, elixir-autogen, elixir-format
@@ -648,7 +648,7 @@ msgstr "Часовий пояс:"
 #: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format
 msgid "You asked %{name} to pick a new time for this meeting, and the request lapsed before they did. Its original time had already been given up, so the meeting has expired. %{name} has been told and can book again from your booking page."
-msgstr "Ви попросили %{name} обрати новий час для цієї зустрічі, але запит утратив чинність раніше, ніж новий час було обрано. Початковий час уже було звільнено, тому зустріч протерміновано. %{name} отримав(-ла) сповіщення й може знову забронювати зустріч на вашій сторінці бронювання."
+msgstr "Ви попросили %{name} обрати новий час для цієї зустрічі, але запит утратив чинність раніше, ніж новий час було обрано. Початковий час уже було звільнено, тому зустріч протерміновано. Учаснику %{name} надіслано сповіщення, і зустріч можна знову забронювати на вашій сторінці бронювання."
 
 #: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
 #, elixir-autogen, elixir-format

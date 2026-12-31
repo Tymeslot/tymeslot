@@ -55,6 +55,8 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
 
   import ErrorParser, only: [is_oauth_error_status: 1]
 
+  @too_many_requests "Too many requests"
+
   @typedoc """
   The three-element error shape both calendar API clients return: a machine
   readable reason alongside a message safe to surface to the caller.
@@ -234,8 +236,9 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
       `:refused` of a call to the API: that call was never made, so nothing
       is known of what it asked for, and a later refresh may be accepted.
 
-  Any other status is transient, a 200 that did not decode included, and
-  missing client credentials are an authentication error.
+  A 429 is `:rate_limited`, with the same message as one from the API. Any other
+  status is transient, a 200 that did not decode included, and missing client
+  credentials are an authentication error.
   """
   @spec token_refresh({:ok, TokenEndpoint.tokens()} | {:error, TokenEndpoint.refresh_error()}) ::
           {:ok, {String.t(), String.t(), DateTime.t()}} | {:error, atom(), String.t()}
@@ -253,6 +256,9 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
 
   def token_refresh({:error, {:http_error, status, _body}}),
     do: {:error, :network_error, "HTTP #{status}"}
+
+  def token_refresh({:error, {:rate_limited, seconds}}),
+    do: {:error, :rate_limited, wait_message(seconds, @too_many_requests)}
 
   def token_refresh({:error, {:network_error, reason}}),
     do: {:error, :network_error, "Network error: #{inspect(reason)}"}
@@ -283,7 +289,7 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
   end
 
   defp default_handle({:ok, %{status: 429} = response}, _label) do
-    {:error, :rate_limited, rate_limited_message(response, "Too many requests")}
+    {:error, :rate_limited, rate_limited_message(response, @too_many_requests)}
   end
 
   defp default_handle({:ok, %{status: status, body: body}}, label) when status in 500..599 do
@@ -308,12 +314,11 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
   `Retry-After` header gives a number of seconds, `fallback` otherwise.
   """
   @spec rate_limited_message(map(), String.t()) :: String.t()
-  def rate_limited_message(response, fallback) do
-    case Retry.retry_after_seconds(response) do
-      seconds when is_integer(seconds) -> RetryAfterMessage.encode(seconds)
-      nil -> fallback
-    end
-  end
+  def rate_limited_message(response, fallback),
+    do: response |> Retry.retry_after_seconds() |> wait_message(fallback)
+
+  defp wait_message(nil, fallback), do: fallback
+  defp wait_message(seconds, _fallback), do: RetryAfterMessage.encode(seconds)
 
   # A 408 is the server giving up on waiting for the request, which a resend
   # may well get through; every other 4xx here is a refusal of the request

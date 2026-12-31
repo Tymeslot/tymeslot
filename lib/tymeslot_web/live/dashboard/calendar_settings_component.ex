@@ -98,30 +98,35 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
     end
   end
 
-  defp update_freebusy(%{assigns: %{freebusy_profile: %{} = profile}} = socket, fun) do
+  # Enabling and disabling replace the button that was pressed, which would
+  # drop focus to the top of the page: `focus_id` is what takes its place.
+  defp update_freebusy(%{assigns: %{freebusy_profile: %{} = profile}} = socket, fun, focus_id) do
     case fun.(profile) do
-      {:ok, _updated} -> load_freebusy(socket)
+      {:ok, _updated} -> socket |> load_freebusy() |> focus_element(focus_id)
       {:error, _changeset} -> socket
     end
   end
 
-  defp update_freebusy(socket, _fun), do: socket
+  defp update_freebusy(socket, _fun, _focus_id), do: socket
+
+  defp focus_element(socket, nil), do: socket
+  defp focus_element(socket, id), do: push_event(socket, "focus", %{id: id})
 
   # --- Event Handlers ---
 
   @impl Phoenix.LiveComponent
   def handle_event("enable_freebusy", _params, socket) do
-    {:noreply, update_freebusy(socket, &FreeBusy.enable_feed/1)}
+    {:noreply, update_freebusy(socket, &FreeBusy.enable_feed/1, "freebusy-url")}
   end
 
   @impl Phoenix.LiveComponent
   def handle_event("regenerate_freebusy", _params, socket) do
-    {:noreply, update_freebusy(socket, &FreeBusy.regenerate_token/1)}
+    {:noreply, update_freebusy(socket, &FreeBusy.regenerate_token/1, nil)}
   end
 
   @impl Phoenix.LiveComponent
   def handle_event("disable_freebusy", _params, socket) do
-    {:noreply, update_freebusy(socket, &FreeBusy.disable_feed/1)}
+    {:noreply, update_freebusy(socket, &FreeBusy.disable_feed/1, "freebusy-enable")}
   end
 
   @impl Phoenix.LiveComponent
@@ -271,6 +276,12 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
 
         {:noreply, load_integrations(socket)}
 
+      # The credentials cannot be read, and the message says what to do. The
+      # reload shows the calendar as awaiting reconnection when it now is.
+      {:error, message} when is_binary(message) ->
+        Flash.error(message)
+        {:noreply, load_integrations(socket)}
+
       {:error, _reason} ->
         Flash.error(
           dgettext(
@@ -392,31 +403,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
             {:noreply, socket}
         end
       )
-    end
-  end
-
-  def handle_event("test_connection", %{"id" => id}, socket) do
-    user_id = socket.assigns.current_user.id
-
-    # `Calendar.test_connection/1` routes through `ConnectionProbe`, the
-    # single choke point for connection-test rate limiting: every provider,
-    # OAuth included, now draws from a real bucket, so no compensating guard
-    # belongs here.
-    with {:ok, int_id} <- parse_int(id),
-         {:ok, integration} <- Calendar.get_integration(int_id, user_id) do
-      integration
-      |> Calendar.test_connection()
-      |> Helpers.flash_connection_test(integration.provider)
-
-      {:noreply, socket}
-    else
-      {:error, :not_found} ->
-        Flash.error(dgettext("dashboard_calendar_settings", "Integration not found"))
-        {:noreply, socket}
-
-      :error ->
-        Flash.error(dgettext("dashboard_calendar_settings", "Invalid calendar ID"))
-        {:noreply, socket}
     end
   end
 

@@ -1,7 +1,9 @@
 defmodule Tymeslot.CalendarGrid.WriteTask do
   @moduledoc """
-  Runs one calendar write in a supervised task and sends `{tag, result}` to
-  the process that started it (a calendar's LiveView) once it returns.
+  Runs one calendar write of an organiser in a supervised task and sends
+  `{tag, result}` to the process that started it (a calendar's LiveView)
+  once it returns. Should that be gone by then, a failure is told on another
+  page the organiser has open (`Tymeslot.CalendarGrid.WriteReports`).
 
   A `{tag, ref}` tag sends `{tag, ref, result}` instead, for a caller with
   several writes of one kind in flight at once (the calendar's creates,
@@ -20,11 +22,13 @@ defmodule Tymeslot.CalendarGrid.WriteTask do
   require Logger
 
   alias Tymeslot.CalendarGrid.WriteGuardian
+  alias Tymeslot.CalendarGrid.WriteReports
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
 
-  @spec start(atom() | {atom(), term()}, (-> term()), term(), keyword()) :: :ok
-  def start(tag, fun, crash_result, opts \\ [])
+  @doc "Starts `fun`, a write to a calendar of `user_id`; see the module's documentation."
+  @spec start(pos_integer(), atom() | {atom(), term()}, (-> term()), term(), keyword()) :: :ok
+  def start(user_id, tag, fun, crash_result, opts \\ [])
       when (is_atom(tag) or (is_tuple(tag) and tuple_size(tag) == 2)) and is_function(fun, 0) do
     owner = self()
     report_to_guardian? = Keyword.get(opts, :report_to_guardian, false)
@@ -34,8 +38,8 @@ defmodule Tymeslot.CalendarGrid.WriteTask do
         message = message(tag, run_guarded(tag, fun, crash_result))
 
         if report_to_guardian?,
-          do: WriteGuardian.report(owner, message),
-          else: send(owner, message)
+          do: WriteGuardian.report(owner, user_id, message),
+          else: WriteReports.deliver(owner, user_id, message)
       end)
 
     :ok

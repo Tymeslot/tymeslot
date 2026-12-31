@@ -101,6 +101,41 @@ defmodule Tymeslot.CustomFields.ValidatorTest do
       assert {:error, _msg} = Validator.validate("2027-01-01", d)
     end
 
+    test "phone accepts a number and refuses words" do
+      d = %{"type" => "phone", "required" => true, "label" => "Mobile"}
+      assert {:ok, "+44 7700 900123"} = Validator.validate("+44 7700 900123", d)
+      assert {:error, _msg} = Validator.validate("call me", d)
+      assert {:error, _msg} = Validator.validate("", d)
+      assert {:ok, ""} = Validator.validate("", %{d | "required" => false})
+    end
+
+    test "url accepts a web address and refuses any other text or scheme" do
+      d = %{"type" => "url", "required" => true, "label" => "Website"}
+      assert {:ok, "https://example.com/cv"} = Validator.validate("https://example.com/cv", d)
+      assert {:error, _msg} = Validator.validate("my website", d)
+      assert {:error, _msg} = Validator.validate("javascript:alert(1)", d)
+      assert {:error, _msg} = Validator.validate("", d)
+      assert {:ok, ""} = Validator.validate("", %{d | "required" => false})
+    end
+
+    test "time accepts a time of day between its bounds, both included" do
+      d = %{
+        "type" => "time",
+        "required" => true,
+        "label" => "Arrival",
+        "min" => "09:00",
+        "max" => "17:00"
+      }
+
+      assert {:ok, "09:00"} = Validator.validate("09:00", d)
+      assert {:ok, "17:00"} = Validator.validate("17:00", d)
+      assert {:error, _msg} = Validator.validate("08:59", d)
+      assert {:error, _msg} = Validator.validate("17:01", d)
+      assert {:error, _msg} = Validator.validate("noon", d)
+      assert {:error, _msg} = Validator.validate("", d)
+      assert {:ok, ""} = Validator.validate("", %{d | "required" => false})
+    end
+
     test "an over-long text answer is rejected" do
       d = %{"type" => "short_text", "required" => true, "label" => "X"}
       assert {:error, _msg} = Validator.validate(String.duplicate("x", 3_000), d)

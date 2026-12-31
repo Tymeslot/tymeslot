@@ -76,11 +76,13 @@ msgstr "Domena ma zarezerwowaną końcówkę (.%{tld})"
 msgid "Domain has an invalid domain ending (.%{tld})"
 msgstr "Domena ma nieprawidłową końcówkę (.%{tld})"
 
+# one form
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Domain has an invalid domain ending (.%{tld}). Did you mean .%{suggestion}?"
 msgstr "Domena ma nieprawidłową końcówkę (.%{tld}). Czy chodziło o .%{suggestion}?"
 
+# one form
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Domain has an unrecognised domain ending (.%{tld}). Did you mean .%{suggestion}?"
@@ -141,11 +143,13 @@ msgstr "Adres e-mail ma zarezerwowaną końcówkę (.%{tld})"
 msgid "Email has an invalid domain ending (.%{tld})"
 msgstr "Adres e-mail ma nieprawidłową końcówkę (.%{tld})"
 
+# one form
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Email has an invalid domain ending (.%{tld}). Did you mean .%{suggestion}?"
 msgstr "Adres e-mail ma nieprawidłową końcówkę (.%{tld}). Czy chodziło o .%{suggestion}?"
 
+# one form
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Email has an unrecognised domain ending (.%{tld}). Did you mean .%{suggestion}?"
@@ -174,7 +178,7 @@ msgstr "W adresie e-mail brakuje części przed @"
 #: lib/tymeslot/security/url_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Enter a full address starting with https://, for example https://example.com"
-msgstr "Podaj pełny adres zaczynający się od https://, na przykład https://example.com"
+msgstr "<<Podaj|Prosimy podać>> pełny adres zaczynający się od https://, na przykład https://example.com"
 
 #: lib/tymeslot/integrations/shared/integration_name_validator.ex
 #, elixir-autogen, elixir-format
@@ -329,32 +333,32 @@ msgstr "Numer telefonu musi być tekstem"
 #: lib/tymeslot/security/field_validators/note_ack_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please acknowledge to continue"
-msgstr "Potwierdź, aby kontynuować"
+msgstr "<<Potwierdź|Prosimy potwierdzić>>, aby kontynuować"
 
 #: lib/tymeslot/security/field_validators/select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose an option"
-msgstr "Wybierz opcję"
+msgstr "<<Wybierz|Prosimy wybrać>> opcję"
 
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at least %{min}"
-msgstr "Wybierz co najmniej %{min}"
+msgstr "<<Wybierz|Prosimy wybrać>> co najmniej %{min}"
 
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at least one option"
-msgstr "Wybierz co najmniej jedną opcję"
+msgstr "<<Wybierz|Prosimy wybrać>> co najmniej jedną opcję"
 
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at most %{max}"
-msgstr "Wybierz co najwyżej %{max}"
+msgstr "<<Wybierz|Prosimy wybrać>> co najwyżej %{max}"
 
 #: lib/tymeslot/security/field_validators/select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose one of the available options"
-msgstr "Wybierz jedną z dostępnych opcji"
+msgstr "<<Wybierz|Prosimy wybrać>> jedną z dostępnych opcji"
 
 #: lib/tymeslot/security/url_validation.ex
 #, elixir-autogen, elixir-format
@@ -459,7 +463,7 @@ msgstr "Adres URL musi być tekstem"
 #: lib/tymeslot/security/url_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Use HTTPS for non-local servers"
-msgstr "W przypadku zdalnych serwerów używaj HTTPS"
+msgstr "W przypadku zdalnych serwerów <<używaj|należy używać>> HTTPS"
 
 #: lib/tymeslot/security/field_validators/username_validator.ex
 #, elixir-autogen, elixir-format
@@ -544,3 +548,18 @@ msgstr "Hasło musi zawierać co najmniej jeden znak specjalny"
 #, elixir-autogen, elixir-format
 msgid "Password must contain at least one uppercase letter"
 msgstr "Hasło musi zawierać co najmniej jedną wielką literę"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum length (%{max_length} characters)"
+msgstr "Wpisany tekst przekracza maksymalną liczbę znaków (%{max_length})"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
+msgstr "Wpisany tekst przekracza maksymalny rozmiar (%{max_input_bytes} B)"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Invalid text encoding"
+msgstr "Nieprawidłowe kodowanie tekstu"

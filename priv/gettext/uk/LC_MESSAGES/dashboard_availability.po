@@ -138,11 +138,6 @@ msgstr "Назва"
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component.ex
 #, elixir-autogen, elixir-format
-msgid "Quick break added"
-msgstr "Швидку перерву додано"
-
-#: lib/tymeslot_web/live/dashboard/availability/list_component.ex
-#, elixir-autogen, elixir-format
 msgid "Settings copied to %{day_names}"
 msgstr "Налаштування скопійовано на %{day_names}"
 
@@ -206,21 +201,6 @@ msgstr "Назва перерви має містити не більше 50 с�
 #, elixir-autogen, elixir-format
 msgid "Break label must be text"
 msgstr "Назва перерви має бути текстом"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration cannot exceed 8 hours (480 minutes)"
-msgstr "Тривалість не може перевищувати 8 годин (480 хвилин)"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration must be a valid number of minutes"
-msgstr "Тривалість має бути коректною кількістю хвилин"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration must be greater than 0 minutes"
-msgstr "Тривалість має бути більшою за 0 хвилин"
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component/break_helpers.ex
 #, elixir-autogen, elixir-format

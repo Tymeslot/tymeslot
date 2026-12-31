@@ -30,10 +30,6 @@ defmodule Tymeslot.StripeLiveFlow do
   @spec new(pid(), String.t(), keyword()) :: t()
   def new(report, name, opts), do: struct!(%__MODULE__{report: report, name: name}, opts)
 
-  @doc "The reason every step is skipped when no key is configured."
-  @spec no_key_reason() :: String.t()
-  def no_key_reason, do: @no_key
-
   @spec step(t(), String.t(), (-> term())) :: term()
   def step(flow, operation, fun) when is_function(fun, 0), do: step(flow, operation, [], fun)
 

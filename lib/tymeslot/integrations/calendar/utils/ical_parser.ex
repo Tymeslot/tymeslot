@@ -9,11 +9,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   alias Tymeslot.Infrastructure.Metrics
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
+  alias Tymeslot.Integrations.Calendar.ICalParser.EventLength
   alias Tymeslot.Integrations.Calendar.LargeReads
   alias Tymeslot.Integrations.Calendar.VTimezone
   alias Tymeslot.Timezones
   alias Tymeslot.Utils.DateTimeUtils
-  alias Tymeslot.Utils.DateTimeUtils.Duration
   alias Tymeslot.Utils.DateTimeUtils.ICal
 
   # Google's exports average about 20 bytes a line, the shortest of the real
@@ -31,6 +31,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # property. Extension properties are left as they are: a calendar may be full
   # of them, and none says when an event takes place.
   @lower_case_name ~r/^(?:(?i:begin|end):(?=[A-Z0-9-]*+[a-z])[A-Za-z0-9-]++|(?!X-|x-)[A-Z0-9-]*+[a-z][A-Za-z0-9-]*+(?=[;:]))/m
+
+  # The lines an event stands between. Whole lines: a description may well hold
+  # the same words, when somebody pastes an invitation into one.
+  @event_begin ~r/^BEGIN:VEVENT[ \t]*$/m
+  @event_end ~r/^END:VEVENT[ \t]*$/m
 
   @doc """
   Parses iCal content and returns a list of events.
@@ -155,7 +160,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # 5545, but what most publishers write, among the calendar's own properties
   # ahead of its components.
   defp calendar_timezone(content) do
-    [properties | _events] = String.split(content, "BEGIN:VEVENT", parts: 2)
+    [properties | _events] = String.split(content, @event_begin, parts: 2)
 
     with [_line, name] <- Regex.run(~r/^X-WR-TIMEZONE(?:;[^:\n]*)?:(.+)$/mi, properties),
          zone when is_binary(zone) <- Timezones.sanitize(name),
@@ -208,10 +213,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
   defp extract_vevent_blocks(content) do
     content
-    |> String.split("BEGIN:VEVENT")
+    |> String.split(@event_begin)
     |> Enum.drop(1)
     |> Enum.map(fn block ->
-      case String.split(block, "END:VEVENT", parts: 2) do
+      case String.split(block, @event_end, parts: 2) do
         [event_content | _rest] -> "BEGIN:VEVENT\n" <> event_content <> "\nEND:VEVENT"
         [] -> nil
       end
@@ -235,14 +240,16 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     # Occurrences added beside the rule's (RFC 5545 §3.8.5.2).
     rdates = list_dates.("RDATE")
 
-    {end_time, duration_defaulted} =
+    {{end_time, duration_defaulted}, nominal_length} =
       case parse_datetime_property(dtend, vtimezones) do
         nil ->
           duration = extract_property(lines, "DURATION")
-          calculate_end_time(start_time, duration, dtstart, vtimezones)
+
+          {calculate_end_time(start_time, duration, dtstart, vtimezones),
+           EventLength.nominal(start_time, duration)}
 
         dtend_time ->
-          {dtend_time, false}
+          {{dtend_time, false}, nil}
       end
 
     lines
@@ -260,6 +267,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       rdates: dates(rdates),
       start_time: start_time,
       end_time: end_time,
+      # DTSTART on its own clock, as written: `start_time` is another time of day
+      # where the clocks skip that one, and the series repeats at this one.
+      written_start: written_start(start_time, dtstart),
+      nominal_length: nominal_length,
       # A DURATION that could not be read or an end before the start, so
       # `end_time` is the default length instead: an hour for a timed event,
       # a day for an all-day one. The normaliser reports it, as it reports
@@ -433,13 +444,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   @spec settle_end(map()) :: map()
   def settle_end(%{start_time: %DateTime{} = starts, end_time: %DateTime{} = ends} = event) do
     if DateTime.before?(ends, starts),
-      do: Map.merge(event, %{end_time: default_end(starts), duration_defaulted: true}),
+      do:
+        Map.merge(event, %{end_time: EventLength.default_end(starts), duration_defaulted: true}),
       else: event
   end
 
   def settle_end(event), do: event
-
-  defp default_end(starts), do: DateTime.add(starts, 1, :hour)
 
   defp extract_attendees(lines) do
     lines
@@ -703,53 +713,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     end
   end
 
-  # The end an event's DTSTART and DURATION give when it has no DTEND, and
-  # whether DURATION was unreadable so the default length stands in for it.
-  defp calculate_end_time(nil, _duration, _dtstart, _vtimezones), do: {nil, false}
-
-  # RFC 5545 §3.6.1: with neither DTEND nor DURATION, a DATE-TIME DTSTART
-  # ends where it starts, and a DATE one takes up that whole day.
-  defp calculate_end_time(%DateTime{} = start_time, nil, _dtstart, _vtimezones),
-    do: {start_time, false}
-
-  defp calculate_end_time(%Date{} = start_time, nil, _dtstart, _vtimezones),
-    do: {Date.add(start_time, 1), false}
-
-  # RFC 5545 §3.3.6: a duration's days are nominal and its time part exact,
-  # so the days move DTSTART's wall-clock time on in its own zone (`P1D`
-  # across a DST change is still the same time the next day), and only then
-  # the hours, minutes and seconds are added as elapsed time.
-  defp calculate_end_time(%DateTime{} = start_time, duration_str, dtstart, vtimezones) do
-    case Duration.parse_nominal(duration_str) do
-      {:ok, {days, seconds}} ->
-        end_time =
-          start_time
-          |> add_nominal_days(days, dtstart, vtimezones)
-          |> DateTime.add(seconds, :second)
-
-        {end_time, false}
-
-      {:error, _reason} ->
-        {default_end(start_time), true}
-    end
+  defp calculate_end_time(start_time, duration, dtstart, vtimezones) do
+    EventLength.finish(start_time, duration, &days_later(start_time, &1, dtstart, vtimezones))
   end
 
-  # An all-day event spans whole days: its time part counts in whole days too,
-  # a part day rounding up (`PT48H` is two days, `P1DT12H` also two).
-  defp calculate_end_time(%Date{} = start_time, duration_str, _dtstart, _vtimezones) do
-    case Duration.parse_nominal(duration_str) do
-      {:ok, {days, seconds}} ->
-        days = days + div(seconds + 86_399, 86_400)
-        {Date.add(start_time, max(days, 1)), false}
-
-      {:error, _reason} ->
-        {Date.add(start_time, 1), true}
-    end
-  end
-
-  defp add_nominal_days(start_time, 0, _dtstart, _vtimezones), do: start_time
-
-  defp add_nominal_days(start_time, days, %{value: value, timezone: timezone}, vtimezones) do
+  defp days_later(start_time, days, %{value: value, timezone: timezone}, vtimezones) do
     with {:ok, %NaiveDateTime{} = naive} <- ICal.parse_ical_datetime(value),
          {:ok, end_time} <-
            wall_clock_to_utc(NaiveDateTime.add(naive, days, :day), timezone, vtimezones) do
@@ -758,6 +726,15 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       _unresolved -> DateTime.add(start_time, days, :day)
     end
   end
+
+  defp written_start(%DateTime{}, %{value: value}) do
+    case ICal.parse_ical_datetime(value) do
+      {:ok, %NaiveDateTime{} = written} -> written
+      _unreadable -> nil
+    end
+  end
+
+  defp written_start(_start_time, _dtstart), do: nil
 
   # EXDATE and RDATE: any number of lines, each a comma-separated list, each
   # value read as DTSTART is (its TZID, VALUE=DATE, or UTC), and in DTSTART's

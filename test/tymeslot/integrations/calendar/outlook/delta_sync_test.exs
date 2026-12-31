@@ -383,41 +383,28 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSyncTest do
     end
   end
 
-  describe "fetch_and_apply/1 - token refresh 3-tuple error" do
-    # Regression: a 3-tuple api_error from refresh_token used to escape the
-    # case clause in the fetch function and crash the caller. The fix wraps it
-    # into the catch-all handle_fetch_result clause that logs and classifies it.
-    test "logs and continues when token refresh returns an api_error 3-tuple" do
-      insert(:calendar_integration,
-        provider: "outlook",
-        is_active: true,
-        graph_delta_link:
-          "https://graph.microsoft.com/v1.0/me/calendarView/delta?$skiptoken=fake-skiptoken",
-        token_expires_at: nil
-      )
-
-      # Force refresh to return a 3-tuple api_error.
-      expect(OutlookCalendarAPIMock, :refresh_token, fn _integration ->
-        {:error, :api_error, "Token refresh failed"}
-      end)
-
-      # Without the 3-tuple fix, this raised CaseClauseError and the caller
-      # would receive {:error, exception}.
-      log =
-        capture_log(fn ->
-          integration =
-            insert(:calendar_integration,
-              provider: "outlook",
-              is_active: true,
-              graph_delta_link:
-                "https://graph.microsoft.com/v1.0/me/calendarView/delta?$skiptoken=fake-skiptoken",
-              token_expires_at: nil
-            )
-
-          assert {:error, :hard} = DeltaSync.fetch_and_apply(integration)
+  describe "fetch_and_apply/1 - token refresh error" do
+    for {type, class} <- [
+          network_error: :transient,
+          server_error: :transient,
+          rate_limited: :transient,
+          token_refresh_refused: :hard,
+          authentication_error: :hard
+        ] do
+      test "logs a refresh that failed with #{type} and reports it as #{class}" do
+        expect(OutlookCalendarAPIMock, :refresh_token, fn _integration ->
+          {:error, unquote(type), "Token refresh failed"}
         end)
 
-      assert log =~ "Outlook token refresh failed"
+        integration = outlook_integration(graph_delta_link: nil, token_expires_at: nil)
+
+        log =
+          capture_log(fn ->
+            assert {:error, unquote(class)} = DeltaSync.fetch_and_apply(integration)
+          end)
+
+        assert log =~ "Outlook token refresh failed"
+      end
     end
 
     # A revoked refresh token is Graph refusing the credentials, which only
@@ -436,16 +423,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSyncTest do
       LogCapture.attach()
 
       expect(OutlookCalendarAPIMock, :refresh_token, fn _integration ->
-        {:error, :api_error, %{"error" => "server_error", "refresh_token" => "rt-leak"}}
+        {:error, :network_error, "Network error: closed after refresh_token=rt-leak"}
       end)
 
       integration = outlook_integration(graph_delta_link: nil, token_expires_at: nil)
 
-      assert {:error, :hard} = DeltaSync.fetch_and_apply(integration)
+      assert {:error, :transient} = DeltaSync.fetch_and_apply(integration)
 
       %{meta: meta} = LogCapture.await_log("Outlook token refresh failed")
 
-      assert meta.error =~ "server_error"
+      assert meta.error =~ "network_error"
       refute meta.error =~ "rt-leak"
     end
   end

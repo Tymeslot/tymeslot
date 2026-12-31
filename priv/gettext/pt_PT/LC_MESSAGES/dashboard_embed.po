@@ -71,7 +71,7 @@ msgstr "Estado atual:"
 msgid "Customise"
 msgstr "Personalizar"
 
-#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#: lib/tymeslot_web/live/dashboard/embed_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Direct Link"
 msgstr "Ligação direta"
@@ -126,7 +126,7 @@ msgstr "Não foi possível guardar: %{errors}"
 msgid "Fixed button in corner of page"
 msgstr "Botão fixo no canto da página"
 
-#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#: lib/tymeslot_web/live/dashboard/embed_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Floating Button"
 msgstr "Botão flutuante"
@@ -146,7 +146,7 @@ msgstr "Como funciona a lista de domínios permitidos"
 msgid "Initial height (px)"
 msgstr "Altura inicial (px)"
 
-#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#: lib/tymeslot_web/live/dashboard/embed_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Inline Embed"
 msgstr "Incorporação na página"
@@ -191,15 +191,10 @@ msgstr "Introduza pelo menos um domínio."
 msgid "Popular"
 msgstr "Popular"
 
-#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#: lib/tymeslot_web/live/dashboard/embed_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Popup Modal"
 msgstr "Janela modal"
-
-#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
-#, elixir-autogen, elixir-format
-msgid "Previewing: %{type} Mode"
-msgstr "Pré-visualização: modo %{type}"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
 #, elixir-autogen, elixir-format
@@ -497,3 +492,8 @@ msgstr "Código de %{title}"
 #, elixir-autogen, elixir-format
 msgid "Embed only on websites that use HTTPS: on a page served over plain http://, the booking form's bot check cannot run, so bookings cannot be sent from it"
 msgstr "Incorpore apenas em sites que usem HTTPS: numa página servida por http:// simples, a verificação anti-bots do formulário de marcação não consegue ser executada, por isso não é possível enviar marcações a partir dessa página"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
+#, elixir-autogen, elixir-format
+msgid "Previewing: %{type}"
+msgstr "Pré-visualização: %{type}"

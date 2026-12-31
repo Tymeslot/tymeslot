@@ -77,6 +77,17 @@ defmodule Tymeslot.Meetings.BookingTitle do
   # title was rendered in whatever language they had when the booking was
   # made, and bookings older than the translated title hold the English one.
   defp built_from_template?(title, meeting_type, attendee_name) do
+    title in retired_titles(meeting_type, attendee_name) or
+      built_from_catalogue?(title, meeting_type, attendee_name)
+  end
+
+  # Titles in a wording no catalogue holds, but stored bookings do. When a
+  # translation of the template changes, its old wording belongs here, or the
+  # titles built from it are taken for renamed ones and shown untranslated.
+  defp retired_titles(meeting_type, attendee_name),
+    do: ["#{meeting_type} z #{attendee_name}", "#{meeting_type} s #{attendee_name}"]
+
+  defp built_from_catalogue?(title, meeting_type, attendee_name) do
     TymeslotWeb.Gettext
     |> Gettext.known_locales()
     |> Enum.any?(fn locale ->

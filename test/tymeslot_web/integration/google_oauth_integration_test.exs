@@ -13,10 +13,8 @@ defmodule TymeslotWeb.Integration.GoogleOAuthIntegrationTest do
   alias Tymeslot.AppEnv
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Security.Encryption
-  alias Tymeslot.Test.SuiteConfig
 
   @moduletag :oauth_integration
-  @moduletag skip: SuiteConfig.unless_included(:oauth_integration)
   @moduletag :auth
   @moduletag :integrations
 
@@ -28,15 +26,15 @@ defmodule TymeslotWeb.Integration.GoogleOAuthIntegrationTest do
     test "prevents CSRF attacks with state parameter validation" do
       enable_social_auth(:google_enabled)
 
-      # Setup: Create session with expected state
-      conn =
-        build_conn()
-        |> init_test_session(%{})
-        |> put_session(:_oauth_state, "expected_state")
+      # Setup: Start a real flow, so that the session holds the state it issued
+      started = get(build_conn(), ~p"/auth/google")
+      assert {_state, _code_verifier, _issued_at} = get_session(started, "_oauth_state")
 
       # Act: Attempt callback with wrong state
       conn =
-        get(conn, ~p"/auth/google/callback", %{
+        started
+        |> recycle()
+        |> get(~p"/auth/google/callback", %{
           "code" => "some_code",
           "state" => "wrong_state"
         })

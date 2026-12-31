@@ -431,6 +431,17 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRuleTest do
                "FREQ=WEEKLY;UNTIL=20260126T085959Z;BYDAY=MO"
     end
 
+    # A second before midnight UTC is `T235959Z`, which is read as a local
+    # date: in New York, one that still holds this 19:00.
+    test "a rule ending before midnight UTC leaves that evening out west of UTC" do
+      boundary = DateTime.new!(~D[2027-01-14], ~T[19:00:00], "America/New_York")
+      rule = RRule.end_before("FREQ=WEEKLY", boundary)
+
+      assert rule == "FREQ=WEEKLY;UNTIL=20270114T235958Z"
+      assert {:ok, parsed} = RRule.parse(rule)
+      assert DateTime.before?(RRule.until_instant(parsed, "America/New_York"), boundary)
+    end
+
     test "a floating rule ends a second before the wall clock, with no zone" do
       assert RRule.end_before("RRULE:FREQ=DAILY", ~N[2026-01-26 10:00:00]) ==
                "RRULE:FREQ=DAILY;UNTIL=20260126T095959"

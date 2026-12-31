@@ -234,7 +234,7 @@ msgstr "Annehmen"
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_status_badge.ex
 #, elixir-autogen, elixir-format
 msgid "Awaiting your approval"
-msgstr "Wartet auf Ihre Zusage"
+msgstr "Wartet auf Ihre Freigabe"
 
 #: lib/tymeslot_web/live/dashboard/bookings_management/request_actions.ex
 #, elixir-autogen, elixir-format
@@ -324,7 +324,7 @@ msgstr "Diese Anfrage wurde bereits beantwortet."
 #: lib/tymeslot_web/components/dashboard/meetings/decline_request_modal.ex
 #, elixir-autogen, elixir-format
 msgid "The slot is released immediately and %{name} is told it wasn't confirmed."
-msgstr "Der Termin wird sofort freigegeben und %{name} erfährt, dass er nicht bestätigt wurde."
+msgstr "Der Termin wird sofort wieder frei und %{name} erfährt, dass er nicht bestätigt wurde."
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_status_badge.ex
 #, elixir-autogen, elixir-format
@@ -344,7 +344,7 @@ msgstr "Diese Anfrage konnte nicht beantwortet werden."
 #: lib/tymeslot_web/live/dashboard/bookings_management/request_actions.ex
 #, elixir-autogen, elixir-format
 msgid "That time has since been booked, so the request can no longer be approved."
-msgstr "Dieser Termin wurde inzwischen gebucht, daher kann die Anfrage nicht mehr bestätigt werden."
+msgstr "Dieser Termin wurde inzwischen gebucht, daher kann die Anfrage nicht mehr angenommen werden."
 
 #: lib/tymeslot_web/components/dashboard/meetings/add_guests_modal.ex
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_actions.ex

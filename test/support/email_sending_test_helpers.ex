@@ -50,6 +50,21 @@ defmodule Tymeslot.EmailSendingTestHelpers do
     {:ok, view, html}
   end
 
+  @doc """
+  The ids of everything the email sending section lets its owner press, in
+  page order (`nil` for a control without one). Asserting the whole list says
+  what is not offered too, whatever id or event a new control would have.
+  """
+  @spec offered_controls(Phoenix.LiveViewTest.View.t()) :: [String.t() | nil]
+  def offered_controls(view) do
+    view
+    |> render()
+    |> Floki.parse_document!()
+    |> Floki.find("#email-sending-settings")
+    |> Floki.find("button, a[href], input[type='submit'], input[type='button'], [phx-click]")
+    |> Enum.map(fn element -> element |> List.wrap() |> Floki.attribute("id") |> List.first() end)
+  end
+
   @doc "Inserts a tested, disabled identity with caller-supplied fixture credentials."
   @spec saved_smtp_settings(UserSchema.t(), map(), keyword()) :: SendingIdentitySchema.t()
   def saved_smtp_settings(user, attrs, overrides \\ []) do

@@ -16,15 +16,18 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
   alias Tymeslot.MeetingPayments
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.MeetingTypes.{FixedDates, OfferedTimes}
+  alias Tymeslot.MeetingTypes.{FixedDates, OfferedTimes, PaymentAccess}
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Utils.ChangesetErrors
   alias TymeslotWeb.Dashboard.BookingLinkShare
+  alias TymeslotWeb.Dashboard.MeetingSettings.Card
   alias TymeslotWeb.Dashboard.MeetingSettings.EventsListComponent
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
+  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypesListComponent
   alias TymeslotWeb.Dashboard.ServiceSettings.ComponentView
   alias TymeslotWeb.Helpers.PaymentsAccessMessage
   alias TymeslotWeb.Live.Shared.RateLimit
+  alias TymeslotWeb.Live.Shared.ViewFocus
   require Logger
 
   # The two values a switch sends for the state it asks for.
@@ -49,7 +52,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
      |> assign(:group_bookings_allowed, true)
      |> assign(:recurring_bookings_allowed, true)
      |> assign(:booking_redirect_allowed, true)
-     |> assign(:payments_accepted, true)
+     |> assign(:payments_access, :ok)
      |> assign(:slug_draft, "")
      |> assign(:delete_sign_ups, {0, 0})
      |> assign(:delete_seat_refunds, nil)
@@ -96,14 +99,15 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
     |> assign(:venues, data.venues)
     |> assign(:calendar_integrations, data.calendar_integrations)
     |> assign(:payment_currency, price_currency(data.meeting_types, user_id))
-    |> assign(:payments_accepted, payments_accepted?(data.meeting_types, user_id))
+    |> assign(:payments_access, PaymentAccess.host_access(data.meeting_types, user_id))
     |> assign(:booking_pages, BookingPages.list(socket.assigns.profile.id))
     |> assign(:page_memberships, BookingPages.memberships(socket.assigns.profile.id))
     |> assign(:pages_editable, BookingPages.editable?(user_id))
   end
 
   # For each fixed-date type, the start of its next session open for
-  # registration, or of its next offered time for a one-to-one type, or nil:
+  # registration with a seat left, or of its next offered time for a
+  # one-to-one type, or nil:
   # the card says when that is, or that the type is off the booking page for
   # want of one.
   defp next_dates(meeting_types) do
@@ -146,26 +150,22 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
     end
   end
 
-  # Whether the host's paid meeting types can be sold, for the card warning
-  # that the booking page leaves them out. Asked only when one is paid.
-  defp payments_accepted?(meeting_types, user_id) do
-    not Enum.any?(meeting_types, & &1.payment_required) or
-      MeetingPayments.accepting_payments?(user_id)
-  end
-
   @impl Phoenix.LiveComponent
   def handle_event("booking_link_copied", _params, socket),
     do: {:noreply, BookingLinkShare.record(socket, socket.assigns.profile, "settings")}
 
-  def handle_event("toggle_add_form", _params, socket) do
-    show_add_form = !socket.assigns.show_add_form
-
+  def handle_event("toggle_add_form", _params, %{assigns: %{show_add_form: true}} = socket) do
     {:noreply,
-     assign(socket,
-       show_add_form: show_add_form,
-       editing_type: nil,
-       form_id: if(show_add_form, do: "meeting-type-form-new")
-     )}
+     socket
+     |> assign(show_add_form: false, editing_type: nil, form_id: nil)
+     |> ViewFocus.closed([MeetingTypesListComponent.add_button_id()])}
+  end
+
+  def handle_event("toggle_add_form", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(show_add_form: true, editing_type: nil, form_id: "meeting-type-form-new")
+     |> ViewFocus.opened(ComponentView.editor_title_id())}
   end
 
   def handle_event("edit_type", %{"id" => id}, socket) do
@@ -176,13 +176,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
           {:noreply, socket}
 
         type ->
-          {:noreply,
-           assign(socket,
-             editing_type: type,
-             show_add_form: false,
-             show_edit_overlay: true,
-             form_id: "meeting-type-form-edit-#{type.id}"
-           )}
+          {:noreply, open_editor(socket, type)}
       end
     end)
   end
@@ -552,13 +546,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
       send(self(), {:meeting_type_changed})
       Flash.info(duplicated_message(copy))
 
-      {:noreply,
-       assign(socket,
-         editing_type: copy,
-         show_add_form: false,
-         show_edit_overlay: true,
-         form_id: "meeting-type-form-edit-#{copy.id}"
-       )}
+      {:noreply, open_editor(socket, copy)}
     else
       nil ->
         Flash.error(dgettext("dashboard_integrations", "Meeting type not found"))
@@ -611,9 +599,29 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
       )
   end
 
-  defp close_form(socket) do
-    assign(socket, editing_type: nil, show_edit_overlay: false, form_id: nil)
+  defp open_editor(socket, type) do
+    socket
+    |> assign(
+      editing_type: type,
+      show_add_form: false,
+      show_edit_overlay: true,
+      form_id: "meeting-type-form-edit-#{type.id}"
+    )
+    |> ViewFocus.opened(ComponentView.editor_title_id())
   end
+
+  defp close_form(%{assigns: %{editing_type: type}} = socket) do
+    socket
+    |> assign(editing_type: nil, show_edit_overlay: false, form_id: nil)
+    |> ViewFocus.closed(edit_button_ids(type))
+  end
+
+  # A type is listed as a card or, as a one-off event, in a row of its own
+  # list, and an edit can move it from one to the other.
+  defp edit_button_ids(nil), do: []
+
+  defp edit_button_ids(%{id: id}),
+    do: [Card.edit_button_id(id), EventsListComponent.edit_button_id(id)]
 
   defp hide_slug_modal(socket) do
     socket

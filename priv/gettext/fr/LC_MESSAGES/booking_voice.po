@@ -33,13 +33,13 @@ msgstr "Confirmer la réservation"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Select a meeting type"
-msgstr "Sélectionnez un type de réunion"
+msgstr "<<Sélectionnez|Sélectionne>> un type de réunion"
 
 #: lib/tymeslot_web/themes/paper/voice.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "That time was just booked. Choose another."
-msgstr "Ce créneau vient d’être réservé. Choisissez-en un autre."
+msgstr "Ce créneau vient d’être réservé. <<Choisissez-en|Choisis-en>> un autre."
 
 #: lib/tymeslot_web/themes/quill/voice.ex
 #, elixir-autogen, elixir-format
@@ -63,7 +63,7 @@ msgstr "Réserver un autre rendez-vous"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Enter your details"
-msgstr "Saisissez vos coordonnées"
+msgstr "<<Saisissez vos|Saisis tes>> coordonnées"
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
@@ -81,13 +81,13 @@ msgstr "Demande envoyée"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Select a date and time"
-msgstr "Sélectionnez une date et une heure"
+msgstr "<<Sélectionnez|Sélectionne>> une date et une heure"
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Select a time"
-msgstr "Sélectionnez une heure"
+msgstr "<<Sélectionnez|Sélectionne>> une heure"
 
 #: lib/tymeslot_web/themes/paper/scheduling/details.ex
 #, elixir-autogen, elixir-format
@@ -123,7 +123,7 @@ msgstr "Travailler avec moi"
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "A little about you"
-msgstr "Quelques mots sur vous"
+msgstr "Quelques mots sur <<vous|toi>>"
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
@@ -149,24 +149,28 @@ msgctxt "folio"
 msgid "I'm not taking new bookings at the moment."
 msgstr "Je ne prends pas de nouvelles réservations pour le moment."
 
+# one form
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "See you on %{weekday} %{date}"
 msgstr "À %{weekday} %{date}"
 
+# one form
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "See you on %{weekday} %{date} instead"
 msgstr "À %{weekday} %{date} alors"
 
+# one form
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "See you on %{weekday} %{date} instead, %{name}"
 msgstr "À %{weekday} %{date} alors, %{name}"
 
+# one form
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
@@ -183,13 +187,13 @@ msgstr "Voir mon prochain jour libre"
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "Thank you. I'll reply to your request soon."
-msgstr "Merci. Je réponds bientôt à votre demande."
+msgstr "Merci. Je réponds bientôt à <<votre|ta>> demande."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "When suits you?"
-msgstr "Quand êtes-vous disponible ?"
+msgstr "Quand <<êtes-vous|es-tu>> disponible ?"
 
 #: lib/tymeslot_web/themes/paper/voice.ex
 #, elixir-autogen, elixir-format
@@ -213,46 +217,46 @@ msgstr "Déplacer le rendez-vous"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Select a date"
-msgstr "Sélectionnez une date"
+msgstr "<<Sélectionnez|Sélectionne>> une date"
 
 #: lib/tymeslot_web/themes/paper/voice.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Select an option"
-msgstr "Sélectionnez une option"
+msgstr "<<Sélectionnez|Sélectionne>> une option"
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your meeting has been rescheduled."
-msgstr "Votre rendez-vous a été déplacé."
+msgstr "<<Votre|Ton>> rendez-vous a été déplacé."
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your meeting is confirmed."
-msgstr "Votre rendez-vous est confirmé."
+msgstr "<<Votre|Ton>> rendez-vous est confirmé."
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your meeting with %{organizer} has been rescheduled."
-msgstr "Votre rendez-vous avec %{organizer} a été déplacé."
+msgstr "<<Votre|Ton>> rendez-vous avec %{organizer} a été déplacé."
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your meeting with %{organizer} is confirmed."
-msgstr "Votre rendez-vous avec %{organizer} est confirmé."
+msgstr "<<Votre|Ton>> rendez-vous avec %{organizer} est confirmé."
 
 #: lib/tymeslot_web/themes/paper/voice.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your request has been sent."
-msgstr "Votre demande a été envoyée."
+msgstr "<<Votre|Ta>> demande a été envoyée."
 
 #: lib/tymeslot_web/themes/paper/voice.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your request to %{organizer} has been sent."
-msgstr "Votre demande a été envoyée à %{organizer}."
+msgstr "<<Votre|Ta>> demande a été envoyée à %{organizer}."

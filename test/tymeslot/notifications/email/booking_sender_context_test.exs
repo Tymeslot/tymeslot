@@ -36,7 +36,7 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
 
   test "the disabled feature leaves legacy ownerless payloads untouched" do
     with_config(:tymeslot, custom_sender_enabled: false)
-    meeting = insert(:meeting)
+    meeting = insert(:meeting, organizer_user_id: nil)
 
     assert {:ok, loaded} =
              MeetingEmails.with_meeting(meeting.id, "sender test", &{:ok, &1})
@@ -46,7 +46,7 @@ defmodule Tymeslot.Notifications.Email.BookingSenderContextTest do
   end
 
   test "an ownerless booking carries the platform sender to its recipient callback" do
-    meeting = insert(:meeting)
+    meeting = insert(:meeting, organizer_user_id: nil)
 
     assert {:ok, loaded} =
              MeetingEmails.with_meeting(meeting.id, "sender test", &{:ok, &1})

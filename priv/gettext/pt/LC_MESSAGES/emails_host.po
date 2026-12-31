@@ -348,7 +348,7 @@ msgstr[1] "Enviamos o novo horário de término para os %{count} convidados por 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "You changed when \"%{title}\" ends in your external calendar, so Tymeslot updated the booking: it now ends at %{to} instead of %{from}."
-msgstr "Você alterou o término de \"%{title}\" no seu calendário externo, então o Tymeslot atualizou a reserva: agora ela termina às %{to} em vez de %{from}."
+msgstr "Você alterou o término de \"%{title}\" no seu calendário externo, então o Tymeslot atualizou o agendamento: agora ele termina às %{to} em vez de %{from}."
 
 #: lib/tymeslot/emails/templates/seat_update_for_organizer.ex
 #, elixir-autogen, elixir-format

@@ -106,7 +106,7 @@ defmodule Tymeslot.Telegram.BotSetupTest do
   describe "retry ladder" do
     test "retries after a transport error and succeeds" do
       responses = [
-        fn -> {:error, %Mint.TransportError{reason: :timeout}} end,
+        fn -> {:error, %Req.TransportError{reason: :timeout}} end,
         fn -> ok_response() end
       ]
 
@@ -134,7 +134,7 @@ defmodule Tymeslot.Telegram.BotSetupTest do
     end
 
     test "gives up after five attempts on a persistent transport error" do
-      expect_set_webhook(5, fn -> {:error, %Mint.TransportError{reason: :econnrefused}} end)
+      expect_set_webhook(5, fn -> {:error, %Req.TransportError{reason: :econnrefused}} end)
 
       # `Telegram.API` stringifies the transport reason before it gets here.
       assert BotSetup.register_webhook() == {:error, ":econnrefused"}

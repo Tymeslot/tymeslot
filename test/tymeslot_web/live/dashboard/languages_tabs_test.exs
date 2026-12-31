@@ -50,19 +50,17 @@ defmodule TymeslotWeb.Dashboard.LanguagesTabsTest do
       assert has_element?(view, "[data-testid='translate-fr'][aria-hidden='true']")
     end
 
-    test "with every interface language offered, each can be translated", %{
+    test "with every language offered, each can be translated", %{
       conn: conn,
       profile: profile
     } do
       with_languages(profile, content_locale: "en", translation_locales: [])
       {:ok, view, _html} = live(conn, ~p"/dashboard/languages")
 
-      for code <- Locales.supported_codes(:admin) -- ["en"],
-          do: refute(has_element?(view, "[data-testid='translate-#{code}'][aria-hidden]"))
-
-      # A booking-only language is not offered, so not translatable, until the
-      # organiser adds it.
-      assert has_element?(view, "[data-testid='translate-nl'][aria-hidden='true']")
+      for code <- Locales.supported_codes(:booking) -- ["en"] do
+        assert has_element?(view, "[data-testid='translate-#{code}']")
+        refute has_element?(view, "[data-testid='translate-#{code}'][aria-hidden]")
+      end
     end
 
     test "Make original sets only the original, whichever languages are offered", %{
@@ -146,7 +144,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesTabsTest do
       assert_patch(view, ~p"/dashboard/languages/#{first}")
     end
 
-    test "offering every interface language, each has a tab, but only chosen ones show what is left",
+    test "offering every language, each has a tab, but only chosen ones show what is left",
          %{
            conn: conn,
            user: user,
@@ -157,11 +155,10 @@ defmodule TymeslotWeb.Dashboard.LanguagesTabsTest do
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/languages/de")
 
-      for code <- Locales.supported_codes(:admin) -- ["en"],
+      for code <- Locales.supported_codes(:booking) -- ["en"],
           do: assert(has_element?(view, "#translation-language-tabs-tab-#{code}"))
 
       refute has_element?(view, "#translation-language-tabs-tab-en")
-      refute has_element?(view, "#translation-language-tabs-tab-nl")
       assert view |> element("#translation-language-tabs-tab-de") |> render() =~ "to translate"
       refute view |> element("#translation-language-tabs-tab-fr") |> render() =~ "to translate"
     end

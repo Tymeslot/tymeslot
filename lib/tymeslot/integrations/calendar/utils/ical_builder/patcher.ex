@@ -486,8 +486,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Patcher do
     do: split_alarms(rest, [line | properties], alarms)
 
   # A serialiser may answer with several lines (attendees, alarms) or with
-  # nothing at all, and Alarms uses bare newlines, so every replacement is
-  # normalised to a list of content lines here.
+  # nothing at all, so every replacement is taken as a list of content lines.
   defp content_lines(nil), do: []
-  defp content_lines(lines), do: String.split(lines, ~r/\r\n|\r|\n/, trim: true)
+  defp content_lines(lines), do: String.split(lines, "\r\n", trim: true)
 end

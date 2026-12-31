@@ -92,7 +92,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramCompositionTest do
       # shape the handler must surface as "Test failed: ..." without
       # ever creating the integration row.
       stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
       {:ok, view, _html} = live(conn, "/dashboard/automation")

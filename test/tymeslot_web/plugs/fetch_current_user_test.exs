@@ -80,5 +80,16 @@ defmodule TymeslotWeb.Plugs.FetchCurrentUserTest do
       assert Conn.get_session(conn, :user_token) == nil
       assert Conn.get_session(conn, :live_socket_id) == nil
     end
+
+    test "keeps such a token for signing out, without signing anyone in", %{conn: conn} do
+      conn =
+        conn
+        |> conn_with_session()
+        |> Conn.put_session(:user_token, "expired")
+        |> FetchCurrentUser.call(keep_dead_token: true)
+
+      assert conn.assigns.current_user == nil
+      assert Conn.get_session(conn, :user_token) == "expired"
+    end
   end
 end

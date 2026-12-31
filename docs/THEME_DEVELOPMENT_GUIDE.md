@@ -617,7 +617,7 @@ Size-driven compaction (compact calendar, smaller badges, form re-layout) is han
 
 When the scheduling page loads inside an iframe, `iframe_embed.js` continuously measures the page's content height and posts it to the parent on a 50ms loop. The parent iframe element grows AND shrinks to match — so themes should let the body flow to its natural content height in embedded mode (`height: max-content`, no `height: 100%` chains). See `shared/embed.css` for the shared rules and `themes/<theme>/modules/iframe.css` for the per-theme overrides.
 
-The embedder can supply `data-initial-height` (px) on the container as a placeholder height shown before the first measurement lands; `data-min-height` is still accepted as a legacy alias. After the first message, the iframe always matches reported content height.
+The embedder can supply `data-initial-height` (px) on the container as a placeholder height shown before the first measurement lands (600 when it is left out); `data-min-height` is still accepted as a legacy alias. After the first message, the iframe always matches reported content height.
 
 ### Creating Theme CSS
 
@@ -1348,7 +1348,7 @@ The step appears only when the meeting type has custom questions. The engine ren
 |---|---|---|---|
 | `button[phx-click="next_step"][phx-target]` and `button[phx-click="back_step"][phx-target]` | one of each on screen, so a test's selector is unambiguous | theme | `custom_fields_booking_flow_test.exs`, `long_single_select_flow_test.exs`, visual harness (`next` or `next_step`); `BookingDriver` reads their `data-intent="continue"` and `"back"` |
 | `form[id^="cq-form-"]` (`phx-submit="next_step"`), `input[name="value"]`, `select[name="value"]` | a text-like question and a long single select | shared (custom-questions inputs) | `long_single_select_flow_test.exs`, `custom_fields_booking_flow_test.exs`, visual harness |
-| `label.custom-question-option-card`, `label.custom-question-yes-no-tile` (`.is-yes`, `.is-no`, inside `.custom-question-yes-no`), `input[type="checkbox"][phx-value-value]` | the option, yes/no and acknowledgement inputs | shared (custom-questions inputs) | `custom_fields_booking_flow_test.exs`, `embed_sizes_matrix_test.exs`, visual harness |
+| `label.custom-question-option-card`, `label.custom-question-yes-no-tile` (`.is-yes`, `.is-no`, inside `.custom-question-yes-no`), `input[type="checkbox"][phx-value-choice]` | the option, yes/no and acknowledgement inputs | shared (custom-questions inputs) | `custom_fields_booking_flow_test.exs`, `embed_sizes_matrix_test.exs`, visual harness |
 
 #### Booking step
 
@@ -1409,7 +1409,7 @@ A theme's own `scheduling-theme-<slug>.css` and the `<slug>-theme` class on the 
 
 Themes can offer users four types of backgrounds:
 
-1. **Gradients** - CSS gradients defined in `Tymeslot.ThemeCustomizations.Presets.get_gradient_presets/0`
+1. **Gradients** - CSS gradients defined in `Tymeslot.ThemeCustomizations.Presets.Gradients.all/0`
 2. **Solid Colors** - User-selected hex colors
 3. **Preset Images/Videos** - Pre-defined options stored in `/priv/static/`
 4. **Custom Uploads**: user-uploaded images, videos or captions, for the fields the spec's option groups declare (`asset_fields/1`). `ThemeCustomizations.attach_asset/4` checks the file by its bytes (a WebVTT file must start with `WEBVTT`), stores it under a name of its own (`images/`, `videos/` or `captions/`) with an extension decided on the server (captions are always `.vtt`; an image or a video keeps the client's extension only when its kind takes it, and is refused otherwise), saves the owning group's `upload_changes/3` and, for a video, marks its field `pending` and queues its transcoding; the dashboard declares upload inputs only for declared fields, limited per kind by `UploadConstraints` (`.vtt` and 200 KB for captions).

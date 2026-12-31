@@ -295,7 +295,7 @@ defmodule Tymeslot.Auth.Invitations do
           String.t(),
           String.t(),
           keyword()
-        ) :: {:ok, UserSchema.t()} | {:error, provider_accept_error()}
+        ) :: {:ok, UserSchema.t(), String.t() | nil} | {:error, provider_accept_error()}
   def accept_with_provider(token, provider, code, code_verifier, callback_url, opts) do
     with :ok <- ensure_provider(provider) do
       case RateLimit.with_limit(
@@ -312,8 +312,9 @@ defmodule Tymeslot.Auth.Invitations do
   defp identify_and_link(token, provider, code, code_verifier, callback_url, opts) do
     with {:ok, identity} <-
            SocialAuthentication.identify(provider, code, code_verifier, callback_url, opts),
-         :ok <- ensure_identity_free(provider, identity) do
-      link_identity(token, provider, identity, opts)
+         :ok <- ensure_identity_free(provider, identity),
+         {:ok, user} <- link_identity(token, provider, identity, opts) do
+      {:ok, user, identity.id_token}
     end
   end
 

@@ -14,7 +14,7 @@ msgstr ""
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
 msgid "A test message is sent only to your current verified account email."
-msgstr "Eine Testnachricht wird nur an die aktuelle verifizierte E-Mail-Adresse Ihres Kontos gesendet."
+msgstr "Eine Testnachricht wird nur an die aktuelle bestätigte E-Mail-Adresse Ihres Kontos gesendet."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
 #, elixir-autogen, elixir-format
@@ -189,12 +189,12 @@ msgstr "Verwenden Sie einen öffentlichen SMTP-Server mit Authentifizierung und 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Verify your account email before testing or enabling custom SMTP."
-msgstr "Verifizieren Sie die E-Mail-Adresse Ihres Kontos, bevor Sie eigenes SMTP testen oder aktivieren."
+msgstr "Bestätigen Sie die E-Mail-Adresse Ihres Kontos, bevor Sie eigenes SMTP testen oder aktivieren."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
 msgid "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices."
-msgstr "Ihre SMTP-Identität sendet Buchungsbestätigungen, Erinnerungen, Absagen, Terminverschiebungen, Genehmigungen sowie Gast- und Gruppenmitteilungen."
+msgstr "Ihre SMTP-Identität sendet Buchungsbestätigungen, Erinnerungen, Absagen, Terminverschiebungen, Freigaben sowie Gast- und Gruppenmitteilungen."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
@@ -384,7 +384,7 @@ msgstr "Wenn Sie ein Konto verbinden, ersetzt es Ihre gespeicherte SMTP-Identit�
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/account_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Connecting sends a test message to your verified account email. If that fails, your current settings stay as they are."
-msgstr "Beim Verbinden wird eine Testnachricht an die verifizierte E-Mail-Adresse Ihres Kontos gesendet. Schlägt das fehl, bleiben Ihre aktuellen Einstellungen unverändert."
+msgstr "Beim Verbinden wird eine Testnachricht an die bestätigte E-Mail-Adresse Ihres Kontos gesendet. Schlägt das fehl, bleiben Ihre aktuellen Einstellungen unverändert."
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
 #, elixir-autogen, elixir-format
@@ -585,7 +585,7 @@ msgstr "Tymeslot nutzt diesen Zugriff ausschließlich, um Ihre Buchungs-E-Mails 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Verify your account email before connecting a %{provider} account."
-msgstr "Verifizieren Sie die E-Mail-Adresse Ihres Kontos, bevor Sie ein %{provider}-Konto verbinden."
+msgstr "Bestätigen Sie die E-Mail-Adresse Ihres Kontos, bevor Sie ein %{provider}-Konto verbinden."
 
 #: lib/tymeslot/email_sending/test_message.ex
 #, elixir-autogen, elixir-format

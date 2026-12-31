@@ -1,7 +1,7 @@
 defmodule Tymeslot.Mocks.Calendar do
   @moduledoc """
-  Calendar provider mocks (CalendarMock + Google/Outlook OAuth helpers) and
-  the `event/1` fixture builder used to construct synthetic calendar events.
+  Calendar provider mocks (CalendarMock) and the `event/1` fixture builder
+  used to construct synthetic calendar events.
 
   See `Tymeslot.TestMocks` for the public API (`setup_calendar_mocks/1`,
   `mock_calendar_event/1`).
@@ -26,30 +26,12 @@ defmodule Tymeslot.Mocks.Calendar do
       {:ok, CreatedEvent.new("mock-created-uid")}
     end)
     |> stub(:update_event, fn _uid, _event_data, _context -> :ok end)
-
-    google_url =
-      Keyword.get(opts, :google_oauth_url, "https://accounts.google.com/o/oauth2/v2/auth?test=1")
-
-    outlook_url =
-      Keyword.get(
-        opts,
-        :outlook_oauth_url,
-        "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?test=1"
-      )
-
-    stub(Tymeslot.GoogleOAuthHelperMock, :authorization_url, fn _user_id, _redirect_uri ->
-      google_url
-    end)
-
-    stub(Tymeslot.OutlookOAuthHelperMock, :authorization_url, fn _user_id, _redirect_uri ->
-      outlook_url
-    end)
   end
 
   @doc """
   Stubs just the calendar read paths to return no events — the common
   "user has no conflicting calendar events" setup, without the extra
-  create/update/oauth stubs that `setup/1` installs.
+  create/update stubs that `setup/1` installs.
   """
   @spec stub_no_events() :: term()
   def stub_no_events do

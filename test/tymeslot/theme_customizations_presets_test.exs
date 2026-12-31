@@ -3,36 +3,10 @@ defmodule Tymeslot.ThemeCustomizationsPresetsTest do
   @moduletag :utils
 
   alias Tymeslot.ThemeCustomizations.Presets
+  alias Tymeslot.ThemeCustomizations.Presets.ColourSchemes
+  alias Tymeslot.ThemeCustomizations.Presets.Images
 
   describe "Presets module" do
-    test "get_color_schemes/0 returns all color schemes" do
-      schemes = Presets.get_color_schemes()
-
-      assert Map.has_key?(schemes, "default")
-      assert Map.has_key?(schemes, "purple")
-      assert Map.has_key?(schemes, "sunset")
-      assert Map.has_key?(schemes, "ocean")
-    end
-
-    test "get_gradient_presets/0 returns all gradients" do
-      gradients = Presets.get_gradient_presets()
-
-      assert Map.has_key?(gradients, "gradient_1")
-      assert Map.has_key?(gradients, "gradient_2")
-    end
-
-    test "get_video_presets/0 returns video presets" do
-      videos = Presets.get_video_presets()
-
-      assert Map.has_key?(videos, "preset:rhythm-default")
-    end
-
-    test "get_image_presets/0 returns image presets" do
-      images = Presets.get_image_presets()
-
-      assert Map.has_key?(images, "preset:artistic-studio")
-    end
-
     test "take/2 returns the named presets in the order given, leaving out unknown ids" do
       assert [{"ocean", %{name: "Ocean Breeze"}}, {"default", %{name: "Default Turquoise"}}] =
                Presets.take(:color_scheme, ["ocean", "nope", "default"])
@@ -46,7 +20,7 @@ defmodule Tymeslot.ThemeCustomizationsPresetsTest do
     end
 
     test "every colour scheme names its mode, and only a light one carries dark colours" do
-      schemes = Map.values(Presets.get_color_schemes())
+      schemes = Map.values(ColourSchemes.all())
 
       assert schemes != []
       assert Enum.reject(schemes, &(&1.mode in [:light, :dark])) == []
@@ -75,12 +49,12 @@ defmodule Tymeslot.ThemeCustomizationsPresetsTest do
       dir = Application.app_dir(:tymeslot, "priv/static/images/themes/backgrounds")
 
       missing =
-        Presets.get_image_presets()
+        Images.all()
         |> Map.values()
         |> Enum.flat_map(&[&1.file, &1.thumbnail])
         |> Enum.reject(&File.exists?(Path.join(dir, &1)))
 
-      assert Presets.get_image_presets() != %{}
+      assert Images.all() != %{}
       assert missing == []
     end
   end

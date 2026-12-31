@@ -69,7 +69,6 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPIBehaviour do
               {:ok, map()} | api_error()
   @callback refresh_token(CalendarIntegrationSchema.t()) ::
               {:ok, {String.t(), String.t(), DateTime.t()}} | api_error()
-  @callback token_valid?(CalendarIntegrationSchema.t()) :: boolean()
   @callback list_events_incremental(CalendarIntegrationSchema.t()) ::
               {:ok, %{events: [map()], next_sync_token: String.t() | nil}}
               | {:error, :gone, String.t()}

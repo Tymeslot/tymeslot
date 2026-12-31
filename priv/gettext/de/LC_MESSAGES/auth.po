@@ -14,7 +14,7 @@ msgstr ""
 #: lib/tymeslot/auth/registration.ex
 #, elixir-autogen, elixir-format
 msgid "Account created successfully. Please check your email for verification instructions."
-msgstr "Konto erfolgreich erstellt. Bitte prüfen Sie Ihre E-Mails; dort finden Sie Anweisungen zur Verifizierung."
+msgstr "Konto erfolgreich erstellt. Bitte prüfen Sie Ihre E-Mails; dort finden Sie Anweisungen zur Bestätigung Ihrer Adresse."
 
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
@@ -163,11 +163,6 @@ msgstr "Bei Tymeslot anmelden"
 msgid "Logged out successfully."
 msgstr "Erfolgreich abgemeldet."
 
-#: lib/tymeslot_web/components/auth/session/login_component.ex
-#, elixir-autogen, elixir-format
-msgid "Logging in..."
-msgstr "Anmeldung läuft…"
-
 #: lib/tymeslot_web/components/auth/session/password_reset_component.ex
 #, elixir-autogen, elixir-format
 msgid "New Password"
@@ -218,7 +213,7 @@ msgstr "Neuen Link anfordern"
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
 msgid "Resend Verification Email"
-msgstr "Verifizierungs-E-Mail erneut senden"
+msgstr "Bestätigungs-E-Mail erneut senden"
 
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
@@ -254,12 +249,6 @@ msgid "Send Reset Instructions"
 msgstr "Anweisungen zum Zurücksetzen senden"
 
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
-#: lib/tymeslot_web/components/auth/session/password_reset_component.ex
-#, elixir-autogen, elixir-format
-msgid "Sending..."
-msgstr "Wird gesendet…"
-
-#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
 msgid "Sent to"
 msgstr "Gesendet an"
@@ -274,11 +263,6 @@ msgstr "Neues Passwort festlegen"
 #, elixir-autogen, elixir-format
 msgid "Sign up"
 msgstr "Registrieren"
-
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
-#, elixir-autogen, elixir-format
-msgid "Signing up..."
-msgstr "Registrierung läuft…"
 
 #: lib/tymeslot_web/components/auth/registration/signup_component.ex
 #, elixir-autogen, elixir-format
@@ -308,12 +292,12 @@ msgstr "Der Sicherheitslink, dem Sie gefolgt sind, ist nicht mehr gültig. Bitte
 #: lib/tymeslot_web/controllers/auth/session_controller.ex
 #, elixir-autogen, elixir-format
 msgid "This verification link has expired. Please request a new verification email to continue."
-msgstr "Dieser Verifizierungslink ist abgelaufen. Bitte fordern Sie eine neue Verifizierungs-E-Mail an, um fortzufahren."
+msgstr "Dieser Bestätigungslink ist abgelaufen. Bitte fordern Sie eine neue Bestätigungs-E-Mail an, um fortzufahren."
 
 #: lib/tymeslot_web/controllers/auth/session_controller.ex
 #, elixir-autogen, elixir-format
 msgid "This verification link is no longer valid. If you've requested a newer verification email, please open the link in the most recent one."
-msgstr "Dieser Verifizierungslink ist nicht mehr gültig. Falls Sie eine neuere Verifizierungs-E-Mail angefordert haben, öffnen Sie bitte den Link in der aktuellsten."
+msgstr "Dieser Bestätigungslink ist nicht mehr gültig. Falls Sie eine neuere Bestätigungs-E-Mail angefordert haben, öffnen Sie bitte den Link in der aktuellsten."
 
 #: lib/tymeslot_web/components/auth/shared/password_toggle_button_component.ex
 #, elixir-autogen, elixir-format
@@ -328,12 +312,12 @@ msgstr "Erneut versuchen"
 #: lib/tymeslot_web/live/auth_live/verification_events.ex
 #, elixir-autogen, elixir-format
 msgid "Verification email sent! Please check your inbox."
-msgstr "Verifizierungs-E-Mail gesendet! Bitte prüfen Sie Ihren Posteingang."
+msgstr "Bestätigungs-E-Mail gesendet! Bitte prüfen Sie Ihren Posteingang."
 
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
 msgid "Verify Your Email"
-msgstr "Verifizieren Sie Ihre E-Mail-Adresse"
+msgstr "Bestätigen Sie Ihre E-Mail-Adresse"
 
 #: lib/tymeslot_web/components/auth/registration/complete_registration_component.ex
 #, elixir-autogen, elixir-format
@@ -343,7 +327,7 @@ msgstr "Möchten Sie von vorne beginnen?"
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
 msgid "We've just sent you a verification email! Please click the link in the email to confirm your address and finish setting up your account."
-msgstr "Wir haben Ihnen soeben eine Verifizierungs-E-Mail gesendet! Bitte klicken Sie auf den Link in der E-Mail, um Ihre Adresse zu bestätigen und die Einrichtung Ihres Kontos abzuschließen."
+msgstr "Wir haben Ihnen soeben eine Bestätigungs-E-Mail gesendet! Bitte klicken Sie auf den Link in der E-Mail, um Ihre Adresse zu bestätigen und die Einrichtung Ihres Kontos abzuschließen."
 
 #: lib/tymeslot_web/components/auth/session/password_reset_component.ex
 #, elixir-autogen, elixir-format
@@ -356,14 +340,15 @@ msgid "Welcome Back!"
 msgstr "Willkommen zurück!"
 
 #: lib/tymeslot_web/controllers/auth/session_controller.ex
+#: lib/tymeslot_web/live/auth_live/verification_events.ex
 #, elixir-autogen, elixir-format
 msgid "Your email has been successfully verified! Please log in to continue."
-msgstr "Ihre E-Mail-Adresse wurde erfolgreich verifiziert! Bitte melden Sie sich an, um fortzufahren."
+msgstr "Ihre E-Mail-Adresse wurde erfolgreich bestätigt! Bitte melden Sie sich an, um fortzufahren."
 
 #: lib/tymeslot_web/controllers/auth/session_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Your email has been successfully verified! You're now logged in."
-msgstr "Ihre E-Mail-Adresse wurde erfolgreich verifiziert! Sie sind jetzt angemeldet."
+msgstr "Ihre E-Mail-Adresse wurde erfolgreich bestätigt! Sie sind jetzt angemeldet."
 
 #: lib/tymeslot_web/components/auth/session/password_reset_component.ex
 #, elixir-autogen, elixir-format
@@ -755,6 +740,7 @@ msgid "Restore my account"
 msgstr "Mein Konto wiederherstellen"
 
 #: lib/tymeslot_web/controllers/auth/account_restore_html.ex
+#: lib/tymeslot_web/controllers/auth/session_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Sign out"
 msgstr "Abmelden"
@@ -896,3 +882,14 @@ msgstr "Falsche Adresse? Von vorne beginnen"
 #, elixir-autogen, elixir-format
 msgid "Welcome back. Your account has been restored, but your booking page offers no times, because the calendar server refuses access to %{names}."
 msgstr "Willkommen zurück. Ihr Konto wurde wiederhergestellt, aber Ihre Buchungsseite bietet keine Zeiten an, weil der Kalenderserver den Zugriff auf %{names} verweigert."
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#, elixir-autogen, elixir-format
+msgid "Start again with %{provider}"
+msgstr "Erneut mit %{provider} beginnen"
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#: lib/tymeslot_web/live/auth_live/verification_events.ex
+#, elixir-autogen, elixir-format
+msgid "We couldn't send you a verification email just now. Please try again later."
+msgstr "Wir konnten Ihnen gerade keine Bestätigungs-E-Mail senden. Bitte versuchen Sie es später erneut."

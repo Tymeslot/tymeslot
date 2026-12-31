@@ -265,7 +265,8 @@ defmodule Tymeslot.Emails.Templates.BookingApprovalEmailsTest do
 
       assert email.subject =~ "Request expired"
       assert email.html_body =~ "get to your request in time"
-      refute email.html_body =~ "wasn't able to take this booking"
+      refute email.html_body =~ "able to take this booking"
+      refute email.text_body =~ "able to take this booking"
     end
 
     test "the two variants do not share a subject line" do

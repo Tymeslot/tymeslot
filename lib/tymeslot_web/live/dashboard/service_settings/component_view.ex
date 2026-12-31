@@ -18,11 +18,18 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
   alias TymeslotWeb.Dashboard.MeetingSettings.InvitationsComponent
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypesListComponent
+  alias TymeslotWeb.Dashboard.MeetingSettings.NotTakingBookings
   alias TymeslotWeb.Dashboard.MeetingSettings.SchedulingSettingsComponent
   alias TymeslotWeb.Endpoint
 
+  @doc "The id of the add and edit form's heading."
+  @spec editor_title_id() :: String.t()
+  def editor_title_id, do: "meeting-type-editor-title"
+
   @spec settings(map()) :: Phoenix.LiveView.Rendered.t()
   def settings(assigns) do
+    assigns = assign(assigns, :unbookable_reason, unbookable_reason(assigns))
+
     ~H"""
     <div id={@id}>
       <.dashboard_page
@@ -45,6 +52,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
           >
             <.card class="space-y-4">
               <.section_header
+                id={editor_title_id()}
                 icon="hero-squares-2x2"
                 title={
                   if @editing_type,
@@ -72,6 +80,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
                 profile={@profile}
                 current_user_id={@current_user.id}
                 time_format={@time_format}
+                unbookable_reason={@unbookable_reason}
               />
 
               <%!-- Direct booking link, always at hand while editing (needs a username) --%>
@@ -93,7 +102,11 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
                     phx-hook="CopyOnClick"
                     phx-click="booking_link_copied"
                     phx-target={@myself}
-                    data-copy-text={type_url(assigns, @editing_type)}
+                    disabled={@unbookable_reason != nil}
+                    tooltip={@unbookable_reason}
+                    data-copy-text={
+                      if(is_nil(@unbookable_reason), do: type_url(assigns, @editing_type))
+                    }
                     data-copy-feedback={dgettext("dashboard_integrations", "Booking link copied!")}
                   >
                     {dgettext("dashboard_integrations", "Copy")}
@@ -107,7 +120,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
                     {dgettext("dashboard_integrations", "Change link")}
                   </.action_button>
                 </div>
-                <p class="text-token-sm text-tymeslot-500">
+                <p :if={is_nil(@unbookable_reason)} class="text-token-sm text-tymeslot-500">
                   {dgettext(
                     "dashboard_integrations",
                     "Anyone with this link can book this meeting type directly, without seeing your other meeting types."
@@ -165,7 +178,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
                 next_dates={@next_dates}
                 timezone={(@profile && @profile.timezone) || "Etc/UTC"}
                 time_format={@time_format}
-                payments_accepted={@payments_accepted}
+                payments_access={@payments_access}
                 username={@profile.username}
                 booking_pages={@booking_pages}
                 page_memberships={@page_memberships}
@@ -180,6 +193,8 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
               timezone={(@profile && @profile.timezone) || "Etc/UTC"}
               time_format={@time_format}
               venues={@venues}
+              group_bookings_allowed={@group_bookings_allowed}
+              payments_access={@payments_access}
               parent_myself={@myself}
             />
 
@@ -208,6 +223,13 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
     </div>
     """
   end
+
+  # Why guests cannot book the type being edited, whose link is then not
+  # offered to copy, or nil.
+  defp unbookable_reason(%{editing_type: nil}), do: nil
+
+  defp unbookable_reason(%{editing_type: type} = assigns),
+    do: NotTakingBookings.reason(type, assigns.group_bookings_allowed, assigns.payments_access)
 
   # The public base of a meeting type's booking link, e.g. "https://host/alice".
   # Returns nil when the profile has no username yet (link UI is then hidden).

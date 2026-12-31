@@ -8,21 +8,18 @@ defmodule TymeslotWeb.Live.MultilingualBookingTest do
   import Mox
 
   alias Tymeslot.Locales
+  alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Repo
+  alias Tymeslot.TestMocks
+  alias TymeslotWeb.BookingDriver
 
   setup do
     # Create a user with calendar integration for booking flow
     user = insert(:user)
-    # Booking-only languages (Dutch) are offered only to hosts who add them, so
-    # this host adds every one, and "every supported locale" below means all of
-    # them.
-    profile =
-      insert(:profile,
-        user: user,
-        username: "multilingual-user",
-        translation_locales: Locales.supported_codes(:booking) -- Locales.supported_codes(:admin)
-      )
+    profile = insert(:profile, user: user, username: "multilingual-user")
 
-    # Stub calendar operations to avoid Mox errors
+    TestMocks.setup_all_mocks()
+
     stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _integration,
                                                                 _range_start,
                                                                 _range_end ->
@@ -270,32 +267,34 @@ defmodule TymeslotWeb.Live.MultilingualBookingTest do
   end
 
   describe "multilingual booking flow completeness" do
-    test "completes full booking flow in every supported locale", %{
-      conn: conn,
-      username: username
-    } do
-      supported = Locales.supported_codes(:booking)
-      refute supported == []
+    @booking_locales Locales.supported_codes(:booking)
 
-      # The booking flow must render end-to-end in each supported locale,
-      # including the non-default ones.
-      for locale <- supported do
-        view = start_view(conn, username, locale, "30min")
-
-        assert render(view) =~ ~s(data-locale="#{locale}")
-        assert has_element?(view, "[data-testid='duration-option']")
-      end
+    test "a booking page is offered in more languages than English" do
+      assert [_first, _second | _rest] = Locales.supported_codes(:booking)
     end
 
-    test "language persists throughout booking flow steps", %{conn: conn, username: username} do
-      view = start_view(conn, username, "de", "30min")
+    for locale <- @booking_locales do
+      @locale locale
 
-      # Start in German
-      assert render(view) =~ "data-locale=\"de\""
-      assert has_element?(view, "[data-testid='duration-option']")
+      test "a visitor books from start to confirmation in #{locale}", %{
+        conn: conn,
+        username: username
+      } do
+        view = start_view(conn, username, @locale)
+        assert has_element?(view, "[data-locale='#{@locale}']")
 
-      # Verify the locale is still German
-      assert render(view) =~ "data-locale=\"de\""
+        BookingDriver.book(view, attendee: %{name: "Ada", email: "ada@example.com"})
+
+        heading =
+          Gettext.with_locale(TymeslotWeb.Gettext, @locale, fn ->
+            Gettext.dgettext(TymeslotWeb.Gettext, "booking_confirmation", "Meeting Confirmed!")
+          end)
+
+        assert has_element?(view, "[data-testid='confirmation-heading']", heading)
+
+        assert %{attendee_locale: @locale} =
+                 Repo.get_by!(MeetingSchema, attendee_email: "ada@example.com")
+      end
     end
 
     test "persists language selection on meeting management pages", %{

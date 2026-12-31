@@ -117,6 +117,26 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.StuckChangesTest do
     assert Repo.reload!(row).sync_state == "synced"
   end
 
+  test "Retry on a calendar whose credentials broke meanwhile asks for a reconnect", %{
+    conn: conn,
+    integration: integration
+  } do
+    {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+    # 0xFF is no data key's id, so the value reads as corrupt.
+    integration
+    |> Changeset.change(password_encrypted: <<255>> <> :crypto.strong_rand_bytes(60))
+    |> Repo.update!()
+
+    view |> retry_button(integration) |> render_click()
+
+    html = render(view)
+    assert html =~ "Please reconnect the integration."
+    refute html =~ "Could not retry the changes"
+    assert has_element?(view, "button[phx-click='show_reconnect']")
+    assert Repo.reload!(integration).needs_reauth
+  end
+
   test "a calendar with nothing stuck shows no notice and no Retry", %{
     conn: conn,
     integration: integration,

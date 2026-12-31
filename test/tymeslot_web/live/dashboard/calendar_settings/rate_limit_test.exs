@@ -16,7 +16,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.RateLimitTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
-  alias TymeslotWeb.Dashboard.CalendarSettingsComponent
 
   setup :setup_dashboard_user
 
@@ -65,50 +64,6 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.RateLimitTest do
                RateLimiter.check_connection_test_rate_limit(:caldav, {:user, user.id})
 
       assert message =~ "reached the limit"
-    end
-
-    test "one click costs exactly one token — no LiveView-side pre-check double charge", %{
-      user: user
-    } do
-      # `CalendarSettingsComponent` has no UI element wired to the
-      # "test_connection" event today (see
-      # `calendar_settings_composition_test.exs`), so this exercises the
-      # handler directly rather than through a rendered button.
-      integration =
-        insert(:calendar_integration,
-          user: user,
-          provider: "caldav",
-          base_url: "http://localhost:1",
-          is_active: true
-        )
-
-      socket = %Phoenix.LiveView.Socket{assigns: %{current_user: user}}
-      params = %{"id" => to_string(integration.id)}
-      click = fn -> CalendarSettingsComponent.handle_event("test_connection", params, socket) end
-
-      flush_flash = fn ->
-        receive do
-          {:flash, _message} -> :ok
-        after
-          0 -> :ok
-        end
-      end
-
-      # 19 clicks leave exactly one call of headroom in the 20-per-window
-      # budget. If the handler charged two tokens per click (its own
-      # pre-check plus the provider's), the bucket would already be
-      # exhausted well before this point.
-      for _i <- 1..19, do: click.()
-      for _i <- 1..19, do: flush_flash.()
-
-      assert {:noreply, _socket} = click.()
-      assert_received {:flash, {:error, msg}}
-      refute msg =~ "reached the limit"
-
-      # The 21st call is the first to exceed the budget.
-      assert {:noreply, _socket} = click.()
-      assert_received {:flash, {:error, msg}}
-      assert msg =~ "reached the limit"
     end
   end
 

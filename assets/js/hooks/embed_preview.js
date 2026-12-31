@@ -344,7 +344,7 @@ export const EmbedPreview = {
       // A preview iframe never posts its height: iframe_embed.js bails out of
       // embedded mode on `?preview=true` so the page renders standalone, the
       // same way the Inline preview shows it. embed.js sizes its modal from
-      // those posted heights and otherwise leaves the wrapper at its 400px
+      // those posted heights and otherwise leaves the wrapper at its 600px
       // placeholder, which would crop the page to a letterbox. Open at the
       // modal's own height cap instead, so the standalone render gets the whole
       // box.

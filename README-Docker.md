@@ -501,7 +501,7 @@ All outbound HTTP/HTTPS requests including:
 
 ### Using an External Database
 
-Tymeslot's default image bundles PostgreSQL for a one-command start, but nothing requires you to use it. Point it at any PostgreSQL 14 or newer: another container, another host, or a managed service.
+Tymeslot's default image bundles PostgreSQL for a one-command start, but nothing requires you to use it. Point it at any PostgreSQL 17 or newer: another container, another host, or a managed service.
 
 **With a connection string** (what managed providers hand you):
 

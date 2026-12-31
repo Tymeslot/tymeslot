@@ -34,7 +34,7 @@ defmodule Tymeslot.Precommit.TimingsTest do
 
     [line] =
       run(path,
-        cmd: fn ["compile"], :dev -> 0 end,
+        cmd: fn ["compile"], :dev -> {"", 0} end,
         capture: stub_capture(%{}),
         suite_plan: fn -> %{partitions: 2, schedulers: 3, spare: 0} end
       )
@@ -61,7 +61,7 @@ defmodule Tymeslot.Precommit.TimingsTest do
 
   test "a failing step marks the run failed, and runs append", %{tmp_dir: dir} do
     path = Path.join(dir, "timings.jsonl")
-    opts = [cmd: fn ["compile"], :dev -> 0 end, suite_plan: fn -> nil end]
+    opts = [cmd: fn ["compile"], :dev -> {"", 0} end, suite_plan: fn -> nil end]
 
     run(
       path,
@@ -83,7 +83,7 @@ defmodule Tymeslot.Precommit.TimingsTest do
     test_pid = self()
 
     run(Path.join(dir, "timings.jsonl"),
-      cmd: fn ["compile"], :dev -> 0 end,
+      cmd: fn ["compile"], :dev -> {"", 0} end,
       capture: stub_capture(%{}),
       on_results: fn results, failed_files ->
         send(test_pid, {:results, results, failed_files})
@@ -97,7 +97,7 @@ defmodule Tymeslot.Precommit.TimingsTest do
     path = Path.join(dir, "timings.jsonl")
     File.write!(path, :binary.copy("x", 5_000_001))
 
-    [line] = run(path, cmd: fn ["compile"], :dev -> 0 end, capture: stub_capture(%{}))
+    [line] = run(path, cmd: fn ["compile"], :dev -> {"", 0} end, capture: stub_capture(%{}))
 
     assert line["result"] == "passed"
     assert File.stat!(path <> ".1").size == 5_000_001

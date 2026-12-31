@@ -9,11 +9,51 @@ existing string is drift and is being corrected.
 
 ## 1. REGISTER
 
-**Formal "Sie" / "Ihr" everywhere.** Booking flow, emails, dashboard, admin, marketing.
-No exceptions. Never "du".
+**Formal "Sie" / "Ihr" is the rule.** It is the only form in the dashboard, admin, account mail and marketing, and the first form of every string a guest can read. Never write "du" there.
 
-Three informal leaks exist in `emails.po` and are BUGS being fixed separately. Do not
-copy them as precedent.
+**Strings a guest can read also carry "du", as a second form.** A host can choose to address their guests informally, so each of these strings holds both forms (next section). They live in the guest domains (`booking*`, `common`, `datetime`, `emails`, `emails_booking*`, `emails_polls`, `embed`, `errors`, `errors_input`) and in `saas_booking`. Some strings in them go to the host, such as the organiser's copy of a mail: mark those the same way, the app picks the form. A string in any other domain never has a second form.
+
+### Second form for guests
+
+Both forms sit in one msgstr, in a marker around the words that differ: `<<formal|informal>>`, always in that order.
+
+**The marker**
+
+- Mark whole words, never part of a word, and the smallest run that differs: `Bitte <<wählen Sie|wähle>> ein Datum`, not `Bitte wähl<<en Sie|e>> ein Datum`. Neighbouring words that both change share one marker: `<<Sie müssen Ihre|Du musst deine>> eigene E-Mail-Adresse`.
+- At most two markers in a sentence. When a sentence needs more, or its word order changes, put the whole sentence in one marker. The limit counts per sentence, so a text of several sentences may hold more than two in all.
+- No nesting, and exactly one `|` in each marker. Every plural form carries its own markers.
+- Both texts hold the same `%{placeholders}` and the same HTML tags.
+
+**What needs a marker or a comment**
+
+- No `Sie`, `Ihnen` or `Ihr…` stays outside a marker. Where such a word means *they* or *she* at the start of a sentence, write `<<Sie|Sie>>`.
+- An entry without a marker whose English contains *you*, *your*, *yours*, *yourself* or *please* needs `# one form` too, on its own line above the msgid. Typical cases are infinitives and impersonal wording: `Bitte warten…`, `Terminpaket verwalten`, `Jetzt abstimmen`, `Meinung geändert?`.
+- Text only the host reads, in a guest catalogue, is marked like the rest; the host always gets the first form. Left unmarked, it needs the comment `# host only`.
+- An entry never has both a marker and a comment.
+- Look for more than the pronouns: `sich` that refers to the reader becomes `dich` or `dir`.
+
+**Wording**
+
+- `du`, `dich`, `dir` and `dein` are lowercase inside a sentence, also in mail. They take a capital only at the start of a sentence, a heading or a label, and after a colon that a full sentence follows (`Gruppentermin: <<Sie haben|Du hast>> …`).
+- After a salutation the sentence goes on in lowercase (section 6), so a guest mail's opening line is `<<Ihr|dein>> Platz wurde auf %{to} verschoben.`, although it stands in its own msgid. Check in the template whether the string follows `Hallo %{name},`.
+- Imperatives take the ending *-e* and no pronoun: *wähle*, *prüfe*, *klicke*, *versuche*, *lade … neu*, *buche*, *speichere*, *wende dich an*. Verbs that change their stem have none: *gib … ein*, *sieh … nach*, *hilf*, *tritt … bei*. *Lassen Sie uns* is *Lass uns*.
+- Same terms, tone, punctuation and length as the formal text. Nothing chummier: no *Schau mal*, no *Klick einfach*, no added exclamation marks.
+- `Sie eingeschlossen` is `dich eingeschlossen`, in the accusative.
+- The sample address `ihr.name@beispiel.de` is `dein.name@beispiel.de`.
+
+**Worked examples**
+
+| Case | msgstr |
+|---|---|
+| Imperative | `Bitte <<versuchen Sie\|versuche>> es erneut.` |
+| Separable verb | `Bitte <<geben Sie Ihren\|gib deinen>> Namen ein.` |
+| Reflexive verb | `Bitte <<wenden Sie sich\|wende dich>> an den Gastgeber.` |
+| Possessive, start and middle of a sentence | `<<Ihre\|Deine>> Buchung ist bestätigt` · `%{name}, <<Ihre\|deine>> Anfrage wurde gesendet.` |
+| Pronoun and verb apart, two markers | `Wenn <<Sie\|du>> sie nicht <<bestätigen\|bestätigst>>, wird sie automatisch freigegeben.` |
+| More than two changes, whole sentence | `<<Falls Sie Fragen haben, melden Sie sich gerne jederzeit.\|Falls du Fragen hast, melde dich gerne jederzeit.>>` |
+| *Sie* meaning the request, beside another marker | `wir haben <<Ihre\|deine>> Anfrage an %{organizer} weitergeleitet. <<Sie\|Sie>> ist noch nicht bestätigt.` |
+| Lowercase *sie* (*it*, *them*) | outside the marker: `<<Bestätigen Sie\|Bestätige>> sie zuerst` |
+| Capitals | `<<KÖNNEN SIE\|KANNST DU>> NOCH TEILNEHMEN?` |
 
 ---
 
@@ -147,7 +187,7 @@ Settled while translating; reuse rather than re-coining.
 | booking questions / custom questions (the product feature) | **benutzerdefinierte Buchungsfragen**, short **Buchungsfragen** |
 | intake questions / intake | **Aufnahmefragen** / **Aufnahme**, only where the English says *intake* |
 | glassmorphism | **Glasmorphismus** (*im Glasmorphismus-Stil*); *frosted glass* stays **Milchglas** |
-| booking approval / approval (per meeting type) | **Buchungsfreigabe** / **Freigabe** (*Freigabe vor der Bestätigung*, *Freigabe nötig*, *mit Freigabe*); approve / decline → **annehmen** / **ablehnen**. Never *Genehmigung*. |
+| booking approval / approval (per meeting type) | **Buchungsfreigabe** / **Freigabe** (*Freigabe vor der Bestätigung*, *Freigabe nötig*, *mit Freigabe*); approve / decline → **annehmen** / **ablehnen**. Never *Genehmigung*, *Zusage* or *Bestätigung* for the host's approval; *Bestätigung* is the booking confirmation, the confirmation email, or confirming an email address or password. Next to an approval, a slot that is released **wird wieder frei**, never *wird freigegeben*, which reads as approved. |
 | an unanswered request expires | **die Anfrage verfällt** / **Anfragen verfallen**. Never *wird freigegeben*, which reads as the opposite. |
 | bookable times / bookable (the calendar layer guests can book) | **buchbare Zeiten** / **Buchbar** (label); never *verfügbar* (availability) or *frei* (the opposite of busy) |
 | Layers (calendar rail heading) | **Ebenen** |
@@ -170,7 +210,7 @@ Settled while translating; reuse rather than re-coining.
 | Live (wizard step name, stage badge) / go live / you're live | **Online** / **online gehen** / **Sie sind online**, matching *Sie geht online* on booking pages. *Live-Vorschau* (live preview) is a different sense and keeps *Live*. |
 | free time(s) (open bookable times shown on the page) | **freie Zeit** / **freie Zeiten**; a counted *open slot* is **Zeitfenster** (*%{count} freie Zeitfenster in dieser Woche*). Not *freier Termin*: *Termin* is the booked meeting. |
 | Apple Account (Apple's current name) | **Apple Account**, untranslated, as Apple's German UI writes it; strings that still say *Apple ID* keep **Apple-ID** |
-| a message the host sends to someone they know (wizard share text, *Hi %{name}, you can pick a time with me here*) | **du**: the only sanctioned exception to section 1, because the host is writing in their own voice to a contact. The wizard's own UI around it stays **Sie**. |
+| a message the host sends to someone they know (wizard share text, *Hi %{name}, you can pick a time with me here*) | **du** alone, with no marker: the only sanctioned exception to the formal rule of section 1 outside the second form for guests, because the host is writing in their own voice to a contact. The wizard's own UI around it stays **Sie**. |
 | translation (noun; booking-page languages) | **Übersetzung** (plural **Übersetzungen**); *%{language} translations* → **Übersetzungen: %{language}**, *Your %{language} translations* → **Ihre Übersetzungen für %{language}**: `%{language}` is filled with the language's own name and can't be inflected or compounded |
 | translate | **übersetzen**; *%{translated}/%{total} translated* → **%{translated}/%{total} übersetzt** |
 | original language (the language the host writes their texts in) | **Originalsprache**; *in %{language}* → **in der Originalsprache (%{language})**; the original text is **das Original**, and the badge beside that language reads **Original** |
@@ -360,7 +400,7 @@ msgstr[1] "Stunden"
 
 ## 7. ONE-LINE SUMMARY
 
-Formal **Sie**. **Termin** (booked meeting) · **Buchung** · **Termintyp** ·
+Formal **Sie**; guest strings add **du** as `<<Sie-form|du-form>>`. **Termin** (booked meeting) · **Buchung** · **Termintyp** ·
 **Zeitfenster** · **Organisator** (organiser) vs **Gastgeber** (host) · **Teilnehmer** ·
 **Gast** · **Nutzer** (not Benutzer). Keep **Tymeslot / brand names / env vars / `%{…}`**
 verbatim. Use `„…“`, `–`, `…`, decimal comma; no em dashes. Never drop or invent a placeholder.

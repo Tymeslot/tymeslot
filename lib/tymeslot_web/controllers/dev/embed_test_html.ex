@@ -87,7 +87,7 @@ defmodule TymeslotWeb.Dev.EmbedTestHTML do
               min="200"
               max="2000"
               step="50"
-              placeholder="400 (default)"
+              placeholder="600 (default)"
             />
           </div>
           <div class="control-group">

@@ -126,7 +126,6 @@ defmodule TymeslotWeb.PaidBookingConfirmationRetryTest do
       "stripe-signature",
       PaymentTestHelpers.generate_stripe_signature(payload, @secret)
     )
-    |> assign(:raw_body, payload)
     |> post("/webhooks/stripe/connect", payload)
   end
 end

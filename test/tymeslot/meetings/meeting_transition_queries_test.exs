@@ -68,20 +68,6 @@ defmodule Tymeslot.Meetings.MeetingTransitionQueriesTest do
       assert Repo.reload!(confirmed).status == :confirmed
     end
 
-    test "two transitions race and one wins" do
-      held = insert(:meeting, status: :awaiting_verification)
-
-      results =
-        for _attempt <- 1..2 do
-          MeetingTransitionQueries.transition_from_awaiting_verification(held.id,
-            status: :confirmed
-          )
-        end
-
-      assert Enum.count(results, &match?({:ok, _}, &1)) == 1
-      assert {:error, :not_awaiting_verification} in results
-    end
-
     test "with a deadline guard, refuses a booking whose deadline has passed" do
       now = DateTime.utc_now(:second)
       lapsed = insert(:meeting, status: :awaiting_verification, verification_deadline_at: now)

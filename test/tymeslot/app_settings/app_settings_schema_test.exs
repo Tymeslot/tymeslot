@@ -63,6 +63,36 @@ defmodule Tymeslot.AppSettings.AppSettingsSchemaTest do
     end
   end
 
+  describe "changeset/2 booking_address_form validation" do
+    test "accepts each of the three forms" do
+      for form <- ["usual", "informal", "formal"] do
+        changeset =
+          AppSettingsSchema.changeset(%AppSettingsSchema{}, %{booking_address_form: form})
+
+        assert changeset.valid?
+        assert Changeset.get_change(changeset, :booking_address_form) == form
+      end
+    end
+
+    test "rejects any other value" do
+      changeset =
+        AppSettingsSchema.changeset(%AppSettingsSchema{}, %{booking_address_form: "casual"})
+
+      assert errors_on(changeset).booking_address_form == ["is invalid"]
+    end
+
+    test "a blank submission clears the override" do
+      changeset =
+        AppSettingsSchema.changeset(
+          %AppSettingsSchema{booking_address_form: "formal"},
+          %{booking_address_form: ""}
+        )
+
+      assert changeset.valid?
+      assert Changeset.fetch_change(changeset, :booking_address_form) == {:ok, nil}
+    end
+  end
+
   describe "changeset/2 email_brand_name validation" do
     test "rejects a name over the 60-character display cap" do
       changeset =

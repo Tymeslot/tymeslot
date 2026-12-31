@@ -150,11 +150,6 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
     end
   end
 
-  def handle_event("provider_changed", %{"value" => provider}, socket) do
-    {:noreply,
-     assign(socket, config_provider: provider, form_errors: %{}, copied_nextcloud_login: nil)}
-  end
-
   def handle_event("validate_field", %{"field" => field} = params, socket) do
     value = Map.get(params, "value", Map.get(socket.assigns.form_values || %{}, field, ""))
 

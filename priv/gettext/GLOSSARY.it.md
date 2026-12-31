@@ -6,13 +6,55 @@ Authoritative. Mined from the ~3,800 already-translated Italian msgstrs and sett
 
 ## 1. REGISTER
 
-**Informal "tu" everywhere.** Booking flow, emails, dashboard, admin, marketing. No exceptions. Never "Lei", never the impersonal infinitive.
+**Informal "tu" everywhere.** Booking flow, emails, dashboard, admin, marketing. Never the impersonal infinitive. "Lei" appears in one place only: the second text of a marker in a guest catalogue (see *Second form for guests* below).
 
 Buttons, prompts and instructions take the **2nd-person-singular imperative**: `Salva`, `Annulla`, `Conferma`, `Aggiungi`, `Scegli`, `Riprova`, `Incolla`, `Fai clic`. Never `Salvare`, `Riprovare`, `Fare clic`.
 
 Possessives are `tuo` / `tua` / `tuoi` / `tue`, never `proprio`.
 
 Confirmation modals ask `Vuoi davvero …?`, not `Sei sicuro di …?` and not `Confermare l'operazione?`.
+
+### Second form for guests
+
+A host can choose to address their guests with **Lei**. In the guest catalogues (the `booking*`, `emails`, `emails_booking*`, `emails_polls`, `common`, `datetime`, `embed`, `errors` and `errors_input` domains, plus SaaS's `saas_booking`) a msgstr that addresses the guest holds both forms, in a marker around the words that differ: `<<tu text|Lei text>>`, always in that order. The dashboard, account mail and marketing keep *tu* and never carry a marker.
+
+**Marker rules**
+
+- The first text follows every rule of this guide; the second changes only what the form of address requires.
+- Mark whole words, and the smallest run that differs. With more than two markers in a sentence, or a different word order, put the whole sentence in one marker.
+- Both texts hold the same placeholders, tags and spacing. No nesting, exactly one `|`. A plural is marked in every form or in none.
+- In Italian often only the verb shows the form, and no check finds it: read every string for *scegli, riprova, puoi, hai, trovi, apri* as well as for *tu* and *tuo*.
+- An entry whose English addresses the reader but which reads the same in both forms takes the comment `# one form` above its `#:` lines instead of a marker. A text said to the host (`Hai ricevuto %{amount}`, `I tuoi ospiti sono stati informati…`) stays *tu* and takes `# host only`.
+
+**Wording of the second text**
+
+- **Instructions take the Lei imperative**: *scelga, selezioni, inserisca, controlli, riprovi, attenda, apra, contatti*. A clitic moves in front: *cliccalo* → *lo clicchi*, *scegline un altro* → *ne scelga un altro*, *assicurati* → *si assicuri*; *non condividerlo* → *non lo condivida*, *non esitare* → *non esiti*.
+- **Command labels stay as they are.** What the guest clicks to act (a button, a menu item, a link standing on its own) is a command to the page, not words to the guest, as in every formal Italian interface: `Annulla`, `Continua`, `Riprova`, `Prenota riunione`, `Aggiungi al calendario`. It needs no marker. The same label before a URL in a plain-text email (`Riprogramma:`, `Scegli un nuovo orario:`) stays bare too, and search fields (`Cerca fusi orari`) count as labels. If a label has a possessive, only that goes: `Gestisci <<il tuo|il>> pacchetto`. The slogan `<<Crea la tua|Crei la sua>> con Tymeslot` cannot lose it, so it changes in full.
+- **Headings, page titles, prompts, placeholders, hints and errors are said to the guest** and change: `<<Seleziona|Selezioni>> una data`, `<<Seleziona|Selezioni>>…`, `<<Prenota|Prenoti>> una riunione con %{name}`. The title of a page for one action becomes a noun phrase, because *Annulli* would order the guest to do it: `<<Annulla appuntamento|Annullamento dell'appuntamento>>`. So does a link that continues a sentence said to the guest: `Non si aspettava questa email? <<Segnalala|La segnali>>`.
+- **Leave the pronoun out**, except where the sentence would otherwise seem to be about somebody else (`un evento a cui Lei partecipa`, `per far sapere a %{name} che Lei non potrà esserci`, `Sessione di gruppo: Lei ha %{taken} posti`, `Se Lei non la conferma`) and after a preposition (`per Lei`, `con Lei`, `riservato a Lei`). *Lei* takes a capital; possessives and clitics never do: *la sua prenotazione, le abbiamo inviato, la chiamiamo, aiutarla*.
+- ***suo* must not seem to mean somebody else's.** Where another person or *chiunque* is the subject, drop the possessive or rephrase: `%{organizer} usa questi dati per organizzare la riunione`; `chiunque lo abbia può modificare le risposte al suo posto`; `%{host} sta aspettando che Lei voti su %{title}`. The email footer's slogan has the same trouble: `la pianificazione che rispetta il <<tuo tempo|tempo di tutti>>`.
+- **Never show the guest's gender.** A direct *la* with a past participle would (*la ha invitata*), so *ti ha invitato* becomes `le ha inviato un invito`, and *ti ha rimosso* becomes `Il suo nome è stato rimosso da %{name} dall'elenco…`. A lone participle becomes a noun: `Rimozione dall’evento`, `Invito`, in both forms, since the first text must not show a gender either. An infinitive or a present is safe: `la invita a votare`, `aiutarla`.
+- A bare third person as a heading or subject reads as a report about somebody: use a noun phrase. `Parteciperai!` → `Partecipazione confermata!`, `Hai prenotato %{count} sessioni con %{host}` → `%{count} sessioni prenotate con %{host}`, `Hai ricevuto un invito` → `Un invito per Lei`. The question over the answer buttons says whose answer it wants: `Parteciperai?` → `Conferma la sua partecipazione?`.
+- **Greeting:** `Ciao` → `Buongiorno`, in emails and on the booking page, with or without a name. Never *Salve*, *Gentile* or *Egregio*.
+- The example address `tua.email@example.com` becomes `nome.cognome@example.com`.
+
+| English | msgstr |
+|---|---|
+| Hi %{name}, your booking is not confirmed yet. | `<<Ciao\|Buongiorno>> %{name}, la <<tua\|sua>> prenotazione non è ancora confermata.` |
+| Please select another date | `<<Seleziona\|Selezioni>> un'altra data` |
+| Pick a time that works for you and book a meeting in seconds. | `<<Scegli l'orario che preferisci e prenota\|Scelga l'orario che preferisce e prenoti>> una riunione in pochi secondi.` |
+| This time is no longer available. Please choose another time. | `Questo orario non è più disponibile. <<Scegline\|Ne scelga>> un altro.` |
+| We'll call you | `<<Ti\|La>> chiamiamo noi` |
+| %{organizer} still has to accept this time. We'll email you either way, and the slot is held for you until then. | `%{organizer} deve ancora accettare questo orario. <<Ti\|Le>> scriveremo in ogni caso e fino ad allora l'orario resta riservato per <<te\|Lei>>.` |
+| The meeting %{organizer} invited you to is coming up. | `La riunione <<a cui %{organizer} ti ha invitato\|per cui %{organizer} le ha inviato un invito>> si avvicina.` |
+| %{organizer} uses these details to arrange your meeting. | `%{organizer} usa questi dati per organizzare la <<tua riunione\|riunione>>.` |
+| %{name} has updated an event you're attending. | `%{name} ha modificato un evento a cui <<partecipi\|Lei partecipa>>.` |
+| If you have any questions, please don't hesitate to reach out. | `Per qualsiasi domanda, non <<esitare\|esiti>> a contattarmi.` |
+| Reminder: vote on "%{title}" | `Promemoria: <<vota\|esprima il suo voto>> su \"%{title}\"` |
+| You've declined | `<<Hai rifiutato l'invito\|Invito rifiutato>>` |
+| Manage your package | `Gestisci <<il tuo\|il>> pacchetto` |
+
+(In the table `\|` stands for the plain `|` of the catalogue.)
 
 ---
 
@@ -55,8 +97,10 @@ Three English concepts, three Italian words. They are not interchangeable.
 | scheduling (noun) | **pianificazione** |
 | **Schedule a Meeting** (nav CTA) | **Fissa una riunione** |
 | reschedule (verb) | **riprogrammare** |
+| **reschedule request** (a guest's or host's request to change a booking's time) | **richiesta di riprogrammazione**: `Richiesta di riprogrammazione scaduta`, `Riprogrammazione rifiutata`. Never `richiesta di spostamento`. In a subject line or heading confirming that the request arrived, `Richiesta di riprogrammazione ricevuta`, not `Riprogrammazione richiesta`, which also reads as "rescheduling required". `spostare` / `spostamento` stay for moving an event on the calendar, or a booking that is moved directly (`Sposta la prenotazione`) |
 | cancel a meeting | **annullare** |
 | cancel / dismiss a dialog | **Annulla** |
+| **Dismiss** (a notice, banner or toast the user has read) | **Chiudi**: `Chiudi l'avviso sui calendari…`. The button only puts the notice away, so never `Ignora`, which tells the user to disregard what it says |
 | confirm / confirmation | **confermare** / **conferma** |
 | timezone | **fuso orario** |
 | duration | **durata** |
@@ -86,6 +130,7 @@ Three English concepts, three Italian words. They are not interchangeable.
 | payment | **pagamento** |
 | **Meeting payments** | **Pagamenti delle riunioni** |
 | video call | **videochiamata** |
+| **provider** (a calendar, video, email or sign-in service connected to Tymeslot) | **provider** (loanword, invariable): `provider video`, `Seleziona un provider`. Never `fornitore` for these integrations in the app |
 | location | **luogo** |
 | reminder | **promemoria** |
 | **Privacy Policy** | **Informativa sulla privacy** (never `Norme sulla privacy`) |
@@ -291,11 +336,11 @@ Do not silently change number: if the English says "the attendee is notified", t
 
 - **Marketing**: warm, direct, confident. Rephrase idioms rather than calquing them: a "noisy neighbour" in a cloud-tenancy sentence is `il carico di un altro cliente`, not `un vicino rumoroso`. Headlines should land as headlines. Keep the `tu`, and let the sentences breathe.
 - **Dashboard / admin UI**: terse and functional. Buttons are imperatives (`Salva`, `Promuovi`) or nouns. Toggle states are adjectives (`Attivato` / `Disattivato`). System feedback is clean declarative: `Impossibile aggiornare l'impostazione.` No filler, no exclamation marks except on genuine success.
-- **Transactional email**: polite, clear, human. Greeting `Ciao %{name},`. Warm first-person prose from the host is where `incontro` lives. Apologies are courteous: `Mi scuso per l'eventuale disagio.`
+- **Transactional email**: polite, clear, human. Greeting `Ciao %{name},` (`<<Ciao|Buongiorno>> %{name},` in guest mail). Warm first-person prose from the host is where `incontro` lives. Apologies are courteous: `Mi scuso per l'eventuale disagio.`
 - **Booking flow (public)**: friendly and encouraging. Prompts guide the invitee: `Scegli una data per vedere gli orari disponibili`. Success is upbeat: `Riunione confermata!`
 
 ---
 
 ## 7. ONE-LINE SUMMARY
 
-Informal **tu** + imperative. **riunione** (the meeting) · **incontro** (only "our meeting" in warm prose) · **appuntamento** (only English *appointment*) · **tipo di riunione** vs **tipo di evento** · **fascia oraria** · **organizzatore** · **partecipante** · **ospite** · **collegare/ricollegare/scollegare** · **incorporamento** · **margine** · **pagina di prenotazione** · **Informativa sulla privacy** · **Attivato/Disattivato** · **email** (no hyphen). Keep **Tymeslot / Core / brand names / env vars / `%{…}`** verbatim. Use `«…»`, decimal comma, `16 $`, `example.com`, and no em dashes. Never drop or invent a placeholder.
+Informal **tu** + imperative; in guest catalogues also **Lei**, as the second text of a `<<tu text|Lei text>>` marker (§1). **riunione** (the meeting) · **incontro** (only "our meeting" in warm prose) · **appuntamento** (only English *appointment*) · **tipo di riunione** vs **tipo di evento** · **fascia oraria** · **organizzatore** · **partecipante** · **ospite** · **collegare/ricollegare/scollegare** · **incorporamento** · **margine** · **pagina di prenotazione** · **Informativa sulla privacy** · **Attivato/Disattivato** · **email** (no hyphen). Keep **Tymeslot / Core / brand names / env vars / `%{…}`** verbatim. Use `«…»`, decimal comma, `16 $`, `example.com`, and no em dashes. Never drop or invent a placeholder.

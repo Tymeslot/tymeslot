@@ -12,14 +12,6 @@ defmodule TymeslotWeb.Helpers.ContextErrors do
   Converts context error atoms to user-friendly error messages.
   """
   @spec format_context_error(atom() | any()) :: map()
-  def format_context_error(:video_integration_required) do
-    %{
-      video_integration: [
-        dgettext("dashboard_meeting_form", "Please select a video provider for video meetings")
-      ]
-    }
-  end
-
   def format_context_error(:invalid_video_integration) do
     %{
       video_integration: [

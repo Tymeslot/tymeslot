@@ -8,41 +8,39 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpers do
   alias Tymeslot.Security.SsrfGuard
 
   @doc """
-  Attempts an HTTPS request first; falls back to the original base URL on
-  connection errors.
+  Sends a request over HTTPS, falling back to plain http on connection errors
+  where the base URL is an `http://` one.
 
   `fun` receives the fully-built URL and must return
   `{:ok, %Req.Response{}}` or `{:error, reason}`.
 
+  A base URL that is already `https://` is requested as it stands, once: there
+  is no other scheme to fall back to.
+
   An `%SsrfBlockedError{}` is terminal: the fallback is skipped, because the
   host is blocked regardless of scheme.
 
-  The fallback re-sends the request on whatever scheme `base_url` carries,
-  which for a plain-http server means the API key travels in the clear, so it
-  runs only where the operator has opted into private addresses for video.
-  That switch is how a deployment declares its MiroTalk is on its own network;
-  everywhere else an unreachable HTTPS endpoint is reported as the error it
-  is, rather than being retried in a form that would leak the credential to
-  anyone on the path.
+  The fallback sends the API key in the clear, so it runs only where the
+  operator has opted into private addresses for video. That switch is how a
+  deployment declares its MiroTalk is on its own network; everywhere else an
+  unreachable HTTPS endpoint is reported as the error it is, rather than being
+  retried in a form that would leak the credential to anyone on the path.
   """
   @spec try_https_then_http(String.t(), String.t(), (String.t() ->
                                                        {:ok, term()} | {:error, term()})) ::
           {:ok, term()} | {:error, term()}
   def try_https_then_http(base_url, path, fun) when is_binary(base_url) and is_binary(path) do
-    https_url = force_https(base_url) <> path
+    https_url = force_https(base_url)
 
-    case fun.(https_url) do
-      {:ok, %Req.Response{} = resp} ->
-        {:ok, resp}
+    case fun.(https_url <> path) do
+      {:error, %SsrfBlockedError{}} = blocked ->
+        blocked
 
-      {:error, %SsrfBlockedError{} = blocked} ->
-        {:error, blocked}
+      {:error, exception} when is_exception(exception) and https_url != base_url ->
+        maybe_retry_in_the_clear(base_url, path, fun, exception)
 
-      {:error, exception} when is_exception(exception) ->
-        maybe_retry_on_base_scheme(base_url, path, fun, exception)
-
-      {:error, reason} ->
-        {:error, reason}
+      result ->
+        result
     end
   end
 
@@ -50,12 +48,9 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpers do
     fun.(base_url <> path)
   end
 
-  defp maybe_retry_on_base_scheme(base_url, path, fun, exception) do
+  defp maybe_retry_in_the_clear(base_url, path, fun, exception) do
     if SsrfGuard.allow_private_for_video?() do
-      case fun.(base_url <> path) do
-        {:ok, %Req.Response{} = resp} -> {:ok, resp}
-        {:error, reason} -> {:error, reason}
-      end
+      fun.(base_url <> path)
     else
       Logger.warning(
         "MiroTalk server did not answer over HTTPS and the cleartext retry is " <>
@@ -68,14 +63,24 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpers do
   end
 
   @doc """
-  Rewrites a URL to use the HTTPS scheme on port 443.
+  Upgrades an `http://` URL to HTTPS; an `https://` one is returned as it is.
+
+  Only the scheme changes, never the server the URL names. The API key travels
+  with every request, and another port on the same host may be a different
+  service's, so a port the URL names is kept. Port 80, named or implied, is
+  plain http's own and becomes 443.
   """
   @spec force_https(String.t()) :: String.t()
   def force_https(url) when is_binary(url) do
-    url
-    |> URI.parse()
-    |> Map.put(:scheme, "https")
-    |> Map.put(:port, 443)
-    |> URI.to_string()
+    case URI.parse(url) do
+      %URI{scheme: "http", port: port} = uri ->
+        URI.to_string(%URI{uri | scheme: "https", port: https_port(port)})
+
+      _already_https ->
+        url
+    end
   end
+
+  defp https_port(80), do: 443
+  defp https_port(port), do: port
 end

@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Hooks.DashboardHooks do
   alias TymeslotWeb.Hooks.ClientInfoHook
   alias TymeslotWeb.Hooks.DashboardInitHook
   alias TymeslotWeb.Hooks.FeatureAssignsHook
+  alias TymeslotWeb.Hooks.HostUpdatesHook
   alias TymeslotWeb.Hooks.LiveNavigationHook
   alias TymeslotWeb.Hooks.RecentAuthHook
   alias TymeslotWeb.Hooks.RouteBundleHook
@@ -28,6 +29,7 @@ defmodule TymeslotWeb.Hooks.DashboardHooks do
     RecentAuthHook,
     AppLocaleHook,
     ClientInfoHook,
+    HostUpdatesHook,
     DashboardInitHook,
     {FeatureAssignsHook, :set_feature_assigns},
     RouteBundleHook

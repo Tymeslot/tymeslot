@@ -292,6 +292,37 @@ defmodule TymeslotWeb.BookingDriver do
     end
   end
 
+  @doc """
+  Unticks the ticked choice `value` of the question `question_id`, sending
+  what a browser sends: LiveView's client leaves `value` out of the click on
+  a checkbox being unticked, even one given as `phx-value-value`, where
+  LiveViewTest's own click sends it.
+  """
+  @spec untick(View.t(), String.t(), String.t()) :: :ok
+  def untick(view, question_id, value) do
+    selector =
+      "#{@answer}[type='checkbox'][data-question='#{question_id}'][data-value='#{value}']"
+
+    case first_node(view, selector <> "[checked]") do
+      nil ->
+        flunk("BookingDriver.untick/3: the page shows no ticked #{selector}")
+
+      {_tag, attrs, _children} ->
+        attrs = Map.new(attrs)
+
+        params =
+          for {"phx-value-" <> key, sent} when key != "value" <- attrs, into: %{}, do: {key, sent}
+
+        remember(view)
+
+        view
+        |> with_target("[data-phx-component='#{attrs["phx-target"]}']")
+        |> render_click(attrs["phx-click"], params)
+
+        sync(view)
+    end
+  end
+
   # Moving
 
   @doc """

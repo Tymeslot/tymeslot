@@ -31,6 +31,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Components.BookingLimitFields do
 
   attr :as, :string, default: nil, doc: "Nests each input's name under this param key"
   attr :labelledby, :string, default: nil, doc: "The id of the heading that names the group"
+  attr :errors, :map, default: %{}, doc: "Each refused cap's messages, by field"
   attr :rest, :global, doc: "Attributes for every input (`phx-change`, `phx-target`, …)"
 
   @spec booking_limit_fields(map()) :: Phoenix.LiveView.Rendered.t()
@@ -61,6 +62,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Components.BookingLimitFields do
           max={@range.last}
           step="1"
           placeholder={dgettext("dashboard_meeting_form", "No limit")}
+          errors={Map.get(@errors, field, [])}
           aria-describedby={field == :max_bookings_per_week && "#{@id}-week-start"}
           {@rest}
         />

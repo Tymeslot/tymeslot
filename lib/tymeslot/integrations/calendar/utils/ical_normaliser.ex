@@ -113,7 +113,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   end
 
   defp gap(raw, now) do
-    rrule = raw[:rrule] || raw[:recurrence_rule]
+    rrule = raw[:recurrence_rule]
     start = own_start(raw)
 
     if start && not Expansion.override?(raw) do
@@ -168,7 +168,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
       start ->
         RuleGaps.ended?(
-          raw[:rrule] || raw[:recurrence_rule],
+          raw[:recurrence_rule],
           [start | raw[:rdates] || []],
           now
         )
@@ -184,7 +184,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   end
 
   defp event_start(raw),
-    do: Expansion.in_event_zone(raw[:dtstart] || raw[:start_time], raw[:timezone])
+    do: Expansion.in_event_zone(raw[:start_time], raw[:timezone])
 
   # What the occurrences of a series have in common is worked out once and
   # shared by them all: a series can come to hundreds, each otherwise holding a
@@ -315,8 +315,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
       organiser: map_organiser(raw[:organizer]),
       attendees: attendees(raw),
       reminders: map_reminders(raw[:valarm]),
-      recurrence_rule: raw[:rrule] || raw[:recurrence_rule],
-      recurrence_exceptions: exdates_as_dates(raw[:exdate] || raw[:exdates] || []),
+      recurrence_rule: raw[:recurrence_rule],
+      recurrence_exceptions: exdates_as_dates(raw[:exdates] || []),
       recurrence_id: raw[:recurrence_id],
       recurrence_id_range: raw[:recurrence_id_range],
       etag: raw[:etag],
@@ -335,14 +335,15 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
         do: {"#{raw[:uid]}_#{suffix}", held}
   end
 
-  # Stored as JSON, which a zone's definition is not. The keys of the dates a
-  # series lists cannot be told without it, so they are kept instead.
+  # Stored as JSON, which a zone's definition and a length are not. The keys of
+  # the dates a series lists cannot be told without the zone, so they are kept
+  # instead.
   defp metadata(raw) do
     kept =
       Map.drop(
         raw,
         [:raw_ical, :href, :partly_read, :duration_defaulted, :rdate_gap, :zone_gap, :vtimezone] ++
-          [:_former_uid | FloatingTimes.marker_keys()]
+          [:nominal_length, :written_start, :_former_uid | FloatingTimes.marker_keys()]
       )
 
     case {raw[:rdates], OwnClock.of(raw)} do
@@ -394,7 +395,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   # its next edit written as a UTC wall clock under the Berlin TZID.
   defp resolve_timing(raw) do
     start_val = event_start(raw)
-    end_val = raw[:dtend] || raw[:end_time]
+    end_val = raw[:end_time]
     resolve_timing_values(raw, start_val, end_val)
   end
 
@@ -528,7 +529,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   # carries no reply, nor any way to record one, so such a guest has none to
   # show (`Attendee`'s `nil`) rather than one pending for ever.
   defp attendees(raw) do
-    case map_attendees(raw[:attendee] || raw[:attendees]) do
+    case map_attendees(raw[:attendees]) do
       [] -> if tymeslot_origin?(raw), do: map_contacts(raw[:contacts]), else: []
       attendees -> attendees
     end

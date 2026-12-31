@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.InvitationGate do
   invitation for that type, which the booking page then holds as
   `:invitation` for the submit to claim.
 
-  `StepEntry` asks it at two points: when the URL names the type (the slug),
+  `StepEntry` asks it (`check/3`) at two points: when the URL names the type (the slug),
   and when an entry names none (an in-page re-entry such as "schedule
   another", which keeps the held type and its invitation). In both, the token
   is the URL's `invite` parameter, else the one the page was let in on, so a
@@ -39,6 +39,21 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.InvitationGate do
   end
 
   def check(_socket, _meeting_type, _params), do: {:ok, nil}
+
+  @doc """
+  Why an entry whose address names no type on offer is refused. A paid type is
+  not on offer while its host can't take payments, so a guest holding an
+  invitation for one would read that it doesn't exist: they are told it can't
+  be booked instead. Anyone without such a link gets `:invalid_type`, as for a
+  type that never existed.
+  """
+  @spec unresolved_reason(Socket.t(), map()) :: :invalid_type | :unsellable
+  def unresolved_reason(socket, params) do
+    case Invitations.resolve(token(socket, params)) do
+      {:error, :unsellable} -> :unsellable
+      _other -> :invalid_type
+    end
+  end
 
   @doc """
   The invitation-only type the page already holds, for an entry that names no

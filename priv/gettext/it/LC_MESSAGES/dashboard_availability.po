@@ -138,11 +138,6 @@ msgstr "Etichetta"
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component.ex
 #, elixir-autogen, elixir-format
-msgid "Quick break added"
-msgstr "Pausa rapida aggiunta"
-
-#: lib/tymeslot_web/live/dashboard/availability/list_component.ex
-#, elixir-autogen, elixir-format
 msgid "Settings copied to %{day_names}"
 msgstr "Impostazioni copiate in %{day_names}"
 
@@ -206,21 +201,6 @@ msgstr "L'etichetta della pausa non può superare i 50 caratteri"
 #, elixir-autogen, elixir-format
 msgid "Break label must be text"
 msgstr "L'etichetta della pausa deve essere testo"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration cannot exceed 8 hours (480 minutes)"
-msgstr "La durata non può superare le 8 ore (480 minuti)"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration must be a valid number of minutes"
-msgstr "La durata deve essere un numero di minuti valido"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration must be greater than 0 minutes"
-msgstr "La durata deve essere superiore a 0 minuti"
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component/break_helpers.ex
 #, elixir-autogen, elixir-format
@@ -531,7 +511,7 @@ msgstr "Data"
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format
 msgid "Dates you can be booked besides your weekly hours, such as office hours once a month. With every weekday switched off, only these are offered. They apply to the meeting types using this schedule; past dates are removed automatically."
-msgstr "Date in cui puoi essere prenotato oltre ai tuoi orari settimanali, ad esempio un orario di ricevimento una volta al mese. Se tutti i giorni della settimana sono disattivati, vengono offerte solo queste. Valgono per i tipi di appuntamento che usano questa pianificazione; le date passate vengono rimosse automaticamente."
+msgstr "Date in cui puoi essere prenotato oltre ai tuoi orari settimanali, ad esempio un orario di ricevimento una volta al mese. Se tutti i giorni della settimana sono disattivati, vengono offerte solo queste. Valgono per i tipi di riunione che usano questa pianificazione; le date passate vengono rimosse automaticamente."
 
 #: lib/tymeslot_web/live/dashboard/availability/extra_availability_card.ex
 #, elixir-autogen, elixir-format

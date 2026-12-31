@@ -80,6 +80,7 @@ defmodule Tymeslot.AppSettings do
           | :email_logo_path
           | :admin_default_locale
           | :booking_default_locale
+          | :booking_address_form
 
   @type effective_source :: :env | :db | :config | :default
   @type effective_value :: %{
@@ -243,17 +244,14 @@ defmodule Tymeslot.AppSettings do
   and fall back to the config/default. The new values are pushed to
   `Application.put_env` on success so the change takes effect immediately.
 
-  Returns `{:error, :would_lock_out}` if the update would leave the install
-  with no usable auth path while at least one admin exists — e.g. disabling
-  `password_auth_enabled` while an admin still signs in via email + password
-  and no SSO provider is both enabled *and* has client credentials
-  configured. An SSO provider that is toggled on but has no client id/secret
-  set does not count as a usable path (the login button cannot complete a
-  sign-in), so enabling a credential-less provider does not unlock the
-  password-auth toggle. The acting admin must demote password-auth admins
-  (or configure/keep a credentialed SSO provider) before the toggle can flip.
-  Updates from an already locked-out state (e.g. an admin recovering via a
-  still-valid session) are allowed through unchanged.
+  Returns `{:error, :would_lock_out}` if the update would leave no admin able
+  to sign in, e.g. disabling `password_auth_enabled` while every admin signs in
+  with email and password. An SSO provider that is on does not change that by
+  itself: it counts only when it is configured *and* some admin's account
+  carries an identity there (see
+  `Tymeslot.AppSettings.LockoutPolicy.would_cause_lockout?/2`). Updates from an
+  already locked-out state (e.g. an admin recovering via a still-valid session)
+  are allowed through unchanged.
 
   Returns `{:error, {:pinned, key, var}}`, storing nothing, when a non-nil
   value targets a setting the environment variable `var` fixes.
@@ -388,10 +386,11 @@ defmodule Tymeslot.AppSettings do
         vars = Enum.map_join(pins, ", ", fn {_key, var} -> var end)
 
         Logger.error(
-          "No admin can sign in: no sign-in method is usable, and the environment " <>
-            "variables #{vars} fix sign-in settings, so the admin page cannot turn " <>
-            "one back on. Unset these variables, or correct them (for example, " <>
-            "enable a provider whose client ID and secret are set), then restart.",
+          "No admin can sign in: no sign-in method that is on works for any admin " <>
+            "account, and the environment variables #{vars} fix sign-in settings, so " <>
+            "the admin page cannot turn one back on. Unset these variables, or correct " <>
+            "them (for example, PASSWORD_AUTH_ENABLED=true when an admin has a " <>
+            "password), then restart.",
           env_vars: Enum.map(pins, fn {_key, var} -> var end)
         )
     end

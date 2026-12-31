@@ -40,7 +40,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
     )
 
     stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     conn = log_in_user(conn, user)
@@ -167,12 +167,12 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramStateActionsTest do
     end
 
     test "own-bot integrations never expose the disconnect button", %{conn: conn, user: user} do
-      _integration = own_bot_integration(user)
+      own_bot_integration(user, %{name: "Own bot card"})
 
       {:ok, view, _html} = live(conn, "/dashboard/automation")
-      html = open_telegram_tab(view)
 
-      refute html =~ "title=\"Disconnect Telegram\""
+      assert open_telegram_tab(view) =~ "Own bot card"
+      refute has_element?(view, "button[aria-label='Disconnect Telegram']")
     end
   end
 

@@ -52,7 +52,7 @@ defmodule Tymeslot.MeetingTypes.FormMapper do
       attrs = %{
         name: params["name"],
         duration_minutes: duration_minutes,
-        slot_interval_minutes: parse_optional_integer(params["slot_interval"]),
+        slot_interval_minutes: optional_integer(params["slot_interval"]),
         description: params["description"],
         icon: ui_state.selected_icon,
         approval_window_hours: approval_window_hours,
@@ -99,16 +99,17 @@ defmodule Tymeslot.MeetingTypes.FormMapper do
 
   defp maybe_put_allow_booker_changes(attrs, _params), do: attrs
 
-  # The booking page's spots display, how a booking brings guests, and
-  # where the booker goes after booking with whether the booking's details go
-  # with them. Only keys the form posted are set, so a caller that does not
-  # render these controls cannot reset them by omission. The threshold and
-  # the guest limit are posted blank when their option is off; the changeset
-  # validates their range. The redirect address is passed through as typed:
-  # the changeset normalises it, stores a blank one as nil and refuses an
-  # invalid one (`Tymeslot.MeetingTypes.RedirectUrl`).
+  # The booking page's spots display, how a booking brings guests, where the
+  # booker goes after booking with whether the booking's details go with them,
+  # and whether bookings are marked as free time on the calendar. Only keys
+  # the form posted are set, so a caller that does not render these controls
+  # cannot reset them by omission. The threshold and the guest limit are
+  # posted blank when their option is off; the changeset validates their
+  # range. The redirect address is passed through as typed: the changeset
+  # normalises it, stores a blank one as nil and refuses an invalid one
+  # (`Tymeslot.MeetingTypes.RedirectUrl`).
   @posted_settings ~w(show_seat_availability last_spots_threshold guest_mode max_guests_per_booking
-                      redirect_url redirect_pass_details)
+                      redirect_url redirect_pass_details show_as_free)
 
   defp posted_settings(params) do
     params
@@ -120,26 +121,19 @@ defmodule Tymeslot.MeetingTypes.FormMapper do
     do: {:show_seat_availability, value != "false"}
 
   defp posted_setting_attr({"last_spots_threshold", value}),
-    do: {:last_spots_threshold, parse_threshold(value)}
+    do: {:last_spots_threshold, optional_integer(value)}
 
   defp posted_setting_attr({"guest_mode", value}), do: {:guest_mode, value}
 
   defp posted_setting_attr({"max_guests_per_booking", value}),
-    do: {:max_guests_per_booking, parse_threshold(value)}
+    do: {:max_guests_per_booking, optional_integer(value)}
 
   defp posted_setting_attr({"redirect_url", value}), do: {:redirect_url, value}
 
   defp posted_setting_attr({"redirect_pass_details", value}),
     do: {:redirect_pass_details, value == "true"}
 
-  defp parse_threshold(value) when is_binary(value) do
-    case Integer.parse(value) do
-      {count, ""} -> count
-      _blank_or_invalid -> nil
-    end
-  end
-
-  defp parse_threshold(_value), do: nil
+  defp posted_setting_attr({"show_as_free", value}), do: {:show_as_free, value == "true"}
 
   # A form that cannot render the payment controls does not post them, and an
   # absent key is not a request to make the meeting type free. Both
@@ -233,28 +227,30 @@ defmodule Tymeslot.MeetingTypes.FormMapper do
   defp parse_duration(_value), do: {:error, :invalid_duration}
 
   # The booking limits and the scheduling-rule overrides, each param parsed
-  # with `parse_optional_integer/1`.
+  # with `optional_integer/1`.
   defp optional_integers(params) do
     Map.new(
       Constraints.booking_limit_fields() ++ Constraints.scheduling_policy_fields(),
-      &{&1, parse_optional_integer(params[Atom.to_string(&1)])}
+      &{&1, optional_integer(params[Atom.to_string(&1)])}
     )
   end
 
-  # Blank means nil, which every optional number here reads as "inherit" or "no
-  # limit": the slot interval falls back to the duration, a booking limit to
-  # none, a scheduling rule to the schedule's. Out-of-range values are left to
-  # the changeset.
-  defp parse_optional_integer(value) when is_integer(value), do: value
+  # Blank means nil, which every optional number here reads as "inherit", "off"
+  # or "no limit": the slot interval falls back to the duration, a booking
+  # limit to none, a scheduling rule to the schedule's. Anything else that is
+  # not a whole number is passed on as it is, for the changeset to refuse:
+  # reading it as blank would clear the setting the host was changing. The
+  # range is the changeset's to check too.
+  defp optional_integer(value) when is_binary(value) do
+    trimmed = String.trim(value)
 
-  defp parse_optional_integer(value) when is_binary(value) do
-    case Integer.parse(String.trim(value)) do
+    case Integer.parse(trimmed) do
       {integer, ""} -> integer
-      _other -> nil
+      _other -> blank_to_nil(trimmed)
     end
   end
 
-  defp parse_optional_integer(_value), do: nil
+  defp optional_integer(value), do: value
 
   # Converts the max-participants form param into an integer participant
   # limit. Absent or blank means a solo type and stores 1 (the column

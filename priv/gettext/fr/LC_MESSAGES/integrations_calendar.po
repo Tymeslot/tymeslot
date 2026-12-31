@@ -251,7 +251,7 @@ msgstr "Intégration OAuth complète avec prise en charge de Google Meet"
 #: lib/tymeslot/integrations/calendar/google/provider.ex
 #, elixir-autogen, elixir-format
 msgid "Google Calendar connection successful"
-msgstr "Connexion à Google Calendar réussie"
+msgstr "Connexion à Google Agenda réussie"
 
 #: lib/tymeslot/workers/sync_google_calendar_worker.ex
 #, elixir-autogen, elixir-format
@@ -950,3 +950,8 @@ msgstr "Le serveur de calendrier a refusé l’accès au calendrier « %{calenda
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or set it to “Off” in Tymeslot."
 msgstr "Le serveur de calendrier a refusé l’accès au calendrier « %{calendar} ». Demandez à son propriétaire de le partager de nouveau avec vous, ou réglez-le sur « Désactivé » dans Tymeslot."
+
+#: lib/tymeslot/integrations/calendar/shared/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This calendar server has not been responding, so Tymeslot has paused its requests to it. Please try again in a few minutes."
+msgstr "Ce serveur de calendrier ne répond plus ; Tymeslot a donc suspendu ses requêtes vers celui-ci. Veuillez réessayer dans quelques minutes."

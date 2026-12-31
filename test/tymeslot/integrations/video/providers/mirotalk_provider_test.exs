@@ -74,10 +74,10 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
     test "returns error when connection fails, without retrying in the clear" do
       with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
       with_scoped_config(:tymeslot, :allow_private_ips_for_video, nil)
-      config = %{api_key: "test_key", base_url: "https://mirotalk.example.com"}
+      config = %{api_key: "test_key", base_url: "http://mirotalk.example.com"}
 
       expect(Tymeslot.HTTPClientMock, :post, 1, fn _url, _body, _headers, _http_opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
+        {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 
       assert {:error, {:unreachable, message}} = MiroTalkProvider.perform_connection_test(config)
@@ -86,14 +86,34 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
 
     test "retries on the base URL's scheme when private addresses are allowed for video" do
       with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
-      config = %{api_key: "test_key", base_url: "https://mirotalk.example.com"}
+      config = %{api_key: "test_key", base_url: "http://mirotalk.example.com"}
 
       expect(Tymeslot.HTTPClientMock, :post, 2, fn _url, _body, _headers, _http_opts ->
-        {:error, %Mint.TransportError{reason: :econnrefused}}
+        {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 
       assert {:error, {:unreachable, message}} = MiroTalkProvider.perform_connection_test(config)
       assert String.contains?(message, "Connection refused")
+    end
+
+    test "says what kept the server from being reached" do
+      config = %{api_key: "test_key", base_url: "https://mirotalk.example.com"}
+
+      for {reason, expected} <- [
+            nxdomain: "Domain not found",
+            econnrefused: "Connection refused",
+            timeout: "Connection timeout",
+            ehostunreach: "Connection failed: "
+          ] do
+        expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _http_opts ->
+          {:error, %Req.TransportError{reason: reason}}
+        end)
+
+        assert {:error, {:unreachable, message}} =
+                 MiroTalkProvider.perform_connection_test(config)
+
+        assert String.starts_with?(message, expected), "#{reason} was worded #{inspect(message)}"
+      end
     end
 
     # The tag, not the message, is what the web layer classifies on, so it has
@@ -111,6 +131,48 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
       # An "Unauthorized" body takes the explicit branch, which names the key
       # rather than falling back to the generic authentication message.
       assert message == "Invalid API key - Authentication failed"
+    end
+
+    test "tags MiroTalk's own refusal of the key, a 403, as :invalid_api_key" do
+      for scope <- [:interactive, :background] do
+        config = %{
+          api_key: "bad_key",
+          base_url: "https://mirotalk.example.com",
+          connection_test_scope: scope
+        }
+
+        expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _http_opts ->
+          {:ok, %Req.Response{status: 403, body: ~s({"error":"Unauthorized!"})}}
+        end)
+
+        assert {:error, {:invalid_api_key, "Invalid API key - Authentication failed"}} =
+                 MiroTalkProvider.perform_connection_test(config)
+      end
+    end
+
+    test "tags any other 403 as :unreachable" do
+      config = %{api_key: "test_key", base_url: "https://mirotalk.example.com"}
+
+      bodies = [
+        # The endpoint is switched off in MiroTalk's own configuration.
+        ~s({"error":"This endpoint has been disabled. Please contact the administrator for further information."}),
+        # The caller's address is not on MiroTalk's allow list.
+        ~s({"error":"Forbidden","message":"Access denied from this IP address."}),
+        # A proxy in front of the server.
+        "<html><body><h1>403 Unauthorized</h1></body></html>",
+        ""
+      ]
+
+      for body <- bodies do
+        expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _http_opts ->
+          {:ok, %Req.Response{status: 403, body: body}}
+        end)
+
+        assert {:error, {:unreachable, message}} =
+                 MiroTalkProvider.perform_connection_test(config)
+
+        assert message =~ "Access forbidden"
+      end
     end
 
     test "tags a 404 as :unreachable" do
@@ -169,6 +231,77 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
       # The body goes to metadata, which the console formatter drops, so this
       # must be asserted against the captured record rather than `capture_log`.
       refute LogCapture.dump(LogCapture.await_log("Provider API error")) =~ "ya29.secret"
+    end
+  end
+
+  describe "the address requests go to" do
+    test "is the saved one, port included, for every call that carries the API key" do
+      config = %{api_key: "test_key", base_url: "https://mirotalk.example.com:8443"}
+      test_pid = self()
+
+      expect(Tymeslot.HTTPClientMock, :post, 3, fn url, _body, headers, _http_opts ->
+        send(test_pid, {:requested, url, List.keyfind(headers, "authorization", 0)})
+
+        body = %{
+          "meeting" => "https://mirotalk.example.com:8443/join/room123",
+          "join" => "https://mirotalk.example.com:8443/join?room=room123"
+        }
+
+        {:ok, %Req.Response{status: 200, body: Jason.encode!(body)}}
+      end)
+
+      assert {:ok, _message} = MiroTalkProvider.perform_connection_test(config)
+      assert {:ok, _room} = MiroTalkProvider.create_meeting_room(config)
+
+      assert {:ok, _join_url} =
+               MiroTalkProvider.create_join_url(
+                 %{room_id: "room123", provider_config: config},
+                 "Ada",
+                 "ada@example.com",
+                 "attendee",
+                 nil
+               )
+
+      key = {"authorization", "test_key"}
+      assert_received {:requested, "https://mirotalk.example.com:8443/api/v1/meeting", ^key}
+      assert_received {:requested, "https://mirotalk.example.com:8443/api/v1/meeting", ^key}
+      assert_received {:requested, "https://mirotalk.example.com:8443/api/v1/join", ^key}
+    end
+
+    # Port 443 may be another service's, which the API key is not for.
+    test "is the named port over HTTPS alone where private addresses are not allowed" do
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, false)
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, nil)
+      config = %{api_key: "test_key", base_url: "http://mirotalk.example.com:3000"}
+      test_pid = self()
+
+      expect(Tymeslot.HTTPClientMock, :post, 1, fn url, _body, _headers, _http_opts ->
+        send(test_pid, {:requested, url})
+        {:error, %Req.TransportError{reason: :closed}}
+      end)
+
+      assert {:error, {:unreachable, _message}} = MiroTalkProvider.perform_connection_test(config)
+      assert_received {:requested, "https://mirotalk.example.com:3000/api/v1/meeting"}
+    end
+
+    test "is only ever the named port, over HTTPS first, for a plain http address" do
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
+      config = %{api_key: "test_key", base_url: "http://mirotalk.internal:3000"}
+      test_pid = self()
+
+      expect(Tymeslot.HTTPClientMock, :post, 2, fn url, _body, _headers, _http_opts ->
+        send(test_pid, {:requested, url})
+
+        case url do
+          "https://" <> _rest -> {:error, %Req.TransportError{reason: :closed}}
+          "http://" <> _rest -> {:ok, %Req.Response{status: 200, body: "{}"}}
+        end
+      end)
+
+      assert {:ok, _message} = MiroTalkProvider.perform_connection_test(config)
+
+      assert_received {:requested, "https://mirotalk.internal:3000/api/v1/meeting"}
+      assert_received {:requested, "http://mirotalk.internal:3000/api/v1/meeting"}
     end
   end
 
@@ -292,10 +425,10 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
       config = %{api_key: "test_key", base_url: "https://mirotalk.example.com"}
 
       expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _http_opts ->
-        {:ok, %Req.Response{status: 401, body: "Unauthorized"}}
+        {:ok, %Req.Response{status: 403, body: ~s({"error":"Unauthorized!"})}}
       end)
 
-      assert {:error, {:http_error, 401, _body}} = MiroTalkProvider.create_meeting_room(config)
+      assert {:error, {:http_error, 403, _body}} = MiroTalkProvider.create_meeting_room(config)
     end
   end
 

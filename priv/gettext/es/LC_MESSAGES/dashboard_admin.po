@@ -11,7 +11,7 @@ msgstr ""
 "Language: es\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: lib/tymeslot_web/live/admin_live.ex
+#: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} updated."
 msgstr "Se actualizó %{name}."
@@ -185,11 +185,6 @@ msgstr "Esta opción permite que nuevos usuarios se registren en la página púb
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
-msgid "Cannot disable this login provider while it is the only working sign-in path for admins. Enable password authentication or another credentialed SSO provider first."
-msgstr "Este proveedor es la única forma de iniciar sesión que funciona para los administradores, por eso no se puede desactivar. Activa primero la autenticación con contraseña u otro proveedor SSO que ya tenga sus datos de acceso configurados."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
 msgid "Email operational alerts (webhook failures, integration health issues, background job errors) to the admin alert recipient. Requires a recipient address to be set below."
 msgstr "Con esta opción, Tymeslot envía por correo alertas de funcionamiento al destinatario de las alertas de administración. Por ejemplo: fallos de webhooks, problemas en las integraciones y errores de tareas en segundo plano. Para funcionar, necesita una dirección de destinatario definida abajo."
 
@@ -227,11 +222,6 @@ msgstr "Se revocó tu acceso de administrador."
 #, elixir-autogen, elixir-format
 msgid "Admin access required."
 msgstr "Hace falta acceso de administrador."
-
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "Cannot disable password authentication while at least one admin signs in with email and password - doing so would lock them out. Demote those admins or have them switch to an OAuth login first."
-msgstr "No se puede desactivar la autenticación con contraseña mientras algún administrador inicie sesión con correo y contraseña. Esa persona se quedaría sin acceso. Antes, quita los permisos a esos administradores o pídeles que cambien a un inicio de sesión con OAuth."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -721,7 +711,7 @@ msgstr "Permitir que los usuarios envíen los correos de reservas desde su propi
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
 msgid "Users can connect their own SMTP server for booking, poll and calendar emails. Off hides the option entirely."
-msgstr "Los usuarios pueden conectar su propio servidor SMTP para los correos de reservas, encuestas y calendario. Desactivado oculta la opción por completo."
+msgstr "Los usuarios pueden conectar su propio servidor SMTP para los correos de reservas, votaciones y calendario. Desactivado oculta la opción por completo."
 
 #: lib/tymeslot_web/live/admin_live/formatters.ex
 #, elixir-autogen, elixir-format
@@ -787,3 +777,43 @@ msgstr "Los usuarios ya no pueden enviar correos a través de una cuenta de Goog
 #, elixir-autogen, elixir-format
 msgid "Users can now connect a Google account for sending."
 msgstr "Los usuarios ya pueden conectar una cuenta de Google para enviar correos."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Formal"
+msgstr "Formal"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "How guests are addressed"
+msgstr "Forma de tratamiento para los invitados"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "How guests are addressed on booking pages and in booking emails, in languages with a formal and an informal form. Hosts can choose their own."
+msgstr "Forma de tratamiento que se usa con los invitados en las páginas de reservas y en los correos de reserva, en los idiomas que distinguen entre un trato formal y uno informal. Cada anfitrión puede elegir la suya."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Informal"
+msgstr "Informal"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Usual for each language"
+msgstr "Habitual en cada idioma"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Form of address updated."
+msgstr "Forma de tratamiento actualizada."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Cannot disable password authentication: no admin could sign in without it. First give admin access to someone who signs in with an enabled login provider; an existing account cannot be linked to one."
+msgstr "No se puede desactivar la autenticación con contraseña: sin ella, ningún administrador podría iniciar sesión. Primero da permisos de administrador a alguien que acceda con un proveedor de inicio de sesión activado; una cuenta ya existente no se puede vincular a un proveedor de este tipo."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Cannot disable this login provider: no admin could sign in without it. First make sure an admin can sign in with a password or another enabled login provider."
+msgstr "No se puede desactivar este proveedor de inicio de sesión: sin él, ningún administrador podría acceder. Primero asegúrate de que algún administrador pueda iniciar sesión con contraseña o con otro proveedor activado."

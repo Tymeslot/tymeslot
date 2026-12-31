@@ -29,8 +29,9 @@ defmodule Tymeslot.Integrations.Video.TemplateConfig do
   - Meeting IDs are deterministically hashed for idempotency (same ID → same URL)
 
   ## URL Length Limits
-  - Maximum processed URL length: 255 characters (database constraint)
-  - URLs exceeding this limit after template processing will be rejected
+  - Maximum processed URL length: `max_url_length/0`
+  - A URL that would exceed it once the template is filled in is refused when
+    the integration is saved, and again when a room is created
   """
 
   # Generate a realistic sample hash matching the production format
@@ -72,10 +73,12 @@ defmodule Tymeslot.Integrations.Video.TemplateConfig do
   def sample_hash, do: @sample_hash
 
   @doc """
-  Maximum allowed length for processed URLs (in characters).
+  Maximum length of a room's processed URL, in characters as the database
+  counts them (code points).
 
-  This matches the database VARCHAR constraint for the meeting_url field.
+  It is the size of the `meetings` columns that store the URL: `meeting_url`,
+  `organizer_video_url` and `attendee_video_url`.
   """
   @spec max_url_length() :: pos_integer()
-  def max_url_length, do: 255
+  def max_url_length, do: 1000
 end

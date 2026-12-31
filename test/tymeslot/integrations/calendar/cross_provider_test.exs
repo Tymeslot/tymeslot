@@ -36,7 +36,7 @@ defmodule Tymeslot.Integrations.Calendar.CrossProviderTest do
     radicale: {:ok, "Radicale connection successful"}
   }
 
-  # The transport failure arrives as `%Mint.TransportError{reason: :timeout}`;
+  # The transport failure arrives as `%Req.TransportError{reason: :timeout}`;
   # no provider may hand that struct back to its caller.
   @transport_error_results %{
     caldav: {:error, :timeout},
@@ -200,9 +200,9 @@ defmodule Tymeslot.Integrations.Calendar.CrossProviderTest do
           provider: provider_type
         }
 
-        # The shared stub answers with %Mint.TransportError{reason: :timeout};
+        # The shared stub answers with %Req.TransportError{reason: :timeout};
         # what each provider returns must be the reduced form pinned above,
-        # never the raw struct, which would leak Mint internals into the UI.
+        # never the raw struct, which would leak the HTTP client into the UI.
         assert provider_module.perform_connection_test(config) ==
                  @transport_error_results[provider_type]
       end)
@@ -230,10 +230,6 @@ defmodule Tymeslot.Integrations.Calendar.CrossProviderTest do
   describe "registry integration" do
     test "all production providers are registered correctly" do
       assert_providers_registered_correctly(ProviderRegistry, @production_providers)
-    end
-
-    test "provider metadata is accessible through registry" do
-      assert_provider_metadata_accessible(ProviderRegistry, @production_providers)
     end
   end
 

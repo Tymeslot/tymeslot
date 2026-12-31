@@ -3,14 +3,15 @@ defmodule Tymeslot.Profiles.ProfileSchema do
   Schema for user profiles containing calendar and appointment settings.
 
   Besides `changeset/2`, focused changesets cover single concerns:
-  `booking_text_changeset/2`, `intro_changeset/2`, `legal_links_changeset/2`
-  and `booking_languages_changeset/2`.
+  `booking_text_changeset/2`, `intro_changeset/2`, `legal_links_changeset/2`,
+  `booking_languages_changeset/2` and `guest_address_changeset/2`.
   """
   use Gettext, backend: TymeslotWeb.Gettext
   use Ecto.Schema
   import Ecto.Changeset
   import Tymeslot.ChangesetValidators.BookingLimits, only: [validate_booking_limits: 2]
 
+  alias Tymeslot.AppSettings.Choices
   alias Tymeslot.ChangesetValidators.URL, as: URLValidator
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Locales
@@ -52,6 +53,7 @@ defmodule Tymeslot.Profiles.ProfileSchema do
           content_locale: String.t() | nil,
           translation_locales: [String.t()],
           offer_all_locales: boolean(),
+          guest_address_form: String.t() | nil,
           translations: map(),
           freebusy_token: String.t() | nil,
           freebusy_token_hash: String.t() | nil,
@@ -97,10 +99,13 @@ defmodule Tymeslot.Profiles.ProfileSchema do
     # The booking languages (`Tymeslot.ContentTranslations.Languages`): the
     # language the organiser writes in (nil means the booking pages'
     # fallback), the languages they translate into, and whether the booking
-    # page is offered in every interface language or only in those.
+    # page is offered in every booking language or only in those.
     field(:content_locale, :string)
     field(:translation_locales, {:array, :string}, default: [])
     field(:offer_all_locales, :boolean, default: true)
+    # How guests are addressed (`Tymeslot.Profiles.GuestAddress`); nil follows
+    # the instance default.
+    field(:guest_address_form, :string)
     # Translations of the booking texts and the intro
     # (`Tymeslot.ContentTranslations`). No changeset here casts it, so a form
     # save can never wipe it.
@@ -394,6 +399,22 @@ defmodule Tymeslot.Profiles.ProfileSchema do
     )
     |> validate_required([:content_locale, :offer_all_locales])
     |> validate_translation_locales(supported)
+  end
+
+  @doc """
+  Focused changeset for how the host addresses their guests
+  (`Tymeslot.Profiles.GuestAddress`). Apart from the booking languages, whose
+  changeset pins the original language: choosing a form leaves a host who
+  never set their languages following the instance's fallback, and saving a
+  language leaves one who never chose a form following the instance's form.
+  """
+  @spec guest_address_changeset(t(), map()) :: Ecto.Changeset.t()
+  def guest_address_changeset(profile, attrs) do
+    profile
+    |> cast(attrs, [:guest_address_form])
+    |> validate_inclusion(:guest_address_form, Choices.address_forms(),
+      message: dgettext_noop("errors", "is invalid")
+    )
   end
 
   # An unset original is the booking pages' fallback, which an admin can

@@ -4,7 +4,6 @@ defmodule Tymeslot.ThemeCustomizations.ThemeCustomizationQueries do
   """
   import Ecto.Query, warn: false
 
-  alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Repo
   alias Tymeslot.ThemeCustomizations.ThemeCustomizationSchema
 
@@ -135,14 +134,6 @@ defmodule Tymeslot.ThemeCustomizations.ThemeCustomizationQueries do
     customization
     |> ThemeCustomizationSchema.changeset(attrs)
     |> Repo.update()
-  end
-
-  @doc """
-  Gets a profile by user_id.
-  """
-  @spec get_profile_by_user_id(integer()) :: ProfileSchema.t() | nil
-  def get_profile_by_user_id(user_id) do
-    Repo.get_by(ProfileSchema, user_id: user_id)
   end
 
   @video_processing_states ~w(pending completed failed missing)

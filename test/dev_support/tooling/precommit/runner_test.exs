@@ -10,7 +10,7 @@ defmodule Tymeslot.Precommit.RunnerTest do
   @ansi ~r/\e\[[0-9;]*m/
 
   defp stub(exit_codes) do
-    fn args, _env -> Map.fetch!(exit_codes, args) end
+    fn args, _env -> {"", Map.fetch!(exit_codes, args)} end
   end
 
   # `Mix.shell().info/1` colours its output whenever it is attached to a
@@ -71,9 +71,9 @@ defmodule Tymeslot.Precommit.RunnerTest do
       ]
 
       cmd_fun = fn
-        ["compile"], :dev -> 0
-        ["compile"], :test -> 1
-        ["credo"], :dev -> 0
+        ["compile"], :dev -> {"", 0}
+        ["compile"], :test -> {"", 1}
+        ["credo"], :dev -> {"", 0}
       end
 
       output =
@@ -117,6 +117,22 @@ defmodule Tymeslot.Precommit.RunnerTest do
         end)
 
       assert output =~ ~r/ok      credo\n  not run  sobelow \(no web code changed\)/
+    end
+
+    test "lists the steps left out for the same reason on one line" do
+      output =
+        capture_plain(fn ->
+          assert Runner.run([], false,
+                   skipped: [
+                     {"xref", "left out by --only"},
+                     {"sobelow", "no web code changed"},
+                     {"js", "left out by --only"}
+                   ]
+                 ) == :ok
+        end)
+
+      assert output =~
+               "  not run  xref, js (left out by --only)\n  not run  sobelow (no web code changed)\n"
     end
 
     test "says beside a step's result what it was narrowed to" do
@@ -324,11 +340,11 @@ defmodule Tymeslot.Precommit.RunnerTest do
       # have reported by the time the refutation's window closes.
       cmd_fun = fn
         ["compile"], :dev ->
-          0
+          {"", 0}
 
         ["gettext.check"], :dev ->
           refute_receive :credo_started, 200
-          0
+          {"", 0}
       end
 
       capture_fun = fn ["credo"], :dev, [] ->
@@ -367,6 +383,52 @@ defmodule Tymeslot.Precommit.RunnerTest do
       assert output =~ "2 issues found"
       assert output =~ "failed  credo (4)"
       assert output =~ "ok      sobelow"
+    end
+
+    test "every failed step's failures close the run, those streamed as they ran included" do
+      steps = [
+        {"compile", ["compile"], :dev},
+        {"gettext", ["gettext.check"], :dev},
+        {"credo", ["credo"], :dev},
+        {"xref", ["xref"], :dev},
+        {"test", ["test"], :test}
+      ]
+
+      cmd_fun = fn
+        ["compile"], :dev -> {"compiled\n", 0}
+        ["gettext.check"], :dev -> {"a stale catalogue\n", 1}
+      end
+
+      capture_fun = fn
+        ["credo"], :dev, _extra_env -> {"┃ [W] ↗ A weak assertion\n┃       lib/a.ex:7 #(A)\n", 4}
+        ["xref"], :dev, _extra_env -> {"nothing wrong\n", 0}
+        ["test"], :test, _extra_env -> {"the database is gone\n", 1}
+      end
+
+      output =
+        capture_plain(fn ->
+          assert catch_exit(Runner.run(steps, false, cmd: cmd_fun, capture: capture_fun)) ==
+                   {:shutdown, 1}
+        end)
+
+      [_before, after_summary] = String.split(output, "\nSummary\n")
+      [_summary, failures] = String.split(after_summary, "\nprecommit: failures\n")
+
+      assert failures =~ "gettext (1): mix gettext.check\n\n  1. output\n     a stale catalogue"
+      assert failures =~ "1. lib/a.ex:7  [W] A weak assertion"
+      assert failures =~ "the database is gone"
+      refute failures =~ "nothing wrong"
+      refute failures =~ "compiled"
+      assert String.ends_with?(failures, "\nprecommit: end of failures\n")
+    end
+
+    test "a passing run prints no failures block" do
+      output =
+        capture_plain(fn ->
+          Runner.run([{"compile", ["compile"], :dev}], false, cmd: stub(%{["compile"] => 0}))
+        end)
+
+      refute output =~ "precommit: failures"
     end
 
     test "a passing step's soft-limit warnings are announced and repeated after the summary" do

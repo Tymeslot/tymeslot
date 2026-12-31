@@ -354,7 +354,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
       {:ok, view, _html} = live(conn, "/dashboard/embed")
 
       # Initially inline should be selected
-      assert render(view) =~ "Inline Mode"
+      assert has_element?(view, "#embed-preview-type", "Previewing: Inline Embed")
 
       # Click on popup option
       view
@@ -362,8 +362,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
       |> render_click()
 
       # Popup should now be selected (check for visual indicator)
-      html = render(view)
-      assert html =~ "Popup Mode"
+      assert has_element?(view, "#embed-preview-type", "Previewing: Popup Modal")
     end
 
     test "displays username in embed code snippets", %{conn: conn, profile: profile} do
@@ -440,6 +439,24 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
       {:ok, conn: conn, profile: profile}
     end
 
+    @snippet_types ~w(inline popup link floating)
+
+    # The code an embed type's card shows. Read from the card rather than the
+    # page, whose live preview carries the same data attributes.
+    defp snippet(view, type) do
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("[data-testid='embed-snippet-#{type}'] code")
+      |> LazyHTML.text()
+    end
+
+    defp choose_layout(view, layout) do
+      view
+      |> form("form[phx-change='update_customisation']")
+      |> render_change(%{"customise" => %{"layout" => layout}})
+    end
+
     test "renders the customise panel with three controls", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/dashboard/embed")
 
@@ -483,21 +500,14 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
     test "switching to default layout produces clean snippets (no override)", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/dashboard/embed")
 
-      view
-      |> form("form[phx-change='update_customisation']")
-      |> render_change(%{"customise" => %{"layout" => "default"}})
+      for type <- @snippet_types, do: assert(snippet(view, type) =~ "layout")
 
-      html = render(view)
+      choose_layout(view, "default")
 
-      # "Default" matches the server default, so no snippet carries an override.
-      refute html =~ "data-layout=&quot;default&quot;"
-      refute html =~ "layout: &#39;default&#39;"
-      refute html =~ "data-layout=&quot;column&quot;"
-      refute html =~ "layout: &#39;column&#39;"
-      # Link snippet goes to the standalone page where :default is also the
-      # default — no override needed there either.
-      refute html =~ "?layout=default"
-      refute html =~ "?layout=column"
+      # "Default" matches both the server's default for embeds and the
+      # standalone page's, so no snippet carries an override.
+      assert Enum.filter(@snippet_types, &(snippet(view, &1) =~ "layout")) == []
+      assert snippet(view, "inline") =~ ~s(data-username="customuser")
     end
 
     test "switching to column on the link snippet adds ?layout=column", %{conn: conn} do
@@ -506,15 +516,19 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
       # wide needs the explicit ?layout=column override.
       {:ok, view, _html} = live(conn, "/dashboard/embed")
 
-      view
-      |> form("form[phx-change='update_customisation']")
-      |> render_change(%{"customise" => %{"layout" => "column"}})
+      # The dashboard starts on column, so leave it before choosing it.
+      choose_layout(view, "default")
+      refute snippet(view, "link") =~ "layout"
 
-      assert render(view) =~ "?layout=column"
+      choose_layout(view, "column")
+      assert snippet(view, "link") =~ "/customuser?layout=column"
     end
 
     test "rejects invalid layout values and falls back to column", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/dashboard/embed")
+
+      # From "default", so that falling back to column is a change.
+      choose_layout(view, "default")
 
       # Target the form element directly so phx-target={@myself} routes the
       # event to the component, and bypass the `form/2` helper's option
@@ -523,18 +537,10 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
       |> element("form[phx-change='update_customisation']")
       |> render_change(%{"customise" => %{"layout" => "mosaic"}})
 
-      html = render(view)
-      # Invalid value falls back to "column". Check the HTML-escaped form so the
-      # assertions target snippet copy, not the live-preview hook's own
-      # data-layout attribute.
-      # Positive confirmation the fallback landed in column state: the inline
-      # snippet carries data-layout="column" and the link snippet emits
-      # ?layout=column. Without this a silent no-op would pass.
-      assert html =~ "data-layout=&quot;column&quot;"
-      assert html =~ "?layout=column"
-      refute html =~ "data-layout=&quot;default&quot;"
-      refute html =~ "layout: &#39;default&#39;"
-      refute html =~ "layout: &#39;mosaic&#39;"
+      assert snippet(view, "inline") =~ ~s(data-layout="column")
+      assert snippet(view, "popup") =~ "layout: 'column'"
+      assert snippet(view, "floating") =~ "layout: 'column'"
+      assert snippet(view, "link") =~ "?layout=column"
     end
 
     test "initial_height appears in the inline snippet when set", %{conn: conn} do
@@ -546,8 +552,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
       })
       |> render_change()
 
-      html = render(view)
-      assert html =~ ~s(data-initial-height=\"600\")
+      assert snippet(view, "inline") =~ ~s(data-initial-height="600")
     end
 
     test "max_width appears in inline, popup, and floating snippets", %{conn: conn} do
@@ -559,11 +564,10 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsTest do
       })
       |> render_change()
 
-      html = render(view)
-      # Inline snippet: data-max-width attribute on the div
-      assert html =~ ~s(data-max-width=\"1200\")
-      # Popup/floating snippets: maxWidth in the JS options object
-      assert html =~ "maxWidth: 1200"
+      # Inline: an attribute on the div. Popup and floating: the JS options.
+      assert snippet(view, "inline") =~ ~s(data-max-width="1200")
+      assert snippet(view, "popup") =~ "maxWidth: 1200"
+      assert snippet(view, "floating") =~ "maxWidth: 1200"
     end
 
     test "blank values clear the customisation", %{conn: conn} do

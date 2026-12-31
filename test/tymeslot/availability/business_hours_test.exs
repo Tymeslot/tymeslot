@@ -13,23 +13,6 @@ defmodule Tymeslot.Availability.BusinessHoursTest do
   alias Tymeslot.Bookings.Validation
   alias Tymeslot.Test.SlotGridHelpers
 
-  describe "business_day?" do
-    test "returns true for weekdays (default)" do
-      # Monday to Friday
-      assert BusinessHours.business_day?(~D[2026-01-12], nil)
-      assert BusinessHours.business_day?(~D[2026-01-13], nil)
-      assert BusinessHours.business_day?(~D[2026-01-14], nil)
-      assert BusinessHours.business_day?(~D[2026-01-15], nil)
-      assert BusinessHours.business_day?(~D[2026-01-16], nil)
-    end
-
-    test "returns false for weekends (default)" do
-      # Saturday and Sunday
-      refute BusinessHours.business_day?(~D[2026-01-17], nil)
-      refute BusinessHours.business_day?(~D[2026-01-18], nil)
-    end
-  end
-
   describe "owner_windows/4" do
     # 2026-01-12 is a Monday (day_of_week 1), 2026-01-17 a Saturday.
     @monday ~D[2026-01-12]
@@ -114,39 +97,52 @@ defmodule Tymeslot.Availability.BusinessHoursTest do
     end
   end
 
-  describe "business_day?/3 with overnight hours and time off" do
-    test "a day is a business day when only the previous day's overnight tail reaches into it" do
-      # Monday 22:00 to Tuesday 02:00; Tuesday itself has no row of its own.
-      schedule = [
-        %{
-          day_of_week: 1,
-          is_available: true,
-          start_time: ~T[22:00:00],
-          end_time: ~T[02:00:00],
-          ends_next_day: true
-        }
-      ]
-
-      config = %{weekly_schedule: schedule, overrides: [], time_off: []}
-
-      assert BusinessHours.business_day?(~D[2026-01-13], 1, config)
-      refute BusinessHours.business_day?(~D[2026-01-14], 1, config)
+  describe "the days the booking page draws as bookable" do
+    setup do
+      freeze_clock(~U[2026-01-11 12:00:00Z])
     end
 
-    test "an all-day time-off period makes a normally open day not a business day" do
-      schedule = [
-        %{day_of_week: 2, is_available: true, start_time: ~T[09:00:00], end_time: ~T[17:00:00]}
-      ]
+    test "with no schedule, Monday to Friday" do
+      open =
+        for date <- Date.range(~D[2026-01-12], ~D[2026-01-18]), bookable?(date, %{}), do: date
+
+      assert open == Enum.to_list(Date.range(~D[2026-01-12], ~D[2026-01-16]))
+    end
+
+    test "a day the previous day's overnight tail reaches into" do
+      # Monday 22:00 to Tuesday 02:00; Tuesday itself has no row of its own.
+      config =
+        SlotGridHelpers.pure_config(
+          days: [
+            %{
+              day_of_week: 1,
+              start_time: ~T[22:00:00],
+              end_time: ~T[02:00:00],
+              ends_next_day: true
+            }
+          ]
+        )
+
+      assert bookable?(~D[2026-01-13], config)
+      refute bookable?(~D[2026-01-14], config)
+    end
+
+    test "not a normally open day that time off covers" do
+      open =
+        SlotGridHelpers.pure_config(
+          days: [%{day_of_week: 2, start_time: ~T[09:00:00], end_time: ~T[17:00:00]}]
+        )
 
       time_off = [
         %{starts_on: ~D[2026-01-13], ends_on: ~D[2026-01-13], start_time: nil, end_time: nil}
       ]
 
-      open = %{weekly_schedule: schedule, overrides: [], time_off: []}
-
-      assert BusinessHours.business_day?(~D[2026-01-13], 1, open)
-      refute BusinessHours.business_day?(~D[2026-01-13], 1, %{open | time_off: time_off})
+      assert bookable?(~D[2026-01-13], open)
+      refute bookable?(~D[2026-01-13], Map.put(open, :time_off, time_off))
     end
+
+    defp bookable?(date, config),
+      do: Calculate.day_bookable_by_business_hours?(date, "Etc/UTC", config)
   end
 
   describe "owner_windows/4 breaks" do

@@ -84,6 +84,14 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
       fetch the session, such as pages only ever rendered in a cross-site
       iframe, where the browser withholds the session cookie anyway.
 
+  ## Form of address
+
+  The plug also sets the form of address (`Tymeslot.AddressForm`) the surface
+  starts in (`Tymeslot.Profiles.GuestAddress.default_for/1`); a booking page
+  puts its host's own once it knows the host. It is set on every request,
+  "none" included, so that no page depends on the server clearing the process
+  between a keep-alive connection's requests.
+
   ## Input handling
 
   Every candidate is whitelisted against the surface's locale codes by
@@ -95,8 +103,10 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
   Raw input is length-capped before any work is done on it, the header's by
   `TymeslotWeb.Helpers.AcceptLanguage`.
   """
+  alias Tymeslot.AddressForm
   alias Tymeslot.Locales
   alias Tymeslot.Locales.WeekStart
+  alias Tymeslot.Profiles.GuestAddress
   alias TymeslotWeb.Helpers.AcceptLanguage
   import Plug.Conn
   require Logger
@@ -136,6 +146,7 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
 
     # Global: reaches every Gettext backend in this process, not just Core's.
     Gettext.put_locale(locale)
+    AddressForm.put(GuestAddress.default_for(surface))
 
     merge_assigns(conn,
       locale: locale,

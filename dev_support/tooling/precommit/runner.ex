@@ -3,7 +3,8 @@ defmodule Tymeslot.Precommit.Runner do
   Shared engine behind `mix precommit` and `mix saas.precommit`.
 
   Runs a list of `{name, args, env}` steps, keeps going after a failure so a
-  single run reports everything that needs fixing, and prints a summary. The
+  single run reports everything that needs fixing, and prints a summary,
+  followed by the failures themselves (see `Tymeslot.Precommit.Failures`). The
   one exception is compilation: any step named "compile" (or a variant, such
   as a second compile in a different `MIX_ENV`) is a barrier: if it fails,
   downstream steps would only report noise, so the run stops there.
@@ -100,7 +101,9 @@ defmodule Tymeslot.Precommit.Runner do
   (see `Tymeslot.Precommit.TestDurations`), and its notes (a CPU-throttled
   run, failed tests rerun alone) follow the summary without changing the
   result. `:rerun_switch` is the value of `PRECOMMIT_RERUN_FAILED`, which `mix
-  precommit` reads; left out, the failed tests are rerun. `:failures_manifest`
+  precommit` reads; left out, the failed tests are rerun. `:flaky_ledger` is the
+  file those that pass alone are recorded in (see
+  `Tymeslot.Precommit.FlakyTests`); left out, they are not. `:failures_manifest`
   and `:cpu_sample` replace the manifest `mix test --failed` reads and the
   CPU-quota sampler, `:durations_dir` the directory the file durations are kept
   under, and `:suite_marker` the file that exists while the suite runs (see
@@ -112,6 +115,7 @@ defmodule Tymeslot.Precommit.Runner do
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Precommit.CpuBudget
   alias Tymeslot.Precommit.FailedTests
+  alias Tymeslot.Precommit.Failures
   alias Tymeslot.Precommit.Suite
   alias Tymeslot.Precommit.Tee
   alias Tymeslot.Precommit.Throttle
@@ -129,7 +133,7 @@ defmodule Tymeslot.Precommit.Runner do
 
   @type step :: {name :: String.t(), args :: [String.t()], env :: atom()}
   @type result :: {name :: String.t(), :passed | :failed | :skipped, non_neg_integer()}
-  @type cmd_fun :: ([String.t()], atom() -> non_neg_integer())
+  @type cmd_fun :: ([String.t()], atom() -> {String.t(), non_neg_integer()})
   @type capture_fun ::
           ([String.t()], atom(), [{String.t(), String.t()}] -> {String.t(), non_neg_integer()})
   @type suite_plan_fun :: (-> CpuBudget.plan() | nil)
@@ -153,18 +157,36 @@ defmodule Tymeslot.Precommit.Runner do
   def run(steps, fail_fast?, opts \\ []) do
     cmd_fun = Keyword.get(opts, :cmd, &cmd/2)
 
-    {results, warnings, notes, failed_files} =
+    {finished, warnings, notes, failed_files} =
       run_all(steps, fail_fast?, cmd_fun, suite_options(opts))
+
+    results = Enum.map(finished, fn {name, status, code, _output} -> {name, status, code} end)
 
     Keyword.get(opts, :on_results, fn _results, _failed_files -> :ok end).(results, failed_files)
     report(results, Keyword.get(opts, :details, %{}), Keyword.get(opts, :skipped, []), warnings)
     report_notes(notes)
+    IO.write(Failures.block(failures(steps, finished), roots: source_roots(), notes: notes))
 
     if Enum.any?(results, &match?({_name, :failed, _code}, &1)) do
       exit({:shutdown, 1})
     end
 
     :ok
+  end
+
+  defp failures(steps, finished) do
+    args = Map.new(steps, fn {name, args, _env} -> {name, args} end)
+    for {name, :failed, code, output} <- finished, do: {name, args[name], code, output}
+  end
+
+  # The applications whose source this workspace owns: the project itself and
+  # its path dependencies.
+  defp source_roots do
+    paths = Project.deps_paths()
+
+    path_dependencies()
+    |> Map.new(&{Atom.to_string(&1), Path.relative_to_cwd(paths[&1], force: true)})
+    |> Map.put(Atom.to_string(Project.config()[:app]), ".")
   end
 
   defp suite_options(opts) do
@@ -175,6 +197,7 @@ defmodule Tymeslot.Precommit.Runner do
         Keyword.get_lazy(opts, :failures_manifest, &FailedTests.default_manifest/0),
       cpu_sample: Keyword.get(opts, :cpu_sample, &Throttle.sample/0),
       rerun_switch: Keyword.get(opts, :rerun_switch),
+      flaky_ledger: Keyword.get(opts, :flaky_ledger),
       # Where the suite's file durations are kept; see TestDurations.
       durations_dir: Keyword.get_lazy(opts, :durations_dir, &File.cwd!/0),
       marker: Keyword.get_lazy(opts, :suite_marker, &suite_marker/0)
@@ -208,7 +231,7 @@ defmodule Tymeslot.Precommit.Runner do
       notes = Enum.flat_map(outcomes, &diagnose(&1, suite))
 
       failed_files =
-        for {{name, :failed, _code}, outcome} <- Enum.zip(suite_results, outcomes),
+        for {{name, :failed, _code, _output}, outcome} <- Enum.zip(suite_results, outcomes),
             into: %{},
             do: {name, outcome.failed_files}
 
@@ -269,7 +292,7 @@ defmodule Tymeslot.Precommit.Runner do
     )
     |> Enum.map(fn {:ok, {name, args, {output, code}}} ->
       print_block(block_header(name, "  mix #{Enum.join(args, " ")}"), output)
-      result = name |> status(code) |> announce()
+      result = name |> status({output, code}) |> announce()
       {result, announce_warnings(name, warnings(output))}
     end)
     |> Enum.unzip()
@@ -306,7 +329,7 @@ defmodule Tymeslot.Precommit.Runner do
   # The summary reads as the gate's running order, not as the order results
   # happened to arrive, so a backgrounded step keeps its declared position.
   defp order_like(steps, results) do
-    by_name = Map.new(results, fn {name, _status, _code} = result -> {name, result} end)
+    by_name = Map.new(results, fn {name, _status, _code, _output} = result -> {name, result} end)
 
     Enum.flat_map(steps, fn {name, _args, _env} ->
       case Map.fetch(by_name, name) do
@@ -332,7 +355,7 @@ defmodule Tymeslot.Precommit.Runner do
     task =
       Tasks.async(fn ->
         outcome = run_marked(args, env, plan, suite)
-        announce(status(name, outcome.code))
+        announce(status(name, {outcome.output, outcome.code}))
         print_block(block_header(name, "  (background output)"), outcome.output)
         outcome
       end)
@@ -352,7 +375,7 @@ defmodule Tymeslot.Precommit.Runner do
   # suite over a deadline nobody could set correctly.
   defp join({name, task}) do
     outcome = Task.await(task, :infinity)
-    {status(name, outcome.code), outcome}
+    {status(name, {outcome.output, outcome.code}), outcome}
   end
 
   defp block_header(name, detail), do: [:bright, "\n==> #{name}", :reset, :faint, detail]
@@ -362,17 +385,19 @@ defmodule Tymeslot.Precommit.Runner do
   # Formatted the way `Mix.shell().info/1` does, colour only on a terminal.
   defp print_block(header, output), do: IO.write([IO.ANSI.format(header), "\n", output])
 
-  defp status(name, 0), do: {name, :passed, 0}
-  defp status(name, code), do: {name, :failed, code}
+  # A finished step, with its output for `Failures`. Callers of `run/3` see it
+  # without the output, as a `t:result/0`.
+  defp status(name, {output, 0}), do: {name, :passed, 0, output}
+  defp status(name, {output, code}), do: {name, :failed, code, output}
 
   # Plain text, never coloured: a line that starts with an escape sequence would
   # no longer start with the prefix `mix.sh` matches on.
-  defp announce({name, :passed, _code} = result) do
+  defp announce({name, :passed, _code, _output} = result) do
     IO.puts("#{@result_prefix}ok #{name}")
     result
   end
 
-  defp announce({name, :failed, code} = result) do
+  defp announce({name, :failed, code, _output} = result) do
     IO.puts("#{@result_prefix}failed #{name} (#{code})")
     result
   end
@@ -394,7 +419,7 @@ defmodule Tymeslot.Precommit.Runner do
   defp writes_build?({_name, ["gettext.check" | _rest], _env}), do: true
   defp writes_build?(_step), do: false
 
-  defp broken?(results), do: Enum.any?(results, &match?({_name, :skipped, _code}, &1))
+  defp broken?(results), do: Enum.any?(results, &match?({_name, :skipped, _code, _output}, &1))
 
   defp run_steps([], _fail_fast?, _cmd_fun, acc), do: Enum.reverse(acc)
 
@@ -406,10 +431,17 @@ defmodule Tymeslot.Precommit.Runner do
     acc = [result | acc]
 
     cond do
-      match?({_step, :passed, _code}, result) -> run_steps(rest, fail_fast?, cmd_fun, acc)
-      barrier?(name) -> Enum.reverse([{"(skipped)", :skipped, 0} | acc])
-      fail_fast? -> Enum.reverse(acc)
-      true -> run_steps(rest, fail_fast?, cmd_fun, acc)
+      match?({_step, :passed, _code, _output}, result) ->
+        run_steps(rest, fail_fast?, cmd_fun, acc)
+
+      barrier?(name) ->
+        Enum.reverse([{"(skipped)", :skipped, 0, ""} | acc])
+
+      fail_fast? ->
+        Enum.reverse(acc)
+
+      true ->
+        run_steps(rest, fail_fast?, cmd_fun, acc)
     end
   end
 
@@ -431,16 +463,10 @@ defmodule Tymeslot.Precommit.Runner do
   # would otherwise scroll past a green step. Warnings in fetched packages are
   # left alone: they are not ours to fix.
   @doc false
-  @spec cmd([String.t()], atom()) :: non_neg_integer()
+  @spec cmd([String.t()], atom()) :: {String.t(), non_neg_integer()}
   def cmd(["compile" | _rest] = args, env) do
-    {tee, code} =
-      System.cmd("mix", args,
-        into: %Tee{},
-        stderr_to_stdout: true,
-        env: [{"MIX_ENV", to_string(env)} | step_env(args)]
-      )
-
-    warned = dependency_warnings(Tee.output(tee), path_dependencies())
+    {output, code} = stream(args, env)
+    warned = dependency_warnings(output, path_dependencies())
 
     if code == 0 and warned != [] do
       Mix.shell().error(
@@ -448,27 +474,30 @@ defmodule Tymeslot.Precommit.Runner do
           "Mix compiles dependencies without --warnings-as-errors, so this step fails on them instead."
       )
 
-      1
+      {output, 1}
     else
-      code
+      {output, code}
     end
   end
 
   def cmd([command | _rest] = args, env) when command in @registry_commands do
     {output, code} = capture(args, env, [])
     IO.write(output)
-    code
+    {output, code}
   end
 
-  def cmd(args, env) do
-    {_output, code} =
+  def cmd(args, env), do: stream(args, env)
+
+  # Shows the output as it arrives and returns it too.
+  defp stream(args, env) do
+    {tee, code} =
       System.cmd("mix", args,
-        into: IO.stream(:stdio, :line),
+        into: %Tee{},
         stderr_to_stdout: true,
         env: [{"MIX_ENV", to_string(env)} | step_env(args)]
       )
 
-    code
+    {Tee.output(tee), code}
   end
 
   @registry_attempts 3
@@ -683,11 +712,19 @@ defmodule Tymeslot.Precommit.Runner do
         Mix.shell().info(["  ", :faint, "skipped remaining steps: the build is broken", :reset])
     end)
 
-    Enum.each(skipped, fn {name, reason} ->
-      Mix.shell().info(["  ", :faint, "not run  ", :reset, name, :faint, " (#{reason})", :reset])
-    end)
-
+    report_not_run(skipped)
     report_warnings(warnings)
+  end
+
+  # One line per reason: a narrowed run leaves most steps out, usually for the
+  # same few reasons, and a line for each would bury the steps that ran.
+  defp report_not_run(skipped) do
+    names = Enum.group_by(skipped, &elem(&1, 1), &elem(&1, 0))
+
+    for reason <- skipped |> Enum.map(&elem(&1, 1)) |> Enum.uniq() do
+      steps = Enum.join(names[reason], ", ")
+      Mix.shell().info(["  ", :faint, "not run  ", :reset, steps, :faint, " (#{reason})", :reset])
+    end
   end
 
   defp detailed(name, details) do

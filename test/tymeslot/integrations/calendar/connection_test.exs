@@ -14,19 +14,24 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
   setup :verify_on_exit!
 
   describe "test_connection/1" do
-    test "tests CalDAV provider connection" do
-      integration = %{
-        provider: "caldav",
-        base_url: "http://localhost:1",
-        username: "user",
-        password: "pass",
-        calendar_paths: []
-      }
+    for {provider, path, message} <- [
+          {"caldav", "/calendars/alice/", "CalDAV connection successful"},
+          {"nextcloud", "/remote.php/dav/calendars/alice/", "Nextcloud connection successful"}
+        ] do
+      test "asks a #{provider} server for the account's calendars, signed in as its owner" do
+        test_pid = self()
 
-      result = Connection.test_connection(integration)
+        stub(Tymeslot.HTTPClientMock, :request, fn :propfind, url, _body, headers, _opts ->
+          send(test_pid, {:probed, URI.parse(url).path, Map.new(headers)["Authorization"]})
+          {:ok, %Req.Response{status: 207, body: ""}}
+        end)
 
-      # Will fail without real server
-      assert {:error, _reason} = result
+        integration = server_integration(insert(:user), unquote(provider), [])
+
+        assert Connection.test_connection(integration) == {:ok, unquote(message)}
+        assert_received {:probed, unquote(path), "Basic " <> credentials}
+        assert Base.decode64!(credentials) == "alice:secret"
+      end
     end
 
     # The owner learns it was the address, in their language: the reason
@@ -71,20 +76,6 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
       assert {:ok, "Google Calendar connection successful"} = result
     end
 
-    test "tests Nextcloud provider connection" do
-      integration = %{
-        provider: "nextcloud",
-        base_url: "http://localhost:1",
-        username: "user",
-        password: "pass",
-        calendar_paths: []
-      }
-
-      result = Connection.test_connection(integration)
-
-      assert match?({:error, _reason}, result)
-    end
-
     test "gives an interactive caller copy for refused credentials" do
       user = insert(:user)
 
@@ -112,7 +103,7 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
 
     test "a background probe of a CalDAV server that does not answer asks once" do
       user = insert(:user)
-      count_requests(fn -> {:error, %Mint.TransportError{reason: :timeout}} end)
+      count_requests(fn -> {:error, %Req.TransportError{reason: :timeout}} end)
 
       for paths <- [["/calendars/alice/work/"], []], provider <- ~w(caldav nextcloud radicale) do
         integration = server_integration(user, provider, paths)
@@ -132,7 +123,7 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
         send(test_pid, {:requested, url})
 
         if URI.parse(url).path in [nil, "", "/"] or url =~ "well-known",
-          do: {:error, %Mint.TransportError{reason: :timeout}},
+          do: {:error, %Req.TransportError{reason: :timeout}},
           else: {:ok, %Req.Response{status: 404, body: ""}}
       end)
 
@@ -146,7 +137,7 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
 
     test "a test somebody waits for still retries a CalDAV server" do
       user = insert(:user)
-      count_requests(fn -> {:error, %Mint.TransportError{reason: :timeout}} end)
+      count_requests(fn -> {:error, %Req.TransportError{reason: :timeout}} end)
 
       assert {:error, _message} =
                Connection.test_connection(server_integration(user, "caldav", ["/work/"]))
@@ -180,7 +171,7 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
       user = insert(:user)
 
       stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
       for provider <- ~w(caldav nextcloud radicale zimbra baikal) do
@@ -203,7 +194,7 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
       user = insert(:user)
 
       stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
-        {:error, %Mint.TransportError{reason: :timeout}}
+        {:error, %Req.TransportError{reason: :timeout}}
       end)
 
       assert {:error, "The request timed out. Please try again."} =

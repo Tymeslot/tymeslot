@@ -163,11 +163,9 @@ defmodule Tymeslot.Infrastructure.ObanRescueTest do
     end
   end
 
-  # The production block in `runtime.exs` wants the production environment and
-  # cannot be read back here, which is what the boot-time warning covers. The
-  # development block carries the same lifeline for the same reasons, so it is
-  # the one a test can hold to it.
-  describe "the project's own configuration" do
+  # Production's is read in `Tymeslot.Config.RuntimeObanConfigTest`, which
+  # replaces the process environment and so runs alone.
+  describe "the development configuration" do
     test "configures a lifeline this module considers safe" do
       config =
         [__DIR__, "..", "..", "..", "config", "dev.exs"]

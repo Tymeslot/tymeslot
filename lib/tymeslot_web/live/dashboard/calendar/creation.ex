@@ -13,8 +13,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
   (`settled/4`). The provider gives the event its identity, so nothing
   stands in for it before then. The title travels with the result so it can
   still be named where the draft is no longer held: by a surface that forgot
-  it (revived, or mounted since), or by the LiveView's flash when no surface
-  is on screen (`outcome_message/2`).
+  it (revived, or mounted since), or by a flash when no surface is on screen
+  or the LiveView is gone (`outcome_message/2`).
 
   A created event nobody was invited to can be undone like any other change:
   it is removed at once (`undo/2`), since nobody has been told about it. One
@@ -34,6 +34,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
   alias Tymeslot.CalendarGrid.EventPayload
   alias Tymeslot.CalendarGrid.WriteQueue
   alias Tymeslot.CalendarGrid.WriteTask
+  alias Tymeslot.Timezones
   alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Dashboard.Calendar.Deletion
   alias TymeslotWeb.Dashboard.Calendar.Manipulation
@@ -61,6 +62,20 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
 
   # How many landed drafts `created_drafts` remembers.
   @remembered 50
+
+  @doc """
+  The zone the wall-clock times the hook sent in `params` are in: the one its
+  grid showed when they were read off it, which the hook sends along, since the
+  organiser may have changed theirs in another tab meanwhile. A draft keeps the
+  zone it was started in. Without one the database knows, the calendar's zone
+  now.
+  """
+  @spec sent_zone(socket(), map()) :: String.t()
+  def sent_zone(socket, params) do
+    if Timezones.valid?(params["timezone"]),
+      do: params["timezone"],
+      else: socket.assigns.timezone
+  end
 
   @doc """
   Whether the draft `draft` already belongs to a create: one still saving,
@@ -96,7 +111,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
   def create(socket, _params), do: {refused(:params, :invalid), socket}
 
   defp cast_and_start(socket, draft, params) do
-    %{current_user: user, integrations: integrations, timezone: timezone} = socket.assigns
+    %{current_user: user, integrations: integrations} = socket.assigns
+    timezone = sent_zone(socket, params)
 
     with {:ok, create} <- CreateParams.cast(user.id, integrations, titled(params), timezone),
          {:ok, socket} <- start(socket, draft, create) do
@@ -141,6 +157,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
          :ok <- SendingBudget.charge(user_id, params.guests) do
       :ok =
         WriteTask.start(
+          user_id,
           {:calendar_create_result, {draft, params.title}},
           fn -> Changes.create_event(user_id, params) end,
           @crashed

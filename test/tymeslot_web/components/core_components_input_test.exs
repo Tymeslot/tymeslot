@@ -96,6 +96,44 @@ defmodule TymeslotWeb.Components.CoreComponentsInputTest do
     end
   end
 
+  describe "a field with a hint of its own" do
+    defp describedby(hint, errors) do
+      html =
+        render_component(
+          fn assigns ->
+            ~H"""
+            <Forms.input id="code" name="code" type="text" errors={@errors} aria-describedby={@hint} />
+            """
+          end,
+          %{hint: hint, errors: errors}
+        )
+
+      # Counted in the markup: a parser keeps the first of two attributes.
+      count = html |> String.split("aria-describedby=") |> length() |> Kernel.-(1)
+
+      {count,
+       html
+       |> LazyHTML.from_fragment()
+       |> LazyHTML.query("#code")
+       |> LazyHTML.attribute("aria-describedby")}
+    end
+
+    test "is described by its error and then the hint" do
+      assert describedby("code-hint", ["is invalid"]) == {1, ["code-error code-hint"]}
+    end
+
+    test "names each description once" do
+      assert describedby("code-hint code-error", ["is invalid"]) ==
+               {1, ["code-error code-hint"]}
+    end
+
+    test "is described by whichever of the two there is" do
+      assert describedby("code-hint", []) == {1, ["code-hint"]}
+      assert describedby(nil, ["is invalid"]) == {1, ["code-error"]}
+      assert describedby(false, ["is invalid"]) == {1, ["code-error"]}
+    end
+  end
+
   test "a valid field carries no aria-invalid or aria-describedby" do
     html = render_input(%{id: "user_email", errors: []})
 
@@ -250,6 +288,64 @@ defmodule TymeslotWeb.Components.CoreComponentsInputTest do
       assert Enum.count(LazyHTML.query(html, "label > input[type=radio]")) == 1
       assert LazyHTML.text(LazyHTML.query(html, "label")) =~ "Full refund"
       assert LazyHTML.attribute(LazyHTML.query(html, "input"), "id") == []
+    end
+  end
+
+  describe "a labelled checkbox" do
+    defp render_checkbox(attrs) do
+      fn assigns ->
+        ~H"""
+        <Forms.input type="checkbox" id="notify" name="notify" label="Email me" {@attrs}>
+          <:label_suffix :if={@suffix}><button type="button">Help</button></:label_suffix>
+          <:description>At most one email an hour.</:description>
+        </Forms.input>
+        """
+      end
+      |> render_component(%{
+        suffix: Map.get(attrs, :suffix, false),
+        attrs: Map.delete(attrs, :suffix)
+      })
+      |> LazyHTML.from_fragment()
+    end
+
+    test "sits inside its own label, before the text" do
+      html = render_checkbox(%{value: "true"})
+      label = LazyHTML.query(html, "label[for=notify]")
+
+      assert Enum.count(LazyHTML.query(html, "label")) == 1
+      assert Enum.count(LazyHTML.query(label, "input#notify[type=checkbox][checked] + span")) == 1
+      assert String.trim(LazyHTML.text(label)) == "Email me"
+    end
+
+    test "still submits false when unticked" do
+      html = render_checkbox(%{value: "false"})
+
+      assert Enum.empty?(LazyHTML.query(html, "#notify[checked]"))
+
+      assert html
+             |> LazyHTML.query("input[type=hidden][name=notify]")
+             |> LazyHTML.attribute("value") == ["false"]
+    end
+
+    test "marks a required box in its label" do
+      html = render_checkbox(%{required: true})
+
+      assert String.trim(LazyHTML.text(LazyHTML.query(html, "label"))) == "Email me*"
+      assert Enum.count(LazyHTML.query(html, "#notify[required]")) == 1
+    end
+
+    test "keeps the description, the error and a label's marks outside the label" do
+      html = render_checkbox(%{suffix: true, errors: ["must be ticked"]})
+      label = LazyHTML.query(html, "label")
+
+      assert String.trim(LazyHTML.text(label)) == "Email me"
+      assert Enum.count(LazyHTML.query(html, "label + button")) == 1
+      assert LazyHTML.text(LazyHTML.query(html, "p")) =~ "At most one email an hour."
+
+      assert LazyHTML.text(LazyHTML.query(html, "#notify-error")) =~ "must be ticked"
+
+      assert LazyHTML.attribute(LazyHTML.query(html, "#notify"), "aria-describedby") ==
+               ["notify-error"]
     end
   end
 

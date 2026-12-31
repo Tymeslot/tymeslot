@@ -2,11 +2,8 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
   @moduledoc """
   Pins the URL a Docker deployment generates links with, the WebSocket origins
   it accepts, and the defaults its image supplies, by evaluating the production
-  block of `config/runtime.exs` under a controlled environment.
-
-  The process environment is replaced wholesale for each read, so whatever
-  the developer's shell exports cannot change the outcome, and restored
-  straight afterwards. That is why the module is `async: false`.
+  block of `config/runtime.exs` under a controlled environment
+  (`Tymeslot.Test.ProductionConfig`).
   """
 
   use ExUnit.Case, async: false
@@ -14,32 +11,10 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
   @moduletag :infrastructure
   @moduletag sync: :system_env
 
-  import ExUnit.CaptureLog
-
-  alias Config.Reader
   alias Tymeslot.Infrastructure.Logging.JsonFormatter
+  alias Tymeslot.Test.ProductionConfig
 
-  @runtime_exs Path.expand("../../../config/runtime.exs", __DIR__)
-
-  # The least a production boot needs to get past the checks ahead of the
-  # endpoint block. URL_SCHEME stays unset unless a test sets it, so the host
-  # alone decides the default; RELEASE_ROOT points the dotenv search away from
-  # a developer's own `.env` in the checkout.
-  @base_env %{
-    "DEPLOYMENT_TYPE" => "docker",
-    "RELEASE_ROOT" => Path.join(System.tmp_dir!(), "tymeslot-no-release-root"),
-    "PORT" => "4000",
-    "SECRET_KEY_BASE" => String.duplicate("a", 64),
-    "DATABASE_URL" => "ecto://user:pass@db.example.com/tymeslot",
-    "EMAIL_ADAPTER" => "test",
-    "EMAIL_FROM_ADDRESS" => "noreply@example.com",
-    "EMAIL_FROM_NAME" => "Tymeslot"
-  }
-
-  setup do
-    original = System.get_env()
-    on_exit(fn -> replace_env(original) end)
-  end
+  setup do: ProductionConfig.restore_env_on_exit()
 
   describe "a loopback PHX_HOST" do
     test "generates http links on the listening port" do
@@ -216,7 +191,7 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
   end
 
   test "stdout has the same log lines as the rotating log file" do
-    config = runtime_config(%{"PHX_HOST" => "cal.example.com"})
+    config = ProductionConfig.runtime(%{"PHX_HOST" => "cal.example.com"})
 
     assert config[:logger][:default_handler] == [formatter: JsonFormatter.new()]
   end
@@ -302,30 +277,5 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
 
   defp origins(extra_env), do: docker_config(extra_env)[TymeslotWeb.Endpoint][:check_origin]
 
-  defp docker_config(extra_env), do: runtime_config(extra_env)[:tymeslot]
-
-  # A nil value leaves the variable unset.
-  defp runtime_config(extra_env) do
-    original = System.get_env()
-
-    replace_env(
-      original
-      |> Map.take(~w(PATH HOME))
-      |> Map.merge(@base_env)
-      |> Map.merge(extra_env)
-      |> Map.reject(fn {_name, value} -> is_nil(value) end)
-    )
-
-    try do
-      {config, _log} = with_log(fn -> Reader.read!(@runtime_exs, env: :prod) end)
-      config
-    after
-      replace_env(original)
-    end
-  end
-
-  defp replace_env(env) do
-    System.get_env() |> Map.keys() |> Enum.each(&System.delete_env/1)
-    System.put_env(env)
-  end
+  defp docker_config(extra_env), do: ProductionConfig.runtime(extra_env)[:tymeslot]
 end

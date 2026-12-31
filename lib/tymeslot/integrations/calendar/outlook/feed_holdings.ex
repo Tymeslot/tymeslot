@@ -36,6 +36,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   occurrences, and each read counts against the circuit breaker every
   Outlook account shares.
 
+  A row that comes to stand for another copy loses what the organiser chose for
+  the copy it stood for, its colour and its busy or free choice: a colleague's
+  copy marked free would otherwise open the account's own time for booking.
+
   A change notification names an event in the account's own mailbox but not
   the calendar holding it, so it takes rows as the default feed does
   (`:notification`) and files them under the default calendar, except that a
@@ -53,7 +57,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
+  alias Tymeslot.Integrations.Calendar.EventCopies
+  alias Tymeslot.Integrations.Calendar.FormerUidQueries
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
+  alias Tymeslot.Integrations.Calendar.Outlook.CachedUids
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.EventAddress
   alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
@@ -87,6 +94,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   before is forgotten: the read lists every copy it still holds. Answers the
   events written.
 
+  An event has one row, whichever uid it was cached under before
+  (`Outlook.CachedUids`): that is settled first, for the copies `writer`
+  yields as well, which leave the row they yield as it is.
+
   Deciding, writing and filing run as one, under the integration cache lock
   (`IntegrationCacheQueries.under_lock/2`): two writers deciding on the same
   uid at once would both take its row, and one's copy would end filed under
@@ -100,18 +111,36 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
 
   def write(%CalendarIntegrationSchema{} = integration, writer, events, opts) do
     IntegrationCacheQueries.under_lock(integration.id, fn ->
-      {written, filed_uids} = claim(integration, writer, events, opts)
+      # Before the uids are settled, which files under them what was chosen for
+      # the events about to take the rows.
+      forget_displaced_choices(integration, writer, events)
 
       # Through `Sync.upsert_cache/2` for the ownership flagging it adds.
-      case Sync.upsert_cache(integration, written) do
-        {:ok, _count} ->
-          CalendarFeed.relabel(integration, feed_of(writer), filed_uids)
-          written
-
-        {:error, reason} ->
-          Repo.rollback(reason)
+      with {:ok, events} <-
+             CachedUids.settle(integration.id, events, takes_row(integration, writer)),
+           {written, filed_uids} = claim(integration, writer, events, opts),
+           {:ok, _count} <- Sync.upsert_cache(integration, written) do
+        CalendarFeed.relabel(integration, feed_of(writer), filed_uids)
+        written
+      else
+        {:error, reason} -> Repo.rollback(reason)
       end
     end)
+  end
+
+  defp forget_displaced_choices(integration, writer, events) do
+    calendar = calendar(integration, writer)
+    takes_row? = takes_row(integration, writer)
+    filed = ProviderCalendarLabelQueries.filed(integration.id, Enum.map(events, & &1.uid))
+
+    displaced =
+      for %{uid: uid, provider_event_id: event_id} = event <- events,
+          at = filed[uid],
+          not EventCopies.same_event?(integration, at, {calendar, event_id}),
+          takes_row?.(event, at),
+          do: uid
+
+    FormerUidQueries.forget_choices(integration.id, displaced)
   end
 
   defp feed_of(:notification), do: :default
@@ -273,6 +302,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
     end
   end
 
+  # For `CachedUids.settle/3`, by the same decision as the write that follows.
+  defp takes_row(integration, writer) do
+    calendar = calendar(integration, writer)
+    ranks = ranks(integration)
+
+    fn event, filed -> writer |> decide(calendar, ranks, event, filed) |> taken?() end
+  end
+
   defp taken?(:take), do: true
   defp taken?({:displace, _label, _event_id}), do: true
   defp taken?(_decision), do: false
@@ -391,27 +428,34 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
 
     Enum.split_with(
       still_filed,
-      &(hand_one(integration, &1, copies_of(candidates, &1), read) == :handed)
+      &(hand_one(integration, {&1, filed[&1]}, copies_of(candidates, &1), read) == :handed)
     )
   end
 
-  defp hand_one(_integration, _uid, [], _read), do: :gone
+  defp hand_one(_integration, _row, [], _read), do: :gone
 
-  defp hand_one(integration, uid, [{calendar, event_id} = copy | others], read) do
+  defp hand_one(integration, {uid, at} = row, [{calendar, event_id} = copy | others], read) do
     # Gone, or about to stand for the row: either way no longer yielded.
     CalendarIntegrationWebhookQueries.update_yielded(integration, calendar, %{}, [uid])
 
     case Map.get(read, {uid, copy}, :unread) do
       :gone ->
-        hand_one(integration, uid, others, read)
+        hand_one(integration, row, others, read)
 
       {:read, events} ->
+        forget_others_choices(integration, uid, at, copy)
         put_copy(integration, calendar, uid, events)
 
       :unread ->
+        forget_others_choices(integration, uid, at, copy)
         ProviderCalendarLabelQueries.hand_to(integration.id, uid, calendar, event_id)
         :handed
     end
+  end
+
+  defp forget_others_choices(integration, uid, at, copy) do
+    if not EventCopies.same_event?(integration, at, copy),
+      do: FormerUidQueries.forget_choices(integration.id, [uid])
   end
 
   defp copies_of(candidates, uid),

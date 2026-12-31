@@ -42,7 +42,7 @@ defmodule TymeslotWeb.Dashboard.EmbedBookingPagesTest do
     page = insert(:booking_page, profile: profile, slug: "einfachiso")
     {:ok, view, html} = live(conn, ~p"/dashboard/embed")
 
-    assert html =~ ~r/data-username=(&quot;|")joern-7/
+    assert html =~ ~r/data-username=(&quot;|")joern-7(&quot;|")/
 
     html =
       view
@@ -59,7 +59,7 @@ defmodule TymeslotWeb.Dashboard.EmbedBookingPagesTest do
     view |> form("#embed-page-picker") |> render_change(%{"page" => to_string(page.id)})
     html = view |> form("#embed-page-picker") |> render_change(%{"page" => "profile"})
 
-    assert html =~ ~r/data-username=(&quot;|")joern-7/
+    assert html =~ ~r/data-username=(&quot;|")joern-7(&quot;|")/
   end
 
   test "an unknown page value changes nothing", %{conn: conn, profile: profile} do
@@ -71,7 +71,7 @@ defmodule TymeslotWeb.Dashboard.EmbedBookingPagesTest do
       |> element("#embed-page-picker")
       |> render_change(%{"page" => "999999999"})
 
-    assert html =~ ~r/data-username=(&quot;|")joern-7/
+    assert html =~ ~r/data-username=(&quot;|")joern-7(&quot;|")/
   end
 
   describe "embed auth under a page address" do

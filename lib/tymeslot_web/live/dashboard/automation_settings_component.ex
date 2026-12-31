@@ -253,7 +253,12 @@ defmodule TymeslotWeb.Dashboard.AutomationSettingsComponent do
       )
 
     ~H"""
-    <div>
+    <div
+      id="automation-view"
+      phx-hook="ScrollReset"
+      data-action={current_view(assigns)}
+      data-scroll-window="true"
+    >
       <%!-- Modals (outside space-y layout to avoid affecting headline position) --%>
       <DeleteWebhookModal.delete_webhook_modal
         show={@show_delete_modal}
@@ -437,6 +442,19 @@ defmodule TymeslotWeb.Dashboard.AutomationSettingsComponent do
   # ============================================================================
   # Private Helpers
   # ============================================================================
+
+  # What fills the page: one opening of a form, or the tabs. `ScrollReset`
+  # returns to the top of the page when it changes.
+  defp current_view(%{show_webhook_form: true} = assigns),
+    do: "webhook-form-#{assigns.webhook_form_timestamp}"
+
+  defp current_view(%{show_telegram_form: true} = assigns),
+    do: "telegram-form-#{assigns.telegram_form_timestamp}"
+
+  defp current_view(%{show_slack_form: true} = assigns),
+    do: "slack-form-#{assigns.slack_form_timestamp}"
+
+  defp current_view(_assigns), do: "tabs"
 
   defp has_integrations?(assigns) do
     assigns.webhooks != [] or assigns.telegram_integrations != [] or

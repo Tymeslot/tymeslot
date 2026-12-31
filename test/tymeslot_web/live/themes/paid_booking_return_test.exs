@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
   @moduletag :integration
 
   import Mox
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
@@ -287,12 +288,52 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
       assert has_element?(view, "h1", "Booking confirmed")
     end
 
+    test "the seat return page speaks the booker's language in the host's form", %{
+      conn: conn,
+      user: user,
+      profile: profile
+    } do
+      profile |> Changeset.change(guest_address_form: "informal") |> Repo.update!()
+      hold = seat_hold(user, %{status: :held, locale: "de"})
+      path = seat_return_path(hold)
+
+      static = conn |> get(path) |> html_response(200)
+      assert_addressed(static, "Bitte aktiviere es, um fortzufahren.", "Bitte aktivieren Sie")
+      assert static =~ ~s(<html lang="de")
+
+      {:ok, view, _html} = live(conn, path)
+      view |> render() |> assert_addressed("Bitte warte,", "Bitte warten Sie")
+    end
+
+    test "the seat's cancelled page speaks the booker's language in the host's form", %{
+      conn: conn,
+      user: user,
+      profile: profile
+    } do
+      profile |> Changeset.change(guest_address_form: "informal") |> Repo.update!()
+      hold = seat_hold(user, %{status: :held, locale: "de"})
+      path = "/themes/quill/payment-cancelled/seat/#{hold.id}"
+
+      static = conn |> get(path) |> html_response(200)
+      assert_addressed(static, "Bitte aktiviere es, um fortzufahren.", "Bitte aktivieren Sie")
+      assert static =~ ~s(<html lang="de")
+
+      {:ok, view, _html} = live(conn, path)
+      view |> render() |> assert_addressed("Deine Buchung wurde nicht", "Ihre Buchung")
+    end
+
     @tag :capture_log
-    test "the seat return page refuses a wrong session id", %{conn: conn, profile: profile} do
+    test "the seat return page refuses a wrong or missing session id", %{
+      conn: conn,
+      profile: profile
+    } do
       %{hold_id: hold_id} = book_seat_to_checkout(conn, profile)
 
       assert {:error, {:redirect, %{to: "/"}}} =
                live(conn, "/themes/quill/payment-processing/seat/#{hold_id}?session_id=cs_OTHER")
+
+      assert {:error, {:redirect, %{to: "/"}}} =
+               live(conn, "/themes/quill/payment-processing/seat/#{hold_id}")
 
       assert {:error, {:redirect, %{to: "/"}}} =
                live(conn, "/themes/quill/payment-processing/seat/not-a-hold?session_id=cs_OTHER")
@@ -469,6 +510,17 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
   # Mounts the processing page of a hold on a confirmed group session that
   # others booked: the hold and its payment are the only rows that differ.
   defp seat_return_page(conn, user, hold_attrs, payment_attrs \\ %{status: :pending}) do
+    hold = seat_hold(user, hold_attrs, payment_attrs)
+    {:ok, view, _html} = live(conn, seat_return_path(hold))
+
+    view
+  end
+
+  defp seat_return_path(hold),
+    do: "/themes/quill/payment-processing/seat/#{hold.id}?session_id=cs_SEAT_#{hold.id}"
+
+  # A hold on a seat of the user's paid group type, and the payment it waits for.
+  defp seat_hold(user, hold_attrs, payment_attrs \\ %{status: :pending}) do
     meeting_type = Repo.get_by!(MeetingTypeSchema, user_id: user.id)
     start = DateTime.utc_now() |> DateTime.add(3, :day) |> DateTime.truncate(:second)
 
@@ -504,10 +556,7 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
       )
     )
 
-    {:ok, view, _html} =
-      live(conn, "/themes/quill/payment-processing/seat/#{hold.id}?session_id=cs_SEAT_#{hold.id}")
-
-    view
+    hold
   end
 
   # Books a seat and one guest on the paid group type at the top level,

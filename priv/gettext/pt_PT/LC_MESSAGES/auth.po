@@ -163,11 +163,6 @@ msgstr "Iniciar sessão no Tymeslot"
 msgid "Logged out successfully."
 msgstr "Sessão terminada."
 
-#: lib/tymeslot_web/components/auth/session/login_component.ex
-#, elixir-autogen, elixir-format
-msgid "Logging in..."
-msgstr "A iniciar sessão…"
-
 #: lib/tymeslot_web/components/auth/session/password_reset_component.ex
 #, elixir-autogen, elixir-format
 msgid "New Password"
@@ -254,12 +249,6 @@ msgid "Send Reset Instructions"
 msgstr "Enviar instruções de reposição"
 
 #: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
-#: lib/tymeslot_web/components/auth/session/password_reset_component.ex
-#, elixir-autogen, elixir-format
-msgid "Sending..."
-msgstr "A enviar…"
-
-#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
 #, elixir-autogen, elixir-format
 msgid "Sent to"
 msgstr "Enviado para"
@@ -274,11 +263,6 @@ msgstr "Definir nova palavra-passe"
 #, elixir-autogen, elixir-format
 msgid "Sign up"
 msgstr "Criar conta"
-
-#: lib/tymeslot_web/components/auth/registration/signup_component.ex
-#, elixir-autogen, elixir-format
-msgid "Signing up..."
-msgstr "A criar a conta…"
 
 #: lib/tymeslot_web/components/auth/registration/signup_component.ex
 #, elixir-autogen, elixir-format
@@ -356,6 +340,7 @@ msgid "Welcome Back!"
 msgstr "Olá de novo!"
 
 #: lib/tymeslot_web/controllers/auth/session_controller.ex
+#: lib/tymeslot_web/live/auth_live/verification_events.ex
 #, elixir-autogen, elixir-format
 msgid "Your email has been successfully verified! Please log in to continue."
 msgstr "O seu e-mail foi verificado! Inicie sessão para continuar."
@@ -755,6 +740,7 @@ msgid "Restore my account"
 msgstr "Restaurar a minha conta"
 
 #: lib/tymeslot_web/controllers/auth/account_restore_html.ex
+#: lib/tymeslot_web/controllers/auth/session_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Sign out"
 msgstr "Terminar sessão"
@@ -896,3 +882,14 @@ msgstr "Endereço errado? Começar de novo"
 #, elixir-autogen, elixir-format
 msgid "Welcome back. Your account has been restored, but your booking page offers no times, because the calendar server refuses access to %{names}."
 msgstr "Olá de novo. A sua conta foi restaurada, mas a sua página de marcação não apresenta horas disponíveis, porque o servidor de calendário recusa o acesso a %{names}."
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#, elixir-autogen, elixir-format
+msgid "Start again with %{provider}"
+msgstr "Recomeçar com %{provider}"
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#: lib/tymeslot_web/live/auth_live/verification_events.ex
+#, elixir-autogen, elixir-format
+msgid "We couldn't send you a verification email just now. Please try again later."
+msgstr "Neste momento, não foi possível enviar-lhe um e-mail de verificação. Tente novamente mais tarde."

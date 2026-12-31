@@ -46,8 +46,7 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
 
   @typedoc "Why a write was refused."
   @type error ::
-          :video_integration_required
-          | :invalid_video_integration
+          :invalid_video_integration
           | :invalid_location
           | :invalid_venue
           | :calendar_integration_required
@@ -81,7 +80,6 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
          :ok <- gate_redirect(user_id, attrs, current),
          :ok <- gate_payment(user_id, attrs),
          :ok <- validate_availability_schedule(attrs, user_id),
-         :ok <- validate_video_integration(attrs, user_id),
          :ok <- validate_locations(attrs, user_id) do
       validate_calendar_integration(attrs, user_id)
     end
@@ -329,24 +327,6 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
     do: {:error, feature_refusal}
 
   defp name_plan_refusal(result, _feature_refusal), do: result
-
-  defp validate_video_integration(%{allow_video: true, video_integration_id: nil}, _user_id) do
-    {:error, :video_integration_required}
-  end
-
-  defp validate_video_integration(%{allow_video: true, video_integration_id: ""}, _user_id),
-    do: {:error, :video_integration_required}
-
-  defp validate_video_integration(%{allow_video: true, video_integration_id: id}, user_id)
-       when is_integer(id) do
-    case Video.fetch_integration_for_user(id, user_id) do
-      {:ok, %{is_active: true}} -> :ok
-      {:ok, _integration} -> {:error, :invalid_video_integration}
-      {:error, :not_found} -> {:error, :invalid_video_integration}
-    end
-  end
-
-  defp validate_video_integration(_attrs, _user_id), do: :ok
 
   defp validate_calendar_integration(
          %{calendar_integration_id: nil, target_calendar_id: nil},

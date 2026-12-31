@@ -9,6 +9,8 @@ defmodule Tymeslot.Emails.Templates.PollDeadlineReminder do
 
   import Swoosh.Email
 
+  alias Tymeslot.Emails.RecipientLocale
+
   alias Tymeslot.Emails.Shared.{
     Buttons,
     Formatting,
@@ -41,7 +43,7 @@ defmodule Tymeslot.Emails.Templates.PollDeadlineReminder do
     host_name = PollHost.display_name(poll)
     deadline = formatted_deadline(poll, participant, locale)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, PollHost.address_form(poll), fn ->
       place = PollPlace.line(poll)
       mjml_content = mjml_content(poll, host_name, {deadline, place}, voting_url)
 

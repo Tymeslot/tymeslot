@@ -117,18 +117,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceDisplayTest do
            )
   end
 
-  test "neither display options nor the Calendars sheet offer the old calendar", %{conn: conn} do
-    %{conn: conn} = owner(conn)
-    {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
-
-    open_display_options(lv)
-    lv |> element("#calendar-phone-calendars") |> render_click()
-
-    refute has_element?(lv, "#calendar-back-to-old")
-    refute has_element?(lv, "#calendar-sheet-back-to-old")
-    refute render(lv) =~ "Back to the old calendar"
-  end
-
   test "the toolbar's display options scroll within the window", %{conn: conn} do
     %{conn: conn} = owner(conn)
     {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")

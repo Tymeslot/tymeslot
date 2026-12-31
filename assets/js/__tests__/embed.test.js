@@ -150,6 +150,19 @@ describe('modal sizing', () => {
     expect(container.style.maxHeight).toContain('calc(100vh - 100px)')
   })
 
+  test('the placeholder is never taller than a short window allows the popup to be', () => {
+    const original = window.innerHeight
+    window.innerHeight = 500
+
+    try {
+      window.TymeslotBooking.open('alice')
+      const frame = document.querySelector('#tymeslot-modal [data-tymeslot-frame]')
+      expect(frame.style.height).toBe('400px')
+    } finally {
+      window.innerHeight = original
+    }
+  })
+
   test('the overlay counts its padding inside the window, so the dialog stays centred within it', () => {
     // A full-window overlay with content-box padding is 40px wider than the
     // window: the column popup on an 810px tablet then ran past its right edge.
@@ -360,7 +373,7 @@ describe('embed() options and container attributes', () => {
     expect(frameUrl(second).pathname).toBe('/alice')
     expect(frameUrl(second).hash).toBe('')
     expect(second.firstElementChild.style.maxWidth).toBe('640px')
-    expect(second.firstElementChild.style.height).toBe('400px')
+    expect(second.firstElementChild.style.height).toBe('600px')
     expect(second.firstElementChild.style.minHeight).toBe('')
   })
 
@@ -493,7 +506,7 @@ describe('postMessage resize handler', () => {
     const iframe = document.querySelector('#shrink-test iframe[title="Booking Widget"]')
     const wrapper = iframe.parentNode
 
-    // Initial placeholder is 400px — shrink to 250 to verify no persistent floor
+    // Initial placeholder is 600px — shrink to 250 to verify no persistent floor
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: window.location.origin,
@@ -571,6 +584,17 @@ describe('postMessage resize handler', () => {
     )
 
     expect(wrapper.style.height).toBe('250px')
+  })
+
+  test('reserves 600px before the first resize message when the embedder names no height', () => {
+    const container = document.createElement('div')
+    container.id = 'default-height-test'
+    document.body.appendChild(container)
+
+    window.TymeslotBooking.embed('#default-height-test', 'alice')
+
+    const iframe = document.querySelector('#default-height-test iframe[title="Booking Widget"]')
+    expect(iframe.parentNode.style.height).toBe('600px')
   })
 
   test('data-initial-height sets the placeholder height shown before first resize message', () => {
@@ -897,7 +921,7 @@ describe('layout back-compat (no data-layout = legacy default)', () => {
 describe('ensureScrollable — max-height container caps at the max-height, not the placeholder', () => {
   test('a max-height-only container caps the wrapper at the max-height value', async () => {
     // Regression: ensureScrollable previously read container.clientHeight (the
-    // 400px placeholder) and pinned the embed there, so it could never grow to
+    // 600px placeholder) and pinned the embed there, so it could never grow to
     // the embedder's max-height. It must read the computed max-height instead.
     const container = document.createElement('div')
     container.id = 'max-height-cap-test'
@@ -915,7 +939,7 @@ describe('ensureScrollable — max-height container caps at the max-height, not 
     expect(wrapper.dataset.constrained).toBe('true')
     expect(wrapper.dataset.constraintHeight).toBe('800')
 
-    // A posted height up to the 800px max-height is honoured (not capped at 400)
+    // A posted height up to the 800px max-height is honoured (not capped at 600)
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: window.location.origin,
@@ -1526,7 +1550,7 @@ describe('chrome text in the embed\'s language', () => {
     vi.advanceTimersByTime(45000)
 
     expect(container.textContent).toContain('Das Buchungs-Widget lädt zu lange.')
-    expect(container.textContent).toContain('Bitte prüfen Sie Ihre Verbindung')
+    expect(container.textContent).toContain('Bitte die Verbindung prüfen')
   })
 
   test('showError reads the container\'s data-locale', () => {
@@ -1605,24 +1629,9 @@ describe('chrome text in the embed\'s language', () => {
       )
     })
 
-    test('skips a booking-only browser language, which the page offers only once its host adds it', () => {
+    test('takes Dutch from the browser, as the booking page does', () => {
       languages.mockReturnValue(['nl-BE', 'de'])
-      language.mockReturnValue('nl-BE')
-      expect(buttonLabel()).toBe('Termin buchen')
-    })
-
-    test('skips a booking-only html lang', () => {
-      languages.mockReturnValue(['ja'])
-      document.documentElement.setAttribute('lang', 'nl')
-      expect(buttonLabel()).toBe('Book a meeting')
-    })
-
-    test('an explicit booking-only locale is used', () => {
-      languages.mockReturnValue(['de'])
-      window.TymeslotBooking.initFloating('alice', { locale: 'nl' })
-      expect(document.getElementById('tymeslot-floating-button').getAttribute('aria-label')).toBe(
-        'Plan een afspraak'
-      )
+      expect(buttonLabel()).toBe('Plan een afspraak')
     })
 
     test('is English when nothing supported is offered', () => {

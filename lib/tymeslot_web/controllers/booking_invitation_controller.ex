@@ -5,7 +5,8 @@ defmodule TymeslotWeb.BookingInvitationController do
 
   A link that can still book goes on to the type's own address carrying the
   token as `?invite=`, which the booking page's entry gate checks again. A
-  used, expired or revoked one goes to the host's page saying why
+  used, expired or revoked one, or one for a paid type whose host can't take
+  payments, goes to the host's page saying why
   (`TymeslotWeb.Live.Scheduling.InvitationMessages`); a token that names no
   link, or a type no longer taking invitations, is a 404.
 
@@ -22,10 +23,12 @@ defmodule TymeslotWeb.BookingInvitationController do
   use TymeslotWeb, :controller
   use TymeslotWeb.Gettext.Audience, :guest
 
+  alias Tymeslot.AddressForm
   alias Tymeslot.BookingPages
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Invitations
   alias Tymeslot.Profiles
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.ErrorHTML
   alias TymeslotWeb.Helpers.ClientIP
@@ -57,6 +60,7 @@ defmodule TymeslotWeb.BookingInvitationController do
 
       {:error, reason} ->
         profile = token |> Invitations.host_user_id() |> host_profile!()
+        AddressForm.put(GuestAddress.of_profile(profile))
 
         message =
           Gettext.with_locale(TymeslotWeb.Gettext, page_locale(conn, profile), fn ->

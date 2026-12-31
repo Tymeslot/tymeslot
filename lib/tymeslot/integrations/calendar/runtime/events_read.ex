@@ -50,7 +50,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
 
         wrap_events_result(client, expanded)
 
-      {:error, %Outcome{failed: failed}} = error when failed != [] ->
+      {:error, %Outcome{failed: failed}} = error ->
         # This is a retry-skip optimisation, not the aggregation policy that
         # `FetchAggregate` centralises below: the primary fetch already ran
         # the full multi-calendar fetch (MultiCalendarFetch) and at least one
@@ -59,9 +59,9 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
         # narrow range here), so it cannot succeed where the primary just
         # failed for this reason. Retrying it anyway would double the timeout
         # risk and provider quota use exactly when the provider is already
-        # degraded. Deciding this from `outcome.failed` (rather than a
-        # provider-specific error atom) is what lets `MultiCalendarFetch`
-        # report the real per-calendar failures instead of flattening them.
+        # degraded. Matching the `Outcome` (rather than a provider-specific
+        # error atom) is what lets `MultiCalendarFetch` report the real
+        # per-calendar failures instead of flattening them.
         Logger.debug("Primary fetch reported unavailable calendars, skipping fallback",
           calendar_path: get_calendar_path(client),
           failed_count: length(failed)

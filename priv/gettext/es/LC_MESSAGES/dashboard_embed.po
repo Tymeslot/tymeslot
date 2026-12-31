@@ -71,7 +71,7 @@ msgstr "Estado actual:"
 msgid "Customise"
 msgstr "Personalizar"
 
-#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#: lib/tymeslot_web/live/dashboard/embed_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Direct Link"
 msgstr "Enlace directo"
@@ -126,7 +126,7 @@ msgstr "No se pudo guardar: %{errors}"
 msgid "Fixed button in corner of page"
 msgstr "Botón fijo en una esquina de la página"
 
-#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#: lib/tymeslot_web/live/dashboard/embed_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Floating Button"
 msgstr "Botón flotante"
@@ -146,7 +146,7 @@ msgstr "Cómo funciona la lista de dominios permitidos"
 msgid "Initial height (px)"
 msgstr "Altura inicial (px)"
 
-#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#: lib/tymeslot_web/live/dashboard/embed_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Inline Embed"
 msgstr "Insertado en la página"
@@ -191,15 +191,10 @@ msgstr "Escribe al menos un dominio."
 msgid "Popular"
 msgstr "Popular"
 
-#: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
+#: lib/tymeslot_web/live/dashboard/embed_settings/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "Popup Modal"
 msgstr "Ventana emergente"
-
-#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
-#, elixir-autogen, elixir-format
-msgid "Previewing: %{type} Mode"
-msgstr "Vista previa: modo %{type}"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
 #, elixir-autogen, elixir-format
@@ -481,12 +476,12 @@ msgstr "El formulario de reserva se abre con estos datos ya completados, y el vi
 #: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name} (unlisted)"
-msgstr "%{name} (oculto)"
+msgstr "%{name} (fuera de la página)"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
-msgstr "Oculto"
+msgstr "Fuera de la página"
 
 #: lib/tymeslot_web/live/dashboard/embed_settings/options_grid.ex
 #, elixir-autogen, elixir-format
@@ -497,3 +492,8 @@ msgstr "Código de «%{title}»"
 #, elixir-autogen, elixir-format
 msgid "Embed only on websites that use HTTPS: on a page served over plain http://, the booking form's bot check cannot run, so bookings cannot be sent from it"
 msgstr "Inserta tu página de reservas solo en sitios web que usen HTTPS: en una página cargada mediante http:// sin cifrar, la comprobación contra bots del formulario de reserva no puede ejecutarse, así que desde ahí no se pueden enviar reservas"
+
+#: lib/tymeslot_web/live/dashboard/embed_settings/live_preview.ex
+#, elixir-autogen, elixir-format
+msgid "Previewing: %{type}"
+msgstr "Vista previa: %{type}"

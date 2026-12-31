@@ -5,7 +5,7 @@ defmodule TymeslotWeb.BookingPageMeetingManagementTest do
   import Tymeslot.Factory
 
   alias Tymeslot.BookingPages
-  alias Tymeslot.ThemeCustomizations.Presets
+  alias Tymeslot.ThemeCustomizations.Presets.ColourSchemes
 
   setup do
     user = insert(:user)
@@ -42,7 +42,7 @@ defmodule TymeslotWeb.BookingPageMeetingManagementTest do
     {:ok, view, _html} = live(conn, ~p"/joern-2/meeting/#{meeting.uid}/cancel")
 
     assert assigns_of(view).theme_id == "1"
-    assert primary_colour(view) == Presets.get_color_schemes()["rose"].colors.primary
+    assert primary_colour(view) == ColourSchemes.all()["rose"].colors.primary
   end
 
   test "once the page is gone, the profile's look returns", %{
@@ -55,6 +55,6 @@ defmodule TymeslotWeb.BookingPageMeetingManagementTest do
     {:ok, view, _html} = live(conn, ~p"/joern-2/meeting/#{meeting.uid}/cancel")
 
     assert assigns_of(view).theme_id == "2"
-    assert primary_colour(view) == Presets.get_color_schemes()["ocean"].colors.primary
+    assert primary_colour(view) == ColourSchemes.all()["ocean"].colors.primary
   end
 end

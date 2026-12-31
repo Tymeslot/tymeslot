@@ -2,8 +2,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.OpenBooking do
   @moduledoc """
   Quick create's "Open for booking" kind. The hook sends
   `calendar:open_booking` with its draft id, the meeting type, the
-  wall-clock start and end in the organiser's zone, and whether it repeats
-  (`open/2`). Nothing in it is trusted.
+  wall-clock start and end in the draft's zone (`Creation.sent_zone/2`), and
+  whether it repeats (`open/2`). Nothing in it is trusted.
 
   "Just this once" widens that day's hours with a date override, and "Every
   week" widens the weekday's weekly hours (`Tymeslot.Availability.Opening`).
@@ -102,11 +102,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.OpenBooking do
   defp run(socket, draft, params) do
     user_id = socket.assigns.current_user.id
 
-    timezone = socket.assigns.timezone
-
-    with {:ok, request} <- cast(params, timezone),
+    with {:ok, request} <- cast(params, Creation.sent_zone(socket, params)),
          :ok <- EditGuard.rate_limit(user_id),
-         {:ok, result} <- write(user_id, request, timezone) do
+         {:ok, result} <- write(user_id, request, socket.assigns.timezone) do
       {%{accepted: true}, opened(socket, draft, request.meeting_type_id, result)}
     else
       {:error, :rate_limited, _message} = refusal ->
@@ -164,8 +162,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.OpenBooking do
     if DateTime.compare(end_at, start_at) == :gt, do: :ok, else: {:error, :before_start}
   end
 
-  # The slot is read on the zone the surface showed it in, so the hours
-  # written are the ones the toast names.
+  # The hours are kept in the organiser's zone, so the slot is read on that
+  # one, which is also the one the toast names them in.
   defp write(user_id, %{repeat: :once} = request, timezone),
     do:
       Opening.open_once(user_id, request.meeting_type_id, request.start_at, request.end_at,

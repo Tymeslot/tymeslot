@@ -52,6 +52,16 @@ defmodule TymeslotWeb.Live.Scheduling.PageViewTrackingTest do
       assert event.path == "/#{ctx.username}/#{ctx.slug}"
     end
 
+    test "logs the site that sent the visitor", %{conn: conn, ctx: ctx} do
+      {:ok, _view, _html} =
+        conn
+        |> put_req_header("user-agent", "Mozilla/5.0 (Macintosh) Chrome/126.0.0.0")
+        |> put_req_header("referer", "https://news.example.org/issues/42?reader=7")
+        |> live(~p"/#{ctx.username}/#{ctx.slug}")
+
+      assert wait_for_event!().referrer_host == "news.example.org"
+    end
+
     test "does not log a page view from a known bot user agent", %{conn: conn, ctx: ctx} do
       conn = put_req_header(conn, "user-agent", "Googlebot/2.1 (+http://www.google.com/bot.html)")
 
@@ -180,7 +190,7 @@ defmodule TymeslotWeb.Live.Scheduling.PageViewTrackingTest do
 
     insert(:calendar_integration, user: user, is_active: true)
 
-    slug = Slugs.to_slug(meeting_type)
+    slug = Slugs.effective_slug(meeting_type)
 
     %{
       user: user,

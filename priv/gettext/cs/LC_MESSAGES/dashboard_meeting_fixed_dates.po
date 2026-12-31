@@ -126,12 +126,12 @@ msgstr "Uzávěrka registrace"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Registration closes (optional)"
-msgstr "Konec registrace (volitelné)"
+msgstr "Uzávěrka registrace (volitelné)"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Registration has to close in the future, and no later than the session starts."
-msgstr "Konec registrace musí být v budoucnosti a nejpozději v čase začátku setkání."
+msgstr "Uzávěrka registrace musí být v budoucnosti a nejpozději v čase začátku setkání."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
 #, elixir-autogen, elixir-format
@@ -219,12 +219,12 @@ msgstr "mimo období pro rezervace"
 msgid "inside the minimum notice"
 msgstr "kratší než minimální předstih"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_times.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} does not exist on %{on_date} because the clocks go forward, so the time was saved as %{saved}."
 msgstr "Čas %{time} dne %{on_date} neexistuje, protože se hodiny posouvají dopředu, a proto byl uložen čas %{saved}."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_times.ex
 #, elixir-autogen, elixir-format
 msgid "%{time} happens twice on %{on_date} because the clocks go back, so the earlier one (%{zone}) was saved."
 msgstr "Čas %{time} nastává dne %{on_date} dvakrát, protože se hodiny posouvají zpět, a proto byl uložen ten dřívější (%{zone})."
@@ -372,3 +372,8 @@ msgstr[2] "Po změně data, času nebo délky dostane %{count} přihlášených 
 #, elixir-autogen, elixir-format
 msgid "This date can't last that long at this time. Please choose a shorter length or another time."
 msgstr "Tento termín nemůže v tomto čase trvat tak dlouho. Zvolte prosím kratší délku nebo jiný čas."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/input_zone.ex
+#, elixir-autogen, elixir-format
+msgid "Your time zone has changed. The times you are entering here are still in %{timezone}."
+msgstr "Vaše časové pásmo se změnilo. Časy, které zde zadáváte, jsou stále v časovém pásmu %{timezone}."

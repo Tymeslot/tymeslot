@@ -437,11 +437,6 @@ msgstr "Webhook-URL ist erforderlich."
 
 #: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
 #, elixir-autogen, elixir-format
-msgid "Webhook created successfully"
-msgstr "Webhook erfolgreich erstellt"
-
-#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
-#, elixir-autogen, elixir-format
 msgid "Webhook deleted successfully"
 msgstr "Webhook erfolgreich gelöscht"
 
@@ -615,7 +610,7 @@ msgstr "Wird ausgelöst, wenn niemand innerhalb der Frist auf eine Buchungsanfra
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers when someone requests a booking on a meeting type that needs your approval"
-msgstr "Wird ausgelöst, wenn jemand eine Buchung für einen Termintyp anfragt, der Ihre Bestätigung erfordert"
+msgstr "Wird ausgelöst, wenn jemand eine Buchung für einen Termintyp anfragt, der Ihre Freigabe erfordert"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
@@ -730,7 +725,7 @@ msgstr "Wird einmal ausgelöst, wenn niemand innerhalb der Frist auf eine Serien
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when someone requests a series of sessions that needs your approval, instead of Booking Requested for each session"
-msgstr "Wird einmal ausgelöst, wenn jemand eine Serie von Terminen anfragt, die Ihre Bestätigung braucht, statt „Buchung angefragt“ für jeden einzelnen Termin"
+msgstr "Wird einmal ausgelöst, wenn jemand eine Serie von Terminen anfragt, die Ihre Freigabe braucht, statt „Buchung angefragt“ für jeden einzelnen Termin"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
@@ -761,3 +756,8 @@ msgstr "Wird einmal ausgelöst, wenn jemand eine Serie von Terminen oder ein Ter
 #, elixir-autogen, elixir-format
 msgid "Triggers once when the remaining sessions of a series or dates of a package are cancelled together, instead of Meeting Cancelled for each one"
 msgstr "Wird einmal ausgelöst, wenn die verbleibenden Termine einer Serie oder eines Terminpakets zusammen abgesagt werden, statt „Termin abgesagt“ für jeden einzelnen Termin"
+
+#: lib/tymeslot_web/live/dashboard/automation/webhook_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Webhook created successfully. Copy its security token from this page; you can find it again by editing the webhook."
+msgstr "Webhook erfolgreich erstellt. Kopieren Sie den Sicherheitstoken auf dieser Seite. Sie finden ihn später wieder, wenn Sie den Webhook bearbeiten."

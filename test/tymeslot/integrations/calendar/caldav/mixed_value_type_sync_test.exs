@@ -70,8 +70,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MixedValueTypeSyncTest do
       raw = %{
         uid: "mixed-date-start@example.com",
         summary: "Conference",
-        dtstart: ~D[2030-01-01],
-        dtend: ~U[2030-01-02 12:00:00Z]
+        start_time: ~D[2030-01-01],
+        end_time: ~U[2030-01-02 12:00:00Z]
       }
 
       assert {:ok, [%CalendarEvent{} = event]} =
@@ -92,8 +92,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MixedValueTypeSyncTest do
       raw = %{
         uid: "mixed-midnight@example.com",
         summary: "Holiday",
-        dtstart: ~D[2030-01-01],
-        dtend: ~U[2030-01-02 00:00:00Z]
+        start_time: ~D[2030-01-01],
+        end_time: ~U[2030-01-02 00:00:00Z]
       }
 
       assert {:ok, [%CalendarEvent{} = event]} =
@@ -106,8 +106,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MixedValueTypeSyncTest do
       raw = %{
         uid: "mixed-date-end@example.com",
         summary: "Long shift",
-        dtstart: ~U[2030-01-01 09:00:00Z],
-        dtend: ~D[2030-01-02]
+        start_time: ~U[2030-01-01 09:00:00Z],
+        end_time: ~D[2030-01-02]
       }
 
       assert {:ok, [%CalendarEvent{} = event]} =
@@ -128,8 +128,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MixedValueTypeSyncTest do
       raw = %{
         uid: "mixed-zoned@example.com",
         summary: "Berlin shift",
-        dtstart: start_at,
-        dtend: ~D[2030-01-02]
+        start_time: start_at,
+        end_time: ~D[2030-01-02]
       }
 
       assert {:ok, [%CalendarEvent{} = event]} =

@@ -132,7 +132,7 @@ defmodule Tymeslot.Webhooks.PayloadBuilder do
     answers = meeting.custom_field_answers || %{}
 
     Enum.map(meeting.custom_fields_snapshot || [], fn field ->
-      value = answers[field["id"]]
+      value = blank_to_nil(answers[field["id"]])
 
       %{
         id: field["id"],
@@ -143,6 +143,16 @@ defmodule Tymeslot.Webhooks.PayloadBuilder do
       }
     end)
   end
+
+  # A question touched and then cleared is stored as `[]` or blank text. An
+  # unticked yes/no question stores `false`, which is an answer.
+  defp blank_to_nil([]), do: nil
+
+  defp blank_to_nil(value) when is_binary(value) do
+    if String.trim(value) == "", do: nil, else: value
+  end
+
+  defp blank_to_nil(value), do: value
 
   # Guests are read from the loaded association rather than fetched here, so
   # this module stays a pure function of the struct it is handed — which is how

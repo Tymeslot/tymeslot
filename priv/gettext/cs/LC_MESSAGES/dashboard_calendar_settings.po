@@ -79,11 +79,6 @@ msgstr "Připojte kalendář, aby služba Tymeslot znala vaši dostupnost a ned
 msgid "Connection issues"
 msgstr "Problémy s připojením"
 
-#: lib/tymeslot_web/live/dashboard/calendar_settings/helpers.ex
-#, elixir-autogen, elixir-format
-msgid "Connection test failed: %{reason}"
-msgstr "Test připojení se nezdařil: %{reason}"
-
 #: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
 #, elixir-autogen, elixir-format
 msgid "Disable feed"
@@ -115,7 +110,6 @@ msgid "Healthy"
 msgstr "V pořádku"
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/provider_consent.ex
-#: lib/tymeslot_web/live/dashboard/calendar_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Integration not found"
 msgstr "Integrace nebyla nalezena."

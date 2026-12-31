@@ -51,6 +51,8 @@ msgstr "obsahuje neplatnou hodnotu"
 msgid "has invalid format"
 msgstr "má neplatný formát"
 
+#: lib/tymeslot/app_settings/app_settings_schema.ex
+#: lib/tymeslot/profiles/profile_schema.ex
 #: lib/tymeslot/slack/input_validation.ex
 #: lib/tymeslot/telegram/input_validation.ex
 #: lib/tymeslot_web/gettext/ecto_error_msgids.ex
@@ -329,7 +331,7 @@ msgstr[2] "%{count} hodin"
 #: lib/tymeslot/security/rate_limiter/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "You've reached the limit of %{limit} %{action} per %{window}. Please try again in %{wait}."
-msgstr "Byl překročen limit pro %{action}: %{limit} za %{window}. Zkuste to prosím znovu za %{wait}."
+msgstr "Byl překročen limit pro %{action}: %{limit} za %{window}. <<Zkuste|Zkus>> to prosím znovu za %{wait}."
 
 #: lib/tymeslot/security/rate_limiter/helpers.ex
 #, elixir-autogen, elixir-format
@@ -358,12 +360,12 @@ msgstr[2] "%{count} minut"
 #: lib/tymeslot_web/helpers/image_upload_errors.ex
 #, elixir-autogen, elixir-format
 msgid "This image is too large (%{size} megapixels). Please upload an image of at most %{limit} megapixels."
-msgstr "Tento obrázek je příliš velký (%{size} megapixelů). Nahrajte prosím obrázek o velikosti nejvýše %{limit} megapixelů."
+msgstr "Tento obrázek je příliš velký (%{size} megapixelů). <<Nahrajte|Nahraj>> prosím obrázek o velikosti nejvýše %{limit} megapixelů."
 
 #: lib/tymeslot_web/helpers/image_upload_errors.ex
 #, elixir-autogen, elixir-format
 msgid "We are busy processing other uploads. Please try again in a moment."
-msgstr "Právě zpracováváme jiná nahrání. Zkuste to prosím za chvíli znovu."
+msgstr "Právě zpracováváme jiná nahrání. <<Zkuste|Zkus>> to prosím za chvíli znovu."
 
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format
@@ -398,27 +400,12 @@ msgstr "skupinové rezervace nemohou vyžadovat schválení"
 #: lib/tymeslot/meeting_types/meeting_type_schema.ex
 #, elixir-autogen, elixir-format
 msgid "You already have a meeting type with this name"
-msgstr "Typ schůzky s tímto názvem už máte"
+msgstr "Typ schůzky s tímto názvem už <<máte|máš>>"
 
 #: lib/tymeslot/meeting_types/lengths.ex
 #, elixir-autogen, elixir-format
 msgid "group bookings cannot offer more than one duration"
 msgstr "skupinové rezervace mohou nabízet jen jednu délku"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum length (%{max_length} characters)"
-msgstr "Zadaný text překračuje maximální počet znaků (%{max_length})"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
-msgstr "Zadaný text překračuje maximální velikost (%{max_input_bytes} B)"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Invalid text encoding"
-msgstr "Neplatné kódování textu"
 
 #: lib/tymeslot/security/security.ex
 #, elixir-autogen, elixir-format
@@ -708,13 +695,13 @@ msgstr "musí mít tvar https://hooks.slack.com/services/..."
 #: lib/tymeslot/slack/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "pick a channel"
-msgstr "vyberte kanál"
+msgstr "<<vyberte|vyber>> kanál"
 
 #: lib/tymeslot/slack/input_validation.ex
 #: lib/tymeslot/telegram/input_validation.ex
 #, elixir-autogen, elixir-format
 msgid "select at least one event"
-msgstr "vyberte alespoň jednu událost"
+msgstr "<<vyberte|vyber>> alespoň jednu událost"
 
 #: lib/tymeslot/utils/changeset_errors.ex
 #, elixir-autogen, elixir-format
@@ -734,7 +721,7 @@ msgstr "Je třeba vybrat alespoň jednu událost"
 #: lib/tymeslot_web/themes/shared/components/error_component.ex
 #, elixir-autogen, elixir-format
 msgid "If you are the organiser, please connect a calendar in your dashboard."
-msgstr "Pokud jste hostitel, připojte si prosím kalendář na své nástěnce."
+msgstr "Pokud <<jste|jsi>> hostitel, <<připojte|připoj>> si prosím kalendář na své nástěnce."
 
 #: lib/tymeslot/theme_customizations/options/background.ex
 #, elixir-autogen, elixir-format
@@ -779,27 +766,27 @@ msgstr "musí být platné přednastavené video"
 #: lib/tymeslot_web/helpers/image_upload_errors.ex
 #, elixir-autogen, elixir-format
 msgid "The file could not be read. Please upload it again."
-msgstr "Soubor se nepodařilo přečíst. Nahrajte jej prosím znovu."
+msgstr "Soubor se nepodařilo přečíst. <<Nahrajte|Nahraj>> jej prosím znovu."
 
 #: lib/tymeslot_web/helpers/image_upload_errors.ex
 #, elixir-autogen, elixir-format
 msgid "This file is not an image we can read. Please upload a different image."
-msgstr "Tento soubor není obrázek, který dokážeme přečíst. Nahrajte prosím jiný obrázek."
+msgstr "Tento soubor není obrázek, který dokážeme přečíst. <<Nahrajte|Nahraj>> prosím jiný obrázek."
 
 #: lib/tymeslot_web/helpers/image_upload_errors.ex
 #, elixir-autogen, elixir-format
 msgid "This file is too large. Please upload a file of at most %{size} MB."
-msgstr "Tento soubor je příliš velký. Nahrajte prosím soubor o velikosti nejvýše %{size} MB."
+msgstr "Tento soubor je příliš velký. <<Nahrajte|Nahraj>> prosím soubor o velikosti nejvýše %{size} MB."
 
 #: lib/tymeslot_web/helpers/image_upload_errors.ex
 #, elixir-autogen, elixir-format
 msgid "This file type is not accepted. Please upload a JPG, PNG, GIF or WebP image."
-msgstr "Tento typ souboru není podporován. Nahrajte prosím obrázek JPG, PNG, GIF nebo WebP."
+msgstr "Tento typ souboru není podporován. <<Nahrajte|Nahraj>> prosím obrázek JPG, PNG, GIF nebo WebP."
 
 #: lib/tymeslot/meeting_types/payment_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Prices cannot be set in your Stripe account's currency"
-msgstr "Ve měně vašeho účtu Stripe nelze nastavovat ceny"
+msgstr "V měně <<vašeho|tvého>> účtu Stripe nelze nastavovat ceny"
 
 #: lib/tymeslot/custom_fields/custom_fields.ex
 #: lib/tymeslot/custom_fields/validator.ex
@@ -840,28 +827,28 @@ msgstr "přesuny schůzek"
 #: lib/tymeslot/meeting_types/fixed_dates.ex
 #, elixir-autogen, elixir-format
 msgid "cancel the planned dates before turning fixed dates off"
-msgstr "před vypnutím pevných termínů zrušte naplánované termíny"
+msgstr "před vypnutím pevných termínů <<zrušte|zruš>> naplánované termíny"
 
 #: lib/tymeslot/meeting_types/fixed_dates.ex
 #, elixir-autogen, elixir-format
 msgid "remove the offered times before turning group bookings on"
-msgstr "před zapnutím skupinových rezervací odeberte nabízené časy"
+msgstr "před zapnutím skupinových rezervací <<odeberte|odeber>> nabízené časy"
 
 #: lib/tymeslot/booking_pages/booking_page_schema.ex
 #, elixir-autogen, elixir-format
 msgid "Use 3 to 30 lowercase letters, numbers, hyphens or underscores, starting with a letter or number"
-msgstr "Použijte 3 až 30 malých písmen, číslic, pomlček nebo podtržítek; na začátku písmeno nebo číslice"
+msgstr "<<Použijte|Použij>> 3 až 30 malých písmen, číslic, pomlček nebo podtržítek; na začátku písmeno nebo číslice"
 
 #: lib/tymeslot/meeting_types/slugs.ex
 #, elixir-autogen, elixir-format
 msgid "is already the address of one of your booking pages"
-msgstr "je již adresou jedné z vašich rezervačních stránek"
+msgstr "je již adresou jedné z <<vašich|tvých>> rezervačních stránek"
 
 #: lib/tymeslot/booking_pages.ex
 #: lib/tymeslot/meeting_types/slugs.ex
 #, elixir-autogen, elixir-format
 msgid "is already the address of one of your meeting types"
-msgstr "je již adresou jednoho z vašich typů schůzek"
+msgstr "je již adresou jednoho z <<vašich|tvých>> typů schůzek"
 
 #: lib/tymeslot/email_sending/sending_identity_schema.ex
 #, elixir-autogen, elixir-format
@@ -941,7 +928,7 @@ msgstr "není jazyk překladu"
 #: lib/tymeslot/meetings/unique_slot.ex
 #, elixir-autogen, elixir-format
 msgid "This time is no longer available. Please choose another time."
-msgstr "Tento čas už není k dispozici. Vyberte prosím jiný."
+msgstr "Tento čas už není k dispozici. <<Vyberte|Vyber>> prosím jiný."
 
 #: lib/tymeslot/meeting_types/email_verification_rule.ex
 #, elixir-autogen, elixir-format
@@ -951,7 +938,7 @@ msgstr "potvrzení e-mailu nelze kombinovat s platbou"
 #: lib/tymeslot/meeting_types/meeting_type_schema.ex
 #, elixir-autogen, elixir-format
 msgid "would give a reserved booking link; choose another name or set a custom link"
-msgstr "by vytvořil vyhrazený rezervační odkaz; zvolte jiný název nebo nastavte vlastní odkaz"
+msgstr "by vytvořil vyhrazený rezervační odkaz; <<zvolte|zvol>> jiný název nebo <<nastavte|nastav>> vlastní odkaz"
 
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format
@@ -961,7 +948,7 @@ msgstr "smí být při tomto opakování nejvýše %{max}, aby každý termín s
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting types that ask invitees to confirm their email cannot be booked as a series."
-msgstr "Typy schůzek, které žádají pozvané o potvrzení e-mailu, nelze rezervovat jako sérii."
+msgstr "Typy schůzek, které žádají hosty o potvrzení e-mailu, nelze rezervovat jako sérii."
 
 #: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
@@ -976,7 +963,7 @@ msgstr "Placené skupinové typy schůzek nelze rezervovat jako sérii."
 #: lib/tymeslot/security/submit_timing.ex
 #, elixir-autogen, elixir-format
 msgid "The form was sent a moment too soon after it opened. Please check your details and send it again."
-msgstr "Formulář byl odeslán příliš brzy po otevření. Zkontrolujte prosím své údaje a odešlete ho znovu."
+msgstr "Formulář byl odeslán příliš brzy po otevření. <<Zkontrolujte|Zkontroluj>> prosím své údaje a <<odešlete|odešli>> ho znovu."
 
 #: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
 #, elixir-autogen, elixir-format
@@ -999,28 +986,28 @@ msgstr "lze nastavit jen u integrace Exchange"
 #: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
 #, elixir-autogen, elixir-format
 msgid "is your own mailbox"
-msgstr "je vaše vlastní poštovní schránka"
+msgstr "je <<vaše|tvoje>> vlastní poštovní schránka"
 
 #: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "%{emails} has been sent too many invitations recently. Please try again later."
 msgid_plural "%{emails} have been sent too many invitations recently. Please try again later."
-msgstr[0] "Na adresu %{emails} bylo v poslední době odesláno příliš mnoho pozvánek. Zkuste to prosím později."
-msgstr[1] "Na adresy %{emails} bylo v poslední době odesláno příliš mnoho pozvánek. Zkuste to prosím později."
-msgstr[2] "Na adresy %{emails} bylo v poslední době odesláno příliš mnoho pozvánek. Zkuste to prosím později."
+msgstr[0] "Na adresu %{emails} bylo v poslední době odesláno příliš mnoho pozvánek. <<Zkuste|Zkus>> to prosím později."
+msgstr[1] "Na adresy %{emails} bylo v poslední době odesláno příliš mnoho pozvánek. <<Zkuste|Zkus>> to prosím později."
+msgstr[2] "Na adresy %{emails} bylo v poslední době odesláno příliš mnoho pozvánek. <<Zkuste|Zkus>> to prosím později."
 
 #: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "That would pass your sending limit for invitations: you can invite %{count} more person for now."
 msgid_plural "That would pass your sending limit for invitations: you can invite %{count} more people for now."
-msgstr[0] "Tím by byl překročen limit pro odesílání pozvánek: zatím můžete pozvat už jen %{count} osobu."
-msgstr[1] "Tím by byl překročen limit pro odesílání pozvánek: zatím můžete pozvat už jen %{count} osoby."
-msgstr[2] "Tím by byl překročen limit pro odesílání pozvánek: zatím můžete pozvat už jen %{count} osob."
+msgstr[0] "Tím by byl překročen limit pro odesílání pozvánek: zatím <<můžete|můžeš>> pozvat už jen %{count} osobu."
+msgstr[1] "Tím by byl překročen limit pro odesílání pozvánek: zatím <<můžete|můžeš>> pozvat už jen %{count} osoby."
+msgstr[2] "Tím by byl překročen limit pro odesílání pozvánek: zatím <<můžete|můžeš>> pozvat už jen %{count} osob."
 
 #: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "You have reached your sending limit for invitations. Please try again later."
-msgstr "Byl dosažen limit pro odesílání pozvánek. Zkuste to prosím později."
+msgstr "Byl dosažen limit pro odesílání pozvánek. <<Zkuste|Zkus>> to prosím později."
 
 #: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
@@ -1036,57 +1023,57 @@ msgstr "ověření heslem"
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} calendar integration, and you have reached that. Remove some to connect another."
 msgid_plural "An account can have at most %{count} calendar integrations, and you have reached that. Remove some to connect another."
-msgstr[0] "Účet může mít nejvýše %{count} integraci kalendáře a tento limit je už vyčerpán. Chcete-li připojit jinou, nejdřív stávající odeberte."
-msgstr[1] "Účet může mít nejvýše %{count} integrace kalendáře a tento limit je už vyčerpán. Chcete-li připojit další, některé odeberte."
-msgstr[2] "Účet může mít nejvýše %{count} integrací kalendáře a tento limit je už vyčerpán. Chcete-li připojit další, některé odeberte."
+msgstr[0] "Účet může mít nejvýše %{count} integraci kalendáře a tento limit je už vyčerpán. <<Chcete-li|Pokud chceš>> připojit jinou, nejdřív stávající <<odeberte|odeber>>."
+msgstr[1] "Účet může mít nejvýše %{count} integrace kalendáře a tento limit je už vyčerpán. <<Chcete-li|Pokud chceš>> připojit další, některé <<odeberte|odeber>>."
+msgstr[2] "Účet může mít nejvýše %{count} integrací kalendáře a tento limit je už vyčerpán. <<Chcete-li|Pokud chceš>> připojit další, některé <<odeberte|odeber>>."
 
 #: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} meeting type, and you have reached that. Delete some to create another."
 msgid_plural "An account can have at most %{count} meeting types, and you have reached that. Delete some to create another."
-msgstr[0] "Účet může mít nejvýše %{count} typ schůzky a tento limit je už vyčerpán. Chcete-li vytvořit jiný, nejdřív stávající smažte."
-msgstr[1] "Účet může mít nejvýše %{count} typy schůzek a tento limit je už vyčerpán. Chcete-li vytvořit další, některé smažte."
-msgstr[2] "Účet může mít nejvýše %{count} typů schůzek a tento limit je už vyčerpán. Chcete-li vytvořit další, některé smažte."
+msgstr[0] "Účet může mít nejvýše %{count} typ schůzky a tento limit je už vyčerpán. <<Chcete-li|Pokud chceš>> vytvořit jiný, nejdřív stávající <<smažte|smaž>>."
+msgstr[1] "Účet může mít nejvýše %{count} typy schůzek a tento limit je už vyčerpán. <<Chcete-li|Pokud chceš>> vytvořit další, některé <<smažte|smaž>>."
+msgstr[2] "Účet může mít nejvýše %{count} typů schůzek a tento limit je už vyčerpán. <<Chcete-li|Pokud chceš>> vytvořit další, některé <<smažte|smaž>>."
 
 #: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} poll open or in draft, and you have reached that. Cancel or delete some to start another."
 msgid_plural "An account can have at most %{count} polls open or in draft, and you have reached that. Cancel or delete some to start another."
-msgstr[0] "Účet může mít nejvýše %{count} anketu, která je otevřená nebo v konceptu, a tento limit je už vyčerpán. Chcete-li vytvořit jinou, nejdřív stávající zrušte nebo smažte."
-msgstr[1] "Účet může mít nejvýše %{count} ankety, které jsou otevřené nebo v konceptu, a tento limit je už vyčerpán. Chcete-li vytvořit další, některé zrušte nebo smažte."
-msgstr[2] "Účet může mít nejvýše %{count} anket, které jsou otevřené nebo v konceptu, a tento limit je už vyčerpán. Chcete-li vytvořit další, některé zrušte nebo smažte."
+msgstr[0] "Účet může mít nejvýše %{count} anketu, která je otevřená nebo v konceptu, a tento limit je už vyčerpán. <<Chcete-li vytvořit jinou, nejdřív stávající zrušte nebo smažte|Pokud chceš vytvořit jinou, nejdřív stávající zruš nebo smaž>>."
+msgstr[1] "Účet může mít nejvýše %{count} ankety, které jsou otevřené nebo v konceptu, a tento limit je už vyčerpán. <<Chcete-li vytvořit další, některé zrušte nebo smažte|Pokud chceš vytvořit další, některé zruš nebo smaž>>."
+msgstr[2] "Účet může mít nejvýše %{count} anket, které jsou otevřené nebo v konceptu, a tento limit je už vyčerpán. <<Chcete-li vytvořit další, některé zrušte nebo smažte|Pokud chceš vytvořit další, některé zruš nebo smaž>>."
 
 #: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} unused invitation link, and you have reached that. Revoke some to create another."
 msgid_plural "An account can have at most %{count} unused invitation links, and you have reached that. Revoke some to create another."
-msgstr[0] "Účet může mít nejvýše %{count} nevyužitý odkaz na pozvání a tento limit je už vyčerpán. Chcete-li vytvořit jiný, nejdřív stávajícímu zrušte platnost."
-msgstr[1] "Účet může mít nejvýše %{count} nevyužité odkazy na pozvání a tento limit je už vyčerpán. Chcete-li vytvořit další, některým zrušte platnost."
-msgstr[2] "Účet může mít nejvýše %{count} nevyužitých odkazů na pozvání a tento limit je už vyčerpán. Chcete-li vytvořit další, některým zrušte platnost."
+msgstr[0] "Účet může mít nejvýše %{count} nevyužitý odkaz na pozvání a tento limit je už vyčerpán. <<Chcete-li|Pokud chceš>> vytvořit jiný, nejdřív stávajícímu <<zrušte|zruš>> platnost."
+msgstr[1] "Účet může mít nejvýše %{count} nevyužité odkazy na pozvání a tento limit je už vyčerpán. <<Chcete-li|Pokud chceš>> vytvořit další, některým <<zrušte|zruš>> platnost."
+msgstr[2] "Účet může mít nejvýše %{count} nevyužitých odkazů na pozvání a tento limit je už vyčerpán. <<Chcete-li|Pokud chceš>> vytvořit další, některým <<zrušte|zruš>> platnost."
 
 #: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} video integration, and you have reached that. Remove some to connect another."
 msgid_plural "An account can have at most %{count} video integrations, and you have reached that. Remove some to connect another."
-msgstr[0] "Účet může mít nejvýše %{count} videointegraci a tento limit je už vyčerpán. Chcete-li připojit jinou, nejdřív stávající odeberte."
-msgstr[1] "Účet může mít nejvýše %{count} videointegrace a tento limit je už vyčerpán. Chcete-li připojit další, některé odeberte."
-msgstr[2] "Účet může mít nejvýše %{count} videointegrací a tento limit je už vyčerpán. Chcete-li připojit další, některé odeberte."
+msgstr[0] "Účet může mít nejvýše %{count} videointegraci a tento limit je už vyčerpán. <<Chcete-li|Pokud chceš>> připojit jinou, nejdřív stávající <<odeberte|odeber>>."
+msgstr[1] "Účet může mít nejvýše %{count} videointegrace a tento limit je už vyčerpán. <<Chcete-li|Pokud chceš>> připojit další, některé <<odeberte|odeber>>."
+msgstr[2] "Účet může mít nejvýše %{count} videointegrací a tento limit je už vyčerpán. <<Chcete-li|Pokud chceš>> připojit další, některé <<odeberte|odeber>>."
 
 #: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "That is more people than a new account can invite at once: up to %{count} person. Invite fewer people, or try again once your account is older."
 msgid_plural "That is more people than a new account can invite at once: up to %{count} people. Invite fewer people, or try again once your account is older."
-msgstr[0] "Tolik lidí nový účet najednou pozvat nemůže: nejvýše %{count} osobu. Pozvěte méně lidí, nebo to zkuste znovu, až bude váš účet starší."
-msgstr[1] "Tolik lidí nový účet najednou pozvat nemůže: nejvýše %{count} osoby. Pozvěte méně lidí, nebo to zkuste znovu, až bude váš účet starší."
-msgstr[2] "Tolik lidí nový účet najednou pozvat nemůže: nejvýše %{count} osob. Pozvěte méně lidí, nebo to zkuste znovu, až bude váš účet starší."
+msgstr[0] "Tolik lidí nový účet najednou pozvat nemůže: nejvýše %{count} osobu. <<Pozvěte méně lidí, nebo to zkuste znovu, až bude váš|Pozvi méně lidí, nebo to zkus znovu, až bude tvůj>> účet starší."
+msgstr[1] "Tolik lidí nový účet najednou pozvat nemůže: nejvýše %{count} osoby. <<Pozvěte méně lidí, nebo to zkuste znovu, až bude váš|Pozvi méně lidí, nebo to zkus znovu, až bude tvůj>> účet starší."
+msgstr[2] "Tolik lidí nový účet najednou pozvat nemůže: nejvýše %{count} osob. <<Pozvěte méně lidí, nebo to zkuste znovu, až bude váš|Pozvi méně lidí, nebo to zkus znovu, až bude tvůj>> účet starší."
 
 #: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "That is more people than your account can invite at once: up to %{count} person. Invite fewer people."
 msgid_plural "That is more people than your account can invite at once: up to %{count} people. Invite fewer people."
-msgstr[0] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count} osobu. Pozvěte méně lidí."
-msgstr[1] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count} osoby. Pozvěte méně lidí."
-msgstr[2] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count} osob. Pozvěte méně lidí."
+msgstr[0] "Tolik lidí <<váš|tvůj>> účet najednou pozvat nemůže: nejvýše %{count} osobu. <<Pozvěte|Pozvi>> méně lidí."
+msgstr[1] "Tolik lidí <<váš|tvůj>> účet najednou pozvat nemůže: nejvýše %{count} osoby. <<Pozvěte|Pozvi>> méně lidí."
+msgstr[2] "Tolik lidí <<váš|tvůj>> účet najednou pozvat nemůže: nejvýše %{count} osob. <<Pozvěte|Pozvi>> méně lidí."
 
 #: lib/tymeslot/security/rate_limiter/limits/booking.ex
 #, elixir-autogen, elixir-format
@@ -1101,7 +1088,7 @@ msgstr "musí být úplná webová adresa začínající http:// nebo https://"
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting types that ask invitees to confirm their email cannot be booked as one package."
-msgstr "Typy schůzek, které žádají pozvané o potvrzení e-mailu, nelze rezervovat jako jeden balíček."
+msgstr "Typy schůzek, které žádají hosty o potvrzení e-mailu, nelze rezervovat jako jeden balíček."
 
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format
@@ -1117,3 +1104,8 @@ msgstr "Jako jeden balíček lze rezervovat jen skupinový typ schůzky s pevn�
 #, elixir-autogen, elixir-format
 msgid "People are booked on these dates, so how they are booked cannot be changed."
 msgstr "Tyto termíny už si někdo zarezervoval, proto způsob jejich rezervace nelze změnit."
+
+#: lib/tymeslot/meeting_types/optional_number.ex
+#, elixir-autogen, elixir-format
+msgid "must be a whole number"
+msgstr "musí být celé číslo"

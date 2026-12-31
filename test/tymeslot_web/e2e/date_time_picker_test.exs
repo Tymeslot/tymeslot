@@ -324,10 +324,9 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
   # an organiser reaches it: the event's preview, then Edit.
   defp open_event_panel(conn) do
     {conn, user} =
-      log_in_via_browser(conn, %{dashboard_tour_seen_at: DateTime.utc_now(:second)})
-
-    {:ok, profile} = Profiles.get_or_create_profile(user.id)
-    {:ok, _profile} = Profiles.update_timezone(profile, "Etc/UTC")
+      log_in_via_browser(conn, %{dashboard_tour_seen_at: DateTime.utc_now(:second)},
+        timezone: "Etc/UTC"
+      )
 
     integration =
       insert(:calendar_integration,
@@ -453,7 +452,7 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
         ]
       })
 
-    {profile, Slugs.to_slug(meeting_type)}
+    {profile, Slugs.effective_slug(meeting_type)}
   end
 
   defp assert_answer_stored(profile, iso) do

@@ -256,6 +256,16 @@ defmodule Tymeslot.Precommit.AffectedTest do
       assert length(narrowed.skipped) == length(@steps)
     end
 
+    test "a data file a test reads runs that test, and no step that checks the build" do
+      reader = "test/tymeslot/payments/stripe_test.exs"
+      index = %{index() | sources: %{reader => ~s|File.read!("priv/prices.json")|}}
+
+      narrowed = Affected.select(@steps, ["priv/prices.json"], index)
+
+      assert names(narrowed) == ["test"]
+      assert test_args(narrowed) == ["test", reader]
+    end
+
     test "a workflow-only diff runs actionlint and nothing else" do
       assert names(Affected.select(@steps, [".gitea/workflows/verify.yml"], index())) == [
                "workflows"

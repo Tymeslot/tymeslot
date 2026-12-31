@@ -15,6 +15,7 @@ defmodule TymeslotWeb.InvitationBookingTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.AppEnv
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.Invitations
@@ -75,6 +76,33 @@ defmodule TymeslotWeb.InvitationBookingTest do
              live(conn, "/#{@username}/coaching/book?date=#{tomorrow}&time=10:00")
 
     assert message == InvitationMessages.message(:required)
+  end
+
+  @tag :capture_log
+  test "a paid type whose host can't take payments says so to the holder of a link only", %{
+    conn: conn,
+    type: type,
+    invitation: invitation
+  } do
+    with_scoped_config(:tymeslot,
+      feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+      meeting_payments_enabled: true
+    )
+
+    type |> Changeset.change(payment_required: true, price_cents: 5000) |> Repo.update!()
+
+    refusal = fn slug, invite ->
+      assert {:error, {:redirect, %{flash: %{"error" => message}}}} =
+               live(conn, "/#{@username}/#{slug}?invite=#{invite}&timezone=#{@timezone}")
+
+      message
+    end
+
+    assert refusal.("coaching", invitation.token) == InvitationMessages.message(:unsellable)
+
+    # Without one, the type looks like one that doesn't exist.
+    assert refusal.("coaching", "guess") == refusal.("no-such-type", "guess")
+    refute refusal.("coaching", "guess") == InvitationMessages.message(:unsellable)
   end
 
   @tag :capture_log

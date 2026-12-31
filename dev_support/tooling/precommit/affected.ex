@@ -342,7 +342,7 @@ defmodule Tymeslot.Precommit.Affected do
       index: index,
       upstream_index: Keyword.get(opts, :upstream_index),
       lint_inputs: Keyword.get(opts, :lint_inputs),
-      build_changed?: Enum.any?(changed ++ upstream, &reaches_build?/1),
+      build_changed?: Enum.any?(changed ++ upstream, &Selection.reaches_build?/1),
       suite: if(Enum.any?(steps, &Runner.suite?/1), do: suite(changed, index, opts))
     }
 
@@ -453,8 +453,6 @@ defmodule Tymeslot.Precommit.Affected do
         reasons: plan.reasons ++ ["#{count} #{pluralise(count, "file")} that failed last time"]
     }
   end
-
-  defp reaches_build?(path), do: Selection.classify(path) != :ignore
 
   defp touches?(:never, _path), do: false
   defp touches?(:deps, path), do: path in @dep_files

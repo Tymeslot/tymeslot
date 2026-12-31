@@ -55,7 +55,7 @@ defmodule Tymeslot.Integrations.Shared.ApiResponseTest do
 
   test "a transport failure is :network_error" do
     assert {:error, :network_error, _msg} =
-             handle({:error, %Mint.TransportError{reason: :econnrefused}})
+             handle({:error, %Req.TransportError{reason: :econnrefused}})
   end
 
   test "a success body that will not decode is :malformed_response" do
@@ -83,6 +83,14 @@ defmodule Tymeslot.Integrations.Shared.ApiResponseTest do
       assert {:error, :token_refresh_refused, _msg} =
                ApiResponse.token_refresh({:error, {:http_error, status, body}})
     end
+  end
+
+  test "a token endpoint's 429 is a rate limit that keeps the wait it asks for" do
+    assert ApiResponse.token_refresh({:error, {:rate_limited, 120}}) ==
+             {:error, :rate_limited, "retry_after:120"}
+
+    assert ApiResponse.token_refresh({:error, {:rate_limited, nil}}) ==
+             {:error, :rate_limited, "Too many requests"}
   end
 
   test "an error body that will not decode is a refusal" do
@@ -225,7 +233,7 @@ defmodule Tymeslot.Integrations.Shared.ApiResponseTest do
     end
 
     test "a transport failure is passed through untouched" do
-      error = %Mint.TransportError{reason: :econnrefused}
+      error = %Req.TransportError{reason: :econnrefused}
       assert tagged({:error, error}) == {:error, error}
     end
 

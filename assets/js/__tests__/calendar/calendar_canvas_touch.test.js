@@ -59,7 +59,7 @@ describe("long-press", () => {
     touch(el, "pointermove", { x: 350, y: 634 });
     touch(el, "pointerup", { x: 350, y: 634 });
 
-    expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-15T12:00", end: "2026-10-15T13:00" }]);
+    expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-15T12:00", end: "2026-10-15T13:00", timezone: "Europe/London" }]);
   });
 
   test("before the long-press the event only shows it is being pressed", () => {
@@ -183,7 +183,7 @@ describe("long-press", () => {
     touch(el, "pointermove", { x: 350, y: 634 });
     touch(el, "pointerup", { x: 350, y: 634 });
 
-    expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-15T12:00", end: "2026-10-15T13:00" }]);
+    expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-15T12:00", end: "2026-10-15T13:00", timezone: "Europe/London" }]);
   });
 });
 
@@ -392,7 +392,7 @@ describe("selection and the resize handle", () => {
     touch(el, "pointermove", { x: 250, y: 672 });
     touch(el, "pointerup", { x: 250, y: 672 });
 
-    expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T11:00", end: "2026-10-14T12:30" }]);
+    expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T11:00", end: "2026-10-14T12:30", timezone: "Europe/London" }]);
     expect(handle(el).dataset.touchHandle).toBe("event-1");
   });
 });

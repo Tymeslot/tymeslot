@@ -61,46 +61,15 @@ defmodule Tymeslot.Pagination.CursorPagePropertyTest do
     end
   end
 
-  # Cursors are intentionally permanent (max_age: :infinity). Both encode_cursor/1
-  # and decode_cursor/1 must agree on this — if sign embeds a finite max_age and
-  # verify passes :infinity, cursors appear to work but the lifetime contract is
-  # unauditable and a future change to either side can silently break the other.
-  # This block guards against that asymmetry regressing.
   describe "cursor lifetime" do
-    test "encode_cursor embeds :infinity max_age (symmetric with decode_cursor)" do
-      # Sign directly with the same parameters encode_cursor uses and verify
-      # that the resulting token is accepted by decode_cursor. The key assertion
-      # is that a token signed with max_age: :infinity round-trips successfully,
-      # whereas a token signed with the library default (86400s) AND decoded with
-      # max_age: :infinity would *also* succeed today — but the reverse would
-      # not: a token signed with :infinity verified with max_age: 0 must expire.
-      # We test both directions to pin the symmetric contract.
+    test "a cursor decodes however long ago it was issued" do
       cursor = %{after_start: ~U[2025-01-01 00:00:00Z], after_id: "lifetime-test"}
+      ten_years_ago = System.system_time(:second) - 10 * 365 * 86_400
 
-      # Forward direction: production encode -> production decode always works.
-      encoded = CursorPage.encode_cursor(cursor)
-      assert {:ok, _decoded} = CursorPage.decode_cursor(encoded)
+      old_token =
+        Token.sign(TymeslotWeb.Endpoint, "cursor-page:v1", cursor, signed_at: ten_years_ago)
 
-      # Reverse guard: a token signed without explicit max_age (library default
-      # 86400s) should NOT be considered equivalent to one signed with :infinity.
-      # We use Phoenix.Token directly with the same salt and endpoint so the
-      # signature is valid — only the embedded max_age differs.
-      finite_token =
-        Token.sign(TymeslotWeb.Endpoint, "cursor-page:v1", %{
-          after_start: ~U[2025-01-01 00:00:00Z],
-          after_id: "lifetime-test"
-        })
-
-      # This token has 86400 embedded but decode_cursor uses max_age: :infinity,
-      # so it currently succeeds — confirming infinity wins. The test documents
-      # this and will catch any future tightening of the verify side.
-      assert {:ok, _decoded} = CursorPage.decode_cursor(finite_token)
-
-      # Guard the sign side: verify a token produced by encode_cursor is
-      # accepted with max_age: 0 → it must be rejected (proving the embedded
-      # value is :infinity, not a finite number that looks infinite at verify time).
-      assert {:error, :expired} =
-               Token.verify(TymeslotWeb.Endpoint, "cursor-page:v1", encoded, max_age: 0)
+      assert CursorPage.decode_cursor(old_token) == {:ok, cursor}
     end
   end
 

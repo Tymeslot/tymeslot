@@ -1,5 +1,6 @@
 defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations
   @moduletag :calendar
@@ -375,7 +376,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
       assert {:ok, _updated} = GraphSubscription.bootstrap_sync(integration)
 
       assert {:ok, %{calendar_sync_status: nil}} = MeetingQueries.get_meeting(meeting.id)
-      refute_received {:email, _email}
+      refute_enqueued(worker: EmailWorker)
     end
 
     test "clears an earlier flag once the booking is back in step with its event",
@@ -387,7 +388,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
       assert {:ok, _updated} = GraphSubscription.bootstrap_sync(integration)
 
       assert {:ok, %{calendar_sync_status: nil}} = MeetingQueries.get_meeting(meeting.id)
-      refute_received {:email, _email}
+      refute_enqueued(worker: EmailWorker)
     end
 
     # The first re-bootstrap after deploy reads a year of history at once;
@@ -402,7 +403,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.GraphSubscriptionTest do
       assert {:ok, _updated} = GraphSubscription.bootstrap_sync(integration)
 
       assert {:ok, %{calendar_sync_status: nil}} = MeetingQueries.get_meeting(meeting.id)
-      refute_received {:email, _email}
+      refute_enqueued(worker: EmailWorker)
     end
 
     # The link tracks only what changes after it, so none is stored over a

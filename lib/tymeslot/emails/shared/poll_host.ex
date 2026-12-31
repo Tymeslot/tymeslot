@@ -1,13 +1,15 @@
 defmodule Tymeslot.Emails.Shared.PollHost do
   @moduledoc """
   The host of a poll as its participant emails present them: the name they
-  are sent from and the address replies go to. Expects the poll's `user` and
-  its `profile` preloaded.
+  are sent from, the address replies go to and the form of address used for
+  the participant. Expects the poll's `user` and its `profile` preloaded.
   """
 
+  alias Tymeslot.AddressForm
   alias Tymeslot.Emails.Shared.MjmlEmail
   alias Tymeslot.Polls.PollSchema
   alias Tymeslot.Profiles
+  alias Tymeslot.Profiles.GuestAddress
   alias Tymeslot.Profiles.ProfileSchema
 
   @spec display_name(PollSchema.t()) :: String.t()
@@ -26,4 +28,11 @@ defmodule Tymeslot.Emails.Shared.PollHost do
   @spec email(PollSchema.t()) :: String.t() | nil
   def email(%PollSchema{user: %{email: email}}), do: email
   def email(_poll), do: nil
+
+  @doc "The form of address the host's participants are written to in."
+  @spec address_form(PollSchema.t()) :: AddressForm.form() | nil
+  def address_form(%PollSchema{user: %{profile: %ProfileSchema{} = profile}}),
+    do: GuestAddress.of_profile(profile)
+
+  def address_form(_poll), do: GuestAddress.instance_default()
 end

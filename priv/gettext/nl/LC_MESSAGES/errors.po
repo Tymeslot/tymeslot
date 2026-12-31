@@ -51,6 +51,8 @@ msgstr "bevat een ongeldige waarde"
 msgid "has invalid format"
 msgstr "heeft een ongeldige notatie"
 
+#: lib/tymeslot/app_settings/app_settings_schema.ex
+#: lib/tymeslot/profiles/profile_schema.ex
 #: lib/tymeslot/slack/input_validation.ex
 #: lib/tymeslot/telegram/input_validation.ex
 #: lib/tymeslot_web/gettext/ecto_error_msgids.ex
@@ -316,7 +318,7 @@ msgstr[1] "%{count} uur"
 #: lib/tymeslot/security/rate_limiter/helpers.ex
 #, elixir-autogen, elixir-format
 msgid "You've reached the limit of %{limit} %{action} per %{window}. Please try again in %{wait}."
-msgstr "Je hebt de limiet van %{limit} %{action} per %{window} bereikt. Probeer het over %{wait} opnieuw."
+msgstr "<<Je|U>> hebt de limiet van %{limit} %{action} per %{window} bereikt. Probeer het over %{wait} opnieuw."
 
 #: lib/tymeslot/security/rate_limiter/helpers.ex
 #, elixir-autogen, elixir-format
@@ -339,11 +341,13 @@ msgid_plural "%{count} minutes"
 msgstr[0] "minuut"
 msgstr[1] "%{count} minuten"
 
+# one form
 #: lib/tymeslot_web/helpers/image_upload_errors.ex
 #, elixir-autogen, elixir-format
 msgid "This image is too large (%{size} megapixels). Please upload an image of at most %{limit} megapixels."
 msgstr "Deze afbeelding is te groot (%{size} megapixel). Upload een afbeelding van maximaal %{limit} megapixel."
 
+# one form
 #: lib/tymeslot_web/helpers/image_upload_errors.ex
 #, elixir-autogen, elixir-format
 msgid "We are busy processing other uploads. Please try again in a moment."
@@ -352,7 +356,7 @@ msgstr "We zijn nog bezig met andere uploads. Probeer het zo opnieuw."
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format
 msgid "a group meeting type cannot ask each booker for their phone number"
-msgstr "bij groepsafspraken kun je deelnemers niet om hun telefoonnummer vragen"
+msgstr "bij groepsafspraken <<kun je|kunt u>> deelnemers niet om hun telefoonnummer vragen"
 
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format
@@ -362,17 +366,17 @@ msgstr "groepsafspraken moeten precies één locatie hebben"
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format
 msgid "a group meeting type's in-person location must name a venue"
-msgstr "bij een groepsafspraak op locatie moet je een adres opgeven"
+msgstr "bij een groepsafspraak op locatie moet <<je|u>> een adres opgeven"
 
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format
 msgid "a group meeting type's in-person location must name exactly one venue"
-msgstr "bij een groepsafspraak op locatie moet je precies één adres opgeven"
+msgstr "bij een groepsafspraak op locatie moet <<je|u>> precies één adres opgeven"
 
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format
 msgid "a group meeting type's video call must use exactly one provider"
-msgstr "bij een groepsafspraak met videogesprek moet je precies één aanbieder kiezen"
+msgstr "bij een groepsafspraak met videogesprek moet <<je|u>> precies één aanbieder kiezen"
 
 #: lib/tymeslot/meeting_types/group_validation.ex
 #, elixir-autogen, elixir-format
@@ -382,27 +386,12 @@ msgstr "groepsboekingen kunnen geen goedkeuring vereisen"
 #: lib/tymeslot/meeting_types/meeting_type_schema.ex
 #, elixir-autogen, elixir-format
 msgid "You already have a meeting type with this name"
-msgstr "Je hebt al een soort afspraak met deze naam"
+msgstr "<<Je|U>> hebt al een soort afspraak met deze naam"
 
 #: lib/tymeslot/meeting_types/lengths.ex
 #, elixir-autogen, elixir-format
 msgid "group bookings cannot offer more than one duration"
 msgstr "groepsboekingen kunnen niet meer dan één duur aanbieden"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum length (%{max_length} characters)"
-msgstr "Invoer is te lang (maximaal %{max_length} tekens)"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
-msgstr "Invoer is te groot (maximaal %{max_input_bytes} bytes)"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Invalid text encoding"
-msgstr "Ongeldige tekencodering"
 
 #: lib/tymeslot/security/security.ex
 #, elixir-autogen, elixir-format
@@ -716,7 +705,7 @@ msgstr "Kies minstens één gebeurtenis"
 #: lib/tymeslot_web/themes/shared/components/error_component.ex
 #, elixir-autogen, elixir-format
 msgid "If you are the organiser, please connect a calendar in your dashboard."
-msgstr "Ben je de organisator? Koppel dan een agenda in je dashboard."
+msgstr "<<Ben je|Bent u>> de organisator? Koppel dan een agenda in <<je|uw>> dashboard."
 
 #: lib/tymeslot/theme_customizations/options/background.ex
 #, elixir-autogen, elixir-format
@@ -758,21 +747,25 @@ msgstr "moet een geldige standaardafbeelding zijn"
 msgid "must be a valid video preset"
 msgstr "moet een geldige standaardvideo zijn"
 
+# one form
 #: lib/tymeslot_web/helpers/image_upload_errors.ex
 #, elixir-autogen, elixir-format
 msgid "The file could not be read. Please upload it again."
 msgstr "Het bestand kon niet worden gelezen. Upload het opnieuw."
 
+# one form
 #: lib/tymeslot_web/helpers/image_upload_errors.ex
 #, elixir-autogen, elixir-format
 msgid "This file is not an image we can read. Please upload a different image."
 msgstr "Dit bestand is geen afbeelding die we kunnen lezen. Upload een andere afbeelding."
 
+# one form
 #: lib/tymeslot_web/helpers/image_upload_errors.ex
 #, elixir-autogen, elixir-format
 msgid "This file is too large. Please upload a file of at most %{size} MB."
 msgstr "Dit bestand is te groot. Upload een bestand van maximaal %{size} MB."
 
+# one form
 #: lib/tymeslot_web/helpers/image_upload_errors.ex
 #, elixir-autogen, elixir-format
 msgid "This file type is not accepted. Please upload a JPG, PNG, GIF or WebP image."
@@ -781,13 +774,13 @@ msgstr "Dit bestandstype wordt niet geaccepteerd. Upload een JPG-, PNG-, GIF- of
 #: lib/tymeslot/meeting_types/payment_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Prices cannot be set in your Stripe account's currency"
-msgstr "Prijzen kunnen niet in de valuta van je Stripe-account worden ingesteld"
+msgstr "Prijzen kunnen niet in de valuta van <<je|uw>> Stripe-account worden ingesteld"
 
 #: lib/tymeslot/custom_fields/custom_fields.ex
 #: lib/tymeslot/custom_fields/validator.ex
 #, elixir-autogen, elixir-format
 msgid "Answer is too long"
-msgstr "Je antwoord is te lang"
+msgstr "<<Je|Uw>> antwoord is te lang"
 
 #: lib/tymeslot/custom_fields/validator.ex
 #, elixir-autogen, elixir-format
@@ -822,12 +815,12 @@ msgstr "verplaatsingen van afspraken"
 #: lib/tymeslot/meeting_types/fixed_dates.ex
 #, elixir-autogen, elixir-format
 msgid "cancel the planned dates before turning fixed dates off"
-msgstr "annuleer de geplande datums voordat je vaste datums uitschakelt"
+msgstr "annuleer de geplande datums voordat <<je|u>> vaste datums uitschakelt"
 
 #: lib/tymeslot/meeting_types/fixed_dates.ex
 #, elixir-autogen, elixir-format
 msgid "remove the offered times before turning group bookings on"
-msgstr "verwijder de aangeboden tijden voordat je groepsboekingen inschakelt"
+msgstr "verwijder de aangeboden tijden voordat <<je|u>> groepsboekingen inschakelt"
 
 #: lib/tymeslot/booking_pages/booking_page_schema.ex
 #, elixir-autogen, elixir-format
@@ -837,13 +830,13 @@ msgstr "Gebruik 3 tot 30 kleine letters, cijfers, koppeltekens of liggende stree
 #: lib/tymeslot/meeting_types/slugs.ex
 #, elixir-autogen, elixir-format
 msgid "is already the address of one of your booking pages"
-msgstr "is al het adres van een van je boekingspagina's"
+msgstr "is al het adres van een van <<je|uw>> boekingspagina's"
 
 #: lib/tymeslot/booking_pages.ex
 #: lib/tymeslot/meeting_types/slugs.ex
 #, elixir-autogen, elixir-format
 msgid "is already the address of one of your meeting types"
-msgstr "is al het adres van een van je soorten afspraken"
+msgstr "is al het adres van een van <<je|uw>> soorten afspraken"
 
 #: lib/tymeslot/email_sending/sending_identity_schema.ex
 #, elixir-autogen, elixir-format
@@ -920,6 +913,7 @@ msgstr "mag een taal niet twee keer bevatten"
 msgid "is not a translation language"
 msgstr "is geen vertaaltaal"
 
+# one form
 #: lib/tymeslot/meetings/unique_slot.ex
 #, elixir-autogen, elixir-format
 msgid "This time is no longer available. Please choose another time."
@@ -948,7 +942,7 @@ msgstr "Soorten afspraken waarbij genodigden hun e-mailadres moeten bevestigen, 
 #: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "Stripe account checks"
-msgstr "controles van je Stripe-account"
+msgstr "controles van <<je|uw>> Stripe-account"
 
 #: lib/tymeslot/meeting_types/series_settings.ex
 #, elixir-autogen, elixir-format
@@ -958,7 +952,7 @@ msgstr "Betaalde groepsafspraken kunnen niet als reeks worden geboekt."
 #: lib/tymeslot/security/submit_timing.ex
 #, elixir-autogen, elixir-format
 msgid "The form was sent a moment too soon after it opened. Please check your details and send it again."
-msgstr "Het formulier is te snel na het openen verstuurd. Controleer je gegevens en verstuur het opnieuw."
+msgstr "Het formulier is te snel na het openen verstuurd. Controleer <<je|uw>> gegevens en verstuur het opnieuw."
 
 #: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
 #, elixir-autogen, elixir-format
@@ -980,8 +974,9 @@ msgstr "kan alleen worden ingesteld bij een Exchange-koppeling"
 #: lib/tymeslot/integrations/calendar/calendar_integration_schema.ex
 #, elixir-autogen, elixir-format
 msgid "is your own mailbox"
-msgstr "is je eigen postvak"
+msgstr "is <<je|uw>> eigen postvak"
 
+# one form
 #: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "%{emails} has been sent too many invitations recently. Please try again later."
@@ -993,13 +988,13 @@ msgstr[1] "%{emails} hebben de laatste tijd te veel uitnodigingen ontvangen. Pro
 #, elixir-autogen, elixir-format
 msgid "That would pass your sending limit for invitations: you can invite %{count} more person for now."
 msgid_plural "That would pass your sending limit for invitations: you can invite %{count} more people for now."
-msgstr[0] "Daarmee kom je boven je verzendlimiet voor uitnodigingen: je kunt voorlopig nog %{count} persoon uitnodigen."
-msgstr[1] "Daarmee kom je boven je verzendlimiet voor uitnodigingen: je kunt voorlopig nog %{count} personen uitnodigen."
+msgstr[0] "Daarmee <<kom je boven je|komt u boven uw>> verzendlimiet voor uitnodigingen: <<je|u>> kunt voorlopig nog %{count} persoon uitnodigen."
+msgstr[1] "Daarmee <<kom je boven je|komt u boven uw>> verzendlimiet voor uitnodigingen: <<je|u>> kunt voorlopig nog %{count} personen uitnodigen."
 
 #: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "You have reached your sending limit for invitations. Please try again later."
-msgstr "Je hebt je verzendlimiet voor uitnodigingen bereikt. Probeer het later opnieuw."
+msgstr "<<Je hebt je|U hebt uw>> verzendlimiet voor uitnodigingen bereikt. Probeer het later opnieuw."
 
 #: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
@@ -1015,50 +1010,50 @@ msgstr "wachtwoordbevestigingen"
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} calendar integration, and you have reached that. Remove some to connect another."
 msgid_plural "An account can have at most %{count} calendar integrations, and you have reached that. Remove some to connect another."
-msgstr[0] "Een account kan maximaal %{count} agendakoppeling hebben, en dat aantal heb je bereikt. Verwijder er een of meer om een nieuwe toe te voegen."
-msgstr[1] "Een account kan maximaal %{count} agendakoppelingen hebben, en dat aantal heb je bereikt. Verwijder er een of meer om een nieuwe toe te voegen."
+msgstr[0] "Een account kan maximaal %{count} agendakoppeling hebben, en dat aantal <<heb je|hebt u>> bereikt. Verwijder er een of meer om een nieuwe toe te voegen."
+msgstr[1] "Een account kan maximaal %{count} agendakoppelingen hebben, en dat aantal <<heb je|hebt u>> bereikt. Verwijder er een of meer om een nieuwe toe te voegen."
 
 #: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} meeting type, and you have reached that. Delete some to create another."
 msgid_plural "An account can have at most %{count} meeting types, and you have reached that. Delete some to create another."
-msgstr[0] "Een account kan maximaal %{count} soort afspraak hebben, en dat aantal heb je bereikt. Verwijder er een of meer om een nieuwe aan te maken."
-msgstr[1] "Een account kan maximaal %{count} soorten afspraken hebben, en dat aantal heb je bereikt. Verwijder er een of meer om een nieuwe aan te maken."
+msgstr[0] "Een account kan maximaal %{count} soort afspraak hebben, en dat aantal <<heb je|hebt u>> bereikt. Verwijder er een of meer om een nieuwe aan te maken."
+msgstr[1] "Een account kan maximaal %{count} soorten afspraken hebben, en dat aantal <<heb je|hebt u>> bereikt. Verwijder er een of meer om een nieuwe aan te maken."
 
 #: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} poll open or in draft, and you have reached that. Cancel or delete some to start another."
 msgid_plural "An account can have at most %{count} polls open or in draft, and you have reached that. Cancel or delete some to start another."
-msgstr[0] "Een account kan maximaal %{count} peiling hebben die open staat of nog in concept is, en dat aantal heb je bereikt. Annuleer of verwijder er een of meer om een nieuwe te starten."
-msgstr[1] "Een account kan maximaal %{count} peilingen hebben die open staan of nog in concept zijn, en dat aantal heb je bereikt. Annuleer of verwijder er een of meer om een nieuwe te starten."
+msgstr[0] "Een account kan maximaal %{count} peiling hebben die openstaat of nog in concept is, en dat aantal <<heb je|hebt u>> bereikt. Annuleer of verwijder er een of meer om een nieuwe te starten."
+msgstr[1] "Een account kan maximaal %{count} peilingen hebben die openstaan of nog in concept zijn, en dat aantal <<heb je|hebt u>> bereikt. Annuleer of verwijder er een of meer om een nieuwe te starten."
 
 #: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} unused invitation link, and you have reached that. Revoke some to create another."
 msgid_plural "An account can have at most %{count} unused invitation links, and you have reached that. Revoke some to create another."
-msgstr[0] "Een account kan maximaal %{count} ongebruikte uitnodigingslink hebben, en dat aantal heb je bereikt. Trek er een of meer in om een nieuwe aan te maken."
-msgstr[1] "Een account kan maximaal %{count} ongebruikte uitnodigingslinks hebben, en dat aantal heb je bereikt. Trek er een of meer in om een nieuwe aan te maken."
+msgstr[0] "Een account kan maximaal %{count} ongebruikte uitnodigingslink hebben, en dat aantal <<heb je|hebt u>> bereikt. Trek er een of meer in om een nieuwe aan te maken."
+msgstr[1] "Een account kan maximaal %{count} ongebruikte uitnodigingslinks hebben, en dat aantal <<heb je|hebt u>> bereikt. Trek er een of meer in om een nieuwe aan te maken."
 
 #: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} video integration, and you have reached that. Remove some to connect another."
 msgid_plural "An account can have at most %{count} video integrations, and you have reached that. Remove some to connect another."
-msgstr[0] "Een account kan maximaal %{count} videokoppeling hebben, en dat aantal heb je bereikt. Verwijder er een of meer om een nieuwe toe te voegen."
-msgstr[1] "Een account kan maximaal %{count} videokoppelingen hebben, en dat aantal heb je bereikt. Verwijder er een of meer om een nieuwe toe te voegen."
+msgstr[0] "Een account kan maximaal %{count} videokoppeling hebben, en dat aantal <<heb je|hebt u>> bereikt. Verwijder er een of meer om een nieuwe toe te voegen."
+msgstr[1] "Een account kan maximaal %{count} videokoppelingen hebben, en dat aantal <<heb je|hebt u>> bereikt. Verwijder er een of meer om een nieuwe toe te voegen."
 
 #: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "That is more people than a new account can invite at once: up to %{count} person. Invite fewer people, or try again once your account is older."
 msgid_plural "That is more people than a new account can invite at once: up to %{count} people. Invite fewer people, or try again once your account is older."
-msgstr[0] "Dat zijn meer mensen dan een nieuw account in één keer kan uitnodigen: maximaal %{count} persoon. Nodig minder mensen uit of probeer het opnieuw als je account wat langer bestaat."
-msgstr[1] "Dat zijn meer mensen dan een nieuw account in één keer kan uitnodigen: maximaal %{count} personen. Nodig minder mensen uit of probeer het opnieuw als je account wat langer bestaat."
+msgstr[0] "Dat zijn meer mensen dan een nieuw account in één keer kan uitnodigen: maximaal %{count} persoon. Nodig minder mensen uit of probeer het opnieuw als <<je|uw>> account wat langer bestaat."
+msgstr[1] "Dat zijn meer mensen dan een nieuw account in één keer kan uitnodigen: maximaal %{count} personen. Nodig minder mensen uit of probeer het opnieuw als <<je|uw>> account wat langer bestaat."
 
 #: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "That is more people than your account can invite at once: up to %{count} person. Invite fewer people."
 msgid_plural "That is more people than your account can invite at once: up to %{count} people. Invite fewer people."
-msgstr[0] "Dat zijn meer mensen dan je account in één keer kan uitnodigen: maximaal %{count} persoon. Nodig minder mensen uit."
-msgstr[1] "Dat zijn meer mensen dan je account in één keer kan uitnodigen: maximaal %{count} personen. Nodig minder mensen uit."
+msgstr[0] "Dat zijn meer mensen dan <<je|uw>> account in één keer kan uitnodigen: maximaal %{count} persoon. Nodig minder mensen uit."
+msgstr[1] "Dat zijn meer mensen dan <<je|uw>> account in één keer kan uitnodigen: maximaal %{count} personen. Nodig minder mensen uit."
 
 #: lib/tymeslot/security/rate_limiter/limits/booking.ex
 #, elixir-autogen, elixir-format
@@ -1089,3 +1084,8 @@ msgstr "Alleen groepsafspraken met vaste datums kunnen als één pakket worden g
 #, elixir-autogen, elixir-format
 msgid "People are booked on these dates, so how they are booked cannot be changed."
 msgstr "Er is al geboekt op deze datums, dus de manier waarop ze worden geboekt, kan niet worden gewijzigd."
+
+#: lib/tymeslot/meeting_types/optional_number.ex
+#, elixir-autogen, elixir-format
+msgid "must be a whole number"
+msgstr "moet een geheel getal zijn"

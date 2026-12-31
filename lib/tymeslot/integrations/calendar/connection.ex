@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.Connection do
   alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Calendar.Shared.ErrorHandler
   alias Tymeslot.Integrations.Shared.ConnectionProbe
+  alias Tymeslot.Integrations.Shared.ReauthHandling
 
   @doc """
   Test provider connectivity via registry.
@@ -35,6 +36,11 @@ defmodule Tymeslot.Integrations.Calendar.Connection do
   a permanent credential failure, but a sentence saying the same thing falls
   through to its conservative `:transient` default, and a run of transient
   probes never advances `consecutive_hard_failures`.
+
+  An integration whose credentials no longer decrypt has nothing to test with:
+  the answer says so, without a request, and it is flagged for reconnection
+  unless only a missing encryption key keeps them from being read
+  (`ReauthHandling.flag_unreadable/2`).
   """
   @type scope :: ConnectionProbe.scope()
 
@@ -45,7 +51,8 @@ defmodule Tymeslot.Integrations.Calendar.Connection do
     start_time = System.monotonic_time(:millisecond)
 
     result =
-      with {:ok, provider_atom} <- ProviderConfig.parse_known(provider),
+      with :ok <- check_readable(integration),
+           {:ok, provider_atom} <- ProviderConfig.parse_known(provider),
            {:ok, provider_module} <- ProviderRegistry.get_provider(provider_atom) do
         config =
           provider_atom
@@ -63,6 +70,7 @@ defmodule Tymeslot.Integrations.Calendar.Connection do
         |> tap(&reset_host_breaker_on_success(&1, provider_atom, integration))
         |> present_failure(scope, provider_atom)
       else
+        {:error, {:unreadable, message}} -> {:error, message}
         _other -> {:error, :unsupported_provider}
       end
 
@@ -74,6 +82,18 @@ defmodule Tymeslot.Integrations.Calendar.Connection do
 
     result
   end
+
+  defp check_readable(%CalendarIntegrationSchema{} = integration) do
+    case CalendarIntegrationSchema.decryption_status(integration) do
+      :ok ->
+        :ok
+
+      :requires_reencryption ->
+        {:error, {:unreadable, ReauthHandling.flag_unreadable(:calendar, integration)}}
+    end
+  end
+
+  defp check_readable(_config), do: :ok
 
   # A self-hosted server's calls run through a breaker keyed by its host. Once
   # it has opened, an integration whose syncs are paused sends that server no

@@ -38,11 +38,11 @@ defmodule Tymeslot.MockCase do
     # Safe fallback for any HTTP call — returns a timeout error.
     # Individual tests override with expect/4 when they care about the response.
     Mox.stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     Mox.stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     :ok

@@ -19,7 +19,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
   Undo for the newest that tab scheduled (`adopt_tab/2`), so a reload keeps
   the deleting tab's Undo and another tab never gets it. Each delete's
   outcome arrives from its job (`settled/3`), which turns the delete's Undo
-  into a marker that Ctrl Z answers with "too late" (`too_late/2`).
+  into a marker that Ctrl Z answers with "too late" (`too_late/2`). An
+  outcome the organiser has to hear also reaches one of their pages as a
+  report (`Tymeslot.CalendarGrid.WriteReports`), in the same words
+  (`outcome_message/2`), so a calendar on screen shows it once.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -29,6 +32,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventPayload
+  alias Tymeslot.CalendarGrid.WriteReports
   alias Tymeslot.Clock
   alias TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting
   alias TymeslotWeb.Dashboard.Calendar.PanelState
@@ -107,7 +111,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
   """
   @spec remove_created(socket(), map()) :: socket()
   def remove_created(socket, event) do
-    case Changes.schedule_delete(socket.assigns.current_user.id, event, :occurrence, delay: 0) do
+    case schedule(socket, event, :occurrence, delay: 0) do
       {:ok, token} ->
         pending = event |> PendingDeletes.entry(:occurrence, true) |> Map.put(:origin, :undo)
 
@@ -292,6 +296,26 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
     )
   end
 
+  @doc """
+  What to say of a delete that failed, was queued for the next sync, or left
+  someone untold, as the flash kind and the message. `notify?` is whether it
+  was meant to tell the attendees.
+  """
+  @spec outcome_message(term(), boolean()) :: {:warning | :error, String.t()}
+  def outcome_message({:deleted, :cancel_failed}, _notify?),
+    do: {:error, CalendarEditMessages.deleted_but_meeting_not_cancelled_message()}
+
+  def outcome_message({:deleted, :attendees_not_notified}, _notify?),
+    do: {:warning, CalendarEditMessages.deleted_but_attendees_not_notified_message()}
+
+  def outcome_message({:queued, _reason}, notify?),
+    do: {:warning, CalendarEditMessages.delete_failed_message(%{retry: :queued}, notify?)}
+
+  def outcome_message({:failed, reason}, _notify?) do
+    failure = %{reason: reason, retry: :not_queued}
+    {:error, CalendarEditMessages.delete_failed_message(failure, false)}
+  end
+
   defp request_event(socket, event) do
     %{current_user: user, integrations: integrations} = socket.assigns
 
@@ -349,7 +373,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
 
     opts = [tab: socket.assigns.tab_id]
 
-    case Changes.schedule_delete(socket.assigns.current_user.id, event, scope, opts) do
+    case schedule(socket, event, scope, opts) do
       {:ok, token} ->
         socket
         |> hide(token, event, PendingDeletes.entry(event, scope, false))
@@ -363,7 +387,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
   defp delete_now(socket, event, scope, notify?) do
     opts = [delay: 0, notify_attendees: notify?]
 
-    case Changes.schedule_delete(socket.assigns.current_user.id, event, scope, opts) do
+    case schedule(socket, event, scope, opts) do
       {:ok, token} ->
         socket
         |> hide(token, event, PendingDeletes.entry(event, scope, true, notify?))
@@ -379,6 +403,17 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
 
       {:error, reason} ->
         not_scheduled(socket, reason)
+    end
+  end
+
+  # Claimed, so that an outcome worth telling is told on this LiveView while
+  # it is there, also once it shows another section.
+  defp schedule(socket, event, scope, opts) do
+    user_id = socket.assigns.current_user.id
+
+    with {:ok, token} <- Changes.schedule_delete(user_id, event, scope, opts) do
+      :ok = WriteReports.claim(user_id, {:delete, token})
+      {:ok, token}
     end
   end
 
@@ -422,41 +457,14 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
   # Gone, but someone it should have reached was not: the plain "Deleted" the
   # toast said is not the whole story. The tab that deleted says so; another
   # tab only drops its toast, as it says nothing of a plain delete either.
-  defp report(socket, token, {:deleted, :cancel_failed}, %{origin: :elsewhere}),
+  defp report(socket, token, {:deleted, _left_behind}, %{origin: :elsewhere}),
     do: Toast.dismiss(socket, {:delete, token})
 
-  defp report(socket, token, {:deleted, :cancel_failed}, _pending),
+  defp report(socket, token, outcome, pending),
     do:
       socket
       |> Toast.dismiss({:delete, token})
-      |> flash({:error, CalendarEditMessages.deleted_but_meeting_not_cancelled_message()})
-
-  defp report(socket, token, {:deleted, :attendees_not_notified}, %{origin: :elsewhere}),
-    do: Toast.dismiss(socket, {:delete, token})
-
-  defp report(socket, token, {:deleted, :attendees_not_notified}, _pending),
-    do:
-      socket
-      |> Toast.dismiss({:delete, token})
-      |> flash({:warning, CalendarEditMessages.deleted_but_attendees_not_notified_message()})
-
-  defp report(socket, token, {:queued, _reason}, pending),
-    do:
-      socket
-      |> Toast.dismiss({:delete, token})
-      |> flash(
-        {:warning,
-         CalendarEditMessages.delete_failed_message(%{retry: :queued}, notify?(pending))}
-      )
-
-  defp report(socket, token, {:failed, reason}, _pending),
-    do:
-      socket
-      |> Toast.dismiss({:delete, token})
-      |> flash(
-        {:error,
-         CalendarEditMessages.delete_failed_message(%{reason: reason, retry: :not_queued}, false)}
-      )
+      |> flash(outcome_message(outcome, notify?(pending)))
 
   defp notify?(%{notify: notify?}), do: notify?
   defp notify?(_unknown), do: false

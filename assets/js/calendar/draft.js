@@ -11,7 +11,10 @@
  * from (`origin`: "next" for C, else null), what the text supplied
  * (`found`), `base` (the slot the text is read against, see parse.js),
  * `memory` (the last timed start and length, for switching all day off
- * again), `status` and `error`.
+ * again), `status` and `error`, and the zone its wall minutes are in
+ * (`timezone`, named by `timezoneLabel`): the calendar's when it was started.
+ * The draft keeps it when the organiser changes zone in another tab, so a
+ * time already chosen never comes to mean another one.
  *
  * Status: "editing" while quick create is open, "saving" once Save was
  * pressed, "created" once the server accepted it, "panel" once More options
@@ -26,7 +29,7 @@
  */
 import { MIN_LENGTH, SNAP } from "./drag.js";
 import { parseQuick } from "./parse.js";
-import { MINUTES_PER_DAY, dayNumber, formatWall, isoFromDay, parseWall } from "./time.js";
+import { MINUTES_PER_DAY, dayNumber, formatWall, isoFromDay, parseWall, rezone } from "./time.js";
 
 export const DEFAULT_LENGTH = 30;
 const MORNING = 9 * 60;
@@ -204,7 +207,19 @@ export function toPayload(draft) {
     location: draft.location,
     guests: [...draft.guests],
     free: draft.free,
+    timezone: draft.timezone,
   };
+}
+
+// Whether the calendar, in `zone`, no longer shows the zone `draft`'s times
+// are in. An all-day draft has no times.
+export const awayFrom = (draft, zone) => !draft.allDay && !!draft.timezone && !!zone && draft.timezone !== zone;
+
+// The draft where a calendar in `zone` draws it.
+export function shownIn(draft, zone) {
+  if (!awayFrom(draft, zone)) return draft;
+  const start = rezone(draft.start, draft.timezone, zone);
+  return { ...draft, start, end: start + (draft.end - draft.start) };
 }
 
 // The draft as a payload event (`kind: "draft"`), drawn like the server's

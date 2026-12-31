@@ -53,7 +53,7 @@ msgstr "Ajouter un créneau"
 #: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
 #, elixir-autogen, elixir-format
 msgid "Calendar conflict"
-msgstr "Conflit d’agenda"
+msgstr "Conflit de calendrier"
 
 #: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
 #: lib/tymeslot_web/live/dashboard/polls/poll_form_actions.ex
@@ -85,7 +85,7 @@ msgstr "Créneaux proposés"
 #: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
 #, elixir-autogen, elixir-format
 msgid "Checking your calendar for conflicts…"
-msgstr "Vérification des conflits dans votre agenda…"
+msgstr "Vérification des conflits dans votre calendrier…"
 
 #: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
 #, elixir-autogen, elixir-format
@@ -254,7 +254,7 @@ msgstr "Ce sondage a été annulé. Le vote est clos."
 #: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
 #, elixir-autogen, elixir-format
 msgid "This time clashes with an event on your calendar"
-msgstr "Ce créneau chevauche un événement de votre agenda"
+msgstr "Ce créneau chevauche un événement de votre calendrier"
 
 #: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
 #, elixir-autogen, elixir-format
@@ -491,6 +491,7 @@ msgstr "Supprimer le sondage"
 msgid "Delete this poll"
 msgstr "Supprimer ce sondage"
 
+#: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
 #: lib/tymeslot_web/live/dashboard/polls/poll_results.ex
 #, elixir-autogen, elixir-format
 msgid "Edit poll"
@@ -897,7 +898,7 @@ msgstr "Ce brouillon a déjà été publié ou supprimé."
 #: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
 #, elixir-autogen, elixir-format
 msgid "This time clashes with an event in your calendar."
-msgstr "Ce créneau chevauche un événement de votre agenda."
+msgstr "Ce créneau chevauche un événement de votre calendrier."
 
 #: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
 #, elixir-autogen, elixir-format
@@ -917,7 +918,7 @@ msgstr "Créneau proposé"
 #: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
 #, elixir-autogen, elixir-format
 msgid "Checking your calendar…"
-msgstr "Vérification de votre agenda…"
+msgstr "Vérification de votre calendrier…"
 
 #: lib/tymeslot_web/live/dashboard/polls/availability_week.ex
 #, elixir-autogen, elixir-format
@@ -982,7 +983,7 @@ msgstr "Du type de réunion : appel vidéo"
 #: lib/tymeslot_web/live/dashboard/polls/poll_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Its calendar is used for the meeting when you confirm a time, and its location while the poll has none of its own. The poll's times and title stay as they are."
-msgstr "Son agenda est utilisé pour la réunion lorsque vous confirmez un horaire, et son lieu tant que le sondage n’en a pas. Les horaires et le titre du sondage restent inchangés."
+msgstr "Son calendrier est utilisé pour la réunion lorsque vous confirmez un horaire, et son lieu tant que le sondage n’en a pas. Les horaires et le titre du sondage restent inchangés."
 
 #: lib/tymeslot_web/live/dashboard/polls/poll_location_field.ex
 #, elixir-autogen, elixir-format
@@ -1037,17 +1038,17 @@ msgstr "Vos modifications de ce sondage ne sont pas encore enregistrées. Si vou
 #: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Still checking your calendar for conflicts…"
-msgstr "Vérification des conflits dans votre agenda toujours en cours…"
+msgstr "Vérification des conflits dans votre calendrier toujours en cours…"
 
 #: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendar could not be checked, so clashes are not flagged."
-msgstr "Votre agenda n’a pas pu être vérifié : les conflits ne sont donc pas signalés."
+msgstr "Votre calendrier n’a pas pu être vérifié : les conflits ne sont donc pas signalés."
 
 #: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendar could not be checked, so this time may clash with an event on it."
-msgstr "Votre agenda n’a pas pu être vérifié : ce créneau chevauche peut-être un événement qui y figure."
+msgstr "Votre calendrier n’a pas pu être vérifié : ce créneau chevauche peut-être un événement qui y figure."
 
 #: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
 #, elixir-autogen, elixir-format

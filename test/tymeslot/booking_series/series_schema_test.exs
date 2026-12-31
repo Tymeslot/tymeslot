@@ -160,13 +160,6 @@ defmodule Tymeslot.BookingSeries.SeriesSchemaTest do
     assert Enum.map(SeriesQueries.list_occurrences(series.id), & &1.series_position) == [1, 2]
   end
 
-  test "lock re-reads the series inside a transaction" do
-    {:ok, series} = SeriesQueries.insert(attrs())
-
-    assert {:ok, locked} = Repo.transaction(fn -> SeriesQueries.lock(series) end)
-    assert locked.id == series.id
-  end
-
   test "cancel_changeset stamps cancelled_at" do
     {:ok, series} = SeriesQueries.insert(attrs())
     now = DateTime.utc_now()

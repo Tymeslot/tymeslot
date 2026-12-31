@@ -94,7 +94,7 @@ msgstr "Už proběhl"
 #: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Check the dates"
-msgstr "Zkontrolujte termíny"
+msgstr "<<Zkontrolujte|Zkontroluj>> termíny"
 
 #: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format

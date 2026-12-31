@@ -41,6 +41,8 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
   import Tymeslot.Factory
   import TymeslotWeb.OnboardingTestHelpers
 
+  alias Req.Test, as: ReqTest
+  alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Onboarding
   alias TymeslotWeb.Hooks.ModalHook
   alias TymeslotWeb.OnboardingLive.CalendarHandlers
@@ -172,7 +174,8 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
 
       continue_with_google(view)
 
-      assert render(view) =~ "Google"
+      assert view |> element("#app-flash-group-error") |> render() =~
+               "Google OAuth is not configured. Please set GOOGLE_CLIENT_ID environment variable."
     end
 
     test "forwards the Google account as login_hint for Google-signup users", %{conn: conn} do
@@ -245,6 +248,61 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
 
       assert URI.decode_query(URI.parse(url).query)["return_to"] ==
                "/dev/onboarding/connect_calendar"
+    end
+  end
+
+  describe "connect_outlook_calendar" do
+    # Microsoft's address, carrying the options the context was given (bar
+    # the PKCE flow it adds).
+    defp stub_outlook_helper do
+      Mox.stub(Tymeslot.OutlookOAuthHelperMock, :authorization_url, fn _user_id, _uri, opts ->
+        query = opts |> Keyword.take([:return_to]) |> URI.encode_query()
+        "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?" <> query
+      end)
+    end
+
+    defp assert_microsoft_sign_in(url, return_to) do
+      uri = URI.parse(url)
+      assert uri.host == "login.microsoftonline.com"
+      assert URI.decode_query(uri.query)["return_to"] == return_to
+    end
+
+    test "the tile goes out to Microsoft's sign-in and back to the calendar step", %{conn: conn} do
+      stub_outlook_helper()
+
+      {:ok, view, _html, _user} = setup_onboarding(conn)
+      view = navigate_to_calendar_step(view)
+
+      assert {:error, {:redirect, %{to: url}}} =
+               view |> element(~s{button[phx-value-option="outlook"]}) |> render_click()
+
+      assert_microsoft_sign_in(url, "/onboarding/connect_calendar")
+    end
+
+    test "a paused calendar's Reconnect goes out to Microsoft's sign-in", %{conn: conn} do
+      stub_outlook_helper()
+      {view, calendar} = mount_with_paused(conn, %{provider: "outlook"})
+
+      assert {:error, {:redirect, %{to: url}}} =
+               view
+               |> element(
+                 ~s{button[phx-click="reconnect_calendar"][phx-value-id="#{calendar.id}"]}
+               )
+               |> render_click()
+
+      assert_microsoft_sign_in(url, "/onboarding/connect_calendar")
+    end
+
+    test "asks a host whose sign-in has lapsed to confirm who they are first", %{conn: conn} do
+      stub_outlook_helper()
+
+      {:ok, view, _html, user} = setup_onboarding(conn)
+      view = navigate_to_calendar_step(view)
+      age_sessions(user)
+
+      view |> element(~s{button[phx-value-option="outlook"]}) |> render_click()
+
+      assert has_element?(view, "#confirm-identity-modal", "Confirm it's you")
     end
   end
 
@@ -349,9 +407,8 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
       {:ok, view, _html, _user} = setup_onboarding(conn)
       view = navigate_to_calendar_step(view)
 
-      assert has_element?(view, ".onboarding-provider-cards")
-      refute has_element?(view, ~s{[phx-value-option="skip"]})
-      refute has_element?(view, "#skip-calendar-modal")
+      # The tiles, Back and Continue, and nothing else to press.
+      assert step_controls(view) == ~w(google outlook apple caldav previous_step next_step)
 
       # A forged skip choice is ignored, and Continue stays put.
       render_click(view, "select_calendar_option", %{"option" => "skip"})
@@ -401,10 +458,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
       assert has_element?(view, ~s{button[phx-value-option="google"]})
     end
 
-    test "the skip-setup events no longer exist", %{conn: conn} do
-      {:ok, view, _html, _user} = setup_onboarding(conn)
-      refute has_element?(view, "#skip-onboarding-modal")
-
+    test "the skip-setup events no longer exist" do
       # Their modals are no longer registered, so nothing can open them.
       for modal <- [:skip, :skip_calendar] do
         assert_raise ArgumentError, fn ->
@@ -511,6 +565,91 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
       assert has_element?(view, ~s{#caldav-form input[name="url"][value="#{calendar.base_url}"]})
     end
 
+    test "a paused Apple calendar reconnects from its row in the Apple form", %{conn: conn} do
+      {view, calendar} = mount_with_paused(conn, %{provider: "apple"})
+
+      view
+      |> element(~s{button[phx-click="reconnect_calendar"][phx-value-id="#{calendar.id}"]})
+      |> render_click()
+
+      assert has_element?(view, "#apple-form", "Reconnect")
+      refute has_element?(view, "#caldav-form")
+    end
+
+    test "reconnecting to a server that does not answer says why", %{conn: conn} do
+      with_scoped_config(:tymeslot, :http_client_module, HTTPClient)
+      with_scoped_config(:tymeslot, :req_test_plug, {ReqTest, :tymeslot_http})
+      with_scoped_config(:tymeslot, :allow_private_ips_for_calendar, true)
+      ReqTest.stub(:tymeslot_http, &ReqTest.transport_error(&1, :timeout))
+
+      {view, calendar} =
+        mount_with_paused(conn, %{provider: "caldav", base_url: "http://localhost:65431"})
+
+      view
+      |> element(~s{button[phx-click="reconnect_calendar"][phx-value-id="#{calendar.id}"]})
+      |> render_click()
+
+      view
+      |> form("#caldav-form", %{
+        "url" => calendar.base_url,
+        "username" => "host",
+        "password" => "secret"
+      })
+      |> render_submit()
+
+      render_async(view, 5_000)
+
+      assert has_element?(
+               view,
+               "#caldav-form",
+               "only reachable from your organisation's network or over a VPN"
+             )
+    end
+
+    test "reconnecting to an address too long to save says how long it may be", %{conn: conn} do
+      propfind = """
+      <D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+        <D:response>
+          <D:href>/calendars/host/work/</D:href>
+          <D:propstat>
+            <D:prop>
+              <D:displayname>Work</D:displayname>
+              <D:resourcetype><D:collection/><C:calendar/></D:resourcetype>
+            </D:prop>
+            <D:status>HTTP/1.1 200 OK</D:status>
+          </D:propstat>
+        </D:response>
+      </D:multistatus>
+      """
+
+      Mox.stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 207, body: propfind}}
+      end)
+
+      {view, calendar} =
+        mount_with_paused(conn, %{provider: "caldav", base_url: "https://dav.example.com"})
+
+      view
+      |> element(~s{button[phx-click="reconnect_calendar"][phx-value-id="#{calendar.id}"]})
+      |> render_click()
+
+      view
+      |> form("#caldav-form", %{
+        "url" => String.pad_trailing("https://dav.example.com/", 300, "a"),
+        "username" => "host",
+        "password" => "secret"
+      })
+      |> render_submit()
+
+      render_async(view, 5_000)
+
+      assert has_element?(
+               view,
+               "#calendar-form-error",
+               "Server URL: should be at most 255 character(s)"
+             )
+    end
+
     # The port rule applies only in production, to an address the host enters
     # (`Tymeslot.Security.SsrfGuard.validate_port/2`); the one a calendar was
     # saved on before the rule is still accepted for its reconnect.
@@ -549,5 +688,19 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
     insert(:calendar_integration, user: user)
     {:ok, _confirmed} = Onboarding.confirm_meeting_step(user)
     log_in_user(conn, user)
+  end
+
+  # What the question column lets a host press, each tile by its provider and
+  # everything else by its event.
+  defp step_controls(view) do
+    view
+    |> render()
+    |> Floki.parse_document!()
+    |> Floki.find(".onboarding-panel")
+    |> Floki.find("button, a[href], input[type='submit'], input[type='button'], [phx-click]")
+    |> Enum.map(fn {_tag, attributes, _children} ->
+      attributes = Map.new(attributes)
+      attributes["phx-value-option"] || attributes["phx-click"] || attributes["href"]
+    end)
   end
 end

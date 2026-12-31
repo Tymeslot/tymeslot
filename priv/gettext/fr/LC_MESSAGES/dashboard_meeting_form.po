@@ -147,12 +147,6 @@ msgstr "Aucun calendrier trouvé pour ce compte."
 msgid "Payments"
 msgstr "Paiements"
 
-#: lib/tymeslot_web/helpers/context_errors.ex
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
-#, elixir-autogen, elixir-format
-msgid "Please select a video provider for video meetings"
-msgstr "Veuillez sélectionner un fournisseur vidéo pour les réunions vidéo"
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
 #, elixir-autogen, elixir-format
 msgid "Price (%{currency})"

@@ -94,6 +94,15 @@ defmodule Tymeslot.Profiles.ProfileQueries do
     |> Repo.update()
   end
 
+  @doc "Updates how the host addresses their guests (`ProfileSchema.guest_address_changeset/2`)."
+  @spec update_guest_address(ProfileSchema.t(), map()) ::
+          {:ok, ProfileSchema.t()} | {:error, Ecto.Changeset.t()}
+  def update_guest_address(%ProfileSchema{} = profile, attrs) do
+    profile
+    |> ProfileSchema.guest_address_changeset(attrs)
+    |> Repo.update()
+  end
+
   @doc "The currency recorded as the one the user's prices were set in."
   @spec last_charge_currency(integer()) :: String.t() | nil
   def last_charge_currency(user_id) do

@@ -9,6 +9,8 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive do
   All data is read through `Tymeslot.Analytics`; no Ecto queries live in
   this module.
   """
+  @behaviour TymeslotWeb.Hooks.HostUpdatesHook
+
   use TymeslotWeb, :live_view
   use Gettext, backend: TymeslotWeb.Gettext
 
@@ -24,6 +26,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive do
   alias TymeslotWeb.Dashboard.ComponentDispatch
   alias TymeslotWeb.Dashboard.DashboardFormat
   alias TymeslotWeb.Helpers.PageTitles
+  alias TymeslotWeb.Hooks.HostUpdatesHook
 
   @ranges %{"7d" => 7, "30d" => 30, "90d" => 90}
   @default_range "30d"
@@ -95,7 +98,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive do
   # is re-derived to *now* as well, so a visit made after the dashboard was opened
   # (it would otherwise fall past the mount-time `to`) is included.
   def handle_event("refresh", _params, %{assigns: %{range: range}} = socket) do
-    # Data reloads immediately; the spin is held briefly so the refresh is
+    # Data reloads immediately; the spinner is held briefly so the refresh is
     # perceptible even when the recompute returns in a few milliseconds.
     Process.send_after(self(), :stop_refresh_spin, 600)
 
@@ -110,6 +113,13 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive do
   def handle_info(:stop_refresh_spin, socket) do
     {:noreply, assign(socket, :refreshing?, false)}
   end
+
+  # The visits are counted by the organiser's day, so they are counted again.
+  @impl HostUpdatesHook
+  def timezone_changed(%{assigns: %{range: range}} = socket),
+    do: socket |> assign_window_for(range) |> load_data()
+
+  def timezone_changed(socket), do: socket
 
   @impl Phoenix.LiveView
   def render(assigns) do
@@ -148,13 +158,11 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive do
             <:option value="30d" label={dgettext("dashboard_analytics", "30 days")} />
             <:option value="90d" label={dgettext("dashboard_analytics", "90 days")} />
           </.segmented_control>
-          <%!-- The arbitrary variant spins the component's icon while a
-                  refresh is in flight; the button itself stays still. --%>
           <.icon_button
             icon="hero-arrow-path"
             label={dgettext("dashboard_analytics", "Refresh analytics")}
             size={:sm}
-            class={@refreshing? && "[&>svg]:animate-spin"}
+            loading={@refreshing?}
             phx-click="refresh"
           />
         </:actions>

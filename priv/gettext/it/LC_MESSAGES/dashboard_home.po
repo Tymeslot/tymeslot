@@ -271,7 +271,7 @@ msgstr[1] "%{count} prenotazioni sulle tue pagine sono state rifiutate perché c
 #: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
 #, elixir-autogen, elixir-format
 msgid "Dismiss"
-msgstr "Ignora"
+msgstr "Chiudi"
 
 #: lib/tymeslot_web/live/dashboard/dashboard_overview/component_view.ex
 #, elixir-autogen, elixir-format

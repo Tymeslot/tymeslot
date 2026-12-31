@@ -13,10 +13,12 @@ defmodule TymeslotWeb.AbuseReportLiveTest do
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.AbuseReportTestHelpers
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.Test.CaptchaTestHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.AbuseReports.AbuseReportSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
@@ -71,6 +73,23 @@ defmodule TymeslotWeb.AbuseReportLiveTest do
     assert report.profile_id == profile.id
     assert_receive {:send_alert, :abuse_report_received, %{report_ids: report_ids}}
     assert report_ids == [report.id]
+  end
+
+  test "addresses the reporter as the reported page does", %{conn: conn, profile: profile} do
+    profile |> Changeset.change(guest_address_form: "informal") |> Repo.update!()
+    path = ~p"/report/#{profile.username}?locale=de"
+
+    conn
+    |> get(path)
+    |> html_response(200)
+    |> assert_addressed("Teile den Betreibern dieser Website mit", "Teilen Sie")
+
+    {:ok, view, _html} = live(conn, path)
+    view |> render() |> assert_addressed("Was hast du gesehen?", "Was haben Sie gesehen?")
+
+    view
+    |> submit(%{reason: "phishing"})
+    |> assert_addressed("Vielen Dank für deine Meldung", "Ihre Meldung")
   end
 
   test "keeps the report and thanks the reporter when the alert fails",

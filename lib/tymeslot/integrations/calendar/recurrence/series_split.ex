@@ -82,6 +82,41 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.SeriesSplit do
   defp first_or_not(_same_or_later), do: :first_occurrence
 
   @doc """
+  `{:error, :start_skipped}` when the clocks skip the series' time of day on
+  the date of `slot`, so that the occurrence shows later than the series says.
+  The tail would have to start at a time that does not exist, which neither
+  provider says how it reads, and one starting at the time shown would move
+  every later occurrence there.
+  """
+  @spec ensure_start_exists(tuple(), Date.t() | NaiveDateTime.t(), String.t() | nil) ::
+          :ok | {:error, :start_skipped}
+  def ensure_start_exists({%NaiveDateTime{} = start, _finish}, %NaiveDateTime{} = slot, zone) do
+    shown = instant(slot, zone)
+
+    # The hour skipped can end on the next date.
+    if Enum.any?([0, -1], &skipped_to?(shown, Date.add(NaiveDateTime.to_date(slot), &1), start)),
+      do: {:error, :start_skipped},
+      else: :ok
+  end
+
+  def ensure_start_exists(_timing, _slot, _zone), do: :ok
+
+  # Whether an occurrence at the time of day of `start` on `date` shows at
+  # `shown`: as far past the hour skipped as a provider may put it.
+  defp skipped_to?(shown, date, start) do
+    case DateTime.new(date, NaiveDateTime.to_time(start), shown.time_zone) do
+      {:gap, just_before, just_after} ->
+        skipped = offset(just_after) - offset(just_before)
+        DateTime.diff(shown, just_after) in 0..skipped//1
+
+      _exists ->
+        false
+    end
+  end
+
+  defp offset(%DateTime{utc_offset: utc, std_offset: std}), do: utc + std
+
+  @doc """
   The master's `timing` moved to start at `slot`, lasting as long on the
   wall clock: the tail's first occurrence.
   """
@@ -114,6 +149,14 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.SeriesSplit do
       do: {:ok, RecurrenceExpander.count_before(rule, point(start, zone), point(slot, zone))},
       else: {:error, :unsupported_rule}
   end
+
+  @doc """
+  Whether `rule`, repeating from the start of `timing`, makes an occurrence at
+  `slot`, on the wall clock of `zone`.
+  """
+  @spec on_rule?(String.t(), tuple(), Date.t() | NaiveDateTime.t(), String.t() | nil) :: boolean()
+  def on_rule?(rule, {start, _finish}, slot, zone),
+    do: RecurrenceExpander.makes?(rule, point(start, zone), point(slot, zone))
 
   defp point(%Date{} = date, _zone), do: date
   defp point(wall, zone), do: instant(wall, zone)

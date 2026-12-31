@@ -10,7 +10,7 @@ defmodule Tymeslot.Mocks.Email do
 
   @spec setup(keyword()) :: term()
   def setup(opts \\ []) do
-    send_result = Keyword.get(opts, :send_result, :ok)
+    send_result = Keyword.get(opts, :send_result, {:ok, :sent})
 
     Tymeslot.EmailServiceMock
     |> stub_meeting_emails(send_result)

@@ -22,6 +22,10 @@ defmodule Mix.Tasks.Precommit do
   the test files that failed. `Tymeslot.Precommit.StartingPoint` has the rules.
   The full gate always runs everything.
 
+  The browser suite (`mix test.e2e`) is no part of the gate. When the diff
+  touches what it covers, `--affected` lists it as not run
+  (`Tymeslot.Precommit.BrowserSuite`).
+
   `--only` and `--skip` pick steps by name, for a quick look at a few checks;
   `Tymeslot.Precommit.StepFilter` has the rules. A run with either is not the
   gate, since the steps it leaves out are exactly the ones it cannot vouch for.
@@ -83,6 +87,8 @@ defmodule Mix.Tasks.Precommit do
   which passed alone and so are likely load-sensitive; the gate stays failed
   either way. `PRECOMMIT_RERUN_FAILED=0` skips that rerun, and it never runs for
   more than twenty failures. `Tymeslot.Precommit.FailedTests` has the details.
+  A test that passes alone is recorded, and named in the summary once it has
+  done so three times (`Tymeslot.Precommit.FlakyTests`).
 
   ## Why each step is a separate process
 
@@ -96,6 +102,7 @@ defmodule Mix.Tasks.Precommit do
   use Mix.Task
 
   alias Tymeslot.Precommit.Affected
+  alias Tymeslot.Precommit.BrowserSuite
   alias Tymeslot.Precommit.CpuBudget
   alias Tymeslot.Precommit.FailedTests
   alias Tymeslot.Precommit.Guard
@@ -103,6 +110,7 @@ defmodule Mix.Tasks.Precommit do
   alias Tymeslot.Precommit.Runner
   alias Tymeslot.Precommit.StepFilter
   alias Tymeslot.Precommit.Timings
+  alias Tymeslot.TestAffected.Workspace
 
   @steps [
     {"format", ~w[format --check-formatted], :dev},
@@ -168,19 +176,20 @@ defmodule Mix.Tasks.Precommit do
       )
 
     fail_fast? = Keyword.get(opts, :fail_fast, false)
+    base = opts[:base]
     {selected, left_out} = StepFilter.filter(@steps, opts)
 
     timings = Timings.start(argv)
-    record = PassRecord.open(base: opts[:base])
+    record = PassRecord.open(base: base)
 
     if opts[:affected] do
-      narrowed = Affected.narrow(selected, base: opts[:base], record: record)
+      narrowed = Affected.narrow(selected, base: base, record: record)
 
       Runner.run(
         narrowed.steps,
         fail_fast?,
         Timings.instrument(timings, narrowed.steps,
-          skipped: left_out ++ narrowed.skipped,
+          skipped: left_out ++ narrowed.skipped ++ browser_suite(base),
           details: narrowed.details,
           suite_plan: CpuBudget.planner(narrowed.suite),
           rerun_switch: System.get_env(FailedTests.rerun_switch()),
@@ -188,7 +197,7 @@ defmodule Mix.Tasks.Precommit do
         )
       )
     else
-      if opts[:base], do: Mix.raise("--base only applies together with --affected")
+      if base, do: Mix.raise("--base only applies together with --affected")
 
       Runner.run(
         selected,
@@ -202,4 +211,6 @@ defmodule Mix.Tasks.Precommit do
       )
     end
   end
+
+  defp browser_suite(base), do: base |> Workspace.changed_files() |> BrowserSuite.not_run()
 end

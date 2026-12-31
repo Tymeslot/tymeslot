@@ -60,17 +60,17 @@ msgstr "Odśwież stronę"
 #: lib/tymeslot_web/components/layouts/root.html.heex
 #, elixir-autogen, elixir-format
 msgid "Schedule a Meeting"
-msgstr "Zarezerwuj spotkanie"
+msgstr "<<Zarezerwuj spotkanie|Rezerwacja spotkania>>"
 
 #: lib/tymeslot_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "This %{context} requires a modern browser with ES module support. Please upgrade to the latest version of Chrome, Firefox, Safari, or Edge."
-msgstr "Ta %{context} wymaga nowoczesnej przeglądarki z obsługą modułów ES. Zaktualizuj przeglądarkę Chrome, Firefox, Safari lub Edge do najnowszej wersji."
+msgstr "Ta %{context} wymaga nowoczesnej przeglądarki z obsługą modułów ES. <<Zaktualizuj|Prosimy zaktualizować>> przeglądarkę Chrome, Firefox, Safari lub Edge do najnowszej wersji."
 
 #: lib/tymeslot_web/components/layouts/root.html.heex
 #, elixir-autogen, elixir-format
 msgid "This app requires JavaScript to function. Please enable it in your browser settings."
-msgstr "Ta aplikacja wymaga JavaScriptu. Włącz go w ustawieniach przeglądarki."
+msgstr "Ta aplikacja wymaga JavaScriptu. <<Włącz go|Prosimy go włączyć>> w ustawieniach przeglądarki."
 
 #: lib/tymeslot_web/components/core_components/brand.ex
 #, elixir-autogen, elixir-format
@@ -110,7 +110,7 @@ msgstr "✓ Potwierdzono"
 #: lib/tymeslot_web/plugs/forgery_protection.ex
 #, elixir-autogen, elixir-format
 msgid "Your session has changed since this page was opened. Please try again."
-msgstr "Sesja zmieniła się od otwarcia tej strony. Spróbuj ponownie."
+msgstr "Sesja zmieniła się od otwarcia tej strony. <<Spróbuj|Prosimy spróbować>> ponownie."
 
 #. Spoken name of the language menu button. Keep %{language} first: speech input users say the language name they see on the button.
 #: lib/tymeslot_web/components/language_switcher.ex
@@ -121,12 +121,12 @@ msgstr "%{language}, zmień język"
 #: lib/tymeslot_web/components/core_components/date_time_picker.ex
 #, elixir-autogen, elixir-format
 msgid "Choose date"
-msgstr "Wybierz datę"
+msgstr "<<Wybierz datę|Wybór daty>>"
 
 #: lib/tymeslot_web/components/core_components/date_time_picker.ex
 #, elixir-autogen, elixir-format
 msgid "Choose time"
-msgstr "Wybierz godzinę"
+msgstr "<<Wybierz godzinę|Wybór godziny>>"
 
 #: lib/tymeslot_web/components/core_components/date_time_picker.ex
 #, elixir-autogen, elixir-format
@@ -156,13 +156,14 @@ msgstr "Godzina"
 #: lib/tymeslot_web/components/core_components/date_time_picker/value.ex
 #, elixir-autogen, elixir-format
 msgid "Add a date"
-msgstr "Dodaj datę"
+msgstr "<<Dodaj|Prosimy dodać>> datę"
 
 #: lib/tymeslot_web/components/core_components/date_time_picker/value.ex
 #, elixir-autogen, elixir-format
 msgid "Add a time"
-msgstr "Dodaj godzinę"
+msgstr "<<Dodaj|Prosimy dodać>> godzinę"
 
+# one form
 #: lib/tymeslot_web/components/core_components/flash.ex
 #, elixir-autogen, elixir-format
 msgid "Couldn't copy. Your browser blocked the clipboard."
@@ -171,7 +172,7 @@ msgstr "Nie udało się skopiować. Przeglądarka zablokowała dostęp do schowk
 #: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
 #, elixir-autogen, elixir-format
 msgid "Access from your network is paused"
-msgstr "Dostęp z twojej sieci jest wstrzymany"
+msgstr "Dostęp z <<twojej|Państwa>> sieci jest wstrzymany"
 
 #: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
 #, elixir-autogen, elixir-format
@@ -182,11 +183,11 @@ msgstr "Dostęp tymczasowo wstrzymany"
 #, elixir-autogen, elixir-format
 msgid "The pause ends by itself in about %{count} minute. Please try again then."
 msgid_plural "The pause ends by itself in about %{count} minutes. Please try again then."
-msgstr[0] "Dostęp zostanie automatycznie przywrócony mniej więcej za %{count} minutę. Spróbuj wtedy ponownie."
-msgstr[1] "Dostęp zostanie automatycznie przywrócony mniej więcej za %{count} minuty. Spróbuj wtedy ponownie."
-msgstr[2] "Dostęp zostanie automatycznie przywrócony mniej więcej za %{count} minut. Spróbuj wtedy ponownie."
+msgstr[0] "Dostęp zostanie automatycznie przywrócony mniej więcej za %{count} minutę. <<Spróbuj|Prosimy spróbować>> wtedy ponownie."
+msgstr[1] "Dostęp zostanie automatycznie przywrócony mniej więcej za %{count} minuty. <<Spróbuj|Prosimy spróbować>> wtedy ponownie."
+msgstr[2] "Dostęp zostanie automatycznie przywrócony mniej więcej za %{count} minut. <<Spróbuj|Prosimy spróbować>> wtedy ponownie."
 
 #: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
 #, elixir-autogen, elixir-format
 msgid "We noticed unusual traffic from your network, so we have paused access from it for a while. Someone else may have caused it: offices, universities and mobile providers often share one connection between many people."
-msgstr "Zauważyliśmy nietypowy ruch z twojej sieci, dlatego na jakiś czas wstrzymaliśmy z niej dostęp. Ruch ten mógł pochodzić od kogoś innego: w biurach, na uczelniach i u operatorów komórkowych z jednego łącza często korzysta wiele osób."
+msgstr "Zauważyliśmy nietypowy ruch z <<twojej|Państwa>> sieci, dlatego na jakiś czas wstrzymaliśmy z niej dostęp. Ruch ten mógł pochodzić od kogoś innego: w biurach, na uczelniach i u operatorów komórkowych z jednego łącza często korzysta wiele osób."

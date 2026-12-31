@@ -33,7 +33,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceTest do
     insert(:profile, user: user)
 
     expect(OutlookCalendarAPIMock, :list_calendars, fn _integration ->
-      {:ok, [%{id: "cal1", name: "Calendar", primary: true}]}
+      {:ok, [%{"id" => "cal1", "name" => "Calendar", "isDefaultCalendar" => true}]}
     end)
 
     assert {:ok, integration} =
@@ -41,7 +41,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceTest do
 
     assert %{provider: "outlook", name: "Outlook Calendar", is_active: true} = integration
     assert integration.provider_account_id == "oid-1"
-    assert integration.calendar_list != []
+    assert [%{id: "cal1", name: "Calendar", primary: true}] = integration.calendar_list
   end
 
   test "a new OAuth account is reported as a connected calendar, not a reconnect" do
@@ -55,7 +55,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceTest do
       ])
 
     expect(OutlookCalendarAPIMock, :list_calendars, fn _integration ->
-      {:ok, [%{id: "cal1", name: "Calendar", primary: true}]}
+      {:ok, [%{"id" => "cal1", "name" => "Calendar", "isDefaultCalendar" => true}]}
     end)
 
     assert {:ok, _integration} =

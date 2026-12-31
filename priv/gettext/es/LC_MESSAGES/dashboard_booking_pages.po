@@ -175,8 +175,8 @@ msgstr "Esta página de reservas es de solo lectura con tu plan actual. Mejora t
 #, elixir-autogen, elixir-format
 msgid "This meeting type is listed only on this page and will be unlisted everywhere, bookable only by its direct link:"
 msgid_plural "These meeting types are listed only on this page and will be unlisted everywhere, bookable only by their direct links:"
-msgstr[0] "Este tipo de reunión solo aparece en esta página y quedará oculto en todas partes; solo se podrá reservar mediante su enlace directo:"
-msgstr[1] "Estos tipos de reunión solo aparecen en esta página y quedarán ocultos en todas partes; solo se podrán reservar mediante sus enlaces directos:"
+msgstr[0] "Este tipo de reunión solo aparece en esta página y quedará fuera de todas tus páginas de reservas; solo se podrá reservar mediante su enlace directo:"
+msgstr[1] "Estos tipos de reunión solo aparecen en esta página y quedarán fuera de todas tus páginas de reservas; solo se podrán reservar mediante sus enlaces directos:"
 
 #: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
 #, elixir-autogen, elixir-format

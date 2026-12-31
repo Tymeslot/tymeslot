@@ -21,7 +21,7 @@ msgstr "Alle deelnemers krijgen een annuleringsmail"
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "Able to make it after all?"
-msgstr "Kun je toch komen?"
+msgstr "<<Kun je|Kunt u>> toch komen?"
 
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
@@ -33,7 +33,7 @@ msgstr "Toch accepteren"
 #: lib/tymeslot_web/themes/shared/components/meeting_page_bodies.ex
 #, elixir-autogen, elixir-format
 msgid "Are you sure you want to cancel this appointment?"
-msgstr "Weet je zeker dat je deze afspraak wilt annuleren?"
+msgstr "Weet <<je|u>> zeker dat <<je|u>> deze afspraak wilt annuleren?"
 
 #: lib/tymeslot_web/themes/quill/meeting/cancel.ex
 #: lib/tymeslot_web/themes/rhythm/meeting/cancel.ex
@@ -56,6 +56,7 @@ msgstr "Alle deelnemers hebben een annuleringsmail gekregen."
 msgid "Cancelling..."
 msgstr "Annuleren..."
 
+# one form
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "Changed your mind?"
@@ -80,12 +81,12 @@ msgstr "Afzegging bevestigen"
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "Confirm to let %{name} know you can't make it."
-msgstr "Bevestig om %{name} te laten weten dat je niet kunt komen."
+msgstr "Bevestig om %{name} te laten weten dat <<je|u>> niet kunt komen."
 
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "Confirm to let %{name} know you'll be attending."
-msgstr "Bevestig om %{name} te laten weten dat je erbij bent."
+msgstr "Bevestig om %{name} te laten weten dat <<je|u>> erbij bent."
 
 #: lib/tymeslot_web/themes/quill/meeting/reschedule.ex
 #: lib/tymeslot_web/themes/shared/components/meeting_page_bodies.ex
@@ -96,7 +97,7 @@ msgstr "Huidige afspraak"
 #: lib/tymeslot_web/themes/rhythm/meeting/reschedule.ex
 #, elixir-autogen, elixir-format
 msgid "Current Meeting Details"
-msgstr "Gegevens van je huidige afspraak"
+msgstr "Gegevens van <<je|uw>> huidige afspraak"
 
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
@@ -120,7 +121,7 @@ msgstr "Naar de kalender"
 #: lib/tymeslot_web/themes/shared/components/meeting_page_bodies.ex
 #, elixir-autogen, elixir-format
 msgid "Great! Your meeting is still scheduled as planned."
-msgstr "Mooi! Je afspraak gaat gewoon door zoals gepland."
+msgstr "Mooi! <<Je|Uw>> afspraak gaat gewoon door zoals gepland."
 
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #: lib/tymeslot_web/controllers/seat_html.ex
@@ -162,6 +163,7 @@ msgstr "Afspraak bevestigd"
 msgid "Meeting Details"
 msgstr "Afspraakgegevens"
 
+# one form
 #: lib/tymeslot_web/components/shared/token_page.ex
 #, elixir-autogen, elixir-format
 msgid "Please wait a moment and try again."
@@ -172,7 +174,7 @@ msgstr "Wacht even en probeer het dan opnieuw."
 #: lib/tymeslot_web/themes/shared/components/meeting_page_bodies.ex
 #, elixir-autogen, elixir-format
 msgid "Ready to pick a new time? Let's find one that works better for you."
-msgstr "Klaar om een nieuwe tijd te kiezen? Laten we er een zoeken die je beter uitkomt."
+msgstr "Klaar om een nieuwe tijd te kiezen? Laten we er een zoeken die <<je|u>> beter uitkomt."
 
 #: lib/tymeslot_web/themes/quill/meeting/reschedule.ex
 #: lib/tymeslot_web/themes/rhythm/meeting/reschedule.ex
@@ -193,8 +195,9 @@ msgstr "Nieuwe afspraak plannen"
 #: lib/tymeslot_web/themes/shared/components/meeting_page_bodies.ex
 #, elixir-autogen, elixir-format
 msgid "Select a new time for your meeting"
-msgstr "Kies een nieuwe tijd voor je afspraak"
+msgstr "Kies een nieuwe tijd voor <<je|uw>> afspraak"
 
+# one form
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting has already taken place, or it was cancelled or not confirmed. Please contact the meeting host."
@@ -209,7 +212,7 @@ msgstr "Deze link is niet geldig"
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "This meeting is no longer taking responses"
-msgstr "Op deze afspraak kun je niet meer reageren"
+msgstr "Op deze afspraak <<kun je|kunt u>> niet meer reageren"
 
 #: lib/tymeslot_web/components/shared/token_page.ex
 #: lib/tymeslot_web/controllers/meeting_calendar_controller.ex
@@ -226,19 +229,19 @@ msgstr "Te veel pogingen. Probeer het zo opnieuw."
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "We couldn't find an invitation for this link. Please check that you copied the whole link from your email, or contact the meeting host."
-msgstr "We kunnen bij deze link geen uitnodiging vinden. Controleer of je de hele link uit je e-mail hebt gekopieerd, of neem contact op met de organisator."
+msgstr "We kunnen bij deze link geen uitnodiging vinden. Controleer of <<je|u>> de hele link uit <<je|uw>> e-mail hebt gekopieerd, of neem contact op met de organisator."
 
 #: lib/tymeslot_web/themes/quill/meeting/cancel.ex
 #: lib/tymeslot_web/themes/rhythm/meeting/cancel.ex
 #: lib/tymeslot_web/themes/shared/components/meeting_page_bodies.ex
 #, elixir-autogen, elixir-format
 msgid "We look forward to seeing you at the scheduled time."
-msgstr "We zien je graag op het afgesproken tijdstip."
+msgstr "We zien <<je|u>> graag op het afgesproken tijdstip."
 
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "We've let %{name} know you can't make it."
-msgstr "We hebben %{name} laten weten dat je niet kunt komen."
+msgstr "We hebben %{name} laten weten dat <<je|u>> niet kunt komen."
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
@@ -255,34 +258,34 @@ msgstr "Ja, afspraak annuleren"
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "You're about to accept"
-msgstr "Je staat op het punt de uitnodiging te accepteren"
+msgstr "<<Je|U>> staat op het punt de uitnodiging te accepteren"
 
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "You're about to decline"
-msgstr "Je staat op het punt af te zeggen"
+msgstr "<<Je|U>> staat op het punt af te zeggen"
 
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "You're going!"
-msgstr "Je bent erbij!"
+msgstr "<<Je|U>> bent erbij!"
 
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "You've declined"
-msgstr "Je hebt afgezegd"
+msgstr "<<Je|U>> hebt afgezegd"
 
 #: lib/tymeslot_web/themes/quill/meeting/cancel_confirmed.ex
 #: lib/tymeslot_web/themes/rhythm/meeting/cancel_confirmed.ex
 #: lib/tymeslot_web/themes/shared/components/meeting_page_bodies.ex
 #, elixir-autogen, elixir-format
 msgid "Your meeting has been successfully cancelled."
-msgstr "Je afspraak is geannuleerd."
+msgstr "<<Je|Uw>> afspraak is geannuleerd."
 
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "Your response has been sent to %{name}."
-msgstr "Je antwoord is naar %{name} gestuurd."
+msgstr "<<Je|Uw>> antwoord is naar %{name} gestuurd."
 
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
@@ -292,17 +295,17 @@ msgstr "Een andere tijd boeken"
 #: lib/tymeslot_web/controllers/seat_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel your spot"
-msgstr "Je plek annuleren"
+msgstr "<<Je|Uw>> plek annuleren"
 
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel your spot?"
-msgstr "Je plek annuleren?"
+msgstr "<<Je|Uw>> plek annuleren?"
 
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "Confirm to give up your spot in this meeting with %{name}."
-msgstr "Bevestig dat je je plek bij deze afspraak met %{name} opgeeft."
+msgstr "Bevestig dat <<je je|u uw>> plek bij deze afspraak met %{name} opgeeft."
 
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
@@ -324,6 +327,7 @@ msgstr "Plek geannuleerd"
 msgid "Spot cannot be cancelled"
 msgstr "Plek kan niet worden geannuleerd"
 
+# one form
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "The link may have expired or already been used. Please contact the meeting host."
@@ -342,7 +346,7 @@ msgstr "Deze plek kan niet meer online worden geannuleerd"
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "We've let %{name} know. A confirmation email is on its way."
-msgstr "We hebben het %{name} laten weten. Er is een bevestigingsmail naar je onderweg."
+msgstr "We hebben het %{name} laten weten. Er is een bevestigingsmail naar <<je|u>> onderweg."
 
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
@@ -352,7 +356,7 @@ msgstr "Ja, mijn plek annuleren"
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "Your spot has been cancelled"
-msgstr "Je plek is geannuleerd"
+msgstr "<<Je|Uw>> plek is geannuleerd"
 
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
@@ -362,13 +366,14 @@ msgstr "Mijn plek annuleren"
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "It was cancelled or moved to another time, so there is nothing left to do here. If you moved it, the email confirming your new time has links to manage it."
-msgstr "Je plek is geannuleerd of naar een andere tijd verplaatst, dus hier valt niets meer te doen. Heb je hem zelf verplaatst? Dan vind je in de e-mail met je nieuwe tijd de links om hem te beheren."
+msgstr "<<Je|Uw>> plek is geannuleerd of naar een andere tijd verplaatst, dus hier valt niets meer te doen. <<Heb je|Hebt u>> hem zelf verplaatst? Dan <<vind je|vindt u>> in de e-mail met <<je|uw>> nieuwe tijd de links om hem te beheren."
 
 #: lib/tymeslot_web/controllers/seat_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting cancelled"
 msgstr "Afspraak geannuleerd"
 
+# one form
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "Please contact the host directly."
@@ -387,7 +392,7 @@ msgstr "Plek kan niet worden verplaatst"
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "The host cancelled this meeting, so your spot no longer needs cancelling. Please contact the meeting host if you have any questions."
-msgstr "De organisator heeft deze afspraak geannuleerd, dus je hoeft je plek niet meer te annuleren. Heb je vragen, neem dan contact op met de organisator."
+msgstr "De organisator heeft deze afspraak geannuleerd, dus <<je hoeft je|u hoeft uw>> plek niet meer te annuleren. <<Heb je|Hebt u>> vragen, neem dan contact op met de organisator."
 
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
@@ -422,12 +427,12 @@ msgstr "Deze plek is al geannuleerd"
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "Your spot can no longer be cancelled online. Please contact the host directly."
-msgstr "Je plek kan niet meer online worden geannuleerd. Neem rechtstreeks contact op met de organisator."
+msgstr "<<Je|Uw>> plek kan niet meer online worden geannuleerd. Neem rechtstreeks contact op met de organisator."
 
 #: lib/tymeslot_web/themes/core/meeting_management.ex
 #, elixir-autogen, elixir-format
 msgid "This is a group session, so it cannot be changed from this link. To cancel or move your spot, use the links in your confirmation email."
-msgstr "Dit is een groepssessie, die je niet via deze link kunt wijzigen. Wil je je plek annuleren of verplaatsen? Gebruik dan de links in je bevestigingsmail."
+msgstr "Dit is een groepssessie, die <<je|u>> niet via deze link kunt wijzigen. <<Wil je je|Wilt u uw>> plek annuleren of verplaatsen? Gebruik dan de links in <<je|uw>> bevestigingsmail."
 
 #: lib/tymeslot_web/themes/quill/meeting/cancel.ex
 #: lib/tymeslot_web/themes/quill/meeting/reschedule.ex
@@ -448,6 +453,7 @@ msgstr "Deze afspraak kan niet meer worden gewijzigd."
 msgid "This booking was already cancelled."
 msgstr "Deze boeking was al geannuleerd."
 
+# one form
 #: lib/tymeslot_web/themes/core/meeting_management.ex
 #, elixir-autogen, elixir-format
 msgid "The meeting could not be cancelled. Please try again."
@@ -461,17 +467,17 @@ msgstr "Deze afspraak is nu volgeboekt"
 #: lib/tymeslot_web/controllers/guest_rsvp_html.ex
 #, elixir-autogen, elixir-format
 msgid "Your seat was given to someone else after you declined. Your answer stays as it was; please contact the person who invited you or the meeting host."
-msgstr "Nadat je had afgezegd, is je plek aan iemand anders gegeven. Je antwoord blijft zoals het was; neem contact op met degene die je heeft uitgenodigd of met de organisator."
+msgstr "Nadat <<je|u>> had afgezegd, is <<je|uw>> plek aan iemand anders gegeven. <<Je|Uw>> antwoord blijft zoals het was; neem contact op met degene die <<je|u>> heeft uitgenodigd of met de organisator."
 
 #: lib/tymeslot_web/themes/core/meeting_management.ex
 #, elixir-autogen, elixir-format
 msgid "This meeting was arranged by a poll, so only its host can move or cancel it. If you can't make it, use \"Can't make it\" in your invitation, or reply to it."
-msgstr "Deze afspraak is via een peiling gepland, dus alleen de organisator kan hem verplaatsen of annuleren. Kun je niet? Gebruik dan \"Ik kan niet\" in je uitnodiging, of beantwoord de uitnodiging."
+msgstr "Deze afspraak is via een peiling gepland, dus alleen de organisator kan hem verplaatsen of annuleren. <<Kun je|Kunt u>> niet? Gebruik dan \"Ik kan niet\" in <<je|uw>> uitnodiging, of beantwoord de uitnodiging."
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "%{organizer} will confirm or decline it. We have emailed you the details."
-msgstr "%{organizer} bevestigt je aanvraag of wijst die af. We hebben je de gegevens gemaild."
+msgstr "%{organizer} bevestigt <<je|uw>> aanvraag of wijst die af. We hebben <<je|u>> de gegevens gemaild."
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
@@ -486,7 +492,7 @@ msgstr "Boeking geannuleerd"
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Check your inbox for the confirmation email."
-msgstr "Controleer je inbox op de bevestigingsmail."
+msgstr "Controleer <<je|uw>> inbox op de bevestigingsmail."
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
@@ -497,7 +503,7 @@ msgstr "Boeking bevestigen"
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Confirm your booking"
-msgstr "Bevestig je boeking"
+msgstr "Bevestig <<je|uw>> boeking"
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
@@ -532,12 +538,12 @@ msgstr "Deze boeking is al bevestigd"
 #: lib/tymeslot_web/live/booking_verification_live.ex
 #, elixir-autogen, elixir-format
 msgid "We could not confirm your booking just now. Please try again."
-msgstr "We konden je boeking nu niet bevestigen. Probeer het opnieuw."
+msgstr "We konden <<je|uw>> boeking nu niet bevestigen. Probeer het opnieuw."
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "We have emailed you the details and a calendar invitation."
-msgstr "We hebben je de gegevens en een agenda-uitnodiging gemaild."
+msgstr "We hebben <<je|u>> de gegevens en een agenda-uitnodiging gemaild."
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
@@ -547,22 +553,22 @@ msgstr "Met"
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is confirmed"
-msgstr "Je boeking is bevestigd"
+msgstr "<<Je|Uw>> boeking is bevestigd"
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is held until %{time}."
-msgstr "De tijd blijft tot %{time} voor je gereserveerd."
+msgstr "De tijd blijft tot %{time} voor <<je|u>> gereserveerd."
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Your request has been sent"
-msgstr "Je aanvraag is verstuurd"
+msgstr "<<Je|Uw>> aanvraag is verstuurd"
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "Checking your link…"
-msgstr "Je link wordt gecontroleerd…"
+msgstr "<<Je|Uw>> link wordt gecontroleerd…"
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
@@ -577,7 +583,7 @@ msgstr "Deze boeking is niet meer beschikbaar, dus de tijd is vrijgegeven."
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "The booking was cancelled and your place released."
-msgstr "De boeking is geannuleerd en je plek is vrijgegeven."
+msgstr "De boeking is geannuleerd en <<je|uw>> plek is vrijgegeven."
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen
@@ -592,28 +598,28 @@ msgstr "Bevestigen…"
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "This booking is no longer available, so your place was released."
-msgstr "Deze boeking is niet meer beschikbaar, dus je plek is vrijgegeven."
+msgstr "Deze boeking is niet meer beschikbaar, dus <<je|uw>> plek is vrijgegeven."
 
 #: lib/tymeslot_web/live/booking_verification_live/view.ex
 #, elixir-autogen, elixir-format
 msgid "This booking is no longer held"
-msgstr "Deze tijd is niet meer voor je gereserveerd"
+msgstr "Deze tijd is niet meer voor <<je|u>> gereserveerd"
 
 #: lib/tymeslot_web/live/booking_verification_live.ex
 #, elixir-autogen, elixir-format
 msgid "The organiser is changing this meeting's time, so your booking cannot be confirmed for now. You can try again while your place is held."
-msgstr "De organisator wijzigt de tijd van deze afspraak, dus je boeking kan nu even niet worden bevestigd. Je kunt het opnieuw proberen zolang je plek voor je gereserveerd blijft."
+msgstr "De organisator wijzigt de tijd van deze afspraak, dus <<je|uw>> boeking kan nu even niet worden bevestigd. <<Je|U>> kunt het opnieuw proberen zolang <<je plek voor je|uw plek voor u>> gereserveerd blijft."
 
 #: lib/tymeslot_web/controllers/meeting_calendar_html.ex
 #, elixir-autogen, elixir-format
 msgid "It may have been cancelled or moved to another time, or it may still be waiting for the host to confirm it. The most recent email about this meeting has the current details."
-msgstr "Mogelijk is de afspraak geannuleerd of naar een andere tijd verplaatst, of wacht hij nog op bevestiging van de organisator. In de laatste e-mail over deze afspraak vind je de actuele gegevens."
+msgstr "Mogelijk is de afspraak geannuleerd of naar een andere tijd verplaatst, of wacht hij nog op bevestiging van de organisator. In de laatste e-mail over deze afspraak <<vind je|vindt u>> de actuele gegevens."
 
 #: lib/tymeslot_web/controllers/meeting_calendar_controller.ex
 #: lib/tymeslot_web/controllers/meeting_calendar_html.ex
 #, elixir-autogen, elixir-format
 msgid "This meeting can't be added to a calendar"
-msgstr "Deze afspraak kan niet aan je agenda worden toegevoegd"
+msgstr "Deze afspraak kan niet aan <<je|uw>> agenda worden toegevoegd"
 
 #: lib/tymeslot_web/live/abuse_report_live.ex
 #, elixir-autogen, elixir-format
@@ -663,28 +669,31 @@ msgstr "Spam of ongewenste berichten"
 #: lib/tymeslot_web/live/abuse_report_live.ex
 #, elixir-autogen, elixir-format
 msgid "Tell the people who run this site if the page at %{address} is being used for phishing, spam or another kind of abuse. Your report goes to them, never to the page's owner."
-msgstr "Laat de beheerders van deze site weten als de pagina op %{address} wordt gebruikt voor phishing, spam of een andere vorm van misbruik. Je melding gaat naar hen, nooit naar de eigenaar van de pagina."
+msgstr "Laat de beheerders van deze site weten als de pagina op %{address} wordt gebruikt voor phishing, spam of een andere vorm van misbruik. <<Je|Uw>> melding gaat naar hen, nooit naar de eigenaar van de pagina."
 
 #: lib/tymeslot_web/live/abuse_report_live.ex
 #, elixir-autogen, elixir-format
 msgid "Thank you for your report"
-msgstr "Bedankt voor je melding"
+msgstr "Bedankt voor <<je|uw>> melding"
 
 #: lib/tymeslot_web/live/abuse_report_live.ex
 #, elixir-autogen, elixir-format
 msgid "The people who run this site will look into it. The page's owner is not told who reported it."
 msgstr "De beheerders van deze site gaan ernaar kijken. De eigenaar van de pagina krijgt niet te horen wie de melding heeft gedaan."
 
+# one form
 #: lib/tymeslot_web/live/abuse_report_live.ex
 #, elixir-autogen, elixir-format
 msgid "The security check could not be completed. Please make sure JavaScript is enabled and that no browser extension is blocking it, then try again."
 msgstr "De beveiligingscontrole kon niet worden voltooid. Controleer of JavaScript aanstaat en geen browserextensie de controle blokkeert, en probeer het dan opnieuw."
 
+# one form
 #: lib/tymeslot_web/live/abuse_report_live.ex
 #, elixir-autogen, elixir-format
 msgid "The security check failed. Please try again."
 msgstr "De beveiligingscontrole is mislukt. Probeer het opnieuw."
 
+# one form
 #: lib/tymeslot_web/live/abuse_report_live.ex
 #, elixir-autogen, elixir-format
 msgid "The security check needs a secure (HTTPS) connection, and this page was not loaded over one. Please open it over HTTPS and try again."
@@ -693,17 +702,17 @@ msgstr "De beveiligingscontrole vereist een beveiligde verbinding (HTTPS), maar 
 #: lib/tymeslot_web/live/abuse_report_live.ex
 #, elixir-autogen, elixir-format
 msgid "There is no page at this address to report."
-msgstr "Er is op dit adres geen pagina die je kunt melden."
+msgstr "Er is op dit adres geen pagina die <<je|u>> kunt melden."
 
 #: lib/tymeslot_web/live/abuse_report_live.ex
 #, elixir-autogen, elixir-format
 msgid "Too many reports from your connection. Please try again later."
-msgstr "Te veel meldingen vanaf je verbinding. Probeer het later opnieuw."
+msgstr "Te veel meldingen vanaf <<je|uw>> verbinding. Probeer het later opnieuw."
 
 #: lib/tymeslot_web/live/abuse_report_live.ex
 #, elixir-autogen, elixir-format
 msgid "What did you see? (optional)"
-msgstr "Wat heb je gezien? (optioneel)"
+msgstr "Wat <<heb je|hebt u>> gezien? (optioneel)"
 
 #: lib/tymeslot_web/live/abuse_report_live.ex
 #, elixir-autogen, elixir-format
@@ -713,17 +722,17 @@ msgstr "Wat is er mis mee?"
 #: lib/tymeslot_web/live/abuse_report_live.ex
 #, elixir-autogen, elixir-format
 msgid "Your report could not be sent. Please try again later."
-msgstr "Je melding kon niet worden verstuurd. Probeer het later opnieuw."
+msgstr "<<Je|Uw>> melding kon niet worden verstuurd. Probeer het later opnieuw."
 
 #: lib/tymeslot_web/themes/core/meeting_management.ex
 #, elixir-autogen, elixir-format
 msgid "To cancel or change this booking, please contact the host. You can reply to your confirmation email."
-msgstr "Neem contact op met de organisator om deze boeking te annuleren of te wijzigen. Je kunt op je bevestigingsmail reageren."
+msgstr "Neem contact op met de organisator om deze boeking te annuleren of te wijzigen. <<Je|U>> kunt op <<je|uw>> bevestigingsmail reageren."
 
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "Something went wrong on our side, so you still have your spot. Please try again in a moment."
-msgstr "Er ging bij ons iets mis, dus je hebt je plek nog. Probeer het zo opnieuw."
+msgstr "Er ging bij ons iets mis, dus <<je hebt je|u hebt uw>> plek nog. Probeer het zo opnieuw."
 
 #: lib/tymeslot_web/controllers/seat_controller.ex
 #, elixir-autogen, elixir-format
@@ -738,4 +747,4 @@ msgstr "Opnieuw proberen"
 #: lib/tymeslot_web/controllers/seat_html.ex
 #, elixir-autogen, elixir-format
 msgid "Your spot has not been cancelled"
-msgstr "Je plek is niet geannuleerd"
+msgstr "<<Je|Uw>> plek is niet geannuleerd"

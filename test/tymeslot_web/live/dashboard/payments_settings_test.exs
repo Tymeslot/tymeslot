@@ -66,10 +66,10 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
       user = create_onboarded_user()
       conn = log_in_user(conn, user)
 
-      {:ok, _view, html} = live(conn, "/dashboard")
+      {:ok, view, _html} = live(conn, "/dashboard")
 
-      refute html =~ "payments-nav-link"
-      assert html =~ "/dashboard/integrations"
+      assert has_element?(view, "#dashboard-sidebar a[href='/dashboard/integrations']")
+      refute has_element?(view, "#dashboard-sidebar a[href*='payments']")
     end
   end
 

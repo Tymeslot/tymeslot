@@ -4,8 +4,8 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.MultiSelect do
 
   Renders as a stack of branded option cards with checkbox semantics —
   clicking a card fires the parent `multi_toggle` event with the option
-  key. The parent component is responsible for adding or removing the
-  key from the current list of selected values.
+  key, which `Engine.toggle/3` adds to the current list of selected values
+  or removes from it.
   """
   use Phoenix.Component
 

@@ -288,34 +288,6 @@ defmodule Tymeslot.Bookings.CreateTest do
       assert {:error, :meeting_type_not_found} = Create.execute(meeting_params, form_data)
     end
 
-    test "ignores video_integration_id that does not belong to organizer", %{
-      user: user,
-      meeting_type: meeting_type,
-      form_data: form_data
-    } do
-      other_user = insert(:user)
-      _profile = insert(:profile, user: other_user)
-
-      other_video_integration = insert(:video_integration, user: other_user)
-
-      set_calendar_empty()
-
-      meeting_params = %{
-        date: Date.add(Date.utc_today(), 1),
-        time: "11:00",
-        duration: "60min",
-        user_timezone: "UTC",
-        organizer_user_id: user.id,
-        meeting_type_id: meeting_type.id,
-        video_integration_id: other_video_integration.id
-      }
-
-      assert {:ok, meeting} = Create.execute(meeting_params, form_data)
-
-      assert meeting.video_integration_id == nil
-      assert meeting.meeting_type == meeting_type.name
-    end
-
     test "fails when meeting type is inactive", %{
       user: user,
       form_data: form_data

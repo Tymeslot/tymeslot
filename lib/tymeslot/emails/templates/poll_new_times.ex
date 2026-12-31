@@ -10,6 +10,8 @@ defmodule Tymeslot.Emails.Templates.PollNewTimes do
 
   import Swoosh.Email
 
+  alias Tymeslot.Emails.RecipientLocale
+
   alias Tymeslot.Emails.Shared.{
     Buttons,
     Formatting,
@@ -38,7 +40,7 @@ defmodule Tymeslot.Emails.Templates.PollNewTimes do
     host_name = PollHost.display_name(poll)
     timezone = participant.timezone || poll.timezone || "UTC"
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, PollHost.address_form(poll), fn ->
       times = Enum.map(slots, &format_time(&1, timezone, locale))
       headline = dgettext("emails_polls", "New times for %{title}", title: poll.title)
 

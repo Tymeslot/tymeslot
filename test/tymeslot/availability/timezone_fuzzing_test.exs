@@ -51,7 +51,14 @@ defmodule Tymeslot.Availability.TimezoneFuzzingTest do
   # then fail on the day itself.
   @before_santiago_gap ~U[2026-09-01 12:00:00Z]
 
-  property "range_availability returns valid map for any timezone pair", %{schedule: schedule} do
+  # Every day of the week is open and nothing is booked, so whichever zones the
+  # two sit in, each day of the booker's month overlaps some of the owner's
+  # hours. The clock stands before the months drawn, which the window covers.
+  property "range_availability offers every day of the month for any timezone pair", %{
+    schedule: schedule
+  } do
+    freeze_clock(~U[2025-12-01 12:00:00Z])
+
     check all(
             year <- integer(2026..2027),
             month <- integer(1..12),
@@ -64,6 +71,7 @@ defmodule Tymeslot.Availability.TimezoneFuzzingTest do
         buffer_before_minutes: 0,
         buffer_after_minutes: 0,
         min_advance_hours: 0,
+        max_advance_booking_days: 800,
         schedule_id: schedule.id
       }
 
@@ -72,21 +80,9 @@ defmodule Tymeslot.Availability.TimezoneFuzzingTest do
       {:ok, availability} =
         Calculate.range_availability(first_day, last_day, owner_tz, user_tz, [], config)
 
-      # Result must be a map of date_string => boolean
-      assert is_map(availability)
-
-      for {date_str, available?} <- availability do
-        assert is_binary(date_str), "Expected string date key, got: #{inspect(date_str)}"
-        assert is_boolean(available?)
-
-        {:ok, date} = Date.from_iso8601(date_str)
-        assert date.year == year
-        assert date.month == month
-      end
-
-      # Must cover all days in the month
-      days_in_month = Date.days_in_month(first_day)
-      assert map_size(availability) == days_in_month
+      assert availability ==
+               Map.new(Date.range(first_day, last_day), &{Date.to_iso8601(&1), true}),
+             "#{owner_tz} -> #{user_tz}, #{year}-#{month}"
     end
   end
 

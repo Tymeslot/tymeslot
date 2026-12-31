@@ -49,6 +49,10 @@ defmodule Tymeslot.Meetings do
   """
   defdelegate get_guest_invitation(token), to: Guests, as: :get_open_invitation
 
+  @doc "The organiser a guest's meeting belongs to, still taking responses or not."
+  @spec guest_organizer_user_id(String.t()) :: {:ok, integer()} | {:error, :not_found}
+  defdelegate guest_organizer_user_id(token), to: Guests, as: :organizer_user_id
+
   @doc """
   Records a guest's RSVP (`:accepted` / `:declined`) from their token and
   notifies the organiser's dashboard.

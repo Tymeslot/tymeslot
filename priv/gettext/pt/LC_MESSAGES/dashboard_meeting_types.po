@@ -314,12 +314,12 @@ msgstr "Este é o único local de um tipo de reunião em grupo, por isso não po
 msgid "Group · up to %{count}"
 msgstr "Grupo · até %{count}"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings are not included in your current plan, so this meeting type is taking no new bookings. Existing bookings are unaffected. Upgrade, or set the participant limit to 1, to take bookings again."
 msgstr "Agendamentos em grupo não estão incluídos no seu plano atual, por isso este tipo de reunião não está recebendo novos agendamentos. Os agendamentos existentes não são afetados. Faça upgrade ou defina o limite de participantes como 1 para voltar a receber agendamentos."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
 #, elixir-autogen, elixir-format
 msgid "Paused"
 msgstr "Pausado"
@@ -344,7 +344,7 @@ msgstr "Editar %{name}"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/events_list_component.ex
 #, elixir-autogen, elixir-format
 msgid "Booking link copied!"
-msgstr "Link de reserva copiado!"
+msgstr "Link de agendamento copiado!"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/events_list_component.ex
 #, elixir-autogen, elixir-format
@@ -365,7 +365,7 @@ msgstr "Eventos"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/events_list_component.ex
 #, elixir-autogen, elixir-format
 msgid "One-off events created from Quick Add. Each has its own booking link and ends on its own once it is over."
-msgstr "Eventos únicos criados pela adição rápida. Cada um tem seu próprio link de reserva e se encerra sozinho quando termina."
+msgstr "Eventos únicos criados pela adição rápida. Cada um tem seu próprio link de agendamento e se encerra sozinho quando termina."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/events_list_component.ex
 #, elixir-autogen, elixir-format
@@ -392,7 +392,7 @@ msgstr "%{count}/%{capacity} vagas ocupadas"
 msgid "Next date: %{date}"
 msgstr "Próxima data: %{date}"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
 #, elixir-autogen
 msgid "Not offered"
 msgstr "Não oferecido"
@@ -402,12 +402,7 @@ msgstr "Não oferecido"
 msgid "No open dates"
 msgstr "Nenhuma data aberta"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
-#, elixir-autogen, elixir-format
-msgid "Not on your booking page until one of its dates is open for registration. Plan a date, or move a registration close."
-msgstr "Não aparece na sua página de agendamento até que uma das datas esteja aberta para inscrições. Planeje uma data ou mude o fim das inscrições."
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
 #, elixir-autogen
 msgid "Not offered to guests until payments are reconnected. Existing bookings are unaffected."
 msgstr "Este tipo de reunião não é oferecido aos convidados até você reconectar os pagamentos. Os agendamentos existentes não são afetados."
@@ -459,7 +454,7 @@ msgstr "Em nenhuma página de agendamento; acessível só pelo link direto"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
 #, elixir-autogen, elixir-format
 msgid "Booking link"
-msgstr "Link de reserva"
+msgstr "Link de agendamento"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/invitations_component.ex
 #, elixir-autogen, elixir-format
@@ -660,3 +655,23 @@ msgstr[1] "%{amount} será reembolsado a %{count} pessoas, pelas datas restantes
 #, elixir-autogen, elixir-format
 msgid "Not on your booking page until the package has at least two dates, all of them still to come, open for registration and with a seat left."
 msgstr "Não aparece na sua página de agendamento até que o pacote tenha pelo menos duas datas, todas ainda por acontecer, abertas para inscrições e com vaga disponível."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
+#, elixir-autogen, elixir-format
+msgid "Group bookings are not included in your current plan, so this event is taking no new bookings. Existing bookings are unaffected. Upgrade to take bookings again."
+msgstr "Agendamentos em grupo não estão incluídos no seu plano atual, por isso este evento não está recebendo novos agendamentos. Os agendamentos existentes não são afetados. Faça upgrade para voltar a receber agendamentos."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting payments are not included in your current plan, so this event is taking no new bookings. Existing bookings are unaffected. Upgrade to take bookings again."
+msgstr "Pagamentos em reuniões não estão incluídos no seu plano atual, por isso este evento não está recebendo novos agendamentos. Os agendamentos existentes não são afetados. Faça upgrade para voltar a receber agendamentos."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting payments are not included in your current plan, so this meeting type is taking no new bookings. Existing bookings are unaffected. Upgrade to take bookings again."
+msgstr "Pagamentos em reuniões não estão incluídos no seu plano atual, por isso este tipo de reunião não está recebendo novos agendamentos. Os agendamentos existentes não são afetados. Faça upgrade para voltar a receber agendamentos."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#, elixir-autogen, elixir-format
+msgid "Not on your booking page until one of its dates is open for registration with a seat left. Plan a date, move a registration close, or raise the participant limit."
+msgstr "Não aparece na sua página de agendamento até que uma das datas esteja aberta para inscrições e com vaga disponível. Planeje uma data, mude o fim das inscrições ou aumente o limite de participantes."

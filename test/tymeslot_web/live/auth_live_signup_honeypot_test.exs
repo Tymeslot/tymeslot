@@ -45,7 +45,7 @@ defmodule TymeslotWeb.AuthLiveSignupHoneypotTest do
 
     honeypot_signup_form(view, "   ")
 
-    assert_patch(view, ~p"/auth/verify-email")
+    assert_patch(view, ~p"/auth/verify-email?signed_up=1")
     assert Repo.aggregate(UserSchema, :count, :id) == 0
     assert render(view) =~ "Account created successfully"
   end
@@ -55,7 +55,7 @@ defmodule TymeslotWeb.AuthLiveSignupHoneypotTest do
 
     honeypot_signup_form(view, "http://bot.example")
 
-    assert_patch(view, ~p"/auth/verify-email")
+    assert_patch(view, ~p"/auth/verify-email?signed_up=1")
     assert Repo.aggregate(UserSchema, :count, :id) == 0
     assert render(view) =~ "Account created successfully"
 
@@ -70,13 +70,13 @@ defmodule TymeslotWeb.AuthLiveSignupHoneypotTest do
     {:ok, view, _initial_html} = live(conn, ~p"/auth/signup")
 
     honeypot_signup_form(view, "filled by autofill")
-    assert_patch(view, ~p"/auth/verify-email")
+    assert_patch(view, ~p"/auth/verify-email?signed_up=1")
 
     view |> element("[data-testid='start-signup-again']") |> render_click()
     assert_patch(view, ~p"/auth/signup")
 
     honeypot_signup_form(view, "")
-    assert_patch(view, ~p"/auth/verify-email")
+    assert_patch(view, ~p"/auth/verify-email?signed_up=1")
     assert Repo.get_by(UserSchema, email: "honeypot@example.com")
 
     # The real screen offers the same way back, or its absence would tell a bot
@@ -96,7 +96,7 @@ defmodule TymeslotWeb.AuthLiveSignupHoneypotTest do
 
     honeypot_signup_form(view, "http://bot.example")
 
-    assert_patch(view, ~p"/auth/verify-email")
+    assert_patch(view, ~p"/auth/verify-email?signed_up=1")
     assert Repo.aggregate(UserSchema, :count, :id) == 0
 
     Enum.each(1..5, fn _iteration ->

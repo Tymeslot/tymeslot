@@ -394,7 +394,7 @@ msgstr "Densidade"
 #: lib/tymeslot_web/live/dashboard/calendar/toast.ex
 #, elixir-autogen, elixir-format
 msgid "Dismiss"
-msgstr "Fechar"
+msgstr "Dispensar"
 
 #: lib/tymeslot_web/live/dashboard/calendar/calendars_sheet.ex
 #: lib/tymeslot_web/live/dashboard/calendar/toolbar.ex

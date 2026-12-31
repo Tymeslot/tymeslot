@@ -189,6 +189,23 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorHandlerTest do
     end
   end
 
+  # The host's breaker refused the call, so nothing the reader typed was tried:
+  # advice to check the URL would send them after a mistake they may not have
+  # made.
+  describe "an open circuit breaker" do
+    @paused "This calendar server has not been responding, so Tymeslot has paused its requests to it. Please try again in a few minutes."
+
+    test "says the server has not been responding and when to try again" do
+      for provider <- [:caldav, :nextcloud, :radicale, :apple, :exchange] do
+        assert ErrorHandler.classify_and_format(:circuit_open, provider) == {:network, @paused}
+      end
+    end
+
+    test "reads the same from sanitize_error_message/2" do
+      assert ErrorHandler.sanitize_error_message(:circuit_open, :exchange) == @paused
+    end
+  end
+
   describe "classify_and_format/3 logging" do
     test "logs the failure at warning with its category and operation" do
       LogCapture.attach(scope: :test)

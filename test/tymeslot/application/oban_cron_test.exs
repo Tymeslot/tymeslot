@@ -50,15 +50,11 @@ defmodule Tymeslot.Application.ObanCronTest do
   # cron service on, and the entries are filled in from `:oban_crontab`, so
   # the two cannot drift apart again.
   describe "the shared crontab" do
-    test "dev and runtime config switch cron on and leave the entries to it" do
+    # Production's is read in `Tymeslot.Config.RuntimeObanConfigTest`, which
+    # replaces the process environment and so runs alone.
+    test "dev config switches cron on and leaves the entries to it" do
       dev = Reader.read!(config_file("dev.exs"), env: :dev, target: :host)
       assert get_in(dev, [:tymeslot, Oban, :cron]) == []
-
-      # runtime.exs reads the deployment's environment and cannot be
-      # evaluated here; its Oban block must not carry a crontab of its own.
-      runtime = File.read!(config_file("runtime.exs"))
-      assert runtime =~ ~r/^\s*cron: \[\]$/m
-      refute runtime =~ ~r/^\s*\{\s*"[^"]+"\s*,\s*Tymeslot\./m
     end
 
     test "every entry names a loadable worker with a schedule Oban can parse" do

@@ -66,6 +66,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
       :floating ->
         blank_to_nil(fallback)
 
+      # A date can stand beside a `TZID` all the same, against RFC 5545 §3.2.19.
+      :date ->
+        nil
+
       _named_or_none ->
         case ContentLines.tzid(name_and_params) do
           nil -> nil
@@ -94,6 +98,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
   def floating?(reference) do
     {name_and_params, value} = ContentLines.split_value(reference)
     form(reference, name_and_params, value) == :floating
+  end
+
+  @doc "Whether `reference`, a `DTSTART` line, is a UTC instant: a value ending in `Z`."
+  @spec utc?(String.t()) :: boolean()
+  def utc?(reference) do
+    {name_and_params, value} = ContentLines.split_value(reference)
+    form(reference, name_and_params, value) == :utc
   end
 
   @doc """

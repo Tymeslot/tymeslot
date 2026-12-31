@@ -21,21 +21,29 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
                "https://mirotalk.example.com"
     end
 
-    test "strips a non-standard port when rewriting to HTTPS" do
-      result = HttpHelpers.force_https("http://mirotalk.example.com:3000")
-      assert result == "https://mirotalk.example.com"
-      refute result =~ ":3000"
+    test "moves plain http's default port to the HTTPS one, however it is written" do
+      assert HttpHelpers.force_https("http://mirotalk.example.com:80") ==
+               "https://mirotalk.example.com"
     end
 
-    test "normalises an already-HTTPS URL with a non-standard port" do
-      result = HttpHelpers.force_https("https://mirotalk.example.com:8443")
-      assert result == "https://mirotalk.example.com"
-      refute result =~ ":8443"
+    test "keeps a port the address names, so the API key goes to no other listener" do
+      assert HttpHelpers.force_https("http://mirotalk.example.com:3000") ==
+               "https://mirotalk.example.com:3000"
+    end
+
+    test "leaves an address that is already HTTPS as it is" do
+      for url <- [
+            "https://mirotalk.example.com",
+            "https://mirotalk.example.com:8443",
+            "https://mirotalk.example.com:8443/p2p"
+          ] do
+        assert HttpHelpers.force_https(url) == url
+      end
     end
 
     test "preserves path and query string while forcing HTTPS" do
-      result = HttpHelpers.force_https("http://mirotalk.example.com:3000/api?token=abc")
-      assert result == "https://mirotalk.example.com/api?token=abc"
+      assert HttpHelpers.force_https("http://mirotalk.example.com:3000/api?token=abc") ==
+               "https://mirotalk.example.com:3000/api?token=abc"
     end
   end
 
@@ -58,7 +66,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
 
       fun = fn url ->
         if String.starts_with?(url, "https://"),
-          do: {:error, %Mint.TransportError{reason: :econnrefused}},
+          do: {:error, %Req.TransportError{reason: :econnrefused}},
           else: {:ok, resp}
       end
 
@@ -67,8 +75,8 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
 
     test "returns the retry's error when both schemes fail and the retry was allowed" do
       with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
-      https_err = %Mint.TransportError{reason: :econnrefused}
-      http_err = %Mint.TransportError{reason: :timeout}
+      https_err = %Req.TransportError{reason: :econnrefused}
+      http_err = %Req.TransportError{reason: :timeout}
 
       fun = fn url ->
         if String.starts_with?(url, "https://"),
@@ -95,7 +103,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
     end
 
     test "does not retry in the clear when private addresses are not allowed for video" do
-      https_err = %Mint.TransportError{reason: :econnrefused}
+      https_err = %Req.TransportError{reason: :econnrefused}
       calls = :counters.new(1, [:atomics])
 
       fun = fn url ->
@@ -118,11 +126,28 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.HttpHelpersTest do
 
       fun = fn url ->
         if String.starts_with?(url, "https://"),
-          do: {:error, %Mint.TransportError{reason: :econnrefused}},
+          do: {:error, %Req.TransportError{reason: :econnrefused}},
           else: {:ok, resp}
       end
 
       assert {:ok, ^resp} = HttpHelpers.try_https_then_http("http://example.com", "/api", fun)
+    end
+
+    test "asks an HTTPS address once, even where the retry is allowed" do
+      with_scoped_config(:tymeslot, :allow_private_ips_for_video, true)
+      https_err = %Req.TransportError{reason: :econnrefused}
+      test_pid = self()
+
+      fun = fn url ->
+        send(test_pid, {:requested, url})
+        {:error, https_err}
+      end
+
+      assert {:error, ^https_err} =
+               HttpHelpers.try_https_then_http("https://example.com:8443", "/api", fun)
+
+      assert_received {:requested, "https://example.com:8443/api"}
+      refute_received {:requested, _url}
     end
 
     test "appends path to the URL" do

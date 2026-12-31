@@ -51,6 +51,8 @@ msgstr "tem um valor inválido"
 msgid "has invalid format"
 msgstr "tem um formato inválido"
 
+#: lib/tymeslot/app_settings/app_settings_schema.ex
+#: lib/tymeslot/profiles/profile_schema.ex
 #: lib/tymeslot/slack/input_validation.ex
 #: lib/tymeslot/telegram/input_validation.ex
 #: lib/tymeslot_web/gettext/ecto_error_msgids.ex
@@ -388,21 +390,6 @@ msgstr "Já tem um tipo de reunião com este nome"
 #, elixir-autogen, elixir-format
 msgid "group bookings cannot offer more than one duration"
 msgstr "as marcações de grupo só podem oferecer uma duração"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum length (%{max_length} characters)"
-msgstr "O valor introduzido excede o comprimento máximo (%{max_length} carateres)"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
-msgstr "O valor introduzido excede o tamanho máximo (%{max_input_bytes} bytes)"
-
-#: lib/tymeslot/security/universal_sanitizer.ex
-#, elixir-autogen, elixir-format
-msgid "Invalid text encoding"
-msgstr "Codificação de texto inválida"
 
 #: lib/tymeslot/security/security.ex
 #, elixir-autogen, elixir-format
@@ -1089,3 +1076,8 @@ msgstr "Só um tipo de reunião de grupo com datas fixas pode ser marcado como p
 #, elixir-autogen, elixir-format
 msgid "People are booked on these dates, so how they are booked cannot be changed."
 msgstr "Estas datas já têm marcações, por isso não é possível alterar a forma como são marcadas."
+
+#: lib/tymeslot/meeting_types/optional_number.ex
+#, elixir-autogen, elixir-format
+msgid "must be a whole number"
+msgstr "tem de ser um número inteiro"

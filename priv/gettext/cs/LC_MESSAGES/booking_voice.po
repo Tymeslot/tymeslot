@@ -33,13 +33,13 @@ msgstr "Potvrdit rezervaci"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Select a meeting type"
-msgstr "Vyberte typ schůzky"
+msgstr "<<Vyberte|Vyber>> typ schůzky"
 
 #: lib/tymeslot_web/themes/paper/voice.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "That time was just booked. Choose another."
-msgstr "Tento termín byl právě zarezervován. Vyberte jiný."
+msgstr "Tento termín byl právě zarezervován. <<Vyberte|Vyber>> jiný."
 
 #: lib/tymeslot_web/themes/quill/voice.ex
 #, elixir-autogen, elixir-format
@@ -63,7 +63,7 @@ msgstr "Rezervovat další schůzku"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Enter your details"
-msgstr "Zadejte své údaje"
+msgstr "<<Zadejte|Zadej>> své údaje"
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
@@ -81,13 +81,13 @@ msgstr "Žádost odeslána"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Select a date and time"
-msgstr "Vyberte datum a čas"
+msgstr "<<Vyberte|Vyber>> datum a čas"
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Select a time"
-msgstr "Vyberte čas"
+msgstr "<<Vyberte|Vyber>> čas"
 
 #: lib/tymeslot_web/themes/paper/scheduling/details.ex
 #, elixir-autogen, elixir-format
@@ -117,13 +117,13 @@ msgstr "Někdo si tento čas právě zabral. Tady jsou nejbližší volné term�
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "Ways to work with me"
-msgstr "Jak se mnou můžete spolupracovat"
+msgstr "Jak se mnou <<můžete|můžeš>> spolupracovat"
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/you_moment.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "A little about you"
-msgstr "Něco málo o vás"
+msgstr "Něco málo o <<vás|tobě>>"
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
@@ -149,24 +149,28 @@ msgctxt "folio"
 msgid "I'm not taking new bookings at the moment."
 msgstr "Momentálně nepřijímám nové rezervace."
 
+# one form
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "See you on %{weekday} %{date}"
 msgstr "Uvidíme se: %{weekday} %{date}"
 
+# one form
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "See you on %{weekday} %{date} instead"
 msgstr "Tak se tedy uvidíme: %{weekday} %{date}"
 
+# one form
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "See you on %{weekday} %{date} instead, %{name}"
 msgstr "Tak se tedy uvidíme: %{weekday} %{date}, %{name}"
 
+# one form
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
@@ -183,13 +187,13 @@ msgstr "Ukázat můj nejbližší volný den"
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "Thank you. I'll reply to your request soon."
-msgstr "Děkuji. Na vaši žádost brzy odpovím."
+msgstr "Děkuji. Na <<vaši|tvou>> žádost brzy odpovím."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
 #, elixir-autogen, elixir-format
 msgctxt "folio"
 msgid "When suits you?"
-msgstr "Kdy se vám to hodí?"
+msgstr "Kdy se <<vám|ti>> to hodí?"
 
 #: lib/tymeslot_web/themes/paper/voice.ex
 #, elixir-autogen, elixir-format
@@ -213,46 +217,46 @@ msgstr "Přesunout schůzku"
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Select a date"
-msgstr "Vyberte datum"
+msgstr "<<Vyberte|Vyber>> datum"
 
 #: lib/tymeslot_web/themes/paper/voice.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Select an option"
-msgstr "Vyberte možnost"
+msgstr "<<Vyberte|Vyber>> možnost"
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your meeting has been rescheduled."
-msgstr "Vaše schůzka byla přesunuta."
+msgstr "<<Vaše|Tvoje>> schůzka byla přesunuta."
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your meeting is confirmed."
-msgstr "Vaše schůzka je potvrzena."
+msgstr "<<Vaše|Tvoje>> schůzka je potvrzena."
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your meeting with %{organizer} has been rescheduled."
-msgstr "Vaše schůzka s hostitelem %{organizer} byla přesunuta."
+msgstr "<<Vaše|Tvoje>> schůzka s hostitelem %{organizer} byla přesunuta."
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your meeting with %{organizer} is confirmed."
-msgstr "Vaše schůzka s hostitelem %{organizer} je potvrzena."
+msgstr "<<Vaše|Tvoje>> schůzka s hostitelem %{organizer} je potvrzena."
 
 #: lib/tymeslot_web/themes/paper/voice.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your request has been sent."
-msgstr "Vaše žádost byla odeslána."
+msgstr "<<Vaše|Tvoje>> žádost byla odeslána."
 
 #: lib/tymeslot_web/themes/paper/voice.ex
 #, elixir-autogen, elixir-format
 msgctxt "paper"
 msgid "Your request to %{organizer} has been sent."
-msgstr "Vaše žádost byla odeslána hostiteli %{organizer}."
+msgstr "<<Vaše|Tvoje>> žádost byla odeslána hostiteli %{organizer}."

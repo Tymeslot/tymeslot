@@ -78,10 +78,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingTest do
   end
 
   describe "the language of its emails" do
-    test "is one the booking page is offered in, a booking-only one left out until added", %{
+    test "is one the booking page is offered in, any other left out", %{
       conn: conn,
+      user: user,
       integration: integration
     } do
+      update_profile(user, offer_all_locales: false, translation_locales: ["de"])
       {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
       open_meeting_draft(lv, integration)
       tick_meeting(lv)
@@ -90,12 +92,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingTest do
       refute has_element?(lv, ~s|#calendar-panel-meeting-locale option[value="nl"]|)
     end
 
-    test "offers a booking-only language the organiser has added", %{
+    test "offers a booking-only language while the page is offered in every language", %{
       conn: conn,
-      user: user,
       integration: integration
     } do
-      update_profile(user, translation_locales: ["nl"])
       {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
       open_meeting_draft(lv, integration)
       tick_meeting(lv)
@@ -120,8 +120,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingTest do
 
     test "holding one the page is not offered in, selects none rather than offering it", %{
       conn: conn,
+      user: user,
       integration: integration
     } do
+      update_profile(user, offer_all_locales: false)
       {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
       open_meeting_draft(lv, integration)
       render_change(new_event_form(lv), %{"meeting" => "true", "locale" => "nl"})
@@ -133,8 +135,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingTest do
 
     test "sent as one the page is not offered in, books nothing and the panel says why", %{
       conn: conn,
+      user: user,
       integration: integration
     } do
+      update_profile(user, offer_all_locales: false)
       {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
       open_meeting_draft(lv, integration)
       tick_meeting(lv)
@@ -160,12 +164,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingTest do
       user: user,
       integration: integration
     } do
-      update_profile(user, translation_locales: ["nl"])
       {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
       open_meeting_draft(lv, integration)
       tick_meeting(lv)
+      assert has_element?(lv, ~s|#calendar-panel-meeting-locale option[value="nl"]|)
       trace_surface(lv)
-      update_profile(user, translation_locales: [])
+      update_profile(user, offer_all_locales: false)
 
       book_meeting(lv, %{"locale" => "nl"})
 
@@ -610,6 +614,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingTest do
       assert has_element?(lv, "#calendar-panel-meeting-row[class~='min-h-11']")
 
       tick_meeting(lv)
+
+      # Each box sits inside its own label, beside the text, so the row is one
+      # target.
+      for box <- ~w(toggle main-participant) do
+        assert has_element?(lv, "label #calendar-panel-meeting-#{box}[type='checkbox']")
+      end
 
       for preset <- ~w(30-minutes 1-hours 1-days) do
         assert has_element?(

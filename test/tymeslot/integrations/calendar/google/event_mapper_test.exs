@@ -52,14 +52,14 @@ defmodule Tymeslot.Integrations.Calendar.Google.EventMapperTest do
   end
 
   describe "uuid_to_google_event_id/1 — SHA-256 fallback path" do
-    test "hashes a UID containing characters outside base32hex (e.g. g-z)" do
-      # 'g' is outside a-v0-9, so this must fall back to SHA-256 + Base.encode32
+    test "hashes a UID containing characters outside base32hex (w-z)" do
+      # 'w' is outside a-v0-9, so this must fall back to SHA-256
       uid = "meeting-slug-with-words"
       result = EventMapper.uuid_to_google_event_id(uid)
 
-      # Base.encode32 uses lowercase a-z and 2-7; result is truncated to 32 chars
+      # The alphabet Google takes an id in
       assert String.length(result) == 32
-      assert String.match?(result, ~r/^[a-z2-7]+$/)
+      assert String.match?(result, ~r/^[a-v0-9]+$/)
     end
 
     test "is deterministic — same UID always produces the same Google event ID" do
@@ -81,7 +81,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.EventMapperTest do
 
       # Must be a valid 32-char hash of the FULL uid (not just "ab")
       assert String.length(result) == 32
-      assert String.match?(result, ~r/^[a-z2-7]+$/)
+      assert String.match?(result, ~r/^[a-v0-9]+$/)
     end
 
     test "hashes the full UID (not just the local part) to avoid collisions" do

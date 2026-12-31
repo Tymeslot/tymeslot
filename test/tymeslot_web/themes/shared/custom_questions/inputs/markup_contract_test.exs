@@ -61,7 +61,7 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.MarkupContractTest do
     choices = "input[data-fact='answer'][data-question='q-short']"
 
     assert Floki.attribute(doc, choices, "data-value") == ["opt1", "opt2", "opt3"]
-    assert Floki.attribute(doc, choices, "phx-value-value") == ["opt1", "opt2", "opt3"]
+    assert Floki.attribute(doc, choices, "phx-value-choice") == ["opt1", "opt2", "opt3"]
 
     assert Floki.attribute(doc, choices, "phx-value-question") == [
              "q-short",
@@ -94,7 +94,7 @@ defmodule TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.MarkupContractTest do
     choices = "input[data-fact='answer'][data-question='q-yes']"
 
     assert Floki.attribute(doc, choices, "data-value") == ["true", "false"]
-    assert Floki.attribute(doc, choices, "phx-value-value") == ["true", "false"]
+    assert Floki.attribute(doc, choices, "phx-value-choice") == ["true", "false"]
 
     assert Floki.attribute(doc, "input[data-question='q-yes']", "phx-value-question") == [
              "q-yes",

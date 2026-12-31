@@ -288,8 +288,7 @@ defmodule Tymeslot.Integrations.Calendar.Nextcloud.ProviderTest do
     end
 
     test "passes transport errors through unchanged via catch-all clause" do
-      # The default MockCase stub returns {:error, %Mint.TransportError{reason: :timeout}}.
-      # The provider catch-all at line 163 forwards unknown error reasons as-is.
+      # The default MockCase stub answers every request with a timeout.
       integration = %{
         base_url: "https://cloud.example.com",
         username: "alice",
@@ -297,12 +296,12 @@ defmodule Tymeslot.Integrations.Calendar.Nextcloud.ProviderTest do
         calendar_paths: []
       }
 
-      assert {:error, _reason} = Provider.perform_connection_test(integration)
+      assert Provider.perform_connection_test(integration) == {:error, :timeout}
     end
   end
 
   describe "discover_calendars/1" do
-    test "returns error without valid Nextcloud server" do
+    test "answers why a server could not be reached" do
       client = %{
         base_url: "https://cloud.example.com/remote.php/dav",
         username: "user",
@@ -312,8 +311,7 @@ defmodule Tymeslot.Integrations.Calendar.Nextcloud.ProviderTest do
       }
 
       capture_log(fn ->
-        result = Provider.discover_calendars(client)
-        assert {:error, _message} = result
+        assert Provider.discover_calendars(client) == {:error, :timeout}
       end)
     end
 

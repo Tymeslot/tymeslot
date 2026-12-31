@@ -42,7 +42,7 @@ test("dragging to another day and time asks the server to move the event there",
   pointer("pointermove", el, 350, 634);
   pointer("pointerup", el, 350, 634);
 
-  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-15T12:00", end: "2026-10-15T13:00" }]);
+  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-15T12:00", end: "2026-10-15T13:00", timezone: "Europe/London" }]);
   expect(block(el, "event-1").closest("[data-day]").dataset.day).toBe("2026-10-15");
 });
 
@@ -69,7 +69,7 @@ test("the bottom edge resizes the event", () => {
   pointer("pointermove", el, 250, 650);
   pointer("pointerup", el, 250, 650);
 
-  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T11:00", end: "2026-10-14T12:30" }]);
+  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T11:00", end: "2026-10-14T12:30", timezone: "Europe/London" }]);
 });
 
 test("a click without a drag still opens the event", () => {
@@ -245,7 +245,7 @@ test("a second pointer can neither take over nor end the drag", () => {
   pointer("pointermove", el, 350, 634);
   pointer("pointerup", el, 350, 634);
 
-  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-15T12:00", end: "2026-10-15T13:00" }]);
+  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-15T12:00", end: "2026-10-15T13:00", timezone: "Europe/London" }]);
 });
 
 test("the start grip moves the start and keeps the end", () => {
@@ -257,7 +257,7 @@ test("the start grip moves the start and keeps the end", () => {
   pointer("pointermove", el, 250, 546);
   pointer("pointerup", el, 250, 546);
 
-  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T10:30", end: "2026-10-14T12:00" }]);
+  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T10:30", end: "2026-10-14T12:00", timezone: "Europe/London" }]);
 });
 
 test("resizing to the end of the day reads 00:00", () => {
@@ -282,7 +282,7 @@ test("with the night folded, a drag cannot reach into it", () => {
   pointer("pointermove", el, 250, 0);
   pointer("pointerup", el, 250, 0);
 
-  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T07:00", end: "2026-10-14T08:00" }]);
+  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T07:00", end: "2026-10-14T08:00", timezone: "Europe/London" }]);
 });
 
 test("a scroll mid-drag keeps the block under the pointer", () => {
@@ -297,7 +297,7 @@ test("a scroll mid-drag keeps the block under the pointer", () => {
   expect(block(el, "event-1").querySelector(".cal-drag-time").textContent).toBe("13:15–14:15");
   pointer("pointerup", el, 250, 600);
 
-  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T13:15", end: "2026-10-14T14:15" }]);
+  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T13:15", end: "2026-10-14T14:15", timezone: "Europe/London" }]);
 });
 
 test("the columns' position is read afresh on every move", () => {
@@ -311,7 +311,7 @@ test("the columns' position is read afresh on every move", () => {
   pointer("pointermove", el, 250, 582);
   pointer("pointerup", el, 250, 582);
 
-  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T13:00", end: "2026-10-14T14:00" }]);
+  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-14T13:00", end: "2026-10-14T14:00", timezone: "Europe/London" }]);
 });
 
 // Stubs a scroller 600px tall inside which the headings sit on top: they end at y = 60.
@@ -397,7 +397,7 @@ test("a new pointer replaces a press that never became a drag", () => {
   pointer("pointermove", el, 350, 634, { pointerId: 3 });
   pointer("pointerup", el, 350, 634, { pointerId: 3 });
 
-  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-15T12:00", end: "2026-10-15T13:00" }]);
+  expect(pushes(hook, "calendar:move")).toEqual([{ id: "event-1", start: "2026-10-15T12:00", end: "2026-10-15T13:00", timezone: "Europe/London" }]);
 });
 
 test("the block pressed is found again when opening the drag redrew the grid", () => {
@@ -422,8 +422,11 @@ test("Escape pressed on the page cancels a live drag and the click after the rel
 
   pointer("pointerdown", block(el, "event-1"), 250, 582);
   pointer("pointermove", el, 350, 634);
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  document.dispatchEvent(escape);
   expect(block(el, "event-1").classList.contains("is-dragging")).toBe(false);
+  // The key is spent, so nothing else on the page ends on it (the tour).
+  expect(escape.defaultPrevented).toBe(true);
 
   // A slow release: the click that ends it is still the drag's.
   vi.advanceTimersByTime(500);

@@ -79,12 +79,12 @@ msgstr "Le domaine a une extension invalide (.%{tld})"
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Domain has an invalid domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "Le domaine a une extension invalide (.%{tld}). Vouliez-vous dire .%{suggestion} ?"
+msgstr "Le domaine a une extension invalide (.%{tld}). <<Vouliez-vous|Voulais-tu>> dire .%{suggestion} ?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Domain has an unrecognised domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "Le domaine a une extension non reconnue (.%{tld}). Vouliez-vous dire .%{suggestion} ?"
+msgstr "Le domaine a une extension non reconnue (.%{tld}). <<Vouliez-vous|Voulais-tu>> dire .%{suggestion} ?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
@@ -144,12 +144,12 @@ msgstr "L’e-mail a une extension invalide (.%{tld})"
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Email has an invalid domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "L’e-mail a une extension invalide (.%{tld}). Vouliez-vous dire .%{suggestion} ?"
+msgstr "L’e-mail a une extension invalide (.%{tld}). <<Vouliez-vous|Voulais-tu>> dire .%{suggestion} ?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
 msgid "Email has an unrecognised domain ending (.%{tld}). Did you mean .%{suggestion}?"
-msgstr "L’e-mail a une extension non reconnue (.%{tld}). Vouliez-vous dire .%{suggestion} ?"
+msgstr "L’e-mail a une extension non reconnue (.%{tld}). <<Vouliez-vous|Voulais-tu>> dire .%{suggestion} ?"
 
 #: lib/tymeslot/security/field_validators/tld_list.ex
 #, elixir-autogen, elixir-format
@@ -174,7 +174,7 @@ msgstr "Il manque la partie avant le @ dans l’adresse e-mail"
 #: lib/tymeslot/security/url_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Enter a full address starting with https://, for example https://example.com"
-msgstr "Saisissez l’adresse complète en commençant par https://, par exemple https://example.com"
+msgstr "<<Saisissez|Saisis>> l’adresse complète en commençant par https://, par exemple https://example.com"
 
 #: lib/tymeslot/integrations/shared/integration_name_validator.ex
 #, elixir-autogen, elixir-format
@@ -329,32 +329,32 @@ msgstr "Le numéro de téléphone doit être un texte"
 #: lib/tymeslot/security/field_validators/note_ack_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please acknowledge to continue"
-msgstr "Veuillez confirmer pour continuer"
+msgstr "<<Veuillez confirmer|Confirme>> pour continuer"
 
 #: lib/tymeslot/security/field_validators/select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose an option"
-msgstr "Veuillez choisir une option"
+msgstr "<<Veuillez choisir|Choisis>> une option"
 
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at least %{min}"
-msgstr "Veuillez en choisir au moins %{min}"
+msgstr "<<Veuillez en choisir|Choisis-en>> au moins %{min}"
 
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at least one option"
-msgstr "Veuillez choisir au moins une option"
+msgstr "<<Veuillez choisir|Choisis>> au moins une option"
 
 #: lib/tymeslot/security/field_validators/multi_select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose at most %{max}"
-msgstr "Veuillez en choisir au plus %{max}"
+msgstr "<<Veuillez en choisir|Choisis-en>> au plus %{max}"
 
 #: lib/tymeslot/security/field_validators/select_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Please choose one of the available options"
-msgstr "Veuillez choisir l’une des options disponibles"
+msgstr "<<Veuillez choisir|Choisis>> l’une des options disponibles"
 
 #: lib/tymeslot/security/url_validation.ex
 #, elixir-autogen, elixir-format
@@ -459,7 +459,7 @@ msgstr "L’URL doit être un texte"
 #: lib/tymeslot/security/url_validation.ex
 #, elixir-autogen, elixir-format
 msgid "Use HTTPS for non-local servers"
-msgstr "Utilisez HTTPS pour les serveurs non locaux"
+msgstr "<<Utilisez|Utilise>> HTTPS pour les serveurs non locaux"
 
 #: lib/tymeslot/security/field_validators/username_validator.ex
 #, elixir-autogen, elixir-format
@@ -541,3 +541,18 @@ msgstr "Le mot de passe doit contenir au moins un caractère spécial"
 #, elixir-autogen, elixir-format
 msgid "Password must contain at least one uppercase letter"
 msgstr "Le mot de passe doit contenir au moins une lettre majuscule"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum length (%{max_length} characters)"
+msgstr "La saisie dépasse la longueur maximale (%{max_length} caractères)"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Input exceeds maximum size (%{max_input_bytes} bytes)"
+msgstr "La saisie dépasse la taille maximale (%{max_input_bytes} octets)"
+
+#: lib/tymeslot/security/universal_sanitizer.ex
+#, elixir-autogen, elixir-format
+msgid "Invalid text encoding"
+msgstr "Encodage du texte invalide"

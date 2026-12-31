@@ -7,6 +7,7 @@ defmodule TymeslotWeb.StripeConnectWebhookTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Payments.Webhooks.IdempotencyCache
   alias Tymeslot.Payments.Webhooks.StripeEventQueries
@@ -28,7 +29,6 @@ defmodule TymeslotWeb.StripeConnectWebhookTest do
     conn
     |> put_req_header("content-type", "application/json")
     |> put_req_header("stripe-signature", signature)
-    |> assign(:raw_body, payload)
     |> post("/webhooks/stripe/connect", payload)
   end
 
@@ -101,24 +101,38 @@ defmodule TymeslotWeb.StripeConnectWebhookTest do
       assert conn |> post_connect(payload) |> response(200) == ""
     end
 
-    test "a replayed event is not redispatched (single fan-out for a duplicate delivery)", %{
-      conn: conn
-    } do
+    test "a replayed event is acknowledged without being applied again", %{conn: conn} do
       now = System.os_time(:second)
+      account = insert(:connect_account, charges_enabled: false, last_account_event_at: nil)
 
-      event = %{
-        "id" => unique_event_id("evt_DUPLICATE"),
-        "type" => "account.updated",
-        "created" => now,
-        "data" => %{"object" => %{"id" => "acct_UNKNOWN", "created" => now}}
-      }
-
-      # Signature verification runs before deduplication, so both deliveries
-      # are verified; the replay must stop there.
-      payload = Jason.encode!(event)
+      payload =
+        Jason.encode!(%{
+          "id" => unique_event_id("evt_DUPLICATE"),
+          "type" => "account.updated",
+          "created" => now,
+          "data" => %{
+            "object" => %{
+              "id" => account.provider_account_id,
+              "created" => now,
+              "charges_enabled" => true,
+              "payouts_enabled" => true,
+              "details_submitted" => true
+            }
+          }
+        })
 
       assert conn |> post_connect(payload) |> response(200) == ""
+      applied = Repo.reload!(account)
+      assert applied.charges_enabled
+
+      # Put the row back as it was, its ordering guard included, so that a
+      # second dispatch of the same event would show.
+      applied
+      |> Changeset.change(charges_enabled: false, last_account_event_at: nil)
+      |> Repo.update!()
+
       assert build_conn() |> post_connect(payload) |> response(200) == ""
+      refute Repo.reload!(account).charges_enabled
     end
 
     test "a failed-signature attempt never reserves the event, so a genuine delivery is dispatched",

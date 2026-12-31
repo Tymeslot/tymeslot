@@ -148,18 +148,20 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsSeatTest do
       assert bp.attendee_name == "Bea"
     end
 
-    test "the session expires 30 minutes after it is created, before its hold", %{
+    test "the session outlives Stripe's minimum and ends before its hold", %{
       meeting: meeting
     } do
-      hold_expires_at = DateTime.add(DateTime.utc_now(:second), 35, :minute)
+      hold_expires_at =
+        DateTime.add(DateTime.utc_now(:second), Checkout.hold_expiry_seconds())
 
       hold =
         insert(:seat_hold, meeting: meeting, email: "a@example.com", expires_at: hold_expires_at)
 
       assert {{:ok, _result}, %{form: %{"expires_at" => expires_at}}} = checkout_request(hold)
-      expires_at = String.to_integer(expires_at)
-      assert_in_delta expires_at, System.os_time(:second) + 30 * 60, 5
-      assert expires_at < DateTime.to_unix(hold_expires_at)
+      assert String.to_integer(expires_at) > System.os_time(:second) + 30 * 60
+      # A retired account is revoked after 35 minutes, with no checkout left open.
+      assert String.to_integer(expires_at) < System.os_time(:second) + 35 * 60
+      assert String.to_integer(expires_at) < DateTime.to_unix(hold_expires_at)
     end
 
     test "the idempotency key and return pages come from the hold", %{meeting: meeting} do

@@ -40,7 +40,7 @@ defmodule TymeslotWeb.E2E.ClampedTextTest do
 
     # A description that fits shows whole, with no toggle.
     conn
-    |> visit("/#{username}/#{Slugs.to_slug(short)}")
+    |> visit("/#{username}/#{Slugs.effective_slug(short)}")
     |> wait_for_live()
     |> assert_has(@block, text: "A quick hello.")
     |> assert_has("#{@block}:not([data-overflowing])")
@@ -50,7 +50,7 @@ defmodule TymeslotWeb.E2E.ClampedTextTest do
     # A long one is cut, and offers the rest.
     conn =
       conn
-      |> visit("/#{username}/#{Slugs.to_slug(long)}")
+      |> visit("/#{username}/#{Slugs.effective_slug(long)}")
       |> wait_for_live()
       |> assert_has("#{@block}[data-overflowing]")
       |> assert_has("#{@toggle}[aria-expanded='false']", text: "Show more")
@@ -80,7 +80,7 @@ defmodule TymeslotWeb.E2E.ClampedTextTest do
     conn =
       conn
       |> resize_window(1280, 900)
-      |> visit("/#{username}/#{Slugs.to_slug(medium)}")
+      |> visit("/#{username}/#{Slugs.effective_slug(medium)}")
       |> wait_for_live()
       |> assert_has("#{@block}:not([data-overflowing])")
       |> assert_attached(@toggle)

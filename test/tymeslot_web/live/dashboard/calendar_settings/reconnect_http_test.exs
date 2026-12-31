@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Phoenix.Component
   alias Phoenix.LiveView.Socket
   alias Plug.Conn
@@ -127,6 +128,44 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
       assert reloaded.calendar_paths == ["/calendars/alice/default/"]
     end
 
+    test "a calendar whose stored credentials cannot be read opens with them empty and is repaired",
+         %{conn: conn, integration: integration} do
+      integration
+      |> Changeset.change(
+        username_encrypted: :crypto.strong_rand_bytes(40),
+        password_encrypted: :crypto.strong_rand_bytes(40)
+      )
+      |> Repo.update!()
+
+      stub_caldav_discovery_server(
+        accept: "alice:newpass",
+        principal_path: "/principals/alice/",
+        home_set_path: "/calendars/alice/",
+        calendar_href: "/calendars/alice/default/",
+        calendar_name: "Default"
+      )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+      open_reconnect(view, integration)
+
+      assert has_element?(view, "input[name='reconnect[url]'][value='#{integration.base_url}']")
+      assert has_element?(view, "input[name='reconnect[username]']")
+      refute has_element?(view, "input[name='reconnect[username]'][value]:not([value=''])")
+
+      check_credentials(view, integration, "alice", "newpass")
+
+      view
+      |> form("form[phx-submit='reconnect_caldav_submit']", %{
+        "selected_paths" => ["/calendars/alice/default/"]
+      })
+      |> render_submit()
+
+      reloaded = Repo.get!(CalendarIntegrationSchema, integration.id)
+      refute reloaded.needs_reauth
+      assert Encryption.decrypt(reloaded.username_encrypted) == "alice"
+      assert Encryption.decrypt(reloaded.password_encrypted) == "newpass"
+    end
+
     test "user can tick a previously-unselected calendar to add it",
          %{conn: conn, integration: integration} do
       # Bug fix coverage: discovery returns both the already-synced calendar
@@ -210,7 +249,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
 
     # A server behind the owner's VPN times out from Tymeslot; the modal says
     # so rather than asking them to try again.
-    test "a server that does not answer: the modal names the network it may sit on", %{
+    test "a server that does not answer: the address field names the network it may sit on", %{
       conn: conn,
       integration: integration
     } do
@@ -224,9 +263,76 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectHttpTest do
 
       check_credentials(view, integration, "alice", "newpass")
 
-      assert view
-             |> element("form[phx-submit='reconnect_caldav_discover']")
-             |> render() =~ "only reachable from your organisation&#39;s network or over a VPN"
+      assert has_element?(view, "#reconnect_url[aria-invalid='true']")
+
+      assert has_element?(
+               view,
+               "#reconnect_url-error",
+               "only reachable from your organisation's network or over a VPN"
+             )
+
+      refute has_element?(view, "#caldav-reconnect-credentials-form .brand-card")
+      assert_push_event(view, "focus", %{id: "reconnect_url"})
+    end
+
+    # It answered, so its address is right.
+    for status <- [500, 503] do
+      test "a server answering #{status}: reported under the form, not as a wrong address", %{
+        conn: conn,
+        integration: integration
+      } do
+        ReqTest.stub(:tymeslot_http, &Conn.resp(&1, unquote(status), ""))
+
+        {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+        open_reconnect(view, integration)
+        check_credentials(view, integration, "alice", "newpass")
+
+        assert has_element?(
+                 view,
+                 "#caldav-reconnect-credentials-form .brand-card p.text-red-600",
+                 "The calendar service encountered an error. Please try again later."
+               )
+
+        refute has_element?(view, "#reconnect_url[aria-invalid='true']")
+        refute_push_event(view, "focus", %{id: "reconnect_url"})
+      end
+    end
+
+    # Its address is fixed, so there is no field to correct.
+    test "an iCloud server that cannot be reached is reported under the form", %{
+      conn: conn,
+      user: user
+    } do
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          name: "My iCloud",
+          provider: "apple",
+          base_url: "https://caldav.icloud.com",
+          username_encrypted: Encryption.encrypt("alice@icloud.com"),
+          password_encrypted: Encryption.encrypt("oldpass"),
+          calendar_paths: ["/123/calendars/home/"],
+          provider_account_id: "https://caldav.icloud.com||alice@icloud.com",
+          is_active: true,
+          needs_reauth: true
+        )
+
+      ReqTest.stub(:tymeslot_http, &ReqTest.transport_error(&1, :timeout))
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+      open_reconnect(view, integration)
+
+      view
+      |> form("#caldav-reconnect-credentials-form",
+        reconnect: %{username: "alice@icloud.com", password: "newpass"}
+      )
+      |> render_submit()
+
+      render_async(view, 5_000)
+
+      assert has_element?(view, "#caldav-reconnect-credentials-form .brand-card p.text-red-600")
+      refute has_element?(view, "#caldav-reconnect-credentials-form [aria-invalid='true']")
+      refute_push_event(view, "focus", %{id: "reconnect_url"})
     end
   end
 

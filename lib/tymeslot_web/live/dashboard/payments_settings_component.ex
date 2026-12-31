@@ -153,7 +153,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
           <.currency_selector account={@connect_account} myself={@myself} />
           <.payments_table
             payments={@payments}
-            account={@connect_account}
             timezone={Profiles.timezone(@profile)}
             time_format={@time_format}
             myself={@myself}

@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingUtmFlowTest do
   through the public scheduling flow.
 
   Verifies that UTM and arbitrary tracking params present on the landing
-  URL survive the four-step booking flow (overview → schedule → booking)
+  URL, and the site the visitor came from (the request's `Referer`), survive the four-step booking flow (overview → schedule → booking)
   and are persisted on the created meeting. This is what makes the
   analytics dashboard's source attribution work — without this thread,
   the page view event would carry the UTMs but the meeting row would not.
@@ -84,13 +84,6 @@ defmodule TymeslotWeb.Live.Scheduling.BookingUtmFlowTest do
   end
 
   @tag :capture_log
-  # NOTE: end-to-end coverage of `Referer` → `meeting.referrer_host` requires
-  # `:x_headers` connect_info propagation that LiveView's test helpers do not
-  # provide for request headers set via `put_req_header/3`. The host-parsing
-  # half is unit-tested in `Tymeslot.Analytics.UtmExtractorTest`. Full HTTP
-  # coverage would require a browser test.
-
-  @tag :capture_log
   test "UTM and tracking params from the landing URL persist on the created meeting", %{
     conn: conn,
     profile: profile,
@@ -126,6 +119,36 @@ defmodule TymeslotWeb.Live.Scheduling.BookingUtmFlowTest do
     # The cookieless join key is captured at mount and persisted on the booking,
     # letting analytics join this meeting back to its page-view for conversion.
     assert meeting.visitor_hash =~ ~r/^[0-9a-f]{64}$/
+  end
+
+  @tag :capture_log
+  test "the site that sent the visitor is stored on the created meeting", %{
+    conn: conn,
+    profile: profile,
+    meeting_type: meeting_type
+  } do
+    conn =
+      conn
+      |> put_req_header("user-agent", "Mozilla/5.0 (Macintosh) Chrome/126.0.0.0")
+      |> put_req_header("referer", "https://news.example.org/issues/42?reader=7")
+
+    view = navigate_to_booking_form_with_tracking(conn, profile, meeting_type, %{})
+
+    view
+    |> form("form[phx-submit='submit']", %{
+      "booking" => %{
+        "name" => "Referred User",
+        "email" => "referred-user@example.com",
+        "message" => "Read about you"
+      }
+    })
+    |> render_submit()
+
+    _drain = :sys.get_state(view.pid)
+
+    [meeting] = Repo.all_by(MeetingSchema, attendee_email: "referred-user@example.com")
+
+    assert meeting.referrer_host == "news.example.org"
   end
 
   @tag :capture_log
@@ -215,7 +238,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingUtmFlowTest do
          landing_query \\ @campaign_query
        ) do
     timezone = profile.timezone
-    slug = Slugs.to_slug(meeting_type)
+    slug = Slugs.effective_slug(meeting_type)
 
     # Drive the landing URL the way a campaign would: only UTM and
     # attribution params, no scheduling-internal query string. The

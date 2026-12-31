@@ -20,6 +20,8 @@ Cloudron's own notes for the package are at [docs.cloudron.io/packages/tymeslot]
 
 You need Cloudron 9.1.0 or later and a domain configured in it.
 
+Cloudron provides the database, so the PostgreSQL 17 minimum for a database you run yourself does not apply here: Tymeslot is also tested on PostgreSQL 16, which Cloudron ships before version 10.1.
+
 1. Open your Cloudron dashboard and go to **App Store**.
 2. Search for **Tymeslot** and open it.
 3. Choose a location (e.g. `tymeslot.yourdomain.com`) and click **Install**.

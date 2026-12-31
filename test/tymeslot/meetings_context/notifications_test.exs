@@ -45,14 +45,12 @@ defmodule Tymeslot.MeetingsContext.NotificationsTest do
 
       meeting =
         insert_meeting_for_user(user, %{
-          status: :completed,
           start_offset: -86_400,
           duration: 3_600
         })
 
-      result = Meetings.send_reschedule_request(meeting)
-
-      assert {:error, _reason} = result
+      assert Meetings.send_reschedule_request(meeting) ==
+               {:error, {:not_reschedulable, :past}}
     end
   end
 

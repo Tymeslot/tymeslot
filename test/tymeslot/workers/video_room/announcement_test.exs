@@ -184,8 +184,13 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
 
       assert :ok = run(job, 6)
 
-      # The link reaches the attendee through the meeting page and reminders;
-      # a second email and event for the same move would not help.
+      # The attendee is sent the link on its own, not the move a second time.
+      %{attendee_email: attendee} = meeting
+
+      expect(EmailServiceMock, :send_video_link_to_attendee, fn ^attendee, _details ->
+        {:ok, :sent}
+      end)
+
       Oban.drain_queue(queue: :emails)
       refute_received {:reschedule_emails, _details}
       assert Repo.get!(MeetingSchema, meeting.id).video_room_id
@@ -300,7 +305,7 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
 
   defp refuse_connections do
     stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :econnrefused}}
+      {:error, %Req.TransportError{reason: :econnrefused}}
     end)
   end
 

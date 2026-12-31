@@ -6,8 +6,8 @@ defmodule Tymeslot.ThemeCustomizations.Presets do
   (`Presets.ColourSchemes`, `Presets.Gradients`, `Presets.Images`,
   `Presets.Videos`, `Presets.Covers` (cover images), `Presets.Accents`,
   `Presets.Fonts`), which holds the data and exports `all/0`. Everything
-  outside the catalogue reads presets through this module: `find_preset_by_id/2`
-  and `take/2` for any kind, and the per-kind getters. A new kind is a module
+  outside the catalogue reads presets through this module, with
+  `find_preset_by_id/2` and `take/2` for any kind. A new kind is a module
   under `presets/` and one entry in `kinds/0`.
   """
 
@@ -39,30 +39,6 @@ defmodule Tymeslot.ThemeCustomizations.Presets do
 
   @typedoc "A kind of preset, as `find_preset_by_id/2` and `take/2` name it."
   @type kind :: :color_scheme | :gradient | :video | :image | :cover | :accent | :font
-
-  @doc """
-  Gets all color scheme definitions.
-  """
-  @spec get_color_schemes() :: %{String.t() => color_scheme_preset()}
-  def get_color_schemes, do: ColourSchemes.all()
-
-  @doc """
-  Gets all gradient preset definitions.
-  """
-  @spec get_gradient_presets() :: %{String.t() => gradient_preset()}
-  def get_gradient_presets, do: Gradients.all()
-
-  @doc """
-  Gets all video preset definitions.
-  """
-  @spec get_video_presets() :: %{String.t() => video_preset()}
-  def get_video_presets, do: Videos.all()
-
-  @doc """
-  Gets all image preset definitions.
-  """
-  @spec get_image_presets() :: %{String.t() => image_preset()}
-  def get_image_presets, do: Images.all()
 
   @doc """
   The presets of one kind that `ids` names, as `{id, preset}` in the order

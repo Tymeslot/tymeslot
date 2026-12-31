@@ -16,6 +16,8 @@ defmodule Tymeslot.Integrations.HealthCheckSchedulerTest do
   alias Tymeslot.Integrations.HealthCheck.ProviderHelpers
   alias Tymeslot.Integrations.HealthCheck.Scheduler
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
+  alias Tymeslot.Workers.IntegrationHealthWorker
 
   setup :verify_on_exit!
   setup :use_real_health_check
@@ -178,27 +180,27 @@ defmodule Tymeslot.Integrations.HealthCheckSchedulerTest do
       assert job_count == 1
     end
 
-    test "handles circuit breaker status check exceptions gracefully" do
-      user = insert(:user)
-      integration = insert(:calendar_integration, user: user, is_active: true, provider: "google")
+    # Refusing an insert with something other than a changeset makes the sweep
+    # raise on that one integration.
+    test "an integration whose scheduling raises does not stop the sweep for the others" do
+      integrations =
+        for _n <- 1..3, do: insert(:calendar_integration, is_active: true, provider: "google")
 
-      # The circuit breaker exists but we'll test the exception handling by checking logs
-      # In practice, this would catch process crashes, registry issues, etc.
-      _captured_log =
-        capture_log(fn ->
-          Scheduler.schedule_all(force: true)
-        end)
+      [first, second, third] = Enum.map(integrations, & &1.id)
 
-      # Should not crash - verify job was enqueued
-      job_count =
-        Repo.one(
-          from j in Job,
-            where: j.queue == "calendar_integrations",
-            where: fragment("?->>'integration_id' = ?", j.args, ^to_string(integration.id)),
-            select: count(j.id)
-        )
+      scheduled = fn ->
+        for job <- all_enqueued(worker: IntegrationHealthWorker), do: job.args["integration_id"]
+      end
 
-      assert job_count == 1
+      JobRefusal.refuse_inserts(&(Changeset.get_field(&1, :args)["integration_id"] == first))
+      assert :ok = Scheduler.schedule_all(force: true)
+      assert Enum.sort(scheduled.()) == [second, third]
+
+      # Whichever one the sweep comes to last, one that raises comes before it.
+      Repo.delete_all(Job)
+      JobRefusal.refuse_inserts(&(Changeset.get_field(&1, :args)["integration_id"] == third))
+      assert :ok = Scheduler.schedule_all(force: true)
+      assert Enum.sort(scheduled.()) == [first, second]
     end
 
     test "custom video integration enqueues without unknown circuit breaker warning" do

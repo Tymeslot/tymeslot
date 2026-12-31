@@ -42,8 +42,8 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
     TestMocks.setup_calendar_mocks()
     stub(Tymeslot.CalendarMock, :get_booking_integration_info, fn _context -> {:error, :none} end)
 
-    ctx =
-      host_and_session(start_time: ~U[2027-03-04 10:00:00Z], end_time: ~U[2027-03-04 10:30:00Z])
+    # Five days from today: the dashboard lists sessions still to come.
+    ctx = host_and_session()
 
     host =
       ctx.host
@@ -460,7 +460,7 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
       {:ok, view, _html} = live(conn, "/dashboard/integrations?tab=payments")
       table = view |> element("[data-testid=payments-table]") |> render()
 
-      assert table =~ "Group Class · Thu 4 Mar"
+      assert table =~ "Group Class · #{Calendar.strftime(ctx.session.start_time, "%a %-d %b")}"
       assert table =~ "10:00"
       assert table =~ "2 seats"
     end
@@ -489,10 +489,11 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
          %{conn: conn, host: host} = ctx do
       left = paid_seat(ctx, "ada@example.com")
       paid_seat(ctx, "grace@example.com")
+      left_at = DateTime.add(DateTime.utc_now(:second), -1, :day)
 
       ParticipantSchema
       |> Repo.get!(left.participant_id)
-      |> Changeset.change(cancelled_at: ~U[2027-03-01 09:00:00Z])
+      |> Changeset.change(cancelled_at: left_at)
       |> Repo.update!()
 
       assert {:ok, _cancelled} =
@@ -502,7 +503,11 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
 
       {:ok, view, _html} = live(conn, "/dashboard/integrations?tab=payments")
 
-      assert has_element?(view, "#outstanding-refund-#{left.id}", "Left 1 Mar 2027")
+      assert has_element?(
+               view,
+               "#outstanding-refund-#{left.id}",
+               "Left #{Calendar.strftime(left_at, "%-d %b %Y")}"
+             )
     end
 
     test "refunding a seat payment from the payments page refunds that seat only",
@@ -531,19 +536,22 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
   end
 
   describe "seats held for bookers still paying" do
-    defp grid_window,
-      do: {~U[2027-03-01 00:00:00Z], ~U[2027-03-08 00:00:00Z]}
+    # A few days either side of the session.
+    defp grid_window(session),
+      do: {DateTime.add(session.start_time, -3, :day), DateTime.add(session.start_time, 3, :day)}
 
     test "a hold-only meeting does not appear on the dashboard",
          %{conn: conn, host: host} = ctx do
+      held_start = DateTime.add(ctx.session.start_time, 1, :day)
+
       held =
         insert(:group_meeting,
           organizer_user: host,
           organizer_email: host.email,
           meeting_type_ref: ctx.meeting_type,
           title: "Held Only",
-          start_time: ~U[2027-03-05 10:00:00Z],
-          end_time: ~U[2027-03-05 10:30:00Z],
+          start_time: held_start,
+          end_time: DateTime.add(held_start, 30, :minute),
           capacity: 6,
           status: :awaiting_payment
         )
@@ -554,7 +562,7 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
       assert has_element?(view, "#cancel-meeting-#{ctx.session.id}")
       refute has_element?(view, "#cancel-meeting-#{held.id}")
 
-      {from, to} = grid_window()
+      {from, to} = grid_window(ctx.session)
 
       ids =
         host.id
@@ -569,7 +577,7 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
       paid_seat(ctx, "ada@example.com")
       open_hold(ctx, "payer@example.com")
 
-      {from, to} = grid_window()
+      {from, to} = grid_window(ctx.session)
 
       assert [event] = CalendarGrid.list_booking_events_for_range(host.id, from, to)
       assert event.meeting_id == ctx.session.id

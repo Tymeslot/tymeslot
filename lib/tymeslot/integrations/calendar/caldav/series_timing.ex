@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
 
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Length
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
@@ -78,6 +79,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
   @spec ends_before?(String.t(), String.t(), String.t() | nil) :: boolean()
   def ends_before?(document, key, timezone) do
     {properties, zone} = master(document, timezone)
+    {_components, key} = Document.open(document, key, timezone)
 
     with dtstart when is_binary(dtstart) <- ContentLines.find("DTSTART", properties),
          true <- Timing.placeable?(dtstart),
@@ -87,14 +89,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
          {:ok, start} <- Shift.wall(dtstart, zone, timezone),
          {:ok, slot} <- Shift.key_wall(key) do
       slot = instant(slot, zone)
+      first = first_date(dtstart, start, zone)
 
-      first =
-        if Timing.date?(dtstart), do: NaiveDateTime.to_date(start), else: instant(start, zone)
-
-      until_passed?(rule, slot, zone) or count_spent?(rule, rule_value, first, slot)
+      until_passed?(rule, slot, zone) or count_spent?(rule, rule_value, {first, start}, slot)
     else
       _unreadable -> false
     end
+  end
+
+  defp first_date(dtstart, start, zone) do
+    if Timing.date?(dtstart), do: NaiveDateTime.to_date(start), else: instant(start, zone)
   end
 
   defp until_passed?(rule, slot, zone) do
@@ -104,10 +108,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
     end
   end
 
-  defp count_spent?(%RRule{count: count} = rule, value, first, slot) when is_integer(count),
-    do:
-      RecurrenceExpander.countable?(rule) and
-        RecurrenceExpander.count_before(value, first, slot) >= count
+  defp count_spent?(%RRule{count: count} = rule, value, {first, start}, slot)
+       when is_integer(count),
+       do:
+         RecurrenceExpander.countable?(rule) and
+           RecurrenceExpander.count_before(value, first, slot, start) >= count
 
   defp count_spent?(_rule, _value, _first, _slot), do: false
 
@@ -121,8 +126,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
       start: start(dtstart, timezone),
       rule: rule(ContentLines.find("RRULE", properties), dtstart, zone),
       exceptions: exceptions(properties, zone, timezone),
-      duration: Shift.duration(properties, zone, timezone)
+      duration: duration(dtstart, properties, {zone, timezone})
     }
+  end
+
+  defp duration(nil, _properties, _zones), do: nil
+
+  # In seconds, since a server may store a DURATION as the DTEND it comes to.
+  defp duration(dtstart, properties, {zone, timezone} = zones) do
+    with {:ok, length} <- Length.of(properties, zones),
+         {:ok, start} <- Shift.wall(dtstart, zone, timezone),
+         do: Length.seconds_from(length, start, zone)
   end
 
   defp master(document, timezone) do

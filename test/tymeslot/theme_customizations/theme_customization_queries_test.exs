@@ -157,24 +157,6 @@ defmodule Tymeslot.ThemeCustomizations.ThemeCustomizationQueriesTest do
     end
   end
 
-  describe "get_profile_by_user_id/1" do
-    test "retrieves profile by user_id" do
-      user = insert(:user)
-      profile = insert(:profile, user: user)
-
-      result = ThemeCustomizationQueries.get_profile_by_user_id(user.id)
-
-      assert result.id == profile.id
-      assert result.user_id == user.id
-    end
-
-    test "returns nil when user has no profile" do
-      result = ThemeCustomizationQueries.get_profile_by_user_id(999_999)
-
-      assert result == nil
-    end
-  end
-
   describe "background type validations" do
     test "accepts valid gradient preset" do
       profile = insert(:profile)

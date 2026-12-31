@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextFormTest do
   @moduletag :live
 
   import Ecto.Changeset, only: [change: 2]
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.DashboardTestHelpers
 
   alias Tymeslot.Factory
@@ -38,12 +39,18 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextFormTest do
     end
 
     test "shows the fields greyed out rather than hidden while switched off", %{conn: conn} do
-      {:ok, _view, html} = live(conn, ~p"/dashboard/pages")
+      {:ok, view, html} = live(conn, ~p"/dashboard/pages")
 
       # Present but inert: the organiser can read what the switch controls
       # without turning it on, and a disabled input posts nothing.
       assert html =~ "Your heading replaces:"
-      assert html =~ "disabled"
+
+      for field <- ~w(booking_heading booking_greeting booking_instruction) do
+        assert has_element?(
+                 view,
+                 "#booking-text-form-form input[name='profile_schema[#{field}]'][disabled]"
+               )
+      end
     end
 
     test "names the other themes' defaults, not only the current theme's", %{conn: conn} do
@@ -72,6 +79,26 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.BookingTextFormTest do
       assert saved.booking_heading == "Arrange a meeting"
       assert saved.booking_greeting == "Hi! I'm Sarah."
       assert saved.booking_instruction == "Pick an option to get started."
+    end
+
+    test "seeds and suggests the lines in the host's form of address for guests", %{
+      conn: conn,
+      profile: profile,
+      user: user
+    } do
+      user |> change(%{locale: "de"}) |> Repo.update!()
+      profile |> change(%{guest_address_form: "informal"}) |> Repo.update!()
+      {:ok, view, html} = live(conn, ~p"/dashboard/pages")
+
+      assert_addressed(
+        html,
+        ~s(placeholder="Wähle eine Option, um zu beginnen."),
+        "Wählen Sie eine"
+      )
+
+      toggle(view)
+
+      assert Repo.reload!(profile).booking_instruction == "Wähle eine Option, um zu beginnen."
     end
 
     test "seeds the current theme's own voice where it has one", %{

@@ -4,6 +4,8 @@ defmodule TymeslotWeb.BookingInvitationControllerTest do
   @moduletag :controllers
   @moduletag :bookings
 
+  import Tymeslot.AddressFormTestHelpers
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 2]
   import Tymeslot.Factory
 
   alias Ecto.Changeset
@@ -60,6 +62,22 @@ defmodule TymeslotWeb.BookingInvitationControllerTest do
     end
   end
 
+  test "a paid type whose host can't take payments redirects to the profile with a message, until they can",
+       %{conn: conn, user: user, type: type, invitation: invitation} do
+    with_scoped_config(:tymeslot,
+      feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
+      meeting_payments_enabled: true
+    )
+
+    type |> Changeset.change(payment_required: true, price_cents: 5000) |> Repo.update!()
+
+    assert_refused(conn, invitation, :unsellable)
+
+    insert(:connect_account, user: user, default_currency: "eur", charges_enabled: true)
+    conn = get(conn, "/invite/#{invitation.token}")
+    assert redirected_to(conn, 302) =~ "/invitehost/coaching?invite="
+  end
+
   describe "the refusal is in the language the host's page is shown in" do
     setup %{user: user, invitation: invitation} do
       {:ok, _revoked} = Invitations.revoke(user.id, invitation.id)
@@ -70,26 +88,42 @@ defmodule TymeslotWeb.BookingInvitationControllerTest do
       assert flash_for(conn, invitation, "de") == message_in("de", :revoked)
     end
 
-    test "not a booking-only language the host has not added", %{
+    test "a booking-only language, while the host offers every language", %{
       conn: conn,
       invitation: invitation
     } do
-      assert flash_for(conn, invitation, "nl") == message_in("en", :revoked)
-      assert flash_for(conn, invitation, "nl, de;q=0.8") == message_in("de", :revoked)
+      dutch = message_in("nl", :revoked)
+      assert dutch != message_in("en", :revoked)
+      assert flash_for(conn, invitation, "nl") == dutch
     end
 
-    test "a booking-only language the host has added", %{
+    test "not a language the host does not offer", %{
       conn: conn,
       profile: profile,
       invitation: invitation
     } do
       profile
-      |> Changeset.change(content_locale: "en", translation_locales: ["nl"])
+      |> Changeset.change(
+        content_locale: "en",
+        translation_locales: ["de"],
+        offer_all_locales: false
+      )
       |> Repo.update!()
 
-      dutch = message_in("nl", :revoked)
-      assert dutch != message_in("en", :revoked)
-      assert flash_for(conn, invitation, "nl") == dutch
+      assert flash_for(conn, invitation, "nl") == message_in("en", :revoked)
+      assert flash_for(conn, invitation, "nl, de;q=0.8") == message_in("de", :revoked)
+    end
+
+    test "in the form the host addresses guests in", %{
+      conn: conn,
+      profile: profile,
+      invitation: invitation
+    } do
+      profile |> Changeset.change(guest_address_form: "informal") |> Repo.update!()
+
+      conn
+      |> flash_for(invitation, "de")
+      |> assert_addressed("Wende dich bitte an den Gastgeber", "Wenden Sie sich")
     end
   end
 

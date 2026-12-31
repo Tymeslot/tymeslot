@@ -16,6 +16,7 @@ defmodule Tymeslot.CalendarGrid.EventMoveTest do
 
   import Mox
   import Tymeslot.Test.CalendarGridHelpers
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 
   alias Ecto.Changeset
   alias Tymeslot.Availability.Cache
@@ -494,6 +495,9 @@ defmodule Tymeslot.CalendarGrid.EventMoveTest do
       source: source,
       destination: destination
     } do
+      # The sync expands the series over its window around now.
+      freeze_clock(~U[2026-10-01 00:00:00Z])
+
       resource = """
       BEGIN:VCALENDAR
       VERSION:2.0

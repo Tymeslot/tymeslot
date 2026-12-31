@@ -120,11 +120,6 @@ msgstr "Desligue a sua conta Stripe do Tymeslot. Os pagamentos existentes contin
 msgid "Disconnect your Stripe account from Tymeslot? Existing payments remain visible, but new paid bookings will fail until you reconnect."
 msgstr "Desligar a sua conta Stripe do Tymeslot? Os pagamentos existentes continuam visíveis, mas as novas marcações pagas vão falhar até voltar a ligar a conta."
 
-#: lib/tymeslot_web/live/dashboard/payments_settings/status_card.ex
-#, elixir-autogen, elixir-format
-msgid "Disconnected"
-msgstr "Desligado"
-
 #: lib/tymeslot_web/components/dashboard/meetings/participant_payment_pill.ex
 #: lib/tymeslot_web/live/dashboard/payments_settings/payments_table.ex
 #, elixir-autogen, elixir-format
@@ -340,11 +335,6 @@ msgstr "Este pagamento está contestado e tem de ser tratado no painel do Stripe
 msgid "Total received"
 msgstr "Total recebido"
 
-#: lib/tymeslot_web/live/dashboard/payments_settings/status_card.ex
-#, elixir-autogen, elixir-format
-msgid "Your Stripe account is disconnected. Reconnect to accept payments again."
-msgstr "A sua conta Stripe está desligada. Volte a ligá-la para aceitar novamente pagamentos."
-
 #: lib/tymeslot_web/live/dashboard/payments_settings/refund_modal.ex
 #, elixir-autogen, elixir-format
 msgid "Refund %{attendee} for %{meeting_type}."
@@ -409,17 +399,17 @@ msgstr "Cancelada em %{on_date}"
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "Expired"
-msgstr "Caducada"
+msgstr "Expirada"
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "Expired, paid %{on_date}"
-msgstr "Caducada, paga em %{on_date}"
+msgstr "Expirada, paga em %{on_date}"
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "Expired bookings were paid for but never confirmed, for example because the payment arrived after the slot was taken. Their refund is issued automatically; if one is still listed later, refund it here or in Stripe."
-msgstr "As marcações caducadas foram pagas, mas nunca confirmadas, por exemplo porque o pagamento chegou depois de a hora já ter sido ocupada. O reembolso é efetuado automaticamente; se alguma ainda aparecer aqui mais tarde, efetue o reembolso aqui ou no Stripe."
+msgstr "As marcações expiradas foram pagas, mas nunca confirmadas, por exemplo porque o pagamento chegou depois de a hora já ter sido ocupada. O reembolso é efetuado automaticamente; se alguma ainda aparecer aqui mais tarde, efetue o reembolso aqui ou no Stripe."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
@@ -624,7 +614,7 @@ msgstr "Não foi possível verificar o estado da subscrição. Tente novamente."
 #: lib/tymeslot_web/live/dashboard/payments_settings/outstanding_refunds.ex
 #, elixir-autogen, elixir-format
 msgid "These bookings were confirmed, then expired when a request to move them went unanswered. They are not refunded automatically: refund them here or in Stripe."
-msgstr "Estas marcações foram confirmadas e depois caducaram quando um pedido para as remarcar ficou sem resposta. Não são reembolsadas automaticamente: efetue o reembolso aqui ou no Stripe."
+msgstr "Estas marcações foram confirmadas e depois expiraram quando um pedido para as remarcar ficou sem resposta. Não são reembolsadas automaticamente: efetue o reembolso aqui ou no Stripe."
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/settle_only.ex
 #, elixir-autogen, elixir-format

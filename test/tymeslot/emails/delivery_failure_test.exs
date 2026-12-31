@@ -164,7 +164,7 @@ defmodule Tymeslot.Emails.DeliveryFailureTest do
     end
 
     test "recognises an API adapter's transport timeout and a gateway timeout" do
-      assert DeliveryFailure.timeout_error?(%Mint.TransportError{reason: :timeout})
+      assert DeliveryFailure.timeout_error?(%Finch.TransportError{reason: :timeout})
       assert DeliveryFailure.timeout_error?({504, "Gateway Timeout"})
     end
 
@@ -189,7 +189,7 @@ defmodule Tymeslot.Emails.DeliveryFailureTest do
     end
 
     test "retries other transport errors and HTTP statuses" do
-      refute DeliveryFailure.timeout_error?(%Mint.TransportError{reason: :closed})
+      refute DeliveryFailure.timeout_error?(%Finch.TransportError{reason: :closed})
       refute DeliveryFailure.timeout_error?({503, "Service Unavailable"})
     end
 

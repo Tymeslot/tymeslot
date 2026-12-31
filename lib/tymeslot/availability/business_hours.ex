@@ -18,7 +18,6 @@ defmodule Tymeslot.Availability.BusinessHours do
   alias Tymeslot.Availability.WeeklyAvailabilityQueries
   alias Tymeslot.Availability.WeeklySchedule
   alias Tymeslot.Availability.Window
-  alias Tymeslot.Utils.DateTimeUtils
 
   # Fallback business hours (for backwards compatibility): the hours a new
   # account gets, Monday to Friday
@@ -116,43 +115,6 @@ defmodule Tymeslot.Availability.BusinessHours do
 
   def time_off_intervals(dates, schedule_id, owner_timezone, config) do
     dates |> lookup_time_off(schedule_id, config) |> TimeOff.intervals(owner_timezone)
-  end
-
-  @doc """
-  Checks if a given date is a business day within a schedule.
-
-  The question asked is whether anything is left of the day, in the owner's
-  zone, once time off is taken out of the hours that reach into it: that
-  date's own window and the previous date's overnight tail. Part-day periods
-  that between them cover the whole of it leave nothing to book, and a day
-  offering nothing must not be drawn as one that does.
-
-  Breaks deliberately do not count: this is the cheap answer the calendar
-  shows before the real slot map arrives.
-
-  Accepts preloaded data via `config` to avoid per-date DB queries.
-  """
-  @spec business_day?(Date.t(), integer() | nil, Calculate.availability_config()) :: boolean()
-  def business_day?(date, schedule_id, config \\ %{})
-
-  def business_day?(date, nil, _config) do
-    Date.day_of_week(date) in @fallback_working_days
-  end
-
-  def business_day?(date, schedule_id, config) do
-    owner_timezone = Map.get(config, :owner_timezone, "Etc/UTC")
-    dates = Date.range(Date.add(date, -1), date)
-
-    day =
-      {DateTimeUtils.create_datetime_safe(date, ~T[00:00:00], owner_timezone),
-       DateTimeUtils.create_datetime_safe(Date.add(date, 1), ~T[00:00:00], owner_timezone)}
-
-    dates
-    |> owner_windows(schedule_id, owner_timezone, config)
-    |> Enum.map(&{&1.start_dt, &1.end_dt})
-    |> Intervals.subtract(time_off_intervals(dates, schedule_id, owner_timezone, config))
-    |> Intervals.clip(day)
-    |> Kernel.!=([])
   end
 
   @typedoc """

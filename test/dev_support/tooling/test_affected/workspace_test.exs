@@ -40,6 +40,29 @@ defmodule Tymeslot.TestAffected.WorkspaceTest do
     end
   end
 
+  describe "index/1 joined paths" do
+    @tag :tmp_dir
+    test "a path given one segment at a time is found whole", %{tmp_dir: dir} do
+      write!(dir, "test/words_test.exs", ~S"""
+      @path Path.join([
+        __DIR__, "..",
+        "priv", "words.json"
+      ])
+      """)
+
+      write!(dir, "test/robots_test.exs", ~S"""
+      File.read!(Path.join(:code.priv_dir(:tymeslot), "static/robots.txt"))
+      """)
+
+      for name <- ~w[one two three], do: write!(dir, "test/#{name}_test.exs", "")
+
+      index = Workspace.index(dir)
+
+      assert Selection.plan(["priv/words.json"], index).files == ["test/words_test.exs"]
+      assert Selection.plan(["priv/static/robots.txt"], index).files == ["test/robots_test.exs"]
+    end
+  end
+
   describe "index/1 naming modules" do
     @tag :tmp_dir
     test "a module brought in by a multi-alias is found by its full name", %{tmp_dir: dir} do

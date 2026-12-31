@@ -24,10 +24,7 @@ defmodule TymeslotWeb.Registration.SignupComponent do
   """
   @spec auth_signup(map()) :: Phoenix.LiveView.Rendered.t()
   def auth_signup(assigns) do
-    assigns =
-      assigns
-      |> Map.put_new(:errors, %{})
-      |> Map.put_new(:loading, false)
+    assigns = Map.put_new(assigns, :errors, %{})
 
     ~H"""
     <.auth_card_layout
@@ -41,7 +38,6 @@ defmodule TymeslotWeb.Registration.SignupComponent do
           id="signup-form"
           novalidate
           phx-submit="submit_signup"
-          loading={@loading}
           csrf_token={@csrf_token}
           rest={SecurityFields.captcha_form_attrs(:signup, "signup_form", "user")}
         >
@@ -68,6 +64,7 @@ defmodule TymeslotWeb.Registration.SignupComponent do
                 id="password-input"
                 name="user[password]"
                 type="password"
+                data-typed-secret
                 label={dgettext("auth", "Password")}
                 placeholder={dgettext("auth", "Create a password")}
                 required
@@ -95,16 +92,8 @@ defmodule TymeslotWeb.Registration.SignupComponent do
           <SecurityFields.captcha_field form={:signup} id_prefix="signup" param_root="user" />
           <SecurityFields.captcha_notice form={:signup} />
 
-          <.auth_button
-            type="submit"
-            class={if @loading, do: "opacity-50 cursor-not-allowed", else: ""}
-          >
-            <%= if @loading do %>
-              <.spinner class="-ml-1 mr-3 h-5 w-5 text-white" />
-              {dgettext("auth", "Signing up...")}
-            <% else %>
-              {dgettext("auth", "Sign up")}
-            <% end %>
+          <.auth_button type="submit">
+            {dgettext("auth", "Sign up")}
           </.auth_button>
         </.auth_form>
       </:form>

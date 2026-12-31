@@ -225,7 +225,10 @@ export const CalendarCanvas = {
     this.cache = applyPayload(this.cache, payload);
     this.settleDrafts();
     this.settle(payload);
+    const shownIn = this.settings?.timezone;
     if (payload.settings) this.settings = payload.settings;
+    // Times being dragged or moved were read off the grid in its old zone.
+    if (shownIn && this.settings.timezone !== shownIn) this.dropGestures();
     // Only the calendar:ready reply carries the bookable layer.
     if (payload.bookable) this.bookable = payload.bookable;
     this.clock = { wall: parseWall(payload.now), at: Date.now() };
@@ -236,6 +239,20 @@ export const CalendarCanvas = {
       return;
     }
     this.render();
+    // Quick create names its draft's zone once the calendar shows another.
+    if (this.settings?.timezone !== shownIn) this.refreshQuick();
+  },
+
+  // Ends a move mode, a drag or a span being drawn. The caller draws next. As
+  // after Escape, the release that follows is still the drag's, not a click.
+  dropGestures() {
+    this.cancelMove({ redraw: false });
+    if (this.drag || this.createDrag) {
+      this.swallowClick = true;
+      this.escaped = true;
+    }
+    this.endDrag();
+    this.endCreateDrag();
   },
 
   // Takes the server's period unless the organiser has asked for another one

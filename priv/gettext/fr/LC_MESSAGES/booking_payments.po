@@ -34,12 +34,12 @@ msgstr "Demande de réservation expirée"
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Confirming your payment…"
-msgstr "Confirmation de votre paiement…"
+msgstr "Confirmation de <<votre|ton>> paiement…"
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "If there's no answer by %{by_deadline}, the request lapses and you're refunded automatically."
-msgstr "Si personne ne répond avant le %{by_deadline}, la demande expire et votre paiement vous est remboursé automatiquement."
+msgstr "Si personne ne répond avant le %{by_deadline}, la demande expire et <<votre paiement vous est|ton paiement t’est>> remboursé automatiquement."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
@@ -54,7 +54,7 @@ msgstr "Personne n’a répondu à temps, la demande a donc expiré."
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Nobody responded to this request in time, so it has lapsed. Your payment is being refunded."
-msgstr "Personne n’a répondu à temps, la demande a donc expiré. Votre paiement est en cours de remboursement."
+msgstr "Personne n’a répondu à temps, la demande a donc expiré. <<Votre|Ton>> paiement est en cours de remboursement."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
@@ -74,7 +74,7 @@ msgstr "Paiement reçu"
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Please wait while we confirm your booking."
-msgstr "Veuillez patienter pendant la confirmation de votre réservation."
+msgstr "<<Veuillez patienter|Patiente>> pendant la confirmation de <<votre|ta>> réservation."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
@@ -84,12 +84,12 @@ msgstr "Retour à la réservation"
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Thank you, your booking is confirmed for %{for_date}."
-msgstr "Merci, votre réservation est confirmée pour le %{for_date}."
+msgstr "Merci, <<votre|ta>> réservation est confirmée pour le %{for_date}."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Thanks, your payment went through. Your booking is not confirmed yet though:"
-msgstr "Merci, votre paiement a bien été effectué. Votre réservation n’est cependant pas encore confirmée :"
+msgstr "Merci, <<votre|ton>> paiement a bien été effectué. <<Votre|Ta>> réservation n’est cependant pas encore confirmée :"
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
@@ -104,12 +104,12 @@ msgstr "Cette réservation n’a pas été acceptée et n’aura donc pas lieu."
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "This booking wasn't accepted, so it won't be going ahead. Your payment is being refunded."
-msgstr "Cette réservation n’a pas été acceptée et n’aura donc pas lieu. Votre paiement est en cours de remboursement."
+msgstr "Cette réservation n’a pas été acceptée et n’aura donc pas lieu. <<Votre|Ton>> paiement est en cours de remboursement."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed. You can return and try again at any time."
-msgstr "Votre réservation n’a pas été confirmée. Vous pouvez revenir et réessayer à tout moment."
+msgstr "<<Votre|Ta>> réservation n’a pas été confirmée. <<Vous pouvez|Tu peux>> revenir et réessayer à tout moment."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
@@ -119,12 +119,12 @@ msgstr "Payé : %{amount}"
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed. Your invitation stays reserved for it until the unfinished checkout expires, and a link to book again will appear here as soon as it does."
-msgstr "Votre réservation n’a pas été confirmée. Votre invitation lui reste réservée jusqu’à l’expiration du paiement inachevé ; un lien pour réserver à nouveau apparaîtra ici dès que ce sera le cas."
+msgstr "<<Votre|Ta>> réservation n’a pas été confirmée. <<Votre|Ton>> invitation lui reste réservée jusqu’à l’expiration du paiement inachevé ; un lien pour réserver à nouveau apparaîtra ici dès que ce sera le cas."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your booking is not confirmed. To try again, open the invitation link you were sent."
-msgstr "Votre réservation n’est pas confirmée. Pour réessayer, ouvrez le lien d’invitation qui vous a été envoyé."
+msgstr "<<Votre|Ta>> réservation n’est pas confirmée. Pour réessayer, <<ouvrez|ouvre>> le lien d’invitation qui <<vous a|t’a>> été envoyé."
 
 #: lib/tymeslot/meeting_payments/checkout_sessions.ex
 #, elixir-autogen, elixir-format
@@ -137,36 +137,36 @@ msgstr[1] "%{name}, %{count} séances"
 #, elixir-autogen, elixir-format
 msgid "Thank you, your %{count} session is confirmed, the first on %{on_date}."
 msgid_plural "Thank you, your %{count} sessions are confirmed, the first on %{on_date}."
-msgstr[0] "Merci, votre %{count} séance est confirmée, la première le %{on_date}."
-msgstr[1] "Merci, vos %{count} séances sont confirmées, la première le %{on_date}."
+msgstr[0] "Merci, <<votre|ta>> %{count} séance est confirmée, la première le %{on_date}."
+msgstr[1] "Merci, <<vos|tes>> %{count} séances sont confirmées, la première le %{on_date}."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "The payment wasn't completed in time, so the seat held for you was released. You can return and book again."
 msgid_plural "The payment wasn't completed in time, so the seats held for you were released. You can return and book again."
-msgstr[0] "Le paiement n’a pas été finalisé à temps, la place qui vous était réservée a donc été libérée. Vous pouvez revenir et réserver à nouveau."
-msgstr[1] "Le paiement n’a pas été finalisé à temps, les places qui vous étaient réservées ont donc été libérées. Vous pouvez revenir et réserver à nouveau."
+msgstr[0] "Le paiement n’a pas été finalisé à temps, la place qui <<vous était|t’était>> réservée a donc été libérée. <<Vous pouvez|Tu peux>> revenir et réserver à nouveau."
+msgstr[1] "Le paiement n’a pas été finalisé à temps, les places qui <<vous étaient|t’étaient>> réservées ont donc été libérées. <<Vous pouvez|Tu peux>> revenir et réserver à nouveau."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your seat was released"
 msgid_plural "Your seats were released"
-msgstr[0] "Votre place a été libérée"
-msgstr[1] "Vos places ont été libérées"
+msgstr[0] "<<Votre|Ta>> place a été libérée"
+msgstr[1] "<<Vos|Tes>> places ont été libérées"
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "This session was moved to another time before your payment arrived, so the seat held for you was released. Your payment is being refunded."
 msgid_plural "This session was moved to another time before your payment arrived, so the seats held for you were released. Your payment is being refunded."
-msgstr[0] "Cette session a été déplacée à un autre horaire avant l’arrivée de votre paiement, la place qui vous était réservée a donc été libérée. Votre paiement est en cours de remboursement."
-msgstr[1] "Cette session a été déplacée à un autre horaire avant l’arrivée de votre paiement, les places qui vous étaient réservées ont donc été libérées. Votre paiement est en cours de remboursement."
+msgstr[0] "Cette session a été déplacée à un autre horaire avant l’arrivée de <<votre|ton>> paiement, la place qui <<vous était|t’était>> réservée a donc été libérée. <<Votre|Ton>> paiement est en cours de remboursement."
+msgstr[1] "Cette session a été déplacée à un autre horaire avant l’arrivée de <<votre|ton>> paiement, les places qui <<vous étaient|t’étaient>> réservées ont donc été libérées. <<Votre|Ton>> paiement est en cours de remboursement."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "This session was moved to another time, so the seat held for you was released. You can return and book again."
 msgid_plural "This session was moved to another time, so the seats held for you were released. You can return and book again."
-msgstr[0] "Cette session a été déplacée à un autre horaire, la place qui vous était réservée a donc été libérée. Vous pouvez revenir et réserver à nouveau."
-msgstr[1] "Cette session a été déplacée à un autre horaire, les places qui vous étaient réservées ont donc été libérées. Vous pouvez revenir et réserver à nouveau."
+msgstr[0] "Cette session a été déplacée à un autre horaire, la place qui <<vous était|t’était>> réservée a donc été libérée. <<Vous pouvez|Tu peux>> revenir et réserver à nouveau."
+msgstr[1] "Cette session a été déplacée à un autre horaire, les places qui <<vous étaient|t’étaient>> réservées ont donc été libérées. <<Vous pouvez|Tu peux>> revenir et réserver à nouveau."
 
 #: lib/tymeslot/meeting_payments/checkout_sessions.ex
 #, elixir-autogen, elixir-format
@@ -178,24 +178,24 @@ msgstr[1] "%{name}, %{count} dates"
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "A date of this package was moved before your payment arrived, so the dates held for you were released. Your payment is being refunded."
-msgstr "Une date de ce pack a été déplacée avant l’arrivée de votre paiement, les dates qui vous étaient réservées ont donc été libérées. Votre paiement est en cours de remboursement."
+msgstr "Une date de ce pack a été déplacée avant l’arrivée de <<votre|ton>> paiement, les dates qui <<vous étaient|t’étaient>> réservées ont donc été libérées. <<Votre|Ton>> paiement est en cours de remboursement."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "A date of this package was moved, so the dates held for you were released. You can return and book again."
-msgstr "Une date de ce pack a été déplacée, les dates qui vous étaient réservées ont donc été libérées. Vous pouvez revenir et réserver à nouveau."
+msgstr "Une date de ce pack a été déplacée, les dates qui <<vous étaient|t’étaient>> réservées ont donc été libérées. <<Vous pouvez|Tu peux>> revenir et réserver à nouveau."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Thank you, your package of %{count} date is confirmed."
 msgid_plural "Thank you, your package of %{count} dates is confirmed."
-msgstr[0] "Merci, votre pack de %{count} date est confirmé."
-msgstr[1] "Merci, votre pack de %{count} dates est confirmé."
+msgstr[0] "Merci, <<votre|ton>> pack de %{count} date est confirmé."
+msgstr[1] "Merci, <<votre|ton>> pack de %{count} dates est confirmé."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "The payment wasn't completed in time, so the dates held for you were released. You can return and book again."
-msgstr "Le paiement n’a pas été finalisé à temps, les dates qui vous étaient réservées ont donc été libérées. Vous pouvez revenir et réserver à nouveau."
+msgstr "Le paiement n’a pas été finalisé à temps, les dates qui <<vous étaient|t’étaient>> réservées ont donc été libérées. <<Vous pouvez|Tu peux>> revenir et réserver à nouveau."
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
@@ -205,9 +205,9 @@ msgstr "Horaires en %{zone}"
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your package is no longer reserved"
-msgstr "Votre pack n’est plus réservé"
+msgstr "<<Votre|Ton>> pack n’est plus réservé"
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
 msgid "Your payment arrived too late to confirm this booking. It is being refunded."
-msgstr "Votre paiement est arrivé trop tard pour que cette réservation puisse être confirmée. Il est en cours de remboursement."
+msgstr "<<Votre|Ton>> paiement est arrivé trop tard pour que cette réservation puisse être confirmée. Il est en cours de remboursement."

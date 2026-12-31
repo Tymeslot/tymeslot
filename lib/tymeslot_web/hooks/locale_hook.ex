@@ -20,6 +20,10 @@ defmodule TymeslotWeb.Hooks.LocaleHook do
   week start the dead render read from `Accept-Language`, for the booking
   calendar.
 
+  The form of address (`Tymeslot.AddressForm`) starts as the surface's own
+  (`Tymeslot.Profiles.GuestAddress.default_for/1`), as the plug sets it on the
+  dead render; a booking page puts its host's once it knows the host.
+
   Two variants, one per locale surface (see `Tymeslot.Locales`):
 
     * `:default` - the booking surface, for pages a guest reads: any booking
@@ -31,7 +35,9 @@ defmodule TymeslotWeb.Hooks.LocaleHook do
   """
 
   import Phoenix.Component
+  alias Tymeslot.AddressForm
   alias Tymeslot.Locales
+  alias Tymeslot.Profiles.GuestAddress
 
   @spec on_mount(:default | :admin, map(), map(), Phoenix.LiveView.Socket.t()) ::
           {:cont, Phoenix.LiveView.Socket.t()}
@@ -53,6 +59,7 @@ defmodule TymeslotWeb.Hooks.LocaleHook do
 
     # Global: reaches every Gettext backend in this process, not just Core's.
     Gettext.put_locale(locale)
+    AddressForm.put(GuestAddress.default_for(surface))
 
     {:cont,
      assign(socket,

@@ -30,8 +30,8 @@ defmodule Tymeslot.TestAffected.Selection do
   A path that is neither code nor a test reaches the suite only through
   whatever reads it, so it is resolved through whoever *names* it: the test
   files whose source contains the path (or one of its parent directories, down
-  to two segments), plus the selection of every source module that does. Three
-  kinds differ only in what happens when nothing names them:
+  to two segments), plus the selection of every source module that does. The
+  kinds differ in what happens when nothing names them:
 
     * **tooling** (`.credo.exs`, `.formatter.exs`, Dockerfiles, git hooks,
       `scripts/`, uncompiled files under `dev_support/`) is read by the gate's
@@ -44,6 +44,16 @@ defmodule Tymeslot.TestAffected.Selection do
       selection does not cover; the push-time gate is the backstop.
     * **data** (anything else, such as `priv/tz/` or `priv/professions/`) may
       be read through a path built at runtime, so unnamed it widens.
+    * **named or nothing** (`assets/`, `priv/static/`, the workflow
+      directories, and prose, JSON, stylesheets, scripts and icons wherever
+      they are) is mostly read by nothing in the suite, yet includes the word
+      list a module compiles in, the stylesheet a test parses and the blog
+      post a page is built from. It selects its readers and never more: a
+      reader with no mirror test stands for the tests naming that reader, and
+      nothing here widens, nor counts as reaching the build (`reaches_build?/1`).
+      Such files are named by directory often enough that a sibling's path
+      must not count, so `Tymeslot.TestAffected.Naming.readers/2` matches
+      them more strictly.
 
   ## Code nothing mirrors
 
@@ -121,8 +131,9 @@ defmodule Tymeslot.TestAffected.Selection do
   # Heredoc bodies are string data, often the source of a module under test.
   @heredoc_re ~r/("""|''')[\s\S]*?\1/
 
-  @ignored_prefixes ~w[assets/ priv/static/ priv/cert/ .github/ .gitea/ doc/ dev/]
-  @ignored_extensions ~w[.md .txt .json .yml .yaml .css .js .mjs .cjs .png .svg .ico]
+  # Resolved as "named or nothing"; see the moduledoc.
+  @named_prefixes ~w[assets/ priv/static/ priv/cert/ .github/ .gitea/ doc/ dev/]
+  @named_extensions ~w[.md .txt .json .yml .yaml .css .js .mjs .cjs .png .svg .ico]
 
   @widening_files ~w[mix.exs mix.lock]
   @widening_prefixes ~w[config/ test/test_helper.exs]
@@ -165,11 +176,25 @@ defmodule Tymeslot.TestAffected.Selection do
   end
 
   defp accumulate(changed, index) do
-    changed
-    |> Enum.map(&classify/1)
+    {named, rest} =
+      changed |> Enum.map(&classify/1) |> Enum.split_with(&match?({:named, _path}, &1))
+
+    rest
     |> Enum.map(&collapse/1)
     |> Enum.uniq()
+    |> Enum.concat(by_directory(named))
     |> Enum.reduce(empty_plan(), &apply_classification(&1, &2, index))
+  end
+
+  # A retake of the site's images or a refresh of the icons changes hundreds of
+  # siblings at once, which mostly share their readers, so each directory's
+  # files are resolved in one search of the sources.
+  defp by_directory(named) do
+    named
+    |> Enum.map(fn {:named, path} -> path end)
+    |> Enum.group_by(&if(Path.dirname(&1) == ".", do: &1, else: Path.dirname(&1)))
+    |> Enum.sort()
+    |> Enum.map(fn {_dir, paths} -> {:named, paths} end)
   end
 
   # One catalogue reaches what every catalogue does, and an extraction touches
@@ -182,20 +207,19 @@ defmodule Tymeslot.TestAffected.Selection do
   @doc """
   Classifies one changed path.
 
-  `:ignore` cannot affect the Elixir suite. `:widen` is compiled into, or read
-  by, every test. `:migrations` changes the database shape underneath all of
-  them. `{:test, path}` is a test file in its own right, `{:lib, path}` is
-  compiled code to resolve through its mirror directory, and `{:support,
-  path}` is test-support code, resolved through the tests that use it.
-  `:tooling`, `:translations` and `:data` are not code, and are resolved
-  through whoever names them (see the moduledoc). Anything else under
+  `:widen` is compiled into, or read by, every test. `:migrations` changes the
+  database shape underneath all of them. `{:test, path}` is a test file in its
+  own right, `{:lib, path}` is compiled code to resolve through its mirror
+  directory, and `{:support, path}` is test-support code, resolved through the
+  tests that use it.
+  `:tooling`, `:translations`, `:data` and `:named` are not code, and are
+  resolved through whoever names them (see the moduledoc). Anything else under
   `test/support/` (fixture files, SQL) is data whatever its extension, since
   the suite reads it.
   """
   @spec classify(String.t()) ::
-          :ignore
-          | {:widen | :migrations | :test | :lib | :support, String.t()}
-          | {:tooling | :translations | :data, String.t()}
+          {:widen | :migrations | :test | :lib | :support, String.t()}
+          | {:tooling | :translations | :data | :named, String.t()}
   def classify(path) do
     cond do
       path in @widening_files -> {:widen, path}
@@ -203,14 +227,22 @@ defmodule Tymeslot.TestAffected.Selection do
       starts_with_any?(path, @widening_prefixes) -> {:widen, path}
       String.ends_with?(path, "_test.exs") -> {:test, path}
       String.starts_with?(path, @support_prefix) -> classify_support(path)
-      starts_with_any?(path, @ignored_prefixes) -> :ignore
-      Path.extname(path) in @ignored_extensions -> :ignore
+      starts_with_any?(path, @named_prefixes) -> {:named, path}
+      Path.extname(path) in @named_extensions -> {:named, path}
       String.starts_with?(path, @translation_prefix) -> {:translations, path}
       starts_with_any?(path, @source_prefixes) and compiled?(path) -> {:lib, path}
       tooling?(path) -> {:tooling, path}
       true -> {:data, path}
     end
   end
+
+  @doc """
+  Whether a change to `path` can reach the Elixir build, here or in a
+  repository consuming this one. A module may compile a `:named` file in, but
+  the tests selected for it compile that module, so it calls for no other step.
+  """
+  @spec reaches_build?(String.t()) :: boolean()
+  def reaches_build?(path), do: not match?({:named, _path}, classify(path))
 
   defp classify_support(path),
     do: if(Path.extname(path) == ".ex", do: {:support, path}, else: {:data, path})
@@ -233,8 +265,6 @@ defmodule Tymeslot.TestAffected.Selection do
       reasons: []
     }
   end
-
-  defp apply_classification(:ignore, plan, _index), do: plan
 
   defp apply_classification({:widen, path}, plan, _index) do
     %{plan | scope: :full_suite, reasons: ["#{path}: affects the whole suite" | plan.reasons]}
@@ -285,6 +315,22 @@ defmodule Tymeslot.TestAffected.Selection do
     end
 
     apply_named(plan, path, index, unnamed)
+  end
+
+  defp apply_classification({:named, paths}, plan, index) do
+    case Naming.readers(paths, index) do
+      {[], []} ->
+        plan
+
+      {tests, modules} ->
+        files = Enum.reduce(modules, MapSet.new(tests), &union(&2, reader_tests(&1, index)))
+
+        reason =
+          "#{describe_paths(paths)}: named by #{describe_named(tests, modules)}, " <>
+            count(files, "test file") <> " in all"
+
+        %{plan | files: union(plan.files, files), reasons: [reason | plan.reasons]}
+    end
   end
 
   defp apply_classification({:support, path}, plan, index) do
@@ -367,8 +413,33 @@ defmodule Tymeslot.TestAffected.Selection do
     end
   end
 
-  defp count(list, noun),
-    do: "#{length(list)} #{noun}#{if length(list) == 1, do: "", else: "s"}"
+  # The tests standing for a module that reads a `:named` file: its mirror test,
+  # or those naming it. A test-support module's are the ones that reach it.
+  defp reader_tests(@support_prefix <> _rest = module, index) do
+    case Naming.support_users(module, index) do
+      {:ok, tests} -> tests
+      {:widen, _why} -> tests_naming(module, index)
+    end
+  end
+
+  defp reader_tests(module, index) do
+    case Mirror.mirror_file(module, index) do
+      nil -> tests_naming(module, index)
+      file -> [file]
+    end
+  end
+
+  defp tests_naming(module, index), do: module |> Naming.code_naming(index) |> elem(0)
+
+  defp describe_paths([path]), do: path
+
+  defp describe_paths([path | _rest] = paths),
+    do: "#{Path.dirname(path)}/ (#{length(paths)} files)"
+
+  defp count(enumerable, noun) do
+    count = Enum.count(enumerable)
+    "#{count} #{noun}#{if count == 1, do: "", else: "s"}"
+  end
 
   # Runs the tests that name `path`, plus the mirror tests of each module that
   # does; `unnamed` decides what a path nobody names does. The module's own code
@@ -424,9 +495,7 @@ defmodule Tymeslot.TestAffected.Selection do
   defp describe_named(tests, modules) do
     [{tests, "test file"}, {modules, "module"}]
     |> Enum.reject(fn {list, _noun} -> list == [] end)
-    |> Enum.map_join(" and ", fn {list, noun} ->
-      "#{length(list)} #{noun}#{if length(list) == 1, do: "", else: "s"}"
-    end)
+    |> Enum.map_join(" and ", fn {list, noun} -> count(list, noun) end)
   end
 
   defp add_tagged(plan, tags, index, reason) do
@@ -443,7 +512,7 @@ defmodule Tymeslot.TestAffected.Selection do
   defp apply_upstream(plan, nil, _upstream_tests, _index), do: plan
 
   defp apply_upstream(plan, {changed, upstream_index}, upstream_tests, index) do
-    reaching = Enum.reject(changed, &(classify(&1) == :ignore))
+    reaching = Enum.filter(changed, &reaches_build?/1)
     upstream = accumulate(reaching, upstream_index)
     reasons = Enum.map(Enum.reverse(upstream.reasons), &"upstream #{&1}")
 

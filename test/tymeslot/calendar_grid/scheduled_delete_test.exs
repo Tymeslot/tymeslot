@@ -397,6 +397,31 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteTest do
       refute_receive {:calendar_delete_result, _, _, _}
     end
 
+    test "a rate limit that asks for hours is waited out ten minutes at a time", %{
+      user: user,
+      event: event
+    } do
+      expect(Tymeslot.CalendarMock, :delete_event, fn _uid, _context, _opts ->
+        {:error, {:rate_limited, 86_400}}
+      end)
+
+      assert {_token, {:snooze, 600}} = run_delete(user, event, 1)
+      refute_receive {:calendar_delete_result, _, _, _}
+    end
+
+    # A CalDAV server's 429 names no wait of its own.
+    test "a rate limit that names no wait is snoozed for a minute, not reported", %{
+      user: user,
+      event: event
+    } do
+      expect(Tymeslot.CalendarMock, :delete_event, fn _uid, _context, _opts ->
+        {:error, :rate_limited}
+      end)
+
+      assert {_token, {:snooze, 60}} = run_delete(user, event, 1)
+      refute_receive {:calendar_delete_result, _, _, _}
+    end
+
     for reason <- [
           :timeout,
           :network_error,

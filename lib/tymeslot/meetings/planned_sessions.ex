@@ -203,6 +203,19 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   end
 
   @doc """
+  Those of `sessions` people can still sign up for at `now`, in the order
+  given, each with its seats left: open for registration (`open?/2`) with at
+  least one seat free. The seats of all of them are counted together.
+  """
+  @spec bookable([Meeting.t()], DateTime.t()) :: [{Meeting.t(), pos_integer()}]
+  def bookable(sessions, now) do
+    open = Enum.filter(sessions, &open?(&1, now))
+    seats_left = Seats.seats_left_by_meeting(open)
+
+    for session <- open, left = seats_left[session.id], left > 0, do: {session, left}
+  end
+
+  @doc """
   Plans a session of `meeting_type`, which `user_id` must own, starting at
   `starts_at` (UTC) and holding its participant limit.
 
@@ -347,28 +360,34 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   defdelegate move(session, user_id, starts_at, closes_at, opts \\ []), to: SessionMove
 
   @doc """
-  The type's next session people can still sign up for, or `nil`. For a
-  package, its first session, and `nil` while it cannot be booked
-  (`PackageDates.open?/3`).
+  The type's next session people can still sign up for (`bookable/2`), or
+  `nil`. For a package, its first session, and `nil` while it cannot be
+  booked (`PackageDates.open?/3`).
   """
   @spec next_open(map(), DateTime.t()) :: Meeting.t() | nil
   def next_open(meeting_type, now \\ Clock.utc_now()),
     do: [meeting_type] |> next_open_by_type(now) |> Map.fetch!(meeting_type.id)
 
   @doc """
-  `next_open/2` for each of `meeting_types`, keyed by type id: one query for
-  the types whose dates are booked one by one, and those of
-  `PackageDates.offered_by_type/2` for the packages.
+  `next_open/2` for each of `meeting_types`, keyed by type id. The number of
+  queries does not grow with the number of types.
   """
   @spec next_open_by_type([map()], DateTime.t()) :: %{integer() => Meeting.t() | nil}
   def next_open_by_type(meeting_types, now \\ Clock.utc_now()) do
     {packages, others} = Enum.split_with(meeting_types, &SeriesSettings.package?/1)
     offered = PackageDates.offered_by_type(packages, now)
 
-    others
-    |> upcoming_by_type(now)
-    |> Map.new(fn {id, sessions} -> {id, Enum.find(sessions, &open?(&1, now))} end)
-    |> Map.merge(Map.new(packages, &{&1.id, first_offered(offered[&1.id])}))
+    bookable =
+      others
+      |> upcoming_by_type(now)
+      |> Enum.flat_map(fn {_type_id, sessions} -> sessions end)
+      |> bookable(now)
+      |> Enum.group_by(fn {session, _seats_left} -> session.meeting_type_id end)
+
+    Map.merge(
+      Map.new(others, &{&1.id, first_offered(List.first(bookable[&1.id] || []))}),
+      Map.new(packages, &{&1.id, first_offered(offered[&1.id])})
+    )
   end
 
   defp first_offered({session, _seats_left}), do: session

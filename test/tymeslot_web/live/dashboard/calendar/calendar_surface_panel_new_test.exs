@@ -13,9 +13,11 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelNewTest do
   @moduletag :live
 
   import Mox
+  import Tymeslot.Factory, only: [insert: 2]
   import TymeslotWeb.CalendarSurfaceHelpers
   import Phoenix.LiveView, only: [send_update: 3]
 
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.Dashboard.Calendar.CalendarSurface
 
@@ -119,6 +121,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelNewTest do
     payload = await_create(lv)
     assert same?(payload.start_time, ~U[2026-10-15 12:00:00Z])
     assert payload.location == "Canteen"
+
+    # Kept under the ids Google gave the event, which its next sync reads it by.
+    created = google_created(payload)
+
+    {:ok, row} = ProviderCalendarEventQueries.get_by_uid(integration.id, created.ical_uid)
+    assert row.provider_event_id == created.provider_event_id
 
     refute has_element?(lv, "#calendar-panel-create")
     assert has_element?(lv, "#calendar-panel-calendar-form")
@@ -380,7 +388,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelNewTest do
   } do
     open_panel_draft(lv, integration)
 
-    assert has_element?(lv, "#calendar-panel-new-all-day")
+    # The box sits inside its own label, beside the text.
+    assert has_element?(lv, "label #calendar-panel-new-all-day[type='checkbox']")
     refute has_element?(lv, "#calendar-panel-new-all-day[checked]")
     # A date and time is too wide for half the panel: Starts and Ends stack.
     assert has_element?(lv, "#calendar-panel-new-span.grid-cols-1")
@@ -424,11 +433,21 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelNewTest do
 
     test "Duplicate of a repeating event with a call makes a single event without it", %{
       conn: conn,
+      user: user,
       integration: integration
     } do
+      # A room could be made for the copy; none must be.
+      video = insert(:video_integration, user: user, is_active: true)
+
+      stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        body = ~s({"room_id": "copy", "meeting_url": "https://meet.example.com/copy"})
+        {:ok, %Req.Response{status: 200, body: body}}
+      end)
+
       weekly =
         event(integration, "work", "Weekly", ~U[2026-10-14 11:00:00Z], 60,
           recurrence_rule: "FREQ=WEEKLY",
+          video_integration_id: video.id,
           video_link: "https://meet.example.com/weekly"
         )
 
@@ -439,7 +458,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePanelNewTest do
       payload = await_create(lv)
       assert payload.summary == "Weekly"
       assert payload.recurrence_rule == nil
-      assert Map.get(payload, :video_integration_id) == nil
+      refute (payload.description || "") =~ "https://meet.example.com"
+
+      {:ok, copy} =
+        ProviderCalendarEventQueries.get_by_uid(integration.id, google_created(payload).ical_uid)
+
+      assert copy.video_integration_id == nil
+      assert copy.video_link == nil
     end
 
     test "Duplicate keeps the notes but not the old call's join line", %{

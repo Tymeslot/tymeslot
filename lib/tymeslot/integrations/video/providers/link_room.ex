@@ -209,11 +209,12 @@ defmodule Tymeslot.Integrations.Video.Providers.LinkRoom do
   def http_url?(_url), do: false
 
   @doc """
-  Refuses a URL longer than the database column holding it allows.
+  Refuses a room URL longer than the meetings columns that store it allow
+  (`TemplateConfig.max_url_length/0`).
   """
   @spec validate_length(String.t()) :: :ok | {:error, String.t()}
   def validate_length(url) do
-    url_length = String.length(url)
+    url_length = url |> String.codepoints() |> length()
     max_length = TemplateConfig.max_url_length()
 
     if url_length <= max_length do
@@ -298,7 +299,7 @@ defmodule Tymeslot.Integrations.Video.Providers.LinkRoom do
   def connection_test(url) do
     with {:ok, status} <- probe(url) do
       # Shares the msgid the non-2xx branches use: the caller wraps a
-      # success in "✓ Custom provider configured - …", so the status
+      # success in "Custom provider configured: …", so the status
       # line does not have to carry the verdict itself.
       {:ok, dgettext("integrations_video", "URL responded with HTTP %{status}", status: status)}
     end

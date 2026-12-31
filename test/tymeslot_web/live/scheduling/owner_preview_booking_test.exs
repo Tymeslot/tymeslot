@@ -24,10 +24,12 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBookingTest do
   @moduletag :live
 
   import Mox
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.AppEnv
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
@@ -215,6 +217,24 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBookingTest do
       assert render(view) =~ "Preview mode"
     end
 
+    test "keeps the usual form of address on a page formal to guests", %{
+      conn: conn,
+      user: user,
+      profile: profile
+    } do
+      address_guests_formally(profile)
+      query = URI.encode_query(preview: true, preview_token: PreviewToken.sign(user.id))
+
+      {:ok, view, _html} = live(conn, "/#{profile.username}?locale=es&#{query}")
+
+      view |> render() |> assert_addressed("Elija una opción", "Elige una opción")
+
+      view
+      |> element("[data-testid='preview-notice']")
+      |> render()
+      |> assert_addressed("las reservas que hagas aquí", "que haga aquí")
+    end
+
     test "is not shown on an ordinary booking page", %{
       conn: conn,
       profile: profile,
@@ -247,7 +267,28 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBookingTest do
       visitor = navigate_to_booking_form(conn, profile, event_type)
       assert submit_booking(visitor, "blocked@example.com") =~ "Too many booking attempts"
     end
+
+    test "is refused in the usual form of address on a page formal to guests", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type
+    } do
+      address_guests_formally(profile)
+
+      view =
+        navigate_to_booking_form(conn, profile, event_type, [
+          {"preview", "true"},
+          {"locale", "es"}
+        ])
+
+      view
+      |> submit_booking("stale-preview@example.com")
+      |> assert_addressed("Vuelve a cargar la página", "Vuelva a cargar la página")
+    end
   end
+
+  defp address_guests_formally(profile),
+    do: profile |> Changeset.change(guest_address_form: "formal") |> Repo.update!()
 
   defp navigate_to_preview(conn, profile, event_type, nil) do
     navigate_to_booking_form(conn, profile, event_type, [{"preview", "true"}])

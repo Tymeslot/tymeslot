@@ -322,6 +322,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Transfer do
 
     :ok =
       WriteTask.start(
+        user_id,
         :event_move_result,
         fn -> Changes.move_event_reported(user_id, event, target, series_to) end,
         Changes.move_crash_report(event, series_to),

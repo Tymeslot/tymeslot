@@ -272,6 +272,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
             booking_window_days={
               SchedulingRulesSection.booking_window_days(
                 @scheduling_rules,
+                @type,
                 @schedules,
                 @selected_availability_schedule_id
               )
@@ -368,6 +369,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
 
           <.scheduling_rules_section
             scheduling_rules={@scheduling_rules}
+            type={@type}
             schedules={@schedules}
             selected_availability_schedule_id={@selected_availability_schedule_id}
             form_errors={@form_errors}
@@ -378,6 +380,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
 
           <.limits_section
             booking_limits={@booking_limits}
+            form_errors={@form_errors}
             week_start={@week_start}
             package={@package}
             series_notes={

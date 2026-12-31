@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Dashboard.CalendarMessagesTest do
   import TymeslotWeb.CalendarSurfaceHelpers, only: [owner: 1]
 
   alias TymeslotWeb.Dashboard.Calendar.CalendarSurface
+  alias TymeslotWeb.Dashboard.CalendarEditMessages
   alias TymeslotWeb.Dashboard.CalendarMessages
 
   @new_surface %{assigns: %{live_action: :calendar}}
@@ -68,6 +69,59 @@ defmodule TymeslotWeb.Dashboard.CalendarMessagesTest do
     test "a message that is not the calendar's is left to the LiveView" do
       assert CalendarMessages.handle_info({:poll_updated, 1}, @new_surface) == :unhandled
       refute_received {:phoenix, :send_update, _update}
+    end
+  end
+
+  describe "report_messages/1" do
+    test "words each kind of failed write for a page without the calendar" do
+      for {message, kind, text} <- [
+            {{:calendar_create_result, {"d1", "Lunch"}, {:error, %{reason: :timeout}}}, :error,
+             "Couldn't add “Lunch”."},
+            {{:calendar_create_result, {"d1", "Lunch"}, {:error, %{retry: :queued}}}, :info,
+             "“Lunch” is saved here and will reach your calendar at its next sync."},
+            {{:booking_move_result, "m1", {:error, :failed_to_update_meeting}}, :error,
+             "Tymeslot could not move this booking. Please try again."},
+            {{:event_update_result, {:error, [reason: :provider_down]}}, :error,
+             "Failed to update event - changes reverted"},
+            {{:event_update_result, {:error, [reason: :timeout, retry: :queued]}}, :warning,
+             "The change is saved and will sync on the next attempt."},
+            {{:event_video_result, {:error, [reason: :missing_meeting_url]}}, :error,
+             "The video provider did not return a meeting link"},
+            {{:event_move_result, {:error, [reason: :provider_down]}}, :error,
+             CalendarEditMessages.move_failed_message(:provider_down)},
+            {{:event_move_result, {:error, [reason: :provider_down, series_to: "Private"]}},
+             :error, CalendarEditMessages.series_move_failed_message(:provider_down)},
+            {{:event_writes_dropped, {:error, {:series_move, 2}}}, :warning,
+             "2 changes you made while it was moving were not applied"},
+            {{:create_ad_hoc_meeting_result, make_ref(), {:error, :time_conflict}}, :error,
+             "This time is no longer available."},
+            {{:event_move_result, {:ok, [source: :left_behind]}}, :warning,
+             "the original could not be removed"},
+            {{:calendar_delete_outcome, {:failed, :forbidden}, false}, :error,
+             "Failed to delete event"},
+            {{:calendar_delete_outcome, {:queued, :forbidden}, true}, :warning,
+             "Attendees have not been notified."},
+            {{:calendar_delete_outcome, {:deleted, :cancel_failed}, false}, :error,
+             "Event deleted, but meeting cancellation failed."},
+            {{:calendar_delete_outcome, {:deleted, :attendees_not_notified}, true}, :warning,
+             "Event deleted, but the attendees could not be notified."},
+            {{:event_move_result, {:ok, [source: :left_behind, series_to: "Work"]}}, :warning,
+             "The series was copied to Work"}
+          ] do
+        assert [{^kind, said}] = CalendarMessages.report_messages(message)
+        assert said =~ text
+      end
+    end
+
+    test "says what a create that landed leaves to do" do
+      created = %{invited: [], warning: "No video link.", reauth_required: true}
+
+      assert [{:info, "Added “Lunch”."}, {:warning, "No video link."}, {:error, reconnect}] =
+               CalendarMessages.report_messages(
+                 {:calendar_create_result, {"d1", "Lunch"}, {:ok, created}}
+               )
+
+      assert reconnect =~ "reconnect"
     end
   end
 

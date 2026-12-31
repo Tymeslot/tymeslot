@@ -56,6 +56,11 @@ defmodule Tymeslot.Integrations.Calendar.SystemPauseTest do
       &EventFetcher.get_events_for_range_fresh/3
     )
 
+    # A Google calendar here is one that has stopped answering.
+    stub(GoogleCalendarAPIMock, :list_primary_events, fn _integration, _start, _end ->
+      {:error, :unauthorized, "Token has been expired or revoked"}
+    end)
+
     %{user: user, profile: profile} = create_bookable_profile(timezone: "Etc/UTC")
     %{user: user, profile: profile, date: next_bookable_weekday()}
   end

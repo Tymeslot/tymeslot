@@ -138,11 +138,6 @@ msgstr "Etiqueta"
 
 #: lib/tymeslot_web/live/dashboard/availability/list_component.ex
 #, elixir-autogen, elixir-format
-msgid "Quick break added"
-msgstr "Pausa rápida adicionada"
-
-#: lib/tymeslot_web/live/dashboard/availability/list_component.ex
-#, elixir-autogen, elixir-format
 msgid "Settings copied to %{day_names}"
 msgstr "Definições copiadas para %{day_names}"
 
@@ -207,21 +202,6 @@ msgstr "A etiqueta da pausa tem de ter 50 carateres ou menos"
 msgid "Break label must be text"
 msgstr "A etiqueta da pausa tem de ser texto"
 
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration cannot exceed 8 hours (480 minutes)"
-msgstr "A duração não pode exceder 8 horas (480 minutos)"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration must be a valid number of minutes"
-msgstr "A duração tem de ser um número válido de minutos"
-
-#: lib/tymeslot/availability/input_validation.ex
-#, elixir-autogen, elixir-format
-msgid "Duration must be greater than 0 minutes"
-msgstr "A duração tem de ser superior a 0 minutos"
-
 #: lib/tymeslot_web/live/dashboard/availability/list_component/break_helpers.ex
 #, elixir-autogen, elixir-format
 msgid "End time must be after start time"
@@ -255,12 +235,12 @@ msgstr "%{name} (predefinido)"
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Advance booking set to custom value"
-msgstr "Antecedência de marcação definida com um valor personalizado"
+msgstr "Limite de antecedência definido com um valor personalizado"
 
 #: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Advance booking window updated to %{days} days"
-msgstr "Antecedência de marcação atualizada para %{days} dias"
+msgstr "Limite de antecedência atualizado para %{days} dias"
 
 #: lib/tymeslot_web/components/dashboard/availability/delete_schedule_modal.ex
 #, elixir-autogen, elixir-format

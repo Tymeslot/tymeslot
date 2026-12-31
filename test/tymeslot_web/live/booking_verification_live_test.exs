@@ -13,6 +13,7 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
   import ExUnit.CaptureLog
   import Mox
   import Phoenix.LiveViewTest
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.Factory
   import Tymeslot.Test.ClockHelpers
   import Tymeslot.Test.ChannelFanoutJobs, only: [run_channel_fanout: 0]
@@ -26,6 +27,7 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
   alias Tymeslot.Meetings.EmailVerificationToken
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
+  alias Tymeslot.Profiles
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.JobRefusal
@@ -150,9 +152,30 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
       assert render(view) =~ "Ihre Buchung ist bis"
       refute render(view) =~ "Your booking is held until"
       assert has_element?(view, "[data-testid='confirm-booking']", "Buchung bestätigen")
-      # Screen readers take the language from the markup, and the root
-      # layout's <html lang> is fixed before the token is read.
+      # Screen readers take the language from the markup.
       assert has_element?(view, "div[lang='de']")
+    end
+
+    test "the page is in the host's form of address from the first render", %{
+      conn: conn,
+      user: user,
+      type: type
+    } do
+      user.id
+      |> Profiles.get_profile()
+      |> Changeset.change(guest_address_form: "informal")
+      |> Repo.update!()
+
+      meeting = held(user, type, attendee_locale: "de")
+
+      static = conn |> get(path(meeting)) |> html_response(200)
+      assert_addressed(static, "Dein Link wird geprüft…", "Ihr Link")
+      assert static =~ ~s(<html lang="de")
+      assert static =~ "Bestätige deine Buchung"
+
+      {:ok, view, _html} = live(conn, path(meeting))
+      view |> render() |> assert_addressed("Deine Buchung ist bis", "Ihre Buchung")
+      view |> confirm() |> assert_addressed("Deine Buchung ist bestätigt", "Ihre Buchung")
     end
 
     test "declares a regional booking language as a BCP 47 tag", %{
@@ -425,6 +448,19 @@ defmodule TymeslotWeb.BookingVerificationLiveTest do
       assert reload(slot).status == :awaiting_verification
       refute_enqueued(worker: CalendarEventWorker)
       refute_enqueued(worker: EmailWorker)
+    end
+
+    test "a seat link's page is in the host's form of address", %{conn: conn, user: user} do
+      user.id
+      |> Profiles.get_profile()
+      |> Changeset.change(guest_address_form: "informal")
+      |> Repo.update!()
+
+      {_slot, seat} = held_seat(user, in_minutes(20))
+      seat = seat |> Changeset.change(locale: "de") |> Repo.update!()
+
+      {:ok, view, _html} = live(conn, seat_path(seat))
+      view |> render() |> assert_addressed("Deine Buchung ist bis", "Ihre Buchung")
     end
 
     test "a seat link confirms the seat", %{conn: conn, user: user} do

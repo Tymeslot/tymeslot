@@ -185,6 +185,14 @@ defmodule Tymeslot.Auth.AdminRolesTest do
       assert Repo.reload!(admin).is_admin
     end
 
+    test "refuses demoting the only verified admin beside an unverified one at a usable provider" do
+      admin = insert(:sso_user, is_admin: true)
+      _unverified = insert(:sso_user, is_admin: true, verified_at: nil)
+
+      assert {:error, :last_admin} = AdminRoles.demote(admin, admin.id)
+      assert Repo.reload!(admin).is_admin
+    end
+
     test "allows self-demotion when another admin signs in through a usable provider" do
       admin = insert(:user, is_admin: true)
 

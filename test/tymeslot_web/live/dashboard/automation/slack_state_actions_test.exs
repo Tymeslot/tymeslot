@@ -46,7 +46,7 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackStateActionsTest do
     )
 
     stub(Tymeslot.HTTPClientMock, :get, fn _url, _headers, _opts ->
-      {:error, %Mint.TransportError{reason: :timeout}}
+      {:error, %Req.TransportError{reason: :timeout}}
     end)
 
     conn = log_in_user(conn, user)

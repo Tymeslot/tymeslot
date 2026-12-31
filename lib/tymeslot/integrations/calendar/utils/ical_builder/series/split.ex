@@ -7,8 +7,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   module is their implementation.
 
   The split is made at the edited occurrence's slot, its original start on
-  the wall clock of the series' zone (the occurrence key). Every value is
-  compared with it on that wall clock, whatever form it is written in.
+  the wall clock of the series' zone: the occurrence key, or the time the clocks
+  skipped to show it there (`Series.Shift.slot/3`). Every value is compared with
+  it on that wall clock, whatever form it is written in.
 
   The tail is a series whose first occurrence is the slot, so an edit of
   "this and every following occurrence" of the original is an edit of every
@@ -20,13 +21,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   alias Tymeslot.Integrations.Calendar.CalDAV.Scheduling
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Length
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Shift
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series.Uid
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
-  alias Tymeslot.Utils.DateTimeUtils
 
   # The master's lines that list slots of the series, divided between the
   # two halves value by value.
@@ -39,12 +40,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   @spec split(String.t(), String.t(), map(), String.t() | nil, Scheduling.mode()) ::
           {:ok, halves()} | :first_occurrence | {:error, term()}
   def split(document, key, changes, timezone, mode) do
-    components = Document.components(document)
+    {components, key} = Document.open(document, key, timezone)
     uid = Uid.successor(document)
 
     with {:ok, plan} <- plan(components, key, timezone),
          :ok <- ensure_countable(plan),
          :ok <- ensure_occurrences_before(plan),
+         :ok <- ensure_on_rule(plan),
          {:ok, head} <- head(components, plan),
          {:ok, tail} <- tail(components, plan),
          {:ok, tail} <- Document.serialise(tail),
@@ -57,7 +59,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   @doc "See `ICalBuilder.Series.truncate/3`."
   @spec truncate(String.t(), String.t(), String.t() | nil) :: {:ok, String.t()} | {:error, term()}
   def truncate(document, key, timezone) do
-    components = Document.components(document)
+    {components, key} = Document.open(document, key, timezone)
 
     with {:ok, plan} <- plan(components, key, timezone),
          :ok <- ensure_occurrences_before(plan) do
@@ -80,17 +82,24 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
          :ok <- Document.ensure_placeable(components),
          properties = Document.properties(master),
          dtstart = ContentLines.find("DTSTART", properties),
-         {:ok, rule} <- find_rule(properties),
-         {:ok, slot} <- read(Shift.key_wall(key)),
+         {:ok, rule} <- find_rule(properties, dtstart, elem(zones, 0)),
+         {:ok, shown} <- read(Shift.key_wall(key)),
          {:ok, start} <- read(Shift.wall(dtstart, elem(zones, 0), timezone)) do
+      slot = Shift.slot(shown, start, elem(zones, 0))
+      first = first_start(dtstart, start, elem(zones, 0))
+      at = Shift.placed(slot, elem(zones, 0))
+
       {:ok,
        %{
-         dtstart: dtstart,
          slot: slot,
          shift: NaiveDateTime.diff(slot, start),
          zones: zones,
          slots: Document.slots(components, timezone),
-         before: count_before(dtstart, rule, start, slot, elem(zones, 0)),
+         # Counted the way the sync expands the rule, so the tail's COUNT and the
+         # head's end agree with what the sync shows. Exceptions are not left
+         # out: RFC 5545 counts an excluded occurrence towards COUNT all the same.
+         before: RecurrenceExpander.count_before(rule, first, at, start),
+         on_rule?: RecurrenceExpander.makes?(rule, first, at, start),
          countable?: countable?(rule),
          boundary: boundary(dtstart, slot, elem(zones, 0))
        }}
@@ -104,10 +113,19 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
     end
   end
 
-  defp find_rule(properties) do
+  # The rule as the sync reads it: a floating series' end is placed with the
+  # series, or the last date shown could be one the rule seems not to make.
+  defp find_rule(properties, dtstart, zone) do
     case ContentLines.find("RRULE", properties) do
-      nil -> {:error, :not_recurring}
-      line -> {:ok, line |> ContentLines.split_value() |> elem(1)}
+      nil ->
+        {:error, :not_recurring}
+
+      line ->
+        {_name_and_params, rule} = ContentLines.split_value(line)
+
+        if Timing.floating?(dtstart),
+          do: {:ok, RRule.place_until(rule, zone || "Etc/UTC")},
+          else: {:ok, rule}
     end
   end
 
@@ -119,13 +137,15 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   defp ensure_occurrences_before(%{before: 0}), do: :first_occurrence
   defp ensure_occurrences_before(_plan), do: :ok
 
-  # How many occurrences the rule makes before the slot, counted the way the
-  # sync expands it (`RecurrenceExpander`), so the tail's COUNT and the
-  # head's end agree with what the sync shows. Exceptions are not left out:
-  # RFC 5545 counts an excluded occurrence towards COUNT all the same.
-  defp count_before(dtstart, rule, start, slot, zone) do
-    first = if Timing.date?(dtstart), do: NaiveDateTime.to_date(start), else: instant(start, zone)
-    RecurrenceExpander.count_before(rule, first, instant(slot, zone))
+  # The tail's rule repeats from its start. A slot the rule does not make, such
+  # as a date the series lists beside it (`RDATE`), would move every occurrence
+  # after it to that date's day and time.
+  defp ensure_on_rule(%{on_rule?: true}), do: :ok
+  defp ensure_on_rule(_plan), do: {:error, :not_on_rule}
+
+  # The series' first start as the expander takes it.
+  defp first_start(dtstart, start, zone) do
+    if Timing.date?(dtstart), do: NaiveDateTime.to_date(start), else: Shift.placed(start, zone)
   end
 
   # The tail's COUNT is the one value the count is written into, so a split
@@ -147,18 +167,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
     cond do
       Timing.date?(dtstart) -> NaiveDateTime.to_date(slot)
       Timing.floating?(dtstart) -> slot
-      true -> instant(slot, zone)
+      true -> Shift.placed(slot, zone)
     end
-  end
-
-  # A wall clock on the series' clock as the instant the sync reads it as; a
-  # UTC series has no zone and is read in UTC.
-  defp instant(wall, zone) do
-    DateTimeUtils.create_datetime_safe(
-      NaiveDateTime.to_date(wall),
-      NaiveDateTime.to_time(wall),
-      zone || "Etc/UTC"
-    )
   end
 
   # --- The head: the original resource, ended before the slot ---
@@ -200,7 +210,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
     |> Document.map_ok(fn
       {:vevent, items} = vevent ->
         if Document.master?(vevent),
-          do: map_items(items, &tail_master_line(&1, plan)),
+          do: tail_master(items, plan),
           else: {:ok, vevent}
 
       line ->
@@ -208,10 +218,17 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
     end)
   end
 
+  # Every occurrence of a series lasts exactly as long as its first (RFC 5545
+  # §3.8.5.3), so the tail's first one has to last as long as the series'.
+  defp tail_master(items, plan) do
+    with {:ok, {:vevent, moved}} <- map_items(items, &tail_master_line(&1, plan)),
+         {:ok, moved} <- Length.keep(moved, items, plan.zones),
+         do: {:ok, {:vevent, moved}}
+  end
+
   defp tail_master_line(line, plan) do
     case ContentLines.property_name(line) do
-      "DTSTART" -> Shift.shift_line(line, plan.shift)
-      "DTEND" -> Shift.shift_line(line, plan.shift)
+      name when name in ["DTSTART", "DTEND"] -> Shift.shift_line(line, plan.shift)
       "RRULE" -> {:ok, map_value(line, &RRule.reduce_count(&1, plan.before))}
       name when name in @slot_lists -> keep_values(line, plan.slot, plan.zones, :from)
       _other -> {:ok, line}
@@ -249,17 +266,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
           {String.t() | nil, String.t() | nil},
           :before | :from
         ) :: {:ok, String.t() | :drop}
-  def keep_values(line, slot, {zone, timezone}, side) do
+  def keep_values(line, slot, zones, side) do
     {name_and_params, values} = ContentLines.split_value(line)
 
     kept =
       values
       |> String.split(",")
       |> Enum.filter(fn value ->
-        # A period (RDATE) is placed by its start.
-        start = value |> String.split("/") |> hd()
-
-        case Shift.wall(name_and_params <> ":" <> start, zone, timezone) do
+        case value_wall(name_and_params, value, zones) do
           {:ok, wall} -> NaiveDateTime.compare(wall, slot) == :lt == (side == :before)
           # Unreadable here is unreadable to the sync too: it stays with the
           # original resource rather than being carried.
@@ -271,6 +285,27 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
       [] -> {:ok, :drop}
       kept -> {:ok, name_and_params <> ":" <> Enum.join(kept, ",")}
     end
+  end
+
+  @doc "Whether the `EXDATE` or `RDATE` property `line` names `slot`, read as `keep_values/4` does."
+  @spec lists?(String.t(), NaiveDateTime.t(), {String.t() | nil, String.t() | nil}) :: boolean()
+  def lists?(line, slot, zones) do
+    {name_and_params, values} = ContentLines.split_value(line)
+
+    values
+    |> String.split(",")
+    |> Enum.any?(fn value ->
+      case value_wall(name_and_params, value, zones) do
+        {:ok, wall} -> NaiveDateTime.compare(wall, slot) == :eq
+        :error -> false
+      end
+    end)
+  end
+
+  # A period (RDATE) is placed by its start.
+  defp value_wall(name_and_params, value, {zone, timezone}) do
+    start = value |> String.split("/") |> hd()
+    Shift.wall(name_and_params <> ":" <> start, zone, timezone)
   end
 
   defp map_value(line, fun) do

@@ -11,6 +11,8 @@ defmodule Tymeslot.Emails.Templates.PollVoteReceipt do
 
   import Swoosh.Email
 
+  alias Tymeslot.Emails.RecipientLocale
+
   alias Tymeslot.Emails.Shared.{
     Buttons,
     Formatting,
@@ -41,7 +43,7 @@ defmodule Tymeslot.Emails.Templates.PollVoteReceipt do
     locale = Locales.acceptable(participant.locale, :booking) || Locales.booking_default_locale()
     host_name = PollHost.display_name(poll)
 
-    Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+    RecipientLocale.with_guest(locale, PollHost.address_form(poll), fn ->
       responses = response_lines(poll, participant, locale)
 
       html_body =

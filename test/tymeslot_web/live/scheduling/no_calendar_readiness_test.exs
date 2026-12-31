@@ -10,9 +10,11 @@ defmodule TymeslotWeb.Live.Scheduling.NoCalendarReadinessTest do
   @moduletag :scheduling
   @moduletag :live
 
+  import Tymeslot.AddressFormTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.Profiles
   alias TymeslotWeb.ThemeTestMatrix
 
   # The card's own strings, from the `errors` gettext domain. The heading is
@@ -43,6 +45,18 @@ defmodule TymeslotWeb.Live.Scheduling.NoCalendarReadinessTest do
 
   defp occurrences(haystack, needle),
     do: haystack |> String.split(needle) |> length() |> Kernel.-(1)
+
+  # The line is said to the organiser, whatever form their guests are read in.
+  test "the organiser's own line keeps the usual form of address", %{conn: conn} do
+    %{profile: profile} = seed_organizer("1", "no-cal-informal")
+    {:ok, _profile} = Profiles.update_guest_address(profile, %{guest_address_form: "informal"})
+
+    {:ok, view, _html} = live(conn, "/#{profile.username}?locale=de")
+
+    view
+    |> render()
+    |> assert_addressed("Falls Sie der Organisator sind", "Falls du der Organisator bist")
+  end
 
   for theme <- ThemeTestMatrix.all() do
     describe "booking page with no bookable calendar (#{theme.slug})" do

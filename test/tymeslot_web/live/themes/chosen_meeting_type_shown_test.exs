@@ -98,7 +98,7 @@ defmodule TymeslotWeb.Live.Themes.ChosenMeetingTypeShownTest do
             organizer_user_id: user.id,
             organizer_name: user.name,
             meeting_type: @name,
-            status: :confirmed
+            status: if(@action == :cancel_confirmed, do: :cancelled, else: :confirmed)
           )
 
         path =

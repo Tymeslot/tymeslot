@@ -34,7 +34,8 @@ export const DragMixin = {
     this.scrollFrame = null;
     this.escaped = false;
     this.escapeListener = (e) => {
-      if (e.key === "Escape") this.escapeDrag();
+      // The key is spent: the dashboard tour must not end on it too.
+      if (e.key === "Escape" && this.escapeDrag()) e.preventDefault();
     };
     this.scrollListener = () => this.followPointer();
     this.dragListeners = [
@@ -249,7 +250,8 @@ export const DragMixin = {
     return wasDragging;
   },
 
-  // Shows the new time at once and asks the server to make it so.
+  // Shows the new time at once and asks the server to make it so. The zone goes
+  // with it: the server may already be on one this grid has yet to be sent.
   commitMove(id, range) {
     const start = formatWall(range.startMin);
     const end = formatWall(range.endMin);
@@ -258,7 +260,7 @@ export const DragMixin = {
     this.render();
     // A series event asks which events to change; focus returns after that modal.
     this.watchModal?.(id);
-    this.pushEventTo(this.el, "calendar:move", { id, start, end });
+    this.pushEventTo(this.el, "calendar:move", { id, start, end, timezone: this.settings.timezone });
   },
 
   // Where the day columns are on screen, and the scale they are drawn at.

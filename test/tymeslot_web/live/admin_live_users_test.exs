@@ -197,21 +197,6 @@ defmodule TymeslotWeb.AdminLiveUsersTest do
       assert redirected_to(conn) == ~p"/dashboard"
       assert Flash.get(conn.assigns.flash, :error) == "Admin access required."
     end
-
-    test "after self-demote, the dashboard dropdown no longer shows Admin Settings",
-         %{conn: conn, admin: admin} do
-      # The dashboard requires onboarding to be complete before it renders.
-      {:ok, admin} =
-        admin
-        |> Changeset.change(onboarding_completed_at: DateTime.utc_now(:second))
-        |> Repo.update()
-
-      {:ok, _user} = AdminUserQueries.set_admin(admin, false)
-
-      {:ok, _lv, html} = live(conn, ~p"/dashboard")
-
-      refute html =~ "Admin Settings"
-    end
   end
 
   defp promote_button(lv, id) do

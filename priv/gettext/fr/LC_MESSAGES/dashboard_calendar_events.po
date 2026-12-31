@@ -54,7 +54,7 @@ msgstr "Échec de la mise à jour de l’événement - modifications annulées"
 #: lib/tymeslot/calendar_grid/event_creation.ex
 #, elixir-autogen, elixir-format
 msgid "Google Calendar saved the event but didn't return a Meet link — please try again or add it manually."
-msgstr "Google Calendar a enregistré l’événement, mais n’a pas renvoyé de lien Meet ; réessayez ou ajoutez-le manuellement."
+msgstr "Google Agenda a enregistré l’événement, mais n’a pas renvoyé de lien Meet ; réessayez ou ajoutez-le manuellement."
 
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
 #, elixir-autogen, elixir-format
@@ -446,7 +446,7 @@ msgstr "Lieux enregistrés"
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Shown on the calendar entry and in every invitation."
-msgstr "Affiché dans l’entrée d’agenda et dans chaque invitation."
+msgstr "Affiché dans l’entrée de calendrier et dans chaque invitation."
 
 #: lib/tymeslot_web/live/dashboard/calendar/creation.ex
 #: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
@@ -534,3 +534,13 @@ msgstr "La série de cet événement a changé. Ouvrez à nouveau l’événemen
 #, elixir-autogen, elixir-format
 msgid "This series uses a time zone that only your calendar app knows, so it cannot be changed like this here. Please make this change in your calendar app."
 msgstr "Cette série utilise un fuseau horaire que seule votre application de calendrier connaît, et ne peut donc pas être modifiée ici de cette façon. Veuillez effectuer cette modification dans votre application de calendrier."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "The clocks change at the time of this event, so the events after it cannot be changed from here. Please start from the next event of the series."
+msgstr "Le changement d’heure tombe au moment de cet événement, et ceux qui le suivent ne peuvent donc pas être modifiés ici. Veuillez partir de l’événement suivant de la série."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This date was added to the series outside its repeat rule, so the events after it cannot be changed from here. Please change this event on its own, or start from another date of the series."
+msgstr "Cette date a été ajoutée à la série en dehors de sa règle de répétition, et les événements qui la suivent ne peuvent donc pas être modifiés ici. Veuillez modifier cet événement individuellement, ou partir d’une autre date de la série."

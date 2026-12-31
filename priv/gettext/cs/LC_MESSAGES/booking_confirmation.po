@@ -19,28 +19,28 @@ msgstr "%{minutes} min"
 #: lib/tymeslot_web/themes/quill/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}, your meeting %{organizer} has been rescheduled."
-msgstr "%{name}, vaše schůzka %{organizer} byla přesunuta."
+msgstr "%{name}, <<vaše|tvoje>> schůzka %{organizer} byla přesunuta."
 
 #: lib/tymeslot_web/themes/quill/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}, your meeting %{organizer} is all set."
-msgstr "%{name}, vaše schůzka %{organizer} je připravena."
+msgstr "%{name}, <<vaše|tvoje>> schůzka %{organizer} je připravena."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}, your meeting %{organizer} is confirmed"
-msgstr "%{name}, vaše schůzka %{organizer} je potvrzena"
+msgstr "%{name}, <<vaše|tvoje>> schůzka %{organizer} je potvrzena"
 
 #: lib/tymeslot_web/themes/shared/confirmation_text.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}, your request has been sent."
-msgstr "%{name}, vaše žádost byla odeslána."
+msgstr "%{name}, <<vaše|tvoje>> žádost byla odeslána."
 
 #: lib/tymeslot_web/themes/shared/confirmation_text.ex
 #, elixir-autogen, elixir-format
 msgid "%{name}, your request to %{organizer_name} has been sent."
-msgstr "%{name}, vaše žádost pro %{organizer_name} byla odeslána."
+msgstr "%{name}, <<vaše|tvoje>> žádost byla odeslána hostiteli %{organizer_name}."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
@@ -75,7 +75,7 @@ msgstr "Rezervace byla potvrzena"
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "Changed your mind? Your request email has a link to withdraw it."
-msgstr "Změna plánu? E-mail s vaší žádostí obsahuje odkaz k jejímu stažení."
+msgstr "Změna plánu? E-mail s <<vaší|tvou>> žádostí obsahuje odkaz k jejímu stažení."
 
 #: lib/tymeslot_web/themes/quill/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
@@ -128,12 +128,12 @@ msgstr "Schůzka byla přesunuta!"
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "Need to make changes? Check your email for reschedule options"
-msgstr "Potřebujete něco změnit? Možnosti přesunutí najdete ve svém e-mailu"
+msgstr "<<Potřebujete|Potřebuješ>> něco změnit? Možnosti přesunutí <<najdete|najdeš>> ve svém e-mailu"
 
 #: lib/tymeslot_web/themes/quill/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "Need to reschedule? Check your confirmation email."
-msgstr "Potřebujete schůzku přesunout? Podívejte se do potvrzovacího e-mailu."
+msgstr "<<Potřebujete|Potřebuješ>> schůzku přesunout? <<Podívejte|Podívej>> se do potvrzovacího e-mailu."
 
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
@@ -185,7 +185,7 @@ msgstr "Časové pásmo"
 #: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
 #, elixir-autogen, elixir-format
 msgid "You're All Set!"
-msgstr "Máte hotovo!"
+msgstr "<<Máte|Máš>> hotovo!"
 
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex
 #: lib/tymeslot_web/themes/shared/confirmation_text.ex
@@ -196,7 +196,7 @@ msgstr "s hostitelem %{name}"
 #: lib/tymeslot_web/themes/shared/confirmation_text.ex
 #, elixir-autogen, elixir-format
 msgid "Check your inbox"
-msgstr "Zkontrolujte svou e-mailovou schránku"
+msgstr "<<Zkontrolujte|Zkontroluj>> svou e-mailovou schránku"
 
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
@@ -221,47 +221,47 @@ msgstr "Odesláno znovu. Doručení může chvíli trvat."
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "The email could not be sent. Please try again."
-msgstr "E-mail se nepodařilo odeslat. Zkuste to prosím znovu."
+msgstr "E-mail se nepodařilo odeslat. <<Zkuste|Zkus>> to prosím znovu."
 
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "The time was released because the booking was not confirmed in time. Please book again."
-msgstr "Termín byl uvolněn, protože rezervace nebyla včas potvrzena. Rezervujte si prosím znovu."
+msgstr "Termín byl uvolněn, protože rezervace nebyla včas potvrzena. <<Rezervujte|Rezervuj>> si prosím znovu."
 
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "This booking is no longer waiting for your confirmation, so there is nothing to resend."
-msgstr "Tato rezervace už nečeká na vaše potvrzení, takže není co posílat znovu."
+msgstr "Tato rezervace už nečeká na <<vaše|tvoje>> potvrzení, takže není co posílat znovu."
 
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Too many attempts. Try again in a moment."
-msgstr "Příliš mnoho pokusů. Zkuste to za chvíli znovu."
+msgstr "Příliš mnoho pokusů. <<Zkuste|Zkus>> to za chvíli znovu."
 
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "We cannot send the email again. If it has not arrived, check your spam folder."
-msgstr "E-mail už znovu poslat nemůžeme. Pokud nedorazil, podívejte se do složky se spamem."
+msgstr "E-mail už znovu poslat nemůžeme. Pokud nedorazil, <<podívejte|podívej>> se do složky se spamem."
 
 #: lib/tymeslot_web/themes/shared/confirmation_text.ex
 #, elixir-autogen, elixir-format
 msgid "We have sent a link to %{email}. Click it by %{by_deadline} to confirm your booking. Until then the time is held for you."
-msgstr "Odkaz jsme poslali na %{email}. Rezervaci potvrdíte, když na něj kliknete do %{by_deadline}. Do té doby je termín pro vás rezervovaný."
+msgstr "Odkaz jsme poslali na %{email}. Rezervaci <<potvrdíte|potvrdíš>>, když na něj <<kliknete|klikneš>> do %{by_deadline}. Do té doby je termín pro <<vás|tebe>> rezervovaný."
 
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "The organiser is changing this meeting's time, so the email cannot be sent again for now. You can try again while your place is held."
-msgstr "Organizátor právě mění termín této schůzky, takže e-mail zatím nelze odeslat znovu. Můžete to zkusit později, dokud je pro vás místo rezervované."
+msgstr "Organizátor právě mění termín této schůzky, takže e-mail zatím nelze odeslat znovu. <<Můžete|Můžeš>> to zkusit později, dokud je pro <<vás|tebe>> místo rezervované."
 
 #: lib/tymeslot_web/themes/shared/confirmation_text.ex
 #, elixir-autogen, elixir-format
 msgid "We have sent a link to %{email}. Click it by %{by_deadline} to confirm your booking. Until then your place is held for you."
-msgstr "Odkaz jsme poslali na %{email}. Rezervaci potvrdíte, když na něj kliknete do %{by_deadline}. Do té doby je místo pro vás rezervované."
+msgstr "Odkaz jsme poslali na %{email}. Rezervaci <<potvrdíte|potvrdíš>>, když na něj <<kliknete|klikneš>> do %{by_deadline}. Do té doby je místo pro <<vás|tebe>> rezervované."
 
 #: lib/tymeslot_web/themes/shared/components/verification_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Your place was released because the booking was not confirmed in time. Please book again."
-msgstr "Vaše místo bylo uvolněno, protože rezervace nebyla včas potvrzena. Rezervujte si prosím znovu."
+msgstr "<<Vaše|Tvoje>> místo bylo uvolněno, protože rezervace nebyla včas potvrzena. <<Rezervujte|Rezervuj>> si prosím znovu."
 
 #: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
 #: lib/tymeslot_web/themes/paper/scheduling/components/confirmation_component.ex

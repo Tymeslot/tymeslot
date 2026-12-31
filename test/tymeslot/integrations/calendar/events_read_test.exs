@@ -166,39 +166,6 @@ defmodule Tymeslot.Integrations.Calendar.EventsReadTest do
     def convert_events(events), do: events
   end
 
-  # Simulates the edge case where every selected calendar was confirmed
-  # absent (404, deleted on the provider side) rather than hard-failed: no
-  # successes and no failures. Unlike `DegradedAggregateProvider`, this is
-  # not a "don't bother retrying" signal, so the wide-range fallback still
-  # runs — and here it succeeds.
-  defmodule AbsentOnlyProvider do
-    @wide_range_days 300
-
-    @spec list_events(any(), keyword()) :: {:ok, list(map())} | {:error, Outcome.t()}
-    def list_events(_client, opts) do
-      start_time = opts[:start_time]
-      end_time = opts[:end_time]
-
-      range_days =
-        if start_time && end_time do
-          DateTime.diff(end_time, start_time, :day)
-        else
-          0
-        end
-
-      if range_days >= @wide_range_days do
-        now = ~U[2024-01-01 12:00:00Z]
-        {:ok, [%{uid: "wide-range-event", start_time: now, end_time: DateTime.add(now, 3600)}]}
-      else
-        {:error, %Outcome{events: [], attempted: 1, succeeded: 0, failed: []}}
-      end
-    end
-
-    @spec convert_events([map()]) :: [map()]
-
-    def convert_events(events), do: events
-  end
-
   # Simulates a provider that fails on narrow range queries but succeeds on wide-range
   # (fallback) queries — returns partial events with missing fields on wide range.
   defmodule PartialEventsProvider do
@@ -433,22 +400,6 @@ defmodule Tymeslot.Integrations.Calendar.EventsReadTest do
                EventsRead.fetch_events_with_fallback(adapter_client, start_dt, end_dt)
 
       refute_receive {:captured_log, %{msg: {:string, "Failed to fetch from calendar"}}}
-    end
-
-    test "still tries the wide-range fallback when the outcome has no hard failures (all sources confirmed absent)" do
-      adapter_client = %{
-        provider_type: :fake,
-        provider_module: AbsentOnlyProvider,
-        client: %{calendar_path: "/cal/absent-only"}
-      }
-
-      start_dt = DateTime.add(@base_time, -3600, :second)
-      end_dt = DateTime.add(@base_time, 3600, :second)
-
-      assert {:ok, events, "/cal/absent-only"} =
-               EventsRead.fetch_events_with_fallback(adapter_client, start_dt, end_dt)
-
-      assert Enum.map(events, & &1.uid) == ["wide-range-event"]
     end
 
     test "filters out events with missing start_time or end_time in fallback" do

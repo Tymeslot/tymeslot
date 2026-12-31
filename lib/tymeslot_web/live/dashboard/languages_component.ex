@@ -4,8 +4,10 @@ defmodule TymeslotWeb.Dashboard.LanguagesComponent do
 
     * **Settings**, at `/dashboard/languages` (`SettingsTab`): the original
       language, the languages invitees can choose (ticking one makes it a
-      translation language) and whether every interface language is offered
-      too, saved through `Tymeslot.Profiles.update_booking_languages/2`.
+      translation language) and whether every booking language is offered
+      too, saved through `Tymeslot.Profiles.update_booking_languages/2`,
+      and how guests are addressed (`GuestAddressCard`), saved apart from
+      them through `Tymeslot.Profiles.update_guest_address/2`.
     * **Translations**, at `/dashboard/languages/:language`
       (`TranslationsTab`): a flag tab per translation language, and every
       translatable record (`Tymeslot.ContentTranslations.Catalogue.items/1`)
@@ -34,6 +36,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesComponent do
   alias Tymeslot.Profiles
   alias TymeslotWeb.Components.CoreComponents.Forms
   alias TymeslotWeb.Components.CoreComponents.Navigation
+  alias TymeslotWeb.Dashboard.Languages.GuestAddressCard
   alias TymeslotWeb.Dashboard.Languages.RemoveLanguageModal
   alias TymeslotWeb.Dashboard.Languages.SettingsTab
   alias TymeslotWeb.Dashboard.Languages.TranslationEditor
@@ -185,6 +188,22 @@ defmodule TymeslotWeb.Dashboard.LanguagesComponent do
   def handle_event("toggle_offer_all", _params, socket) do
     offer_all = not Languages.restricted?(socket.assigns.profile)
     {:noreply, save(socket, %{offer_all_locales: not offer_all})}
+  end
+
+  # The card shows the form in force, which may be the instance's; only a click
+  # stores one, the form already shown included. An empty form, from "Use
+  # default", clears the host's own.
+  def handle_event("set_guest_address", %{"form" => form}, socket) do
+    case Profiles.update_guest_address(socket.assigns.profile, %{guest_address_form: form}) do
+      {:ok, profile} ->
+        send(self(), {:profile_updated, profile})
+        Flash.info(dgettext("dashboard_languages", "Form of address saved"))
+        {:noreply, assign(socket, :profile, profile)}
+
+      {:error, _changeset} ->
+        Flash.error(dgettext("dashboard_languages", "Couldn't save the form of address."))
+        {:noreply, socket}
+    end
   end
 
   def handle_event("cancel_remove", _params, socket),
@@ -376,6 +395,7 @@ defmodule TymeslotWeb.Dashboard.LanguagesComponent do
               progress={@progress}
               myself={@myself}
             />
+            <GuestAddressCard.guest_address_card profile={@profile} myself={@myself} />
           <% end %>
         </div>
       </.dashboard_page>

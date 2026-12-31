@@ -50,49 +50,63 @@ defmodule Tymeslot.Auth.AdminUserQueries do
   end
 
   @doc """
-  Returns `true` if at least one admin can actually sign in with email +
-  password today.
+  Returns `true` if at least one admin can actually sign in today through one
+  of `usable_paths`: `:password`, `:google`, `:github` or `:oauth`.
 
-  Mirrors the gate `Tymeslot.Auth.Authentication.verify_user_password/2`
-  applies at login: a `password_hash` alone is not enough — the account must
-  also not be OAuth-only (`provider` is `nil`/`"email"`) and must be verified
-  (`verified_at` set), or the login attempt is rejected before the password
-  is even checked. Counting an admin who cannot pass that gate would let the
-  lockout guard in `Tymeslot.AppSettings.LockoutPolicy` permit disabling the
-  last working sign-in path. If `verify_user_password/2`'s conditions change,
-  this query must change with them.
+  Every path refuses an account whose email is unverified (`verified_at` is
+  `nil`), and admits only the admins whose own account it matches, so one that
+  is switched on is not enough:
+
+    * `:password` mirrors the gate
+      `Tymeslot.Auth.Authentication.verify_user_password/2` applies at login: a
+      `password_hash` alone is not enough, as the account must also not be
+      OAuth-only (`provider` is `nil`/`"email"`). If those conditions change,
+      this must change with them.
+    * a provider needs the account to carry an identity there:
+      `Tymeslot.Auth.OAuth.UserRegistration.find_existing_user/2` never matches
+      an account by its email.
+
+  An unverified admin with an identity at a provider may still get in, which
+  this does not count; see `any_admin_might_sign_in?/2`.
+
+  An admin whose account is pending deletion does not count: signing in leads
+  such an account to the restore page alone, and the account is about to go.
+
+  `usable_paths` is data, not a config lookup: callers pass the paths switched
+  on (and, for a provider, configured) system-wide, as
+  `Tymeslot.AppSettings.LockoutPolicy` works them out. This keeps the query
+  module free of `AppSettings` reads.
   """
-  @spec any_admin_uses_password_auth?(module()) :: boolean()
-  def any_admin_uses_password_auth?(repo \\ Repo) do
-    repo.exists?(
-      from(u in UserSchema,
-        where:
-          u.is_admin and
-            not is_nil(u.password_hash) and
-            not is_nil(u.verified_at) and
-            (is_nil(u.provider) or u.provider == "email"),
-        select: 1,
-        limit: 1
-      )
-    )
+  @spec any_admin_can_sign_in?([atom()], module()) :: boolean()
+  def any_admin_can_sign_in?(usable_paths, repo \\ Repo) do
+    usable_paths
+    |> signin_capable_admins()
+    |> repo.exists?()
+  end
+
+  @doc """
+  As `any_admin_can_sign_in?/2`, but also `true` for an unverified admin with
+  an identity at a provider in `usable_paths`.
+
+  Signing in there verifies the account when the provider vouches for its
+  email, and emails it a verification link otherwise
+  (`Tymeslot.Auth.SocialAuthentication.admit/3`), so the provider may be that
+  admin's way back in. Whether it is cannot be known beforehand: use this to
+  avoid closing such a way in, never as evidence that an admin remains.
+  """
+  @spec any_admin_might_sign_in?([atom()], module()) :: boolean()
+  def any_admin_might_sign_in?(usable_paths, repo \\ Repo) do
+    any_admin_can_sign_in?(usable_paths, repo) or
+      usable_paths
+      |> List.delete(:password)
+      |> admins_matching()
+      |> repo.exists?()
   end
 
   @doc """
   Counts admins, other than `excluded_user_id`, who can actually sign in
-  today through one of `usable_paths`: `:password` (per
-  `any_admin_uses_password_auth?/1`'s criteria), `:google`, `:github` or
-  `:oauth`.
-
-  `usable_paths` is data, not a config lookup: the caller
-  (`Tymeslot.Auth.AdminRoles.remaining_signin_capable_admins?/1`) passes
-  `Tymeslot.AppSettings.LockoutPolicy.usable_signin_paths/0`, the paths
-  switched on (and, for SSO, credential-configured) system-wide. This keeps
-  the query module free of `AppSettings` reads while still refusing to count
-  an identity nobody can currently use to log in.
-
-  An admin whose account is pending deletion does not count either: signing
-  in leads such an account to the restore page alone, and the account is
-  about to go.
+  today through one of `usable_paths`, by the criteria of
+  `any_admin_can_sign_in?/2`.
 
   Used to guard demoting or deleting the last admin: counting bare `is_admin`
   rows (as `count_admins/1` does) would let an operator demote the only admin
@@ -101,28 +115,31 @@ defmodule Tymeslot.Auth.AdminUserQueries do
   """
   @spec count_signin_capable_admins_excluding(integer(), [atom()], module()) :: non_neg_integer()
   def count_signin_capable_admins_excluding(excluded_user_id, usable_paths, repo \\ Repo) do
-    condition =
-      dynamic(
-        [u],
-        u.is_admin and u.id != ^excluded_user_id and is_nil(u.deletion_scheduled_at) and
-          ^signin_capable_condition(usable_paths)
-      )
+    usable_paths
+    |> signin_capable_admins()
+    |> where([u], u.id != ^excluded_user_id)
+    |> repo.aggregate(:count, :id)
+  end
 
-    repo.aggregate(
-      from(u in UserSchema, where: ^condition),
-      :count,
-      :id
+  defp signin_capable_admins(usable_paths) do
+    from(u in admins_matching(usable_paths), where: not is_nil(u.verified_at))
+  end
+
+  # The admins whose account matches one of the paths, verified or not.
+  defp admins_matching(usable_paths) do
+    from(u in UserSchema,
+      where: u.is_admin and is_nil(u.deletion_scheduled_at),
+      where: ^path_condition(usable_paths)
     )
   end
 
-  defp signin_capable_condition(usable_paths) do
+  defp path_condition(usable_paths) do
     Enum.reduce(usable_paths, dynamic(false), fn
       :password, acc ->
         dynamic(
           [u],
           ^acc or
-            (not is_nil(u.password_hash) and not is_nil(u.verified_at) and
-               (is_nil(u.provider) or u.provider == "email"))
+            (not is_nil(u.password_hash) and (is_nil(u.provider) or u.provider == "email"))
         )
 
       :google, acc ->

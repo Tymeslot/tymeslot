@@ -20,18 +20,19 @@ defmodule TymeslotWeb.EmbedJsTest do
            "embed.js not found at #{@embed_js_source} — behavioral tests in embed.test.js depend on this file"
   end
 
-  # The script cannot read the config, so it keeps its own copy of the
-  # booking-only codes, which it never picks from the visitor's browser.
-  test "embed.js lists exactly the configured booking-only locales" do
-    [_declaration, list] =
-      Regex.run(~r/const BOOKING_ONLY = \[([^\]]*)\];/, File.read!(@embed_js_source))
+  # The script cannot read the server's catalogues, so it carries its own
+  # words for every language a booking page can be in, keyed by lowercase tag.
+  test "embed.js has words for exactly the booking locales" do
+    [_declaration, strings] =
+      Regex.run(~r/const STRINGS = \{\n(.*?)\n  \};/s, File.read!(@embed_js_source))
 
-    codes = ~r/'([^']+)'/ |> Regex.scan(list) |> Enum.map(fn [_quoted, code] -> code end)
+    keys =
+      ~r/^    '?([a-z-]+)'?: \{$/m
+      |> Regex.scan(strings, capture: :all_but_first)
+      |> List.flatten()
 
-    booking_only =
-      Enum.filter(Locales.supported_codes(:booking), &Locales.booking_only?/1)
+    tags = Enum.map(Locales.supported_codes(:booking), &String.downcase(Locales.bcp47(&1)))
 
-    assert booking_only != []
-    assert Enum.sort(codes) == Enum.sort(booking_only)
+    assert Enum.sort(keys) == Enum.sort(tags)
   end
 end

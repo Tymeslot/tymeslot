@@ -1,7 +1,7 @@
 defmodule Tymeslot.Auth.OAuth.Client do
   @moduledoc """
-  The HTTP side of social sign-in: the authorise URL, the code exchange, and
-  authenticated requests to the provider's API. What differs per provider
+  The HTTP side of social sign-in: the authorise and logout URLs, the code
+  exchange, and authenticated requests to the provider's API. What differs per provider
   comes from `Tymeslot.Auth.OAuth.Providers`.
 
   Requests go through `Tymeslot.Infrastructure.HTTPClient` directly rather
@@ -17,6 +17,13 @@ defmodule Tymeslot.Auth.OAuth.Client do
   @user_agent "Tymeslot-Scheduler"
 
   @type provider :: Providers.provider()
+  @typedoc """
+  What a code is exchanged for. `id_token` is `nil` from a provider that is not
+  OIDC, or when the scope leaves out `openid`. Its signature is not checked, so
+  nothing may be decided from its contents; it is only handed back to the
+  provider when signing out.
+  """
+  @type tokens :: %{access_token: String.t(), id_token: String.t() | nil}
   @type error :: {:provider_rejected, term()} | {:transport, term()} | {:invalid_response, term()}
 
   @doc """
@@ -29,7 +36,7 @@ defmodule Tymeslot.Auth.OAuth.Client do
     config = Providers.config(provider)
 
     query =
-      Map.merge(Providers.fetch!(provider).authorize_params, %{
+      Map.merge(Providers.authorize_params(provider), %{
         response_type: "code",
         client_id: config.client_id,
         redirect_uri: redirect_uri,
@@ -43,14 +50,41 @@ defmodule Tymeslot.Auth.OAuth.Client do
   end
 
   @doc """
-  Exchanges the authorisation code for an access token, proving possession
-  of the PKCE code verifier.
+  The URL that signs the visitor out at the provider, or `nil` when the
+  provider has none configured. With the session's `id_token` it carries the
+  RP-Initiated Logout parameters, `return_url` among them; without one it is
+  the configured URL as it stands (see `Tymeslot.Auth.OAuth.ProviderLogout`).
+  """
+  @spec logout_url(provider() | nil, String.t() | nil, String.t()) :: String.t() | nil
+  def logout_url(provider, id_token, return_url) do
+    case {Providers.logout_url(provider), id_token} do
+      {nil, _id_token} ->
+        nil
+
+      {url, nil} ->
+        url
+
+      {url, id_token} ->
+        query =
+          URI.encode_query(%{
+            id_token_hint: id_token,
+            client_id: Providers.config(provider).client_id,
+            post_logout_redirect_uri: return_url
+          })
+
+        url |> URI.parse() |> URI.append_query(query) |> URI.to_string()
+    end
+  end
+
+  @doc """
+  Exchanges the authorisation code for the provider's tokens, proving
+  possession of the PKCE code verifier.
 
   The client authenticates with HTTP Basic and also names itself in the
   body, which every provider here accepts.
   """
   @spec exchange_code(provider(), String.t(), String.t(), String.t()) ::
-          {:ok, String.t()} | {:error, error()}
+          {:ok, tokens()} | {:error, error()}
   def exchange_code(provider, code, code_verifier, redirect_uri) do
     config = Providers.config(provider)
 
@@ -69,8 +103,8 @@ defmodule Tymeslot.Auth.OAuth.Client do
     ]
 
     case request(:post, config.token_url, body, headers) do
-      {:ok, %{"access_token" => token}} when is_binary(token) and token != "" ->
-        {:ok, token}
+      {:ok, %{"access_token" => token} = response} when is_binary(token) and token != "" ->
+        {:ok, %{access_token: token, id_token: id_token(response)}}
 
       # GitHub answers a bad or reused code with 200 and an `error` field.
       {:ok, %{} = response} ->
@@ -83,6 +117,9 @@ defmodule Tymeslot.Auth.OAuth.Client do
         error
     end
   end
+
+  defp id_token(%{"id_token" => token}) when is_binary(token) and token != "", do: token
+  defp id_token(_response), do: nil
 
   @doc """
   The signed-in user's profile from the provider's userinfo endpoint.

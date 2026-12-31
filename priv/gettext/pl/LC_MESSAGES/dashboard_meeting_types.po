@@ -41,7 +41,7 @@ msgstr "Zapisz link"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
 #, elixir-autogen, elixir-format
 msgid "Unlisted"
-msgstr "Ukryty"
+msgstr "Poza listą"
 
 #: lib/tymeslot_web/components/dashboard/meeting_types/booking_link_modal.ex
 #, elixir-autogen, elixir-format
@@ -313,12 +313,12 @@ msgstr "Ta lokalizacja jest jedyną lokalizacją grupowego typu spotkania, więc
 msgid "Group · up to %{count}"
 msgstr "Grupa · do %{count}"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
 #, elixir-autogen, elixir-format
 msgid "Group bookings are not included in your current plan, so this meeting type is taking no new bookings. Existing bookings are unaffected. Upgrade, or set the participant limit to 1, to take bookings again."
 msgstr "Rezerwacje grupowe nie są objęte twoim obecnym planem, dlatego ten typ spotkania nie przyjmuje nowych rezerwacji. Istniejące rezerwacje pozostają bez zmian. Przejdź na wyższy plan lub ustaw limit uczestników na 1, aby znów przyjmować rezerwacje."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
 #, elixir-autogen, elixir-format
 msgid "Paused"
 msgstr "Wstrzymany"
@@ -391,7 +391,7 @@ msgstr "Zajęte miejsca: %{count}/%{capacity}"
 msgid "Next date: %{date}"
 msgstr "Następny termin: %{date}"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
 #, elixir-autogen
 msgid "Not offered"
 msgstr "Niedostępny"
@@ -401,12 +401,7 @@ msgstr "Niedostępny"
 msgid "No open dates"
 msgstr "Brak otwartych terminów"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
-#, elixir-autogen, elixir-format
-msgid "Not on your booking page until one of its dates is open for registration. Plan a date, or move a registration close."
-msgstr "Nie pojawi się na stronie rezerwacji, dopóki żaden z terminów nie będzie otwarty na zapisy. Zaplanuj termin albo przesuń koniec zapisów."
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
 #, elixir-autogen
 msgid "Not offered to guests until payments are reconnected. Existing bookings are unaffected."
 msgstr "Ten typ spotkania nie jest dostępny dla gości, dopóki nie połączysz ponownie płatności. Istniejące rezerwacje pozostają bez zmian."
@@ -663,3 +658,23 @@ msgstr[2] "Kwota %{amount} za nadchodzące terminy zostanie zwrócona %{count} o
 #, elixir-autogen, elixir-format
 msgid "Not on your booking page until the package has at least two dates, all of them still to come, open for registration and with a seat left."
 msgstr "Nie pojawi się na stronie rezerwacji, dopóki pakiet nie będzie mieć co najmniej dwóch terminów: wszystkich nadchodzących, otwartych na zapisy i z wolnym miejscem."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
+#, elixir-autogen, elixir-format
+msgid "Group bookings are not included in your current plan, so this event is taking no new bookings. Existing bookings are unaffected. Upgrade to take bookings again."
+msgstr "Rezerwacje grupowe nie są objęte twoim obecnym planem, dlatego to wydarzenie nie przyjmuje nowych rezerwacji. Istniejące rezerwacje pozostają bez zmian. Przejdź na wyższy plan, aby znów przyjmować rezerwacje."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting payments are not included in your current plan, so this event is taking no new bookings. Existing bookings are unaffected. Upgrade to take bookings again."
+msgstr "Płatności za spotkania nie są objęte twoim obecnym planem, dlatego to wydarzenie nie przyjmuje nowych rezerwacji. Istniejące rezerwacje pozostają bez zmian. Przejdź na wyższy plan, aby znów przyjmować rezerwacje."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/not_taking_bookings.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting payments are not included in your current plan, so this meeting type is taking no new bookings. Existing bookings are unaffected. Upgrade to take bookings again."
+msgstr "Płatności za spotkania nie są objęte twoim obecnym planem, dlatego ten typ spotkania nie przyjmuje nowych rezerwacji. Istniejące rezerwacje pozostają bez zmian. Przejdź na wyższy plan, aby znów przyjmować rezerwacje."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#, elixir-autogen, elixir-format
+msgid "Not on your booking page until one of its dates is open for registration with a seat left. Plan a date, move a registration close, or raise the participant limit."
+msgstr "Pojawi się na stronie rezerwacji dopiero wtedy, gdy co najmniej jeden termin będzie otwarty na zapisy i będzie mieć wolne miejsce. Zaplanuj termin, przesuń koniec zapisów albo zwiększ limit uczestników."
