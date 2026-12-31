@@ -85,6 +85,26 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
     end
   end
 
+  describe "DEFAULT_TIMEZONE" do
+    test "sets the default timezone" do
+      env = %{"PHX_HOST" => "cal.example.com", "DEFAULT_TIMEZONE" => "Europe/Prague"}
+
+      assert docker_config(env)[:default_timezone] == "Europe/Prague"
+    end
+
+    test "keeps the built-in default when blank" do
+      env = %{"PHX_HOST" => "cal.example.com", "DEFAULT_TIMEZONE" => ""}
+
+      refute Keyword.has_key?(docker_config(env), :default_timezone)
+    end
+
+    test "refuses to boot on an unknown zone, naming the variable" do
+      assert_raise ArgumentError, ~r/DEFAULT_TIMEZONE must be an IANA timezone/, fn ->
+        docker_config(%{"PHX_HOST" => "cal.example.com", "DEFAULT_TIMEZONE" => "Prague"})
+      end
+    end
+  end
+
   # Compose passes an empty `KEY=` line in `.env` through as an empty string.
   describe "a blank URL_SCHEME" do
     for blank <- ["", "  "] do

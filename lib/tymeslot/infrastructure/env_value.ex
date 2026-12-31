@@ -7,6 +7,8 @@ defmodule Tymeslot.Infrastructure.EnvValue do
   rather than `nil`.
   """
 
+  alias Tymeslot.Timezones
+
   @doc "The trimmed value, or `nil` when it is unset, empty or only whitespace."
   @spec blank_to_nil(String.t() | nil) :: String.t() | nil
   def blank_to_nil(nil), do: nil
@@ -54,6 +56,26 @@ defmodule Tymeslot.Infrastructure.EnvValue do
 
   defp parse_boolean!(name, value),
     do: raise(ArgumentError, "#{name} must be true or false, got #{inspect(value)}")
+
+  @doc """
+  The IANA timezone in the environment variable `name`'s `value`, renamed zones
+  normalised, or `nil` when it is unset or blank. Raises `ArgumentError`,
+  naming the variable, for a zone the timezone database does not know.
+  """
+  @spec timezone!(String.t(), String.t() | nil) :: String.t() | nil
+  def timezone!(name, value) do
+    with trimmed when is_binary(trimmed) <- blank_to_nil(value) do
+      timezone = Timezones.normalize(trimmed)
+
+      if Timezones.valid?(timezone),
+        do: timezone,
+        else:
+          raise(
+            ArgumentError,
+            "#{name} must be an IANA timezone such as Europe/Berlin, got #{inspect(value)}"
+          )
+    end
+  end
 
   @doc """
   The port number in the environment variable `name`'s `value`, or `nil` when

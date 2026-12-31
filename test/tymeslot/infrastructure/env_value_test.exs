@@ -59,6 +59,24 @@ defmodule Tymeslot.Infrastructure.EnvValueTest do
     end
   end
 
+  describe "timezone!/2" do
+    test "is nil when the value is unset or blank" do
+      assert EnvValue.timezone!("ZONE", nil) == nil
+      assert EnvValue.timezone!("ZONE", "  ") == nil
+    end
+
+    test "is the zone, trimmed and under its current name" do
+      assert EnvValue.timezone!("ZONE", " Europe/Prague ") == "Europe/Prague"
+      assert EnvValue.timezone!("ZONE", "Europe/Kiev") == "Europe/Kyiv"
+    end
+
+    test "raises naming the variable for an unknown zone" do
+      assert_raise ArgumentError, ~r/^ZONE must be an IANA timezone .* got "Prague"/, fn ->
+        EnvValue.timezone!("ZONE", "Prague")
+      end
+    end
+  end
+
   describe "port!/2" do
     test "is nil when the value is unset or blank" do
       assert EnvValue.port!("PORT", nil) == nil

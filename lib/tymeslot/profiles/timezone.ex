@@ -8,13 +8,12 @@ defmodule Tymeslot.Profiles.Timezone do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Timezones
-
-  @default_timezone "Europe/Tallinn"
 
   @doc """
   Determines a prefill timezone given the current profile timezone and a
@@ -137,7 +136,10 @@ defmodule Tymeslot.Profiles.Timezone do
 
   def of(_profile), do: default()
 
-  @doc "The business default timezone."
+  @doc """
+  The deployment's default timezone: `DEFAULT_TIMEZONE`, or `Europe/Tallinn`
+  when it is unset.
+  """
   @spec default() :: String.t()
-  def default, do: @default_timezone
+  def default, do: AppEnv.fetch_env!(:tymeslot, :default_timezone)
 end
