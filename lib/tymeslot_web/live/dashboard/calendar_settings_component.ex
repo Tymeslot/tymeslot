@@ -15,7 +15,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Profiles
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
-  alias TymeslotWeb.Dashboard.CalendarSettings.ComponentView
+  alias TymeslotWeb.Dashboard.CalendarSettings.{ComponentView, ContactsToggle}
   alias TymeslotWeb.Dashboard.CalendarSettings.Helpers
   alias TymeslotWeb.Dashboard.CalendarSettings.ProviderConsent
   alias TymeslotWeb.Live.Dashboard.Shared.DashboardHelpers
@@ -180,6 +180,9 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
         {:noreply, socket}
     end
   end
+
+  def handle_event("toggle_use_for_contacts", %{"id" => id}, socket),
+    do: {:noreply, ContactsToggle.handle_toggle(socket, id, &load_integrations/1)}
 
   def handle_event("toggle_integration", %{"id" => id, "active" => active}, socket)
       when active in ["true", "false"] do

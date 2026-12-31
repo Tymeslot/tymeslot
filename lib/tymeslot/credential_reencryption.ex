@@ -22,6 +22,7 @@ defmodule Tymeslot.CredentialReencryption do
   """
 
   alias Tymeslot.Auth.Session
+  alias Tymeslot.Contacts
   alias Tymeslot.CredentialReencryption.CredentialQueries, as: Queries
   alias Tymeslot.CredentialReencryption.KeyReport
   alias Tymeslot.EmailSending
@@ -51,6 +52,7 @@ defmodule Tymeslot.CredentialReencryption do
   @contexts [
     EmailSending,
     Calendar,
+    Contacts,
     Video,
     Slack,
     Telegram,
